@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.places
 
+import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -62,7 +63,41 @@ class OfflineGazetteer(private val cities: List<CityEntry>) {
             .sortedBy { it.distanceKm }
     }
 
+    private val folded: List<Pair<String, String>> =
+        cities.map { foldForSearch(it.name) to foldForSearch(it.country) }
+
+    /**
+     * Case- and accent-insensitive search by city name, then country. Ranked by name prefix,
+     * name substring, country prefix, country substring, then population (largest first).
+     */
+    fun search(query: String, limit: Int = 8): List<CityEntry> {
+        val q = foldForSearch(query).trim()
+        if (q.isEmpty() || limit <= 0) return emptyList()
+        return cities
+            .indices
+            .mapNotNull { i ->
+                val (name, country) = folded[i]
+                val rank =
+                    when {
+                        name.startsWith(q) -> 0
+                        name.contains(q) -> 1
+                        country.startsWith(q) -> 2
+                        country.contains(q) -> 3
+                        else -> return@mapNotNull null
+                    }
+                rank to cities[i]
+            }
+            .sortedWith(compareBy<Pair<Int, CityEntry>> { it.first }.thenByDescending { it.second.population })
+            .take(limit)
+            .map { it.second }
+    }
+
     companion object {
+        private val Marks = Regex("\\p{M}+")
+
+        internal fun foldForSearch(text: String): String =
+            Normalizer.normalize(text, Normalizer.Form.NFD).replace(Marks, "").lowercase()
+
         private const val EARTH_RADIUS_KM = 6371.0
 
         /**
