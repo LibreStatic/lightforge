@@ -387,7 +387,18 @@ interface LibraryDao {
                 m.volumeName AS recommendedVolumeName,
                 m.mediaStoreId AS recommendedMediaStoreId,
                 ROW_NUMBER() OVER (PARTITION BY h.sizeBytes, h.sha256 ORDER BY
-                    m.isFavorite DESC, (CAST(m.width AS INTEGER) * m.height) DESC,
+                    m.isFavorite DESC,
+                    CASE
+                        WHEN LOWER(COALESCE(m.relativePath,'')) LIKE 'dcim/%' THEN 0
+                        WHEN LOWER(COALESCE(m.relativePath,'')) LIKE 'pictures/%'
+                            AND LOWER(m.relativePath) NOT LIKE '%screenshot%' THEN 1
+                        WHEN LOWER(COALESCE(m.relativePath,'')) LIKE 'download/%'
+                            OR LOWER(COALESCE(m.relativePath,'')) LIKE '%whatsapp%'
+                            OR LOWER(COALESCE(m.relativePath,'')) LIKE '%telegram%'
+                            OR LOWER(COALESCE(m.relativePath,'')) LIKE '%screenshot%'
+                            OR LOWER(COALESCE(m.relativePath,'')) LIKE 'android/%' THEN 3
+                        ELSE 2 END ASC,
+                    (CAST(m.width AS INTEGER) * m.height) DESC,
                     m.timelineSortMillis DESC, m.volumeName ASC, m.mediaStoreId ASC) AS keepRank
             FROM duplicate_hashes h JOIN media_items m ON m.volumeName=h.volumeName
                 AND m.mediaStoreId=h.mediaStoreId
@@ -578,10 +589,19 @@ interface LibraryDao {
                 AND (LOWER(COALESCE(bucketDisplayName,'')) LIKE '%screenshot%'
                 OR LOWER(COALESCE(relativePath,'')) LIKE '%screenshot%'
                 OR LOWER(COALESCE(displayName,'')) LIKE '%screenshot%')) AS screenshotCount,
+            COALESCE((SELECT SUM(sizeBytes) FROM media_items WHERE mediaType=1 AND isAccessible=1 AND isTrashed=0
+                AND (LOWER(COALESCE(bucketDisplayName,'')) LIKE '%screenshot%'
+                OR LOWER(COALESCE(relativePath,'')) LIKE '%screenshot%'
+                OR LOWER(COALESCE(displayName,'')) LIKE '%screenshot%')),0) AS screenshotBytes,
             (SELECT COUNT(*) FROM similarity_features f JOIN media_items m ON m.volumeName=f.volumeName
                 AND m.mediaStoreId=f.mediaStoreId WHERE f.algorithmVersion=:similarityVersion
                 AND f.generationModified=m.generationModified AND f.blurScore<=:maximumBlurScore
-                AND m.isAccessible=1 AND m.isTrashed=0) AS blurryCandidateCount""",
+                AND m.isAccessible=1 AND m.isTrashed=0) AS blurryCandidateCount,
+            COALESCE((SELECT SUM(m.sizeBytes) FROM similarity_features f JOIN media_items m
+                ON m.volumeName=f.volumeName AND m.mediaStoreId=f.mediaStoreId
+                WHERE f.algorithmVersion=:similarityVersion AND f.generationModified=m.generationModified
+                AND f.blurScore<=:maximumBlurScore AND m.mediaType=1
+                AND m.isAccessible=1 AND m.isTrashed=0),0) AS blurryBytes""",
     )
     fun cleanupSummaryFlow(
         hashVersion: String,
@@ -589,6 +609,15 @@ interface LibraryDao {
         largeVideoBytes: Long,
         maximumBlurScore: Float,
     ): Flow<CleanupSummaryRow>
+
+    @Query("SELECT * FROM cleanup_keep_choices")
+    suspend fun cleanupKeepChoices(): List<CleanupKeepChoiceEntity>
+
+    @Upsert
+    suspend fun upsertCleanupKeepChoice(choice: CleanupKeepChoiceEntity)
+
+    @Query("DELETE FROM cleanup_keep_choices WHERE groupId=:groupId")
+    suspend fun deleteCleanupKeepChoice(groupId: String)
 
     @Upsert
     suspend fun upsertMediaRows(items: List<MediaItemEntity>)
