@@ -1564,6 +1564,7 @@ internal fun ProductionGalleryApp(
         }
     }
     TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
+    DateEditHost(viewModel.dateEdit, snackbarHostState)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
     val exportFallbackMessage = stringResource(R.string.video_export_complete_fallback)
@@ -3004,6 +3005,7 @@ internal fun ProductionGalleryApp(
                             canHideByName = advancedActive,
                             onHideByName = viewModel::hideSelectionByName,
                             onArchive = { viewModel.setSelectionArchived(true) },
+                            onEditDate = viewModel::editSelectionDates,
                             onShare = {
                                 if (gallerySettings.operations.shareWithoutLocationByDefault) {
                                     viewModel.sanitizedSelectionShare()
@@ -4318,6 +4320,7 @@ private fun SelectionActions(
     canHideByName: Boolean = false,
     onHideByName: () -> Unit = {},
     onArchive: () -> Unit,
+    onEditDate: () -> Unit,
     onShare: () -> Unit,
     onClear: () -> Unit,
     onDocuments: () -> Unit,
@@ -4416,6 +4419,10 @@ private fun SelectionActions(
                 if (canHideByName) action(
                     stringResource(R.string.selection_hide_by_name), GalleryIcons.VisibilityOff, onHideByName, true, false, "selection-hide-by-name",
                 ) else null,
+                action(
+                    stringResource(com.librestatic.lightforge.feature.photos.R.string.date_edit_title),
+                    com.librestatic.lightforge.core.designsystem.GalleryMenuIcons.EditDate, onEditDate, count > 0, false, "selection-edit-date",
+                ),
                 action(stringResource(R.string.archive_move), GalleryIcons.Archive, onArchive, true, false, null),
                 action(stringResource(R.string.selection_select_all), GalleryIcons.Check, onSelectAll, true, false, null),
                 action(stringResource(R.string.selection_delete), GalleryIcons.Trash, onDelete, true, false, null),
@@ -4747,8 +4754,6 @@ private fun ViewerRoute(
         runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
             .onFailure { Toast.makeText(context, actionUnavailable, Toast.LENGTH_SHORT).show() }
     }
-    var dateRepairVisible by rememberSaveable(media.key) { mutableStateOf(false) }
-    fun showDateRepairPicker() { dateRepairVisible = true }
     fun runViewerDestructive(block: () -> Unit) {
         if (!gallerySettings.security.destructiveActionLockEnabled) {
             block()
@@ -4934,7 +4939,7 @@ private fun ViewerRoute(
                 runCatching { ScopedMediaOperations.printImage(context, target, media.displayName ?: "Lightforge") }
                     .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_SHORT).show() }
             }),
-            onRepairDate = if (trashContext) null else ::showDateRepairPicker,
+            onRepairDate = if (trashContext) null else ({ viewModel.dateEdit.open(listOf(target)) }),
             onShareSanitized = onShareSanitized.takeUnless { trashContext },
             onTrash = {
                 runViewerDestructive {
@@ -5051,34 +5056,6 @@ private fun ViewerRoute(
             }
         },
     )
-    if (dateRepairVisible) {
-        // The Material picker works in UTC days; keep the original local time of day.
-        val captured = remember(media.key) {
-            java.time.Instant.ofEpochMilli(media.timelineSortMillis).atZone(java.time.ZoneId.systemDefault())
-        }
-        val pickerState = androidx.compose.material3.rememberDatePickerState(
-            initialSelectedDateMillis = captured.toLocalDate()
-                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        androidx.compose.material3.DatePickerDialog(
-            onDismissRequest = { dateRepairVisible = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { picked ->
-                            val day = java.time.Instant.ofEpochMilli(picked).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                            viewModel.requestDateRepair(media, captured.with(day).toInstant().toEpochMilli())
-                        }
-                        dateRepairVisible = false
-                    },
-                    enabled = pickerState.selectedDateMillis != null,
-                ) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { dateRepairVisible = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        ) { androidx.compose.material3.DatePicker(pickerState) }
-    }
     if (renameDialogVisible) AlertDialog(
         onDismissRequest = { renameDialogVisible = false },
         title = { Text(stringResource(R.string.viewer_rename)) },

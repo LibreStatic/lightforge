@@ -17,6 +17,8 @@ data class PortableTimelineOverrideEntity(
 @Dao
 interface PortableTimelineOverrideDao {
     @Upsert suspend fun put(value: PortableTimelineOverrideEntity)
+    @Query("SELECT * FROM portable_timeline_overrides WHERE volumeName=:volume AND mediaStoreId=:id")
+    suspend fun get(volume: String, id: Long): PortableTimelineOverrideEntity?
     @Query("DELETE FROM portable_timeline_overrides WHERE volumeName=:volume AND mediaStoreId=:id")
     suspend fun remove(volume: String, id: Long): Int
 }

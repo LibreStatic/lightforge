@@ -7289,11 +7289,61 @@ class GalleryViewModel @Inject constructor(
         beginSystemAction(media, MediaAction.Write)
     }
 
-    fun requestDateRepair(media: TimelineMedia, dateTakenMillis: Long) {
-        require(dateTakenMillis > 0L)
-        pendingWriteMutation = PendingWriteMutation.DateTaken(media.key, media.kind, dateTakenMillis)
-        savedStateHandle[WriteMutationStateKey] = pendingWriteMutation
-        beginSystemAction(media, MediaAction.Write)
+    /** Batch "Edit date and time" (selection bar and viewer); the logic and state live in [DateEditController]. */
+    internal val dateEdit = DateEditController(
+        scope = viewModelScope,
+        store = RoomDateEditStore({ runtime.value?.database }, { runtime.value?.synchronizer }),
+        files = ResolverDateEditFiles(getApplication<Application>().contentResolver, getApplication<Application>().cacheDir),
+        journal = FileDateEditJournal(
+            com.librestatic.lightforge.core.mediastore.DateEditJournal(java.io.File(getApplication<Application>().filesDir, "date-edit")),
+        ),
+        consent = object : DateEditConsent {
+            override fun requestWrite(targets: List<MediaActionTarget>) = beginTargetsAction(targets, MediaAction.Write)
+            override fun abandon() = abandonSystemAction()
+        },
+        zone = { java.time.ZoneId.systemDefault() },
+        clock = System::currentTimeMillis,
+        newId = { java.util.UUID.randomUUID().toString() },
+        persist = { savedStateHandle[DateEditStateKey] = it },
+        restored = savedStateHandle[DateEditStateKey],
+        onApplied = ::showRepairedDateInViewer,
+        onBatchStarted = ::clearSelection,
+    ).also { it.discardIfOrphaned(consentActive = mutableSystemAction.value != null) }
+
+    /** Opens the date sheet for the whole selection, including select-all selections that span the query. */
+    fun editSelectionDates() {
+        viewModelScope.launch {
+            val selected = mutableSelection.value
+            val targets = when (selected) {
+                is SelectionSpec.Explicit -> selected.keys.mapNotNull(explicitTargets::get)
+                is SelectionSpec.QueryAll -> {
+                    val source = runtime.value?.selectionTargets
+                    val all = ArrayList<MediaActionTarget>()
+                    var after: MediaKey? = null
+                    while (source != null) {
+                        val page = source.page(selected.querySnapshot, after, 500)
+                        if (page.isEmpty()) break
+                        after = page.last().key
+                        page.filterNotTo(all) { it.key in selected.exclusions }
+                    }
+                    all
+                }
+            }
+            dateEdit.open(targets)
+        }
+    }
+
+    private fun dateEditOwnsWrite() = dateEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+
+    /** Drops the system consent flow (and the cursors that would stage its next chunks). */
+    private fun abandonSystemAction() {
+        currentSystemCoordinator = null
+        mutableSystemAction.value = null
+        savedStateHandle[ActionStateKey] = null
+        favoriteImportCursor = null
+        savedStateHandle[FavoriteImportStateKey] = null
+        bulkCursor = null
+        savedStateHandle[BulkStateKey] = null
     }
 
     internal val verifiedMove = VerifiedMoveController(getApplication<Application>(), viewModelScope)
@@ -7919,7 +7969,11 @@ class GalleryViewModel @Inject constructor(
                 if (bulkCursor == null && favoriteImportCursor == null) clearSelection()
             }
             val snapshot = coordinator.onSystemResult(requestId, approved)
-            if (approved && approvedAction == MediaAction.Write) {
+            if (approvedAction == MediaAction.Write && dateEditOwnsWrite()) {
+                // A batch date edit: write the approved chunk; a denial or a cancel ends the batch.
+                val keepGoing = if (approved) dateEdit.onChunkApproved(approvedTargets) else { dateEdit.onConsentDenied(); false }
+                if (!keepGoing) { abandonSystemAction(); return@launch }
+            } else if (approved && approvedAction == MediaAction.Write) {
                 if (pendingPathMove != null) applyPathMove(approvedTargets) else applyPendingWriteMutation(approvedTargets.singleOrNull())
             }
             if (approved) approvedTargets.forEach { runtime.value?.synchronizer?.applyRowHint(it.key) }
@@ -7933,7 +7987,12 @@ class GalleryViewModel @Inject constructor(
                     bulkCursor != null -> stageNextBulkChunk()
                     favoriteImportCursor != null -> stageNextFavoriteImportChunk()
                 }
+                // Nothing left to stage: the batch has seen every chunk the system will grant.
+                if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && dateEditOwnsWrite()) {
+                    dateEdit.onActionComplete()
+                }
             } else if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) {
+                if (approvedAction == MediaAction.Write && dateEditOwnsWrite()) dateEdit.onActionComplete()
                 if (approvedAction == MediaAction.Write) finishPathMove()
                 trashUndo.onActionFinished()
                 val completedProgress = snapshot.progress
@@ -7993,30 +8052,8 @@ class GalleryViewModel @Inject constructor(
                 val resolver = getApplication<Application>().contentResolver
                 when (mutation) {
                     is PendingWriteMutation.Rename -> ScopedMediaOperations.rename(resolver, authorizedTarget, mutation.displayName)
-                    is PendingWriteMutation.DateTaken -> {
-                        ScopedMediaOperations.repairDateTaken(resolver, authorizedTarget, mutation.dateTakenMillis)
-                        // MediaProvider ignores third-party DATE_TAKEN writes and videos cannot carry
-                        // the date, so the choice is also kept locally; the row hint that follows
-                        // re-reads the item and applies it to its timeline position and details.
-                        runtime.value?.database?.let { database ->
-                            val row = database.libraryDao().media(mutation.key.volumeName, mutation.key.mediaStoreId)
-                            if (row != null) {
-                                database.portableTimelineOverrideDao().put(
-                                    PortableTimelineOverrideEntity(
-                                        volumeName = row.volumeName,
-                                        mediaStoreId = row.mediaStoreId,
-                                        generationAdded = row.generationAdded,
-                                        timelineSortMillis = mutation.dateTakenMillis,
-                                        dateTakenMillis = mutation.dateTakenMillis,
-                                    ),
-                                )
-                            }
-                        }
-                    }
                 }
             }
-        }.onSuccess {
-            if (mutation is PendingWriteMutation.DateTaken) showRepairedDateInViewer(mutation.key, mutation.dateTakenMillis)
         }.onFailure { mutableShareError.emit(getApplication<Application>().getString(R.string.media_change_failed)) }
     }
 
@@ -8751,12 +8788,6 @@ class GalleryViewModel @Inject constructor(
             override val kind: MediaKind,
             val displayName: String,
         ) : PendingWriteMutation
-
-        data class DateTaken(
-            override val key: MediaKey,
-            override val kind: MediaKind,
-            val dateTakenMillis: Long,
-        ) : PendingWriteMutation
     }
 
     data class ExternalMedia(
@@ -8788,6 +8819,7 @@ class GalleryViewModel @Inject constructor(
         const val BulkStateKey = "bulk_action_state"
         const val FavoriteImportStateKey = "favorite_import_state"
         const val WriteMutationStateKey = "pending_write_mutation"
+        const val DateEditStateKey = "pending_date_edit"
         const val PathMoveStateKey = "pending_path_move"
         const val ViewerWindowRadius = 80
         const val ViewerWindowRefreshThreshold = 12

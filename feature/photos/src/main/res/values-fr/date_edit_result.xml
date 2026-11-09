@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="date_edit_progress_title">Modification des dates</string>
+    <string name="date_edit_undo_progress_title">Restauration des dates</string>
+    <string name="date_edit_progress">%1$d sur %2$d</string>
+    <string name="date_edit_undo">Annuler</string>
+    <string name="date_edit_result_changed">Modifiées : %d</string>
+    <string name="date_edit_result_restored">Restaurées : %d</string>
+    <string name="date_edit_result_index_only">Uniquement dans Lightforge : %d</string>
+    <string name="date_edit_result_unsupported">Ignorées, format non pris en charge : %d</string>
+    <string name="date_edit_result_read_only">Ignorées, lecture seule : %d</string>
+    <string name="date_edit_result_io_error">Ignorées, écriture impossible : %d</string>
+    <string name="date_edit_result_not_changed">Non modifiées : %d</string>
+    <string name="date_edit_result_none">Aucune date n’a été modifiée</string>
+</resources>

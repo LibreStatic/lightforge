@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="date_edit_progress_title">Daten werden geändert</string>
+    <string name="date_edit_undo_progress_title">Daten werden wiederhergestellt</string>
+    <string name="date_edit_progress">%1$d von %2$d</string>
+    <string name="date_edit_undo">Rückgängig</string>
+    <string name="date_edit_result_changed">Geändert: %d</string>
+    <string name="date_edit_result_restored">Wiederhergestellt: %d</string>
+    <string name="date_edit_result_index_only">Nur in Lightforge: %d</string>
+    <string name="date_edit_result_unsupported">Übersprungen, Format nicht unterstützt: %d</string>
+    <string name="date_edit_result_read_only">Übersprungen, schreibgeschützt: %d</string>
+    <string name="date_edit_result_io_error">Übersprungen, Schreiben nicht möglich: %d</string>
+    <string name="date_edit_result_not_changed">Nicht geändert: %d</string>
+    <string name="date_edit_result_none">Es wurde kein Datum geändert</string>
+</resources>
