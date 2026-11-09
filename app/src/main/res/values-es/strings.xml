@@ -140,4 +140,7 @@
     <string name="adv_hide_files_failed">No se pudieron ocultar esos archivos.</string>
     <plurals name="adv_hide_files_done"><item quantity="one">Se ocultó %1$d archivo</item><item quantity="many">Se ocultaron %1$d archivos</item><item quantity="other">Se ocultaron %1$d archivos</item></plurals>
     <string name="outer_display_failed">No se pudo mostrar en la pantalla externa</string>
+    <string name="video_frame_saved">Fotograma guardado</string>
+    <string name="video_frame_save_failed">No se pudo guardar el fotograma</string>
+    <string name="video_frame_view">Ver</string>
 </resources>

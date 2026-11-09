@@ -160,4 +160,7 @@
     <string name="adv_hide_files_failed">Could not hide those files.</string>
     <plurals name="adv_hide_files_done"><item quantity="one">Hid %1$d file</item><item quantity="other">Hid %1$d files</item></plurals>
     <string name="outer_display_failed">Couldn’t show on the outer screen</string>
+    <string name="video_frame_saved">Frame saved</string>
+    <string name="video_frame_save_failed">Couldn\'t save the frame</string>
+    <string name="video_frame_view">View</string>
 </resources>
