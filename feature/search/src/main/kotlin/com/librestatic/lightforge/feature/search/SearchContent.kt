@@ -23,10 +23,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -75,7 +73,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
-import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
+import com.librestatic.lightforge.core.designsystem.mediaGridLayout
 import com.librestatic.lightforge.core.designsystem.GalleryContentWidths
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
 import com.librestatic.lightforge.core.designsystem.galleryWindowClass
@@ -369,19 +368,16 @@ private fun SearchResultsGrid(
         onLoadMore = onLoadMore,
     )
     BoxWithConstraints(modifier) {
-        val gap = 8.dp
-        val columns = GalleryGridMetrics.adaptiveColumns(maxWidth)
-        val thumbnailSizePx = with(LocalDensity.current) {
-            ((maxWidth - gap * (columns - 1)) / columns).roundToPx()
-        }.coerceAtLeast(1)
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
+        val layout = mediaGridLayout(maxWidth, itemCount = hits.size)
+        val columns = layout.columns
+        val thumbnailSizePx = layout.cellSizePx(LocalDensity.current.density)
+        AdaptiveMediaGrid(
+            modifier = Modifier.fillMaxSize(),
             state = gridState,
-            modifier = Modifier.fillMaxSize().testTag(SEARCH_RESULTS_GRID_TEST_TAG),
+            layout = layout,
             // Results scroll under the floating navigation; the last row still clears it.
-            contentPadding = PaddingValues(bottom = galleryBottomContentPadding(GallerySpacing.Lg)),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalArrangement = Arrangement.spacedBy(gap),
+            bottomPadding = galleryBottomContentPadding(GallerySpacing.Lg),
+            gridModifier = Modifier.testTag(SEARCH_RESULTS_GRID_TEST_TAG),
         ) {
             items(hits, key = { "${it.key.volumeName}:${it.key.mediaStoreId}" }) { hit ->
                 SearchResultCard(hit, thumbnailLoader, thumbnailSizePx, isArchived(hit)) { onHit(hit) }
