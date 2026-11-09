@@ -257,6 +257,29 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun slideshowOptionsTravelInThePlaybackGroup() = test { repo, _ ->
+        val bytes = payload(
+            """{"slideshow":{"intervalSeconds":30,"shuffle":true,"transition":"KenBurns","includeVideos":false,"keepScreenOn":false,"repeat":false,"mirrorToSharedView":true}}"""
+        )
+        val review = repo.review(bytes, UUID.randomUUID().toString())
+        assertEquals(setOf(PortablePreferenceGroup.Playback), review.availableGroups)
+        assertEquals(SlideshowSettings(), repo.settings.first().slideshow)
+        repo.apply(bytes, review, setOf(PortablePreferenceGroup.Playback))
+        assertEquals(
+            SlideshowSettings(
+                intervalSeconds = 30,
+                shuffle = true,
+                transition = SlideshowTransition.KenBurns,
+                includeVideos = false,
+                keepScreenOn = false,
+                repeat = false,
+                mirrorToSharedView = true,
+            ),
+            repo.settings.first().slideshow,
+        )
+    }
+
+    @Test
     fun slideshowSettingsDefaultRoundTripAndNormalizeInterval() = test { repo, _ ->
         val defaults = repo.settings.first().slideshow
         assertEquals(SlideshowSettings(), defaults)
