@@ -255,3 +255,12 @@ internal fun kindsClause(kinds: Collection<MediaQuery.KindFilter>, alias: String
     }
     return if (parts.size == 1) parts.single() else parts.joinToString(" OR ", "(", ")")
 }
+
+/** Selfie bucket filter; keep in step with LibraryDao.selfieFolders / idsInSelfieFolders. */
+internal fun selfiePredicate(alias: String): String =
+    "($alias.bucketId IS NOT NULL AND (LOWER(COALESCE($alias.bucketDisplayName,'')) LIKE '%selfie%' " +
+        "OR LOWER(COALESCE($alias.relativePath,'')) LIKE '%selfie%'))"
+
+/** Screenshot filter shared by the Screenshots scope and smart albums. */
+internal fun screenshotPredicate(alias: String): String =
+    "(LOWER(COALESCE($alias.bucketDisplayName,'')) LIKE '%screenshot%' OR LOWER(COALESCE($alias.relativePath,'')) LIKE '%screenshot%' OR LOWER(COALESCE($alias.displayName,'')) LIKE '%screenshot%')"

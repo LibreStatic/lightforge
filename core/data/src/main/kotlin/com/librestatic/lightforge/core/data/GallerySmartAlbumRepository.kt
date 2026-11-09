@@ -4,6 +4,7 @@ import androidx.paging.*
 import androidx.room.withTransaction
 import com.librestatic.lightforge.core.database.*
 import com.librestatic.lightforge.core.model.MediaKey
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -67,7 +68,12 @@ class GallerySmartAlbumRepository(
             excluded = excluded,
             count = count,
             bounds =
-                if (editing != null && editing.year == rule.year && editing.zoneId == rule.zoneId)
+                if (
+                    editing != null &&
+                        !rule.thisMonth &&
+                        editing.year == rule.year &&
+                        editing.zoneId == rule.zoneId
+                )
                     editing.bounds()
                 else rule.bounds(),
         )
@@ -150,6 +156,9 @@ class GallerySmartAlbumRepository(
                     UUID.randomUUID().toString(),
                     time,
                     time,
+                    normalized.mediaKind.name.lowercase(Locale.ROOT),
+                    normalized.minDurationMillis,
+                    normalized.thisMonth,
                 )
             )
             for (key in excluded) {
@@ -189,7 +198,11 @@ class GallerySmartAlbumRepository(
             )
                 validatePerson(normalized)
             val (from, until) =
-                if (current.year == normalized.year && current.zoneId == normalized.zoneId)
+                if (
+                    !normalized.thisMonth &&
+                        current.year == normalized.year &&
+                        current.zoneId == normalized.zoneId
+                )
                     current.bounds()
                 else normalized.bounds()
             dao.update(
@@ -203,6 +216,9 @@ class GallerySmartAlbumRepository(
                     fromMillis = from,
                     untilMillis = until,
                     favoritesOnly = normalized.favoritesOnly,
+                    mediaKind = normalized.mediaKind.name.lowercase(Locale.ROOT),
+                    minDurationMillis = normalized.minDurationMillis,
+                    thisMonth = normalized.thisMonth,
                     revision = UUID.randomUUID().toString(),
                     updatedAtMillis = now(),
                 )
@@ -297,12 +313,26 @@ class GallerySmartAlbumRepository(
 }
 
 fun SmartAlbumEntity.rule() =
-    SmartAlbumRule(topic, personClusterId, personAlgorithmVersion, year, zoneId, favoritesOnly)
+    SmartAlbumRule(
+        topic,
+        personClusterId,
+        personAlgorithmVersion,
+        year,
+        zoneId,
+        favoritesOnly,
+        SmartMediaKind.entries.firstOrNull { it.name.equals(mediaKind, ignoreCase = true) }
+            ?: SmartMediaKind.Photos,
+        minDurationMillis,
+        thisMonth,
+    )
 
 /** Use the saved interval even if the device timezone or its timezone database changes. */
 internal fun SmartAlbumEntity.bounds(): Pair<Long?, Long?> =
-    (fromMillis to untilMillis).also {
-        check((year == null) == (fromMillis == null))
-        check((fromMillis == null) == (untilMillis == null))
-        check(fromMillis == null || requireNotNull(fromMillis) < requireNotNull(untilMillis))
-    }
+    // A live month has no stored interval; it is resolved when the query is built.
+    if (thisMonth) rule().bounds()
+    else
+        (fromMillis to untilMillis).also {
+            check((year == null) == (fromMillis == null))
+            check((fromMillis == null) == (untilMillis == null))
+            check(fromMillis == null || requireNotNull(fromMillis) < requireNotNull(untilMillis))
+        }

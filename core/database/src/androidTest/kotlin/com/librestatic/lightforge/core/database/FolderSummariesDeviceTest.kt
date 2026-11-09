@@ -184,6 +184,29 @@ class FolderSummariesDeviceTest {
         }
     }
 
+    @Test
+    fun thirtySixToThirtySevenAddsSmartAlbumMediaCriteria() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val name = "smart-album-criteria-migration-${UUID.randomUUID()}.db"
+        val helper = MigrationTestHelper(instrumentation, GalleryDatabase::class.java)
+        try {
+            helper.createDatabase(name, 36).use { db ->
+                db.execSQL("INSERT INTO smart_albums(albumId,name,zoneId,favoritesOnly,revision,createdAtMillis,updatedAtMillis) VALUES('a','A','UTC',0,'r',1,1)")
+            }
+            helper.runMigrationsAndValidate(name, 37, true, GalleryDatabaseFactory.Migration36To37).use { db ->
+                db.query("SELECT mediaKind,minDurationMillis,thisMonth FROM smart_albums WHERE albumId='a'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("photos", it.getString(0))
+                    assertTrue(it.isNull(1))
+                    assertEquals(0, it.getInt(2))
+                }
+            }
+        } finally {
+            check(context.deleteDatabase(name))
+        }
+    }
+
     private fun mediaEntity(id: Long, scanId: Long, accessible: Boolean = true) = MediaItemEntity(
         volumeName = "external_primary", mediaStoreId = id, mediaType = 1, mimeType = "image/jpeg", displayName = "a.jpg",
         dateTakenMillis = null, bucketId = 10, bucketDisplayName = "Pictures", relativePath = "Pictures/", sizeBytes = 100,

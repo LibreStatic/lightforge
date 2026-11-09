@@ -21,6 +21,9 @@ data class SmartAlbumEntity(
     val revision: String,
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
+    @ColumnInfo(defaultValue = "photos") val mediaKind: String = "photos",
+    val minDurationMillis: Long? = null,
+    @ColumnInfo(defaultValue = "0") val thisMonth: Boolean = false,
 )
 
 @Entity(
