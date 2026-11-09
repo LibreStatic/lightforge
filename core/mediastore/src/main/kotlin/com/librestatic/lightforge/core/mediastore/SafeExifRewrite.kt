@@ -96,7 +96,7 @@ internal object SafeExifRewrite {
         }
     }
 
-    private fun overwrite(descriptor: ParcelFileDescriptor, bytes: File) {
+    internal fun overwrite(descriptor: ParcelFileDescriptor, bytes: File) {
         FileOutputStream(descriptor.fileDescriptor).use { out ->
             val channel = out.channel
             channel.truncate(0)
