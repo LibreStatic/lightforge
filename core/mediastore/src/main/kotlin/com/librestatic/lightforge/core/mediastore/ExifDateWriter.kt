@@ -5,16 +5,8 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.exifinterface.media.ExifInterface
 import com.librestatic.lightforge.core.model.MediaKind
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.IOException
 import java.util.TimeZone
-import java.util.UUID
 
 /** The six EXIF date/offset tags a date edit touches, exactly as stored (null = tag absent). */
 data class ExifDateSnapshot(
@@ -170,55 +162,16 @@ object ExifDateWriter {
         cacheDir: File,
         transform: (File) -> ExifDateSnapshot,
         verify: (File, ExifDateSnapshot) -> Boolean,
-    ): DateEditWriteResult = withContext(Dispatchers.IO) {
-        val token = UUID.randomUUID().toString()
-        val backup = File(cacheDir, "date-edit-$token.orig")
-        val work = File(cacheDir, "date-edit-$token.work")
-        try {
-            cacheDir.mkdirs()
-            val source = try { open("r") } catch (e: IOException) { return@withContext DateEditWriteResult.Failed(DateEditSkipReason.ReadOnly, e) }
-                ?: return@withContext DateEditWriteResult.Failed(DateEditSkipReason.IoError)
-            source.use { FileInputStream(it.fileDescriptor).use { input -> backup.outputStream().use { out -> input.copyTo(out) } } }
-            ensureActive()
-            backup.copyTo(work, overwrite = true)
-            val original = try { transform(work) } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                return@withContext DateEditWriteResult.Failed(DateEditSkipReason.UnsupportedFormat, e)
-            }
-            ensureActive()
-            if (!verify(work, original)) return@withContext DateEditWriteResult.Failed(DateEditSkipReason.IoError)
-            ensureActive()
-            val target = try { open("rw") } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                return@withContext DateEditWriteResult.Failed(DateEditSkipReason.ReadOnly, e)
-            } ?: return@withContext DateEditWriteResult.Failed(DateEditSkipReason.ReadOnly)
-            try {
-                target.use { overwrite(it, work) }
-            } catch (e: Exception) {
-                // Best effort: put the original bytes back so a half-written file is not left behind.
-                runCatching { open("rw")?.use { overwrite(it, backup) } }
-                return@withContext DateEditWriteResult.Failed(DateEditSkipReason.IoError, e)
-            }
-            DateEditWriteResult.Written(original)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            DateEditWriteResult.Failed(DateEditSkipReason.IoError, e)
-        } finally {
-            backup.delete()
-            work.delete()
-        }
-    }
-
-    private fun overwrite(descriptor: ParcelFileDescriptor, bytes: File) {
-        FileOutputStream(descriptor.fileDescriptor).use { out ->
-            val channel = out.channel
-            channel.truncate(0)
-            channel.position(0)
-            bytes.inputStream().use { it.copyTo(out) }
-            out.flush()
-            out.fd.sync()
-        }
+    ): DateEditWriteResult = when (val result = SafeExifRewrite.rewrite(open, cacheDir, "date-edit", transform, verify)) {
+        is SafeRewriteResult.Written -> DateEditWriteResult.Written(result.original)
+        is SafeRewriteResult.Failed -> DateEditWriteResult.Failed(
+            when (result.reason) {
+                SafeRewriteFailure.UnsupportedFormat -> DateEditSkipReason.UnsupportedFormat
+                SafeRewriteFailure.ReadOnly -> DateEditSkipReason.ReadOnly
+                SafeRewriteFailure.IoError -> DateEditSkipReason.IoError
+            },
+            result.cause,
+        )
     }
 
     /** `+hh:mm` / `-hh:mm` as a fixed-offset zone, or null when absent or malformed. */
