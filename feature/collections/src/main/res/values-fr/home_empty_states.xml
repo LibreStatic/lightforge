@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_none_title">Aucun document détecté pour l’instant</string>
+    <string name="documents_none_not_started">L’analyse des documents n’a pas démarré. Lancez-la pour trouver des reçus, des billets et des notes sur cet appareil.</string>
+    <string name="documents_none_start">Lancer l’analyse</string>
+    <string name="documents_none_running">L’analyse est en cours. Les documents apparaîtront ici au fur et à mesure.</string>
+    <string name="documents_none_paused">L’analyse est en pause.</string>
+    <string name="documents_none_resume">Reprendre l’analyse</string>
+    <string name="collections_home_empty_title">Vos collections apparaîtront ici</string>
+    <string name="collections_home_empty_body">Ajoutez des photos à cet appareil ou autorisez l’accès à votre photothèque, et les albums, personnes et moments apparaîtront.</string>
+    <string name="collections_home_empty_action">Créer un album</string>
+</resources>

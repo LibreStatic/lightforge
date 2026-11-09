@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_none_title">No documents detected yet</string>
+    <string name="documents_none_not_started">Document analysis hasn\'t started. Start it to find receipts, tickets and notes on this device.</string>
+    <string name="documents_none_start">Start analysis</string>
+    <string name="documents_none_running">Analysis is running. Documents will appear here as they are found.</string>
+    <string name="documents_none_paused">Analysis is paused.</string>
+    <string name="documents_none_resume">Resume analysis</string>
+    <string name="collections_home_empty_title">Your collections will appear here</string>
+    <string name="collections_home_empty_body">Add photos to this device or allow access to your library, and albums, people and moments will show up.</string>
+    <string name="collections_home_empty_action">Create album</string>
+</resources>

@@ -56,13 +56,27 @@ fun PhotoStacksMissingPreview() {
     }
 }
 
-/** Documents with no documents: the category controls above, the empty state centered below. */
+/** Documents with no documents and analysis not started: a centered hero with a start action, no controls. */
 @Composable
-fun DocumentsEmptyPreview() {
+fun DocumentsEmptyPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.NotStarted)
+
+/** No documents while analysis is running: status text only, no action. */
+@Composable
+fun DocumentsEmptyRunningPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.Running)
+
+/** No documents while analysis is paused: status text with a resume action. */
+@Composable
+fun DocumentsEmptyPausedPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.Paused)
+
+@Composable
+private fun DocumentsNoneContent(status: DocumentsAnalysisStatus) {
     val repository = GalleryDocumentRepository(emptyDatabase())
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
-            DocumentsContent(repository, thumbnailLoader = remember { fakeThumbnailLoader() }, onPdf = {}, onPdfStudio = {}, onBack = {})
+            DocumentsContent(
+                repository, thumbnailLoader = remember { fakeThumbnailLoader() }, onPdf = {}, onPdfStudio = {}, onBack = {},
+                analysis = status, onStartAnalysis = {}, onResumeAnalysis = {},
+            )
         }
     }
 }

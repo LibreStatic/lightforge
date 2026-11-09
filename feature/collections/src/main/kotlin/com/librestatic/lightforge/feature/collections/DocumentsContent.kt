@@ -64,6 +64,18 @@ internal fun DocumentCategory.label() =
         DocumentCategory.Excluded -> R.string.documents_excluded
     }
 
+/** Where on-device document analysis stands, so an empty Documents screen can say why it is empty. */
+enum class DocumentsAnalysisStatus { NotStarted, Running, Paused }
+
+internal data class DocumentsEmptyStatusText(val body: Int, val actionLabel: Int?)
+
+internal fun documentsEmptyStatusText(status: DocumentsAnalysisStatus): DocumentsEmptyStatusText =
+    when (status) {
+        DocumentsAnalysisStatus.NotStarted -> DocumentsEmptyStatusText(R.string.documents_none_not_started, R.string.documents_none_start)
+        DocumentsAnalysisStatus.Running -> DocumentsEmptyStatusText(R.string.documents_none_running, null)
+        DocumentsAnalysisStatus.Paused -> DocumentsEmptyStatusText(R.string.documents_none_paused, R.string.documents_none_resume)
+    }
+
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DocumentsContent(
@@ -74,6 +86,9 @@ fun DocumentsContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onCreateMemory: ((List<MediaKey>) -> Unit)? = null,
+    analysis: DocumentsAnalysisStatus = DocumentsAnalysisStatus.NotStarted,
+    onStartAnalysis: (() -> Unit)? = null,
+    onResumeAnalysis: (() -> Unit)? = null,
 ) {
     var showAutoArchive by rememberSaveable { mutableStateOf(false) }
     if (showAutoArchive) {
@@ -140,6 +155,7 @@ fun DocumentsContent(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (!(category == DocumentCategory.All && rows.itemCount == 0))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DocumentCategory.entries.forEach { filter ->
                 FilterChip(
@@ -153,6 +169,25 @@ fun DocumentsContent(
             stringResource(R.string.documents_selection_hint),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(vertical = 6.dp),
+        )
+    }
+    val noDocumentsAtAll = category == DocumentCategory.All && query.isEmpty() && rows.itemCount == 0 &&
+        rows.loadState.refresh is LoadState.NotLoading
+    val noDocumentsState: @Composable (Modifier) -> Unit = { m ->
+        val text = documentsEmptyStatusText(analysis)
+        val action = when (analysis) {
+            DocumentsAnalysisStatus.NotStarted -> onStartAnalysis
+            DocumentsAnalysisStatus.Paused -> onResumeAnalysis
+            DocumentsAnalysisStatus.Running -> null
+        }
+        GalleryEmptyState(
+            title = stringResource(R.string.documents_none_title),
+            body = stringResource(text.body),
+            icon = GalleryIcons.Description,
+            hero = true,
+            actionLabel = if (action != null) text.actionLabel?.let { stringResource(it) } else null,
+            onAction = action,
+            modifier = m.testTag("documents-empty"),
         )
     }
     var showMore by remember { mutableStateOf(false) }
@@ -238,6 +273,10 @@ fun DocumentsContent(
                     actions = topBarActions,
                     windowInsets = WindowInsets(0, 0, 0, 0),
                 )
+                if (noDocumentsAtAll) {
+                    noDocumentsState(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp))
+                    return@Scaffold
+                }
                 Row(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Column(
                         Modifier.width(360.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 16.dp),
@@ -294,7 +333,8 @@ fun DocumentsContent(
                     (rows.loadState.refresh is LoadState.Error || rows.loadState.refresh is LoadState.NotLoading)
                 // The controls take their own height (capped so the state stays visible) and the state
                 // fills everything below them, so it centers in the leftover space.
-                if (stateOnly) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                if (noDocumentsAtAll) noDocumentsState(Modifier.weight(1f).fillMaxWidth())
+                else if (stateOnly) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val controlsMax = maxHeight * 0.6f
                     Column(Modifier.fillMaxSize()) {
                         Column(Modifier.heightIn(max = controlsMax).verticalScroll(rememberScrollState()).testTag("documents-list")) {

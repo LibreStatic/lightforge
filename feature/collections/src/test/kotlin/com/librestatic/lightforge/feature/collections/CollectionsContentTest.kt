@@ -22,4 +22,30 @@ class CollectionsContentTest {
         assertEquals(1, collectionRowCount(itemCount = 4, columns = 4))
         assertEquals(2, collectionRowCount(itemCount = 5, columns = 4))
     }
+
+    @Test
+    fun libraryEmptyOnlyWhenEveryLibrarySourceIsEmptyAndSettled() {
+        fun empty(
+            virtual: Int = 0, physical: Int = 0, settled: Boolean = true, moments: Int = 0,
+            documents: Long = 0, people: Long = 0, archive: Long = 0, trash: Long = 0, pets: Long = 0,
+        ) = collectionsLibraryEmpty(virtual, physical, settled, moments, documents, people, archive, trash, pets)
+        assertEquals(true, empty())
+        assertEquals(false, empty(settled = false))
+        assertEquals(false, empty(virtual = 1))
+        assertEquals(false, empty(physical = 1))
+        assertEquals(false, empty(moments = 1))
+        assertEquals(false, empty(documents = 1))
+        assertEquals(false, empty(people = 1))
+        assertEquals(false, empty(archive = 1))
+        assertEquals(false, empty(trash = 1))
+        assertEquals(false, empty(pets = 1))
+    }
+
+    @Test
+    fun documentsEmptyStatusOffersOneActionOnlyWhenUseful() {
+        assertEquals(R.string.documents_none_start, documentsEmptyStatusText(DocumentsAnalysisStatus.NotStarted).actionLabel)
+        assertEquals(R.string.documents_none_resume, documentsEmptyStatusText(DocumentsAnalysisStatus.Paused).actionLabel)
+        assertEquals(null, documentsEmptyStatusText(DocumentsAnalysisStatus.Running).actionLabel)
+        assertEquals(R.string.documents_none_running, documentsEmptyStatusText(DocumentsAnalysisStatus.Running).body)
+    }
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_none_title">Aún no se detectaron documentos</string>
+    <string name="documents_none_not_started">El análisis de documentos no se ha iniciado. Inícialo para encontrar recibos, entradas y notas en este dispositivo.</string>
+    <string name="documents_none_start">Iniciar análisis</string>
+    <string name="documents_none_running">El análisis está en curso. Los documentos aparecerán aquí a medida que se encuentren.</string>
+    <string name="documents_none_paused">El análisis está en pausa.</string>
+    <string name="documents_none_resume">Reanudar análisis</string>
+    <string name="collections_home_empty_title">Tus colecciones aparecerán aquí</string>
+    <string name="collections_home_empty_body">Añade fotos a este dispositivo o permite el acceso a tu biblioteca y aparecerán álbumes, personas y momentos.</string>
+    <string name="collections_home_empty_action">Crear álbum</string>
+</resources>
