@@ -42,8 +42,8 @@ internal fun dayLabelText(date: LocalDate): String {
         when (label) {
             DayLabel.Today -> today
             DayLabel.Yesterday -> yesterday
-            is DayLabel.Weekday -> label.date.format(DateTimeFormatter.ofPattern("EEEE", locale))
-            is DayLabel.Date -> formatDate(label, locale)
+            is DayLabel.Weekday -> capitalizeForDisplay(label.date.format(DateTimeFormatter.ofPattern("EEEE", locale)), locale)
+            is DayLabel.Date -> capitalizeForDisplay(formatDate(label, locale), locale)
         }
     }
 }
@@ -55,3 +55,7 @@ private fun formatDate(label: DayLabel.Date, locale: Locale): String {
         label.date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale))
     }.getOrElse { label.date.format(medium) }
 }
+
+/** Upper-cases a leading letter (es, fr, it and pt write weekdays and months in lowercase); digits stay as they are. */
+internal fun capitalizeForDisplay(text: String, locale: Locale): String =
+    text.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }

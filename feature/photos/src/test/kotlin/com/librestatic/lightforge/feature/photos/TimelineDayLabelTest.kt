@@ -54,4 +54,16 @@ class TimelineDayLabelTest {
         assertEquals(DayLabel.Date(leap, includeYear = false), label(leap, LocalDate.of(2028, 3, 7)))
         assertEquals(DayLabel.Date(leap, includeYear = true), label(leap, LocalDate.of(2029, 3, 1)))
     }
+
+    @Test fun leadingLetterIsCapitalizedForDisplay() {
+        assertEquals("Lunes", capitalizeForDisplay("lunes", java.util.Locale("es")))
+        assertEquals("Mardi", capitalizeForDisplay("mardi", java.util.Locale.FRENCH))
+        assertEquals("Sabato", capitalizeForDisplay("sabato", java.util.Locale.ITALIAN))
+        assertEquals("Monday", capitalizeForDisplay("Monday", java.util.Locale.ENGLISH))
+    }
+
+    @Test fun digitLeadingDatesAreUntouched() {
+        assertEquals("9 nov", capitalizeForDisplay("9 nov", java.util.Locale("es")))
+        assertEquals("Nov 9", capitalizeForDisplay("Nov 9", java.util.Locale.ENGLISH))
+    }
 }
