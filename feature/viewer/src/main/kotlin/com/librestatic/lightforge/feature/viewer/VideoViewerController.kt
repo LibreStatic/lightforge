@@ -14,6 +14,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Effect
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.text.Cue
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
@@ -21,6 +24,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import com.librestatic.lightforge.core.legacyvideo.LegacyMediaSourceFactory
 import com.librestatic.lightforge.core.legacyvideo.LegacyRenderersFactory
+import com.librestatic.lightforge.core.preferences.TrackLanguages
 import com.librestatic.lightforge.feature.viewer.shared.MirroredVideoRenderer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +52,8 @@ sealed interface VideoViewerState {
         val videoEffectsActive: Boolean = false,
         /** Speed picked in the speed picker; hold gestures change the engine speed without touching it. */
         val playbackSpeed: Float = 1f,
+        /** Audio and subtitle tracks the viewer can switch between; empty until the player lists them. */
+        val tracks: VideoTracks = VideoTracks.Empty,
     ) : VideoViewerState
     data class Failure(val uri: Uri, val unsupported: Boolean, val errorCode: Int) : VideoViewerState
     data object Released : VideoViewerState
@@ -63,6 +69,10 @@ internal interface VideoEngine {
         fun onFirstFrameRendered() = Unit
         /** Playback reached the end of the media (never fired while repeating). */
         fun onEnded() = Unit
+        /** The audio and subtitle tracks of the loaded media changed, or their selection did. */
+        fun onTracksChanged(tracks: VideoTracks) = Unit
+        /** Subtitle cues to draw right now; empty when there is nothing to show. */
+        fun onCues(cues: List<Cue>) = Unit
     }
 
     var listener: Listener?
@@ -89,6 +99,15 @@ internal interface VideoEngine {
     fun detachMirrorOutput(key: Any) = Unit
     fun setVolume(volume: Float)
     fun setPlaybackSpeed(speed: Float) = Unit
+
+    /** Plays [option], an audio track of the current [VideoViewerState.Ready.tracks]. */
+    fun selectAudioTrack(option: TrackOption) = Unit
+
+    /** Shows the subtitle track [option], or turns subtitles off for null. */
+    fun selectTextTrack(option: TrackOption?) = Unit
+
+    /** Adds [subtitle] to the loaded media, keeping the playback position; its track then shows up in the track list. */
+    fun addSubtitle(subtitle: ExternalSubtitle) = Unit
     fun setRepeatEnabled(enabled: Boolean)
     fun setVideoEffects(effects: List<Effect>)
     fun currentPositionMillis(): Long
@@ -131,6 +150,21 @@ class VideoViewerController internal constructor(
     var chosenSpeed = 1f
         private set
     private var looping = initialLooping
+    private var tracks = VideoTracks.Empty
+    private var audioPreferenceApplied = false
+    private var textPreferenceApplied = false
+    private var pendingTextId: String? = null
+    private var externalSubtitleCount = 0
+    private val mutableCues = MutableStateFlow<List<Cue>>(emptyList())
+    /** Subtitle cues to draw over the video right now. */
+    val cues: StateFlow<List<Cue>> = mutableCues
+
+    /** Languages applied to every video that offers them; the owner keeps these in sync with the saved settings. */
+    var preferredAudioLanguage = TrackLanguages.None
+    var preferredSubtitleLanguage = TrackLanguages.None
+
+    /** Called when the user picks a track with a known language (or turns subtitles off), so it can be remembered. */
+    var onLanguageChosen: ((kind: TrackKind, language: String) -> Unit)? = null
     private var released = false
     private var playbackReady = false
     private var playbackIsPlaying = false
@@ -181,6 +215,14 @@ class VideoViewerController internal constructor(
                 firstFrameRendered = true
                 if (playbackReady) updateReady(playbackDurationMillis, playbackIsPlaying)
             }
+            override fun onTracksChanged(tracks: VideoTracks) {
+                this@VideoViewerController.tracks = tracks
+                applyTrackPreferences()
+                if (playbackReady) updateReady(playbackDurationMillis, playbackIsPlaying)
+            }
+            override fun onCues(cues: List<Cue>) {
+                mutableCues.value = cues
+            }
             override fun onDecoderChanged(codecName: String, softwareOnly: Boolean) {
                 videoDecoderName = codecName
                 usedSoftwareDecoder = softwareOnly
@@ -211,6 +253,8 @@ class VideoViewerController internal constructor(
         usedSoftwareDecoder = false
         firstFrameRendered = false
         recoveries = 0
+        externalSubtitleCount = 0
+        resetTracks()
         mutableState.value = VideoViewerState.Loading(uri, poster)
         engine.setVolume(if (muted) 0f else 1f)
         engine.setPlaybackSpeed(chosenSpeed)
@@ -236,6 +280,7 @@ class VideoViewerController internal constructor(
         videoDecoderName = null
         usedSoftwareDecoder = false
         firstFrameRendered = false
+        resetTracks()
         mutableState.value = VideoViewerState.Loading(uri, activePoster)
         engine.setRepeatEnabled(looping)
         engine.setPlaybackSpeed(chosenSpeed)
@@ -305,6 +350,71 @@ class VideoViewerController internal constructor(
         val ready = mutableState.value as? VideoViewerState.Ready ?: return
         mutableState.value = ready.copy(playbackSpeed = chosenSpeed)
     }
+    @MainThread
+    fun selectAudio(option: TrackOption) {
+        if (released) return
+        engine.selectAudioTrack(option)
+        option.language?.let { onLanguageChosen?.invoke(TrackKind.Audio, TrackLanguages.sanitize(it)) }
+    }
+
+    /** Shows [option], or turns subtitles off for null. Both are remembered by language. */
+    @MainThread
+    fun selectSubtitle(option: TrackOption?) {
+        if (released) return
+        engine.selectTextTrack(option)
+        if (option == null) {
+            onLanguageChosen?.invoke(TrackKind.Text, TrackLanguages.None)
+        } else {
+            option.language?.let { onLanguageChosen?.invoke(TrackKind.Text, TrackLanguages.sanitize(it)) }
+        }
+    }
+
+    /**
+     * Adds a subtitle file to the loaded video. With [show] it is displayed as soon as the player lists it;
+     * without, it only joins the picker (and is picked up by the language preference when it matches).
+     */
+    @MainThread
+    fun addSubtitleFile(uri: Uri, displayName: String, mimeType: String, language: String?, show: Boolean) {
+        if (released || activeUri == null) return
+        val id = "external:${externalSubtitleCount++}"
+        if (show) pendingTextId = id else textPreferenceApplied = false
+        engine.addSubtitle(ExternalSubtitle(uri, id, displayName, language, mimeType))
+    }
+
+    private fun resetTracks() {
+        tracks = VideoTracks.Empty
+        audioPreferenceApplied = false
+        textPreferenceApplied = false
+        pendingTextId = null
+        mutableCues.value = emptyList()
+    }
+
+    /** Switches to the saved language once per video, without touching what the user picks afterwards. */
+    private fun applyTrackPreferences() {
+        pendingTextId?.let { id ->
+            val added = tracks.text.firstOrNull { it.id == id } ?: return@let
+            pendingTextId = null
+            textPreferenceApplied = true
+            engine.selectTextTrack(added)
+            return
+        }
+        if (tracks.audio.isEmpty() && tracks.text.isEmpty()) return
+        if (!audioPreferenceApplied) {
+            audioPreferenceApplied = true
+            TrackLanguages.bestMatch(preferredAudioLanguage, tracks.audio.map { it.language })
+                ?.let(tracks.audio::get)
+                ?.takeUnless { it.selected }
+                ?.let(engine::selectAudioTrack)
+        }
+        if (!textPreferenceApplied) {
+            textPreferenceApplied = true
+            TrackLanguages.bestMatch(preferredSubtitleLanguage, tracks.text.map { it.language })
+                ?.let(tracks.text::get)
+                ?.takeUnless { it.selected }
+                ?.let(engine::selectTextTrack)
+        }
+    }
+
     @MainThread
     fun seekBy(deltaMillis: Long) {
         if (released) return
@@ -417,6 +527,7 @@ class VideoViewerController internal constructor(
             firstFrameRendered,
             videoEffectsActive = videoEffectsRequested && pipeline.videoEffects,
             playbackSpeed = chosenSpeed,
+            tracks = tracks,
         )
     }
 }
@@ -455,6 +566,8 @@ private class Media3VideoEngine(
             mirror?.removeOutput(PrimaryOutputKey)
         }
     }
+    private var tracks: Tracks = Tracks.EMPTY
+    private val externalSubtitles = mutableListOf<ExternalSubtitle>()
     private var volume = 1f
     private var speed = 1f
     private var repeat = false
@@ -483,6 +596,10 @@ private class Media3VideoEngine(
     }
 
     private fun configure(player: ExoPlayer) {
+        // Subtitles stay off until the user (or a saved language) turns them on, whatever the file flags.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
         // Media3 only creates its GL video graph when effects are registered before the
         // renderer is enabled. Register an empty chain up front so later editor changes
         // can be applied live without recreating playback.
@@ -517,6 +634,16 @@ private class Media3VideoEngine(
                 if (aspectRatio.isFinite() && aspectRatio > 0f) {
                     listener?.onVideoAspectRatioChanged(aspectRatio)
                 }
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                if (this@Media3VideoEngine.player !== player) return
+                this@Media3VideoEngine.tracks = tracks
+                listener?.onTracksChanged(mapTracks(tracks, player))
+            }
+
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                if (this@Media3VideoEngine.player === player) listener?.onCues(cueGroup.cues)
             }
 
             override fun onRenderedFirstFrame() {
@@ -555,7 +682,76 @@ private class Media3VideoEngine(
 
     override fun setMedia(uri: Uri) {
         lastRenderedFrameUs = C.TIME_UNSET
-        player.setMediaItem(MediaItem.fromUri(uri))
+        mediaUri = uri
+        player.setMediaItem(mediaItem(uri))
+    }
+
+    private var mediaUri: Uri? = null
+
+    private fun mediaItem(uri: Uri): MediaItem = MediaItem.Builder()
+        .setUri(uri)
+        .setSubtitleConfigurations(externalSubtitles.map { subtitle ->
+            MediaItem.SubtitleConfiguration.Builder(subtitle.uri)
+                .setId(subtitle.id)
+                .setMimeType(subtitle.mimeType)
+                .setLanguage(subtitle.language)
+                .setLabel(subtitle.label)
+                .build()
+        })
+        .build()
+
+    private fun mapTracks(tracks: Tracks, player: ExoPlayer): VideoTracks {
+        val raw = ArrayList<RawTrack>()
+        tracks.groups.forEachIndexed { groupIndex, group ->
+            val kind = when (group.type) {
+                C.TRACK_TYPE_AUDIO -> TrackKind.Audio
+                C.TRACK_TYPE_TEXT -> TrackKind.Text
+                else -> return@forEachIndexed
+            }
+            for (trackIndex in 0 until group.length) {
+                val format = group.getTrackFormat(trackIndex)
+                raw += RawTrack(
+                    kind = kind,
+                    groupIndex = groupIndex,
+                    trackIndex = trackIndex,
+                    formatId = format.id,
+                    language = format.language,
+                    label = format.label,
+                    channelCount = format.channelCount.takeIf { it != androidx.media3.common.Format.NO_VALUE } ?: 0,
+                    forced = format.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
+                    supported = group.isTrackSupported(trackIndex),
+                    selected = group.isTrackSelected(trackIndex),
+                )
+            }
+        }
+        return VideoTrackMapper.map(raw, textEnabled = !player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT))
+    }
+
+    override fun selectAudioTrack(option: TrackOption) {
+        val group = tracks.groups.getOrNull(option.groupIndex)?.takeIf { it.type == C.TRACK_TYPE_AUDIO } ?: return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, option.trackIndex))
+            .build()
+    }
+
+    override fun selectTextTrack(option: TrackOption?) {
+        val builder = player.trackSelectionParameters.buildUpon()
+        val group = option?.let { tracks.groups.getOrNull(it.groupIndex) }?.takeIf { it.type == C.TRACK_TYPE_TEXT }
+        if (option == null || group == null) {
+            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        } else {
+            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, option.trackIndex))
+        }
+        player.trackSelectionParameters = builder.build()
+    }
+
+    override fun addSubtitle(subtitle: ExternalSubtitle) {
+        val uri = mediaUri ?: return
+        externalSubtitles += subtitle
+        val position = player.currentPosition.coerceAtLeast(0)
+        player.setMediaItem(mediaItem(uri), position)
+        player.prepare()
     }
     override fun prepare() = player.prepare()
     override fun play() {
@@ -565,7 +761,18 @@ private class Media3VideoEngine(
     override fun pause() = player.pause()
     override fun setScrubbingModeEnabled(enabled: Boolean) = player.setScrubbingModeEnabled(enabled)
     override fun seekTo(positionMillis: Long) = player.seekTo(positionMillis)
-    override fun stopAndClear() { player.stop(); player.clearMediaItems() }
+    override fun stopAndClear() {
+        player.stop()
+        player.clearMediaItems()
+        externalSubtitles.clear()
+        mediaUri = null
+        tracks = Tracks.EMPTY
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
+    }
     override fun release() {
         player.release()
         val renderer = mirror ?: return

@@ -21,6 +21,101 @@ class VideoViewerControllerTest {
         assertEquals(1, ended)
     }
 
+    private fun audio(group: Int, language: String?, selected: Boolean = false) =
+        TrackOption("a$group", TrackKind.Audio, group, 0, language, null, selected = selected)
+
+    private fun text(group: Int, language: String?, id: String = "t$group") =
+        TrackOption(id, TrackKind.Text, group, 0, language, null)
+
+    @Test
+    fun savedLanguagesPickMatchingTracksOncePerVideo() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.preferredAudioLanguage = "es"
+        controller.preferredSubtitleLanguage = "en"
+        controller.select(android.net.fakeUri())
+        val tracks = VideoTracks(
+            audio = listOf(audio(0, "en", selected = true), audio(1, "spa")),
+            text = listOf(text(2, "en")),
+        )
+
+        engine.listener?.onTracksChanged(tracks)
+        engine.listener?.onTracksChanged(tracks)
+
+        assertEquals(listOf(1), engine.selectedAudio.map { it.groupIndex })
+        assertEquals(listOf(2), engine.selectedText.map { it?.groupIndex })
+    }
+
+    @Test
+    fun withoutSavedLanguagesTracksAreLeftAlone() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.select(android.net.fakeUri())
+
+        engine.listener?.onTracksChanged(VideoTracks(listOf(audio(0, "en", true), audio(1, "es")), listOf(text(2, "es"))))
+
+        assertEquals(emptyList<TrackOption>(), engine.selectedAudio)
+        assertEquals(emptyList<TrackOption?>(), engine.selectedText)
+    }
+
+    @Test
+    fun anAlreadyPlayingPreferredTrackIsNotReselected() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.preferredAudioLanguage = "en"
+        controller.select(android.net.fakeUri())
+
+        engine.listener?.onTracksChanged(VideoTracks(listOf(audio(0, "en", true), audio(1, "es"))))
+
+        assertEquals(emptyList<TrackOption>(), engine.selectedAudio)
+    }
+
+    @Test
+    fun pickedLanguagesAreReportedForRemembering() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        val chosen = mutableListOf<Pair<TrackKind, String>>()
+        controller.onLanguageChosen = { kind, language -> chosen += kind to language }
+
+        controller.selectAudio(audio(1, "spa"))
+        controller.selectSubtitle(text(2, "fr"))
+        controller.selectSubtitle(null)
+        controller.selectSubtitle(text(3, null))
+
+        assertEquals(listOf(TrackKind.Audio to "es", TrackKind.Text to "fr", TrackKind.Text to ""), chosen)
+        assertEquals(listOf("t2", null, "t3"), engine.selectedText.map { it?.id })
+    }
+
+    @Test
+    fun anAddedSubtitleFileIsShownOnceThePlayerListsIt() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.select(android.net.fakeUri())
+
+        controller.addSubtitleFile(android.net.fakeUri(), "movie.srt", "application/x-subrip", null, show = true)
+        val id = engine.addedSubtitles.single().id
+        engine.listener?.onTracksChanged(VideoTracks(text = listOf(text(0, null, id))))
+
+        assertEquals(listOf(id), engine.selectedText.map { it?.id })
+    }
+
+    @Test
+    fun anAutomaticSidecarOnlyJoinsThePickerUnlessTheLanguageIsPreferred() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.select(android.net.fakeUri())
+
+        controller.addSubtitleFile(android.net.fakeUri(), "movie.es.srt", "application/x-subrip", "es", show = false)
+        val id = engine.addedSubtitles.single().id
+        engine.listener?.onTracksChanged(VideoTracks(text = listOf(text(0, "es", id))))
+        assertEquals(emptyList<TrackOption?>(), engine.selectedText)
+
+        controller.preferredSubtitleLanguage = "es"
+        controller.addSubtitleFile(android.net.fakeUri(), "movie.es.srt", "application/x-subrip", "es", show = false)
+        engine.listener?.onTracksChanged(VideoTracks(text = listOf(text(0, "es", id))))
+        assertEquals(listOf(id), engine.selectedText.map { it?.id })
+    }
+
     @Test
     fun refreshingEffectsSeeksPausedFrameAgain() {
         val engine = FakeVideoEngine()
@@ -257,6 +352,12 @@ class VideoViewerControllerTest {
 
 private class FakeVideoEngine : VideoEngine {
     override var listener: VideoEngine.Listener? = null
+    val selectedAudio = mutableListOf<TrackOption>()
+    val selectedText = mutableListOf<TrackOption?>()
+    val addedSubtitles = mutableListOf<ExternalSubtitle>()
+    override fun selectAudioTrack(option: TrackOption) { selectedAudio += option }
+    override fun selectTextTrack(option: TrackOption?) { selectedText += option }
+    override fun addSubtitle(subtitle: ExternalSubtitle) { addedSubtitles += subtitle }
     var position = 0L
     var lastSeek: Long? = null
     var seekMovesPosition = false
