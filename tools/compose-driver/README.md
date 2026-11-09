@@ -118,6 +118,33 @@ scripts/compose-driver.sh shot photos-tablet-dark
 Shared grid and selection components (`AdaptiveMediaGrid`, `GallerySelectionBar`) are covered by
 `SelectionBarPreview`; screens that adopt them should add their own preview rather than relying on it.
 
+### Screenshot matrix script
+
+`scripts/screenshot-matrix.sh` renders previews across every variant in one go and writes a contact
+sheet. Nothing it produces is committed (`build/` is ignored).
+
+```bash
+scripts/screenshot-matrix.sh                      # --core: the 12 screens of the Nov 2026 UI report
+scripts/screenshot-matrix.sh --all                # every preview from `compose-driver.sh list` (hours)
+scripts/screenshot-matrix.sh SettingsPreview TrashPreview --variants light-fs20-ltr,dark-fs20-rtl
+scripts/screenshot-matrix.sh --core --resume      # skip shots that already exist
+# -> build/screenshot-matrix/<preview>/<variant>.png and build/screenshot-matrix/index.html
+```
+
+Variants (13): `{light,dark}-fs{10,13,20}-{ltr,rtl}` on the 412 × 915 dp phone (font scale 1.0 / 1.3 / 2.0;
+`rtl` is the `ar-ldrtl` qualifier, so layouts mirror but strings stay English) plus
+`tablet-light-fs10-ltr` (`w1280dp-h800dp`). The script is sequential: it restarts the server once per
+variant and switches previews with `reset`, waits while `MemAvailable` is under
+`MATRIX_MIN_AVAILABLE_GB` (default 6) and honours `COMPOSE_DRIVER_PORT` / `COMPOSE_DRIVER_GRADLE_ARGS`.
+A core run takes about six minutes warm.
+
+What to look for: text elided or clipped at `fs20` (a label that loses its meaning when cut), directional
+icons or arrows that do not mirror in `rtl`, numbers or ranges whose order is scrambled in `rtl` (isolate
+them with U+2066/U+2069), and low contrast in `dark`. Plain English sentences in `rtl` put their final
+period at the start and show "photo 1" for "1 photo"; that is bidi behaviour of English text, not a bug.
+To scan many shots cheaply, downscale four variants of a preview into one image (for example with PIL)
+instead of opening each full-size PNG.
+
 ## Behavior worth knowing
 
 - Lazy lists only compose what is on screen: a node below the fold is missing from `tree` and
