@@ -685,6 +685,7 @@ internal fun ProductionGalleryApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var route by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
+    val interruptedSaves by rememberInterruptedSaves(route == SurfaceRoute.PublicationRecoveries)
     val privateAlbumRepo = remember {
         PrivateAlbumRepository.sessionBacked(context.applicationContext)
     }
@@ -1805,6 +1806,8 @@ internal fun ProductionGalleryApp(
                 SurfaceRoute.Updates -> UpdatesContent(
                     activityEvents,
                     showTitle = adaptiveInfo.navigationType == GalleryNavigationType.Rail,
+                    interruptedSaves = interruptedSaves,
+                    onOpenInterruptedSaves = { route = SurfaceRoute.PublicationRecoveries },
                 )
                 SurfaceRoute.DeviceFolders -> FolderExplorerHost(
                     viewModel = folderExplorer,
