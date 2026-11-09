@@ -1003,6 +1003,20 @@ interface LibraryDao {
     )
     suspend fun selfieFolders(): List<PhysicalAlbumRow>
 
+    /** Counts behind the Search tab's content-type suggestions; same visibility rules as the library. */
+    @Query(
+        """SELECT
+            (SELECT COUNT(*) FROM media_items m WHERE m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0
+                AND (LOWER(COALESCE(m.bucketDisplayName,'')) LIKE '%screenshot%'
+                    OR LOWER(COALESCE(m.relativePath,'')) LIKE '%screenshot%'
+                    OR LOWER(COALESCE(m.displayName,'')) LIKE '%screenshot%')) AS screenshots,
+            (SELECT COUNT(*) FROM media_items m WHERE m.mediaType=3 AND m.isAccessible=1 AND m.isTrashed=0) AS videos,
+            (SELECT COUNT(*) FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
+                AND (LOWER(COALESCE(m.bucketDisplayName,''))='camera'
+                    OR LOWER(COALESCE(m.relativePath,'')) LIKE '%dcim/camera%')) AS camera""",
+    )
+    suspend fun searchTypeCounts(): SearchTypeCountsRow
+
     @Query("SELECT * FROM media_items WHERE volumeName = :volumeName AND mediaStoreId = :id")
     suspend fun media(volumeName: String, id: Long): MediaItemEntity?
 
