@@ -45,8 +45,14 @@ internal fun rememberSearchHistory(
     val store = remember(context) { SearchHistoryStore(context) }
     val scope = rememberCoroutineScope()
     val saving = settings.security.saveSearchHistory
-    // Turning the setting off, from Settings or the Search menu, deletes what was saved.
-    LaunchedEffect(saving) { if (!saving) store.clear() }
     val items by store.history.collectAsState(initial = emptyList())
     return SearchHistoryState(if (saving) items else emptyList(), saving, store, scope, updateSettings)
+}
+
+/** Turning Save search history off, from Settings or the Search menu, deletes what was saved. */
+@Composable
+internal fun ClearSearchHistoryWhenOff(settings: GallerySettings) {
+    val context: Context = LocalContext.current
+    val saving = settings.security.saveSearchHistory
+    LaunchedEffect(saving) { if (!saving) SearchHistoryStore(context).clear() }
 }

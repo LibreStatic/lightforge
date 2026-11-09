@@ -512,6 +512,7 @@ internal fun ProductionGalleryApp(
     val libraryMaintenance by viewModel.libraryMaintenance.collectAsState()
     val localAnalysisOnboarding by viewModel.localAnalysisOnboarding.collectAsState()
     val gallerySettings by viewModel.gallerySettings.collectAsState()
+    ClearSearchHistoryWhenOff(gallerySettings)
     val galleryFolderOptions by viewModel.galleryFolderOptions.collectAsState()
     val petSummary by viewModel.petSummary.collectAsState()
     val selectedMoment by viewModel.selectedMoment.collectAsState()
@@ -1800,10 +1801,7 @@ internal fun ProductionGalleryApp(
                             },
                             onPresetSearch = { preset ->
                                 if (SearchVocabulary.resolve(preset) == SearchConcept.Document) route = SurfaceRoute.Documents
-                                else {
-                                    searchHistory.record(preset)
-                                    viewModel.search(preset)
-                                }
+                                else viewModel.search(preset)
                             },
                             onLoadMore = viewModel::loadMoreSearch,
                             onHit = { hit ->
