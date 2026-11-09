@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -96,15 +98,29 @@ private fun TextStyle.withFloor(floor: TextUnit): TextStyle {
     return copy(fontSize = raised, lineHeight = leading)
 }
 
+/** Titles and labels never break mid-word; [LineBreak.Heading] balances the lines instead. */
+private fun TextStyle.noHyphens(): TextStyle = copy(hyphens = Hyphens.None, lineBreak = LineBreak.Heading)
+
 /**
  * The app typography: Material's scale with the [GalleryTypeFloor] applied. labelSmall moves from
- * 11 sp to 12 sp; every other baseline style is already at or above the floor.
+ * 11 sp to 12 sp; every other baseline style is already at or above the floor. Display, headline,
+ * title and label styles are never hyphenated ("Docu-mentos"); body styles keep their defaults so
+ * long paragraphs can still wrap tightly.
  */
 fun galleryTypography(base: Typography = Typography()): Typography = base.copy(
-    labelSmall = base.labelSmall.withFloor(GalleryTypeFloor.Metadata),
-    labelMedium = base.labelMedium.withFloor(GalleryTypeFloor.Metadata),
+    displayLarge = base.displayLarge.noHyphens(),
+    displayMedium = base.displayMedium.noHyphens(),
+    displaySmall = base.displaySmall.noHyphens(),
+    headlineLarge = base.headlineLarge.noHyphens(),
+    headlineMedium = base.headlineMedium.noHyphens(),
+    headlineSmall = base.headlineSmall.noHyphens(),
+    titleLarge = base.titleLarge.noHyphens(),
+    titleMedium = base.titleMedium.noHyphens(),
+    titleSmall = base.titleSmall.noHyphens(),
+    labelSmall = base.labelSmall.withFloor(GalleryTypeFloor.Metadata).noHyphens(),
+    labelMedium = base.labelMedium.withFloor(GalleryTypeFloor.Metadata).noHyphens(),
     bodySmall = base.bodySmall.withFloor(GalleryTypeFloor.Metadata),
-    labelLarge = base.labelLarge.withFloor(GalleryTypeFloor.Control),
+    labelLarge = base.labelLarge.withFloor(GalleryTypeFloor.Control).noHyphens(),
 )
 
 /** The app-wide [galleryTypography], built once. [LightforgeTheme] installs it. */
