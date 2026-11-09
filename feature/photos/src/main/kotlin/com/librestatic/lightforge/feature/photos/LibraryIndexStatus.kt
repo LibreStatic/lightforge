@@ -138,8 +138,6 @@ internal fun LibraryIndexStatus(
     state: LibraryUiState,
     modifier: Modifier = Modifier,
     background: LibraryBackgroundStatus? = null,
-    /** Unused since the idle card was removed; kept so callers need no change. */
-    @Suppress("UNUSED_PARAMETER") libraryItemCount: Long? = null,
 ) {
     val hint by produceState<LibraryBackgroundStatus?>(null, background) {
         if (background != null && value == null) delay(BackgroundHintDelayMillis)

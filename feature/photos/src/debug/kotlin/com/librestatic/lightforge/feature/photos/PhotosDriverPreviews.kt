@@ -105,19 +105,19 @@ fun PhotosColdStartPreview() {
         delay(3_000)
         engineState = LibraryUiState.Ready
     }
-    PhotosFrame(engineState = engineState, backgroundStatus = FacesRunning, libraryItemCount = 13_600)
+    PhotosFrame(engineState = engineState, backgroundStatus = FacesRunning)
 }
 
 /** Cold start over an already-indexed library while faces are analysed: the soft busy card, no confirmation. */
 @Preview
 @Composable
 fun PhotosStatusSoftBusyPreview() =
-    PhotosFrame(backgroundStatus = FacesRunning, libraryItemCount = 13_600)
+    PhotosFrame(backgroundStatus = FacesRunning)
 
-/** Cold start over a library with nothing left to do: the soft "up to date" card. */
+/** Cold start over a library with nothing left to do: no status card and no reserved space. */
 @Preview
 @Composable
-fun PhotosStatusSoftIdlePreview() = PhotosFrame(libraryItemCount = 13_600)
+fun PhotosStatusSoftIdlePreview() = PhotosFrame()
 
 /** Analysis held back by the battery saver: the soft card gives the reason instead of progress. */
 @Preview
@@ -134,7 +134,7 @@ fun PhotosStatusSoftWaitingPreview() = PhotosFrame(
 @Preview
 @Composable
 fun PhotosStatusHiddenPreview() =
-    PhotosFrame(backgroundStatus = FacesRunning, libraryItemCount = 13_600, showStatusCards = false)
+    PhotosFrame(backgroundStatus = FacesRunning, showStatusCards = false)
 
 /** Day headers named relative to today: Today, Yesterday, a weekday, a dated day this year and one from another year. */
 @Preview
@@ -176,7 +176,6 @@ private fun PhotosFrame(
     canShowHidden: Boolean = false,
     days: List<Pair<LocalDate, Int>> = SampleDays,
     backgroundStatus: LibraryBackgroundStatus? = null,
-    libraryItemCount: Long? = null,
     showStatusCards: Boolean = true,
 ) {
     var filters by remember { mutableStateOf(initialFilters) }
@@ -196,7 +195,6 @@ private fun PhotosFrame(
                 access = LibraryAccess(GrantLevel.Full, GrantLevel.Full, unredactedLocation = true),
                 engineState = engineState,
                 backgroundStatus = backgroundStatus,
-                libraryItemCount = libraryItemCount,
                 showStatusCards = showStatusCards,
                 entries = entries,
                 thumbnailLoader = loader,

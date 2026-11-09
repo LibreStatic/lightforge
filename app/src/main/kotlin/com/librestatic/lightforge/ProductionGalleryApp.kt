@@ -508,7 +508,6 @@ internal fun ProductionGalleryApp(
     val petAnalysisProgress by viewModel.petAnalysisProgress.collectAsState()
     val petIdentityProgress by viewModel.petIdentityProgress.collectAsState()
     val showLibraryStatus by viewModel.showLibraryStatus.collectAsState()
-    val libraryItemCount by viewModel.libraryItemCount.collectAsState()
     val libraryMaintenance by viewModel.libraryMaintenance.collectAsState()
     val localAnalysisOnboarding by viewModel.localAnalysisOnboarding.collectAsState()
     val gallerySettings by viewModel.gallerySettings.collectAsState()
@@ -1615,7 +1614,6 @@ internal fun ProductionGalleryApp(
                         },
                         backgroundStatus = libraryBackgroundStatus(libraryMaintenance, peopleAnalysis, petAnalysis, faceAnalysisProgress, petAnalysisProgress, petIdentityProgress),
                         showStatusCards = showLibraryStatus,
-                        libraryItemCount = libraryItemCount,
                         access = access,
                         engineState = engineState.toUiState(),
                         entries = timeline,

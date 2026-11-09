@@ -85,12 +85,6 @@
     <string name="photos_group_year">Anno</string>
     <string name="photos_group_none">Nessun raggruppamento</string>
     <string name="timeline_hidden_item">Elemento nascosto</string>
-    <string name="library_up_to_date">Libreria aggiornata</string>
-    <plurals name="library_up_to_date_items">
-        <item quantity="one">Libreria aggiornata · %1$s elemento</item>
-        <item quantity="many">Libreria aggiornata · %1$s elementi</item>
-        <item quantity="other">Libreria aggiornata · %1$s elementi</item>
-    </plurals>
     <string name="library_progress_of">%1$s di %2$s</string>
     <string name="library_detail_join">%1$s · %2$s</string>
     <string name="library_eta_under_minute">&lt; 1 min</string>

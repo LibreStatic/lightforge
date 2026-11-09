@@ -116,8 +116,6 @@ fun LibraryPhotosRoute(
     backgroundStatus: LibraryBackgroundStatus? = null,
     /** False hides the library status card in every state, without reserving space. */
     showStatusCards: Boolean = true,
-    /** Total items in the library, shown on the idle status card; null omits the count. */
-    libraryItemCount: Long? = null,
     /** The kinds shown together; empty shows everything. */
     filters: Set<PhotosFilter> = emptySet(),
     /** Adds or removes a kind (All clears them); null hides the filter row. */
@@ -200,7 +198,6 @@ fun LibraryPhotosRoute(
                     if (showStatusCards) LibraryIndexStatus(
                         state = presentationState,
                         background = backgroundStatus,
-                        libraryItemCount = libraryItemCount,
                     )
                 }
             } else {
@@ -234,7 +231,6 @@ fun LibraryPhotosRoute(
         if (!wideToolbar && showStatusCards) LibraryIndexStatus(
             state = presentationState,
             background = backgroundStatus,
-            libraryItemCount = libraryItemCount,
             modifier = Modifier.padding(horizontal = GallerySpacing.Lg, vertical = GallerySpacing.Sm),
         )
         if (highlights.isNotEmpty() && thumbnailLoader != null) {
