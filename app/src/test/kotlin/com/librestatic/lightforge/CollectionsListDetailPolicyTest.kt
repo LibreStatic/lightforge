@@ -73,4 +73,37 @@ class CollectionsListDetailPolicyTest {
             collectionsListDetailBack(true, SurfaceRoute.Album, RootTab.Collections, albumSelected = true),
         )
     }
+
+    @Test
+    fun `narrowing keeps the album full width and Back goes to its list`() {
+        assertEquals(
+            CollectionsListDetailMove(SurfaceRoute.Album, null, true),
+            collectionsListDetailNarrowMove(true, false, SurfaceRoute.DeviceFolders, RootTab.Photos, true, SurfaceRoute.DeviceFolders),
+        )
+        assertEquals(
+            CollectionsListDetailMove(SurfaceRoute.Album, null, false),
+            collectionsListDetailNarrowMove(true, false, SurfaceRoute.AllAlbums, RootTab.Collections, true, SurfaceRoute.AllAlbums),
+        )
+        assertEquals(null, collectionsListDetailNarrowMove(true, false, SurfaceRoute.Root, RootTab.Collections, false, SurfaceRoute.Root))
+        assertEquals(null, collectionsListDetailNarrowMove(true, false, SurfaceRoute.Album, RootTab.Collections, true, SurfaceRoute.Root))
+        assertEquals(null, collectionsListDetailNarrowMove(true, true, SurfaceRoute.Root, RootTab.Collections, true, SurfaceRoute.Root))
+        assertEquals(null, collectionsListDetailNarrowMove(null, false, SurfaceRoute.Root, RootTab.Collections, true, SurfaceRoute.Root))
+    }
+
+    @Test
+    fun `widening on the Album route moves to the surface it came from`() {
+        assertEquals(
+            CollectionsListDetailMove(SurfaceRoute.Root, RootTab.Collections, false),
+            collectionsListDetailWidenMove(false, true, SurfaceRoute.Album, true, false, false),
+        )
+        assertEquals(
+            CollectionsListDetailMove(SurfaceRoute.DeviceFolders, null, true),
+            collectionsListDetailWidenMove(false, true, SurfaceRoute.Album, true, true, false),
+        )
+        assertEquals(null, collectionsListDetailWidenMove(false, true, SurfaceRoute.Album, true, false, true))
+        assertEquals(null, collectionsListDetailWidenMove(false, true, SurfaceRoute.Album, false, false, false))
+        assertEquals(null, collectionsListDetailWidenMove(false, true, SurfaceRoute.Root, true, false, false))
+        assertEquals(null, collectionsListDetailWidenMove(null, true, SurfaceRoute.Album, true, false, false))
+        assertEquals(null, collectionsListDetailWidenMove(false, false, SurfaceRoute.Album, true, false, false))
+    }
 }

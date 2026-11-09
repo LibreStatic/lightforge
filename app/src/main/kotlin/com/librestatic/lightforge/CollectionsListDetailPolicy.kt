@@ -61,3 +61,44 @@ internal fun collectionsListDetailBack(
 ): CollectionsListDetailBack =
     if (listDetail && albumSelected && collectionsListDetailSurface(route, rootTab)) CollectionsListDetailBack.ClearAlbum
     else CollectionsListDetailBack.Leave
+
+/** Where a resize sends the user: [route], the root tab to select (null keeps it), and the Album Back target. */
+internal data class CollectionsListDetailMove(
+    val route: SurfaceRoute,
+    val rootTab: RootTab?,
+    val albumReturnToDeviceFolders: Boolean,
+)
+
+/**
+ * Narrowing out of list-detail with an album in the pane keeps the user on that album, full width.
+ * Back then returns to Device folders when the album came from there and to Collections otherwise
+ * (the single-pane Album route has no All albums target, so those also land on Collections).
+ */
+internal fun collectionsListDetailNarrowMove(
+    wasListDetail: Boolean?,
+    listDetail: Boolean,
+    route: SurfaceRoute,
+    rootTab: RootTab,
+    albumSelected: Boolean,
+    returnRoute: SurfaceRoute,
+): CollectionsListDetailMove? =
+    if (wasListDetail == true && !listDetail && albumSelected && collectionsListDetailSurface(route, rootTab)) {
+        CollectionsListDetailMove(SurfaceRoute.Album, null, returnRoute == SurfaceRoute.DeviceFolders)
+    } else null
+
+/**
+ * Widening into list-detail while the single-pane Album route is open moves to the surface the album
+ * was opened from, keeping it in the pane. Skipped while a media selection is active.
+ */
+internal fun collectionsListDetailWidenMove(
+    wasListDetail: Boolean?,
+    listDetail: Boolean,
+    route: SurfaceRoute,
+    albumSelected: Boolean,
+    albumReturnToDeviceFolders: Boolean,
+    selectionActive: Boolean,
+): CollectionsListDetailMove? =
+    if (wasListDetail == false && listDetail && route == SurfaceRoute.Album && albumSelected && !selectionActive) {
+        if (albumReturnToDeviceFolders) CollectionsListDetailMove(SurfaceRoute.DeviceFolders, null, true)
+        else CollectionsListDetailMove(SurfaceRoute.Root, RootTab.Collections, false)
+    } else null

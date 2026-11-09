@@ -1612,8 +1612,21 @@ internal fun ProductionGalleryApp(
         val listDetail = collectionsListDetail(maxWidth, adaptiveInfo.navigationType, listDetailMemory)
         SideEffect {
             if (listDetailMemory != listDetail) {
-                // Widening onto Collections must not surface an album left open by single-pane browsing.
-                if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album) viewModel.clearAlbum()
+                val move = collectionsListDetailNarrowMove(
+                    listDetailMemory, listDetail, route, rootTab, selectedAlbum != null, listDetailReturn,
+                ) ?: collectionsListDetailWidenMove(
+                    listDetailMemory, listDetail, route, selectedAlbum != null, albumReturnToDeviceFolders, selectionCount > 0,
+                )
+                if (move != null) {
+                    // Resizing keeps the album open: full width after narrowing, in the pane after widening.
+                    albumReturnToDeviceFolders = move.albumReturnToDeviceFolders
+                    if (listDetail) listDetailReturn = move.route
+                    move.rootTab?.let { rootTab = it }
+                    route = move.route
+                } else if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album) {
+                    // Widening onto Collections must not surface an album left open by single-pane browsing.
+                    viewModel.clearAlbum()
+                }
                 listDetailMemory = listDetail
             }
         }
@@ -1629,115 +1642,115 @@ internal fun ProductionGalleryApp(
         // One album's grid with its per-album filter and sort; the single-pane Album route and the
         // Collections list-detail pane both show it.
         val albumPane: @Composable (AlbumSummary, com.librestatic.lightforge.core.thumbnail.ThumbnailLoader, Modifier) -> Unit = { album, loader, contentModifier ->
-        key(album.key) {
-            // Each album remembers its own sort and filter; one never opened starts from the defaults.
-            LaunchedEffect(album.key) {
-                val (storedFilter, storedSort) = viewModel.albumView(album.key)
-                if (storedFilter != filter || storedSort != sort) {
-                    filter = storedFilter
-                    sort = storedSort
-                    viewModel.selectAlbum(album, filter, sort)
-                }
-            }
-            AlbumContent(
-                album,
-                albumItems,
-                loader,
-                filter,
-                sort,
-                selection,
-                album.itemCount,
-                onFilterChange = {
-                    filter = it
-                    viewModel.saveAlbumView(album.key, filter, sort)
-                    viewModel.selectAlbum(album, filter, sort)
-                },
-                onSortChange = {
-                    sort = it
-                    viewModel.saveAlbumView(album.key, filter, sort)
-                    viewModel.selectAlbum(album, filter, sort)
-                },
-                onMediaClick = { media ->
-                    if (selectionCount > 0) viewModel.toggleSelection(media)
-                    else openViewer(ViewerReturnDestination.Album(album.key)) {
-                        viewModel.openAlbumMedia(media, album, filter, sort)
+            key(album.key) {
+                // Each album remembers its own sort and filter; one never opened starts from the defaults.
+                LaunchedEffect(album.key) {
+                    val (storedFilter, storedSort) = viewModel.albumView(album.key)
+                    if (storedFilter != filter || storedSort != sort) {
+                        filter = storedFilter
+                        sort = storedSort
+                        viewModel.selectAlbum(album, filter, sort)
                     }
-                },
-                onMediaSelectionChange = viewModel::setMediaSelected,
-                onRenameAlbum = { viewModel.beginAlbumRename(album) },
-                onRenameFolder = if (advancedState.active && album.key is AlbumKey.Physical) {
-                    { viewModel.beginFolderRename(album) }
-                } else {
-                    null
-                },
-                onDeleteAlbum = deletableVirtualAlbumId(album.key)?.let { { viewModel.beginAlbumDelete(album) } },
-                deleteAlbumLabel = stringResource(R.string.album_delete),
-                onSetCover = { viewModel.setAlbumCover(album, it) },
-                coverWorking = albumCoverWorking,
-                coverFailed = albumCoverFailed,
-                coverRevision = albumCoverRevision,
-                showHeader = false,
-                onSlideshow = { slideshowSource = SlideshowSource.Album(album, filter, sort) },
-                modifier = contentModifier,
-            )
-        }
+                }
+                AlbumContent(
+                    album,
+                    albumItems,
+                    loader,
+                    filter,
+                    sort,
+                    selection,
+                    album.itemCount,
+                    onFilterChange = {
+                        filter = it
+                        viewModel.saveAlbumView(album.key, filter, sort)
+                        viewModel.selectAlbum(album, filter, sort)
+                    },
+                    onSortChange = {
+                        sort = it
+                        viewModel.saveAlbumView(album.key, filter, sort)
+                        viewModel.selectAlbum(album, filter, sort)
+                    },
+                    onMediaClick = { media ->
+                        if (selectionCount > 0) viewModel.toggleSelection(media)
+                        else openViewer(ViewerReturnDestination.Album(album.key)) {
+                            viewModel.openAlbumMedia(media, album, filter, sort)
+                        }
+                    },
+                    onMediaSelectionChange = viewModel::setMediaSelected,
+                    onRenameAlbum = { viewModel.beginAlbumRename(album) },
+                    onRenameFolder = if (advancedState.active && album.key is AlbumKey.Physical) {
+                        { viewModel.beginFolderRename(album) }
+                    } else {
+                        null
+                    },
+                    onDeleteAlbum = deletableVirtualAlbumId(album.key)?.let { { viewModel.beginAlbumDelete(album) } },
+                    deleteAlbumLabel = stringResource(R.string.album_delete),
+                    onSetCover = { viewModel.setAlbumCover(album, it) },
+                    coverWorking = albumCoverWorking,
+                    coverFailed = albumCoverFailed,
+                    coverRevision = albumCoverRevision,
+                    showHeader = false,
+                    onSlideshow = { slideshowSource = SlideshowSource.Album(album, filter, sort) },
+                    modifier = contentModifier,
+                )
+            }
         }
         // The Collections home; its own lambda keeps the content lambda under the JVM method-size limit.
         val collectionsHome: @Composable () -> Unit = {
-        CollectionsContent(
-            physicalAlbums,
-            virtualAlbums,
-            trashCount,
-            archiveCount,
-            momentSummaries,
-            onMomentClick = { momentReturnToBrowser = false; viewModel.openMoment(it.momentId); route = SurfaceRoute.Moment },
-            onAllMemoriesClick = { route = SurfaceRoute.MemoriesBrowser },
-            onSeeAllAlbums = ::openAllAlbums,
-            onSeeAllFolders = ::openDeviceFolders,
-            onAlbumClick = ::openAlbumFromList,
-            layoutOrder = gallerySettings.library.collectionOrder,
-            hiddenCollections = gallerySettings.library.hiddenCollections,
-            layoutWorking = collectionLayoutWorking,
-            layoutFailed = collectionLayoutFailed,
-            layoutRevision = collectionLayoutRevision,
-            onSaveLayout = viewModel::saveCollectionLayout,
-            onCreateAlbum = { showCreateAlbum = true },
-            onTrashClick = { route = SurfaceRoute.Trash },
-            onArchiveClick = { route = SurfaceRoute.Archive },
-            onLocalAnalysisClick = { route = SurfaceRoute.Settings },
-            peopleEnabled = true,
-            peopleCount = people.size.toLong(),
-            peopleCover = people.firstNotNullOfOrNull { it.coverKey },
-            onPeopleClick = { route = SurfaceRoute.People },
-            petCollectionsEnabled = petCollectionsEnabled,
-            dogCount = petSummary.dogCount,
-            catCount = petSummary.catCount,
-            dogCover = petSummary.dogCover,
-            catCover = petSummary.catCover,
-            onPetCollectionClick = { label ->
-                viewModel.setSearchQuery(label)
-                viewModel.search(label)
-                rootTab = RootTab.Search
-            },
-            thumbnailLoader = thumbnails,
-            privateAlbumLabel = stringResource(R.string.m6_private_album),
-            onPrivateAlbumClick = { route = SurfaceRoute.PrivateAlbum },
-            pdfStudioLabel = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
-            pdfStudioBody = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_local),
-            documentCount = documentCount,
-            onSmartAlbumsClick = { route = SurfaceRoute.SmartAlbums },
-            onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
-            onDocumentsClick = { route = SurfaceRoute.Documents },
-            qrPhotos = rememberQrPhotosEntry(viewModel),
-            onStacksClick = { initialStackId = null; route = SurfaceRoute.Stacks },
-            onPdfStudioClick = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
-            collageLabel = stringResource(R.string.m6_collage),
-            onCollageClick = ::openCreationCollage,
-            onCleanupClick = { route = SurfaceRoute.Cleanup },
-            showFavorites = true,
-            momentPlaceLabels = momentPlaceLabels,
-        )
-                }
+            CollectionsContent(
+                physicalAlbums,
+                virtualAlbums,
+                trashCount,
+                archiveCount,
+                momentSummaries,
+                onMomentClick = { momentReturnToBrowser = false; viewModel.openMoment(it.momentId); route = SurfaceRoute.Moment },
+                onAllMemoriesClick = { route = SurfaceRoute.MemoriesBrowser },
+                onSeeAllAlbums = ::openAllAlbums,
+                onSeeAllFolders = ::openDeviceFolders,
+                onAlbumClick = ::openAlbumFromList,
+                layoutOrder = gallerySettings.library.collectionOrder,
+                hiddenCollections = gallerySettings.library.hiddenCollections,
+                layoutWorking = collectionLayoutWorking,
+                layoutFailed = collectionLayoutFailed,
+                layoutRevision = collectionLayoutRevision,
+                onSaveLayout = viewModel::saveCollectionLayout,
+                onCreateAlbum = { showCreateAlbum = true },
+                onTrashClick = { route = SurfaceRoute.Trash },
+                onArchiveClick = { route = SurfaceRoute.Archive },
+                onLocalAnalysisClick = { route = SurfaceRoute.Settings },
+                peopleEnabled = true,
+                peopleCount = people.size.toLong(),
+                peopleCover = people.firstNotNullOfOrNull { it.coverKey },
+                onPeopleClick = { route = SurfaceRoute.People },
+                petCollectionsEnabled = petCollectionsEnabled,
+                dogCount = petSummary.dogCount,
+                catCount = petSummary.catCount,
+                dogCover = petSummary.dogCover,
+                catCover = petSummary.catCover,
+                onPetCollectionClick = { label ->
+                    viewModel.setSearchQuery(label)
+                    viewModel.search(label)
+                    rootTab = RootTab.Search
+                },
+                thumbnailLoader = thumbnails,
+                privateAlbumLabel = stringResource(R.string.m6_private_album),
+                onPrivateAlbumClick = { route = SurfaceRoute.PrivateAlbum },
+                pdfStudioLabel = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
+                pdfStudioBody = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_local),
+                documentCount = documentCount,
+                onSmartAlbumsClick = { route = SurfaceRoute.SmartAlbums },
+                onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
+                onDocumentsClick = { route = SurfaceRoute.Documents },
+                qrPhotos = rememberQrPhotosEntry(viewModel),
+                onStacksClick = { initialStackId = null; route = SurfaceRoute.Stacks },
+                onPdfStudioClick = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
+                collageLabel = stringResource(R.string.m6_collage),
+                onCollageClick = ::openCreationCollage,
+                onCleanupClick = { route = SurfaceRoute.Cleanup },
+                showFavorites = true,
+                momentPlaceLabels = momentPlaceLabels,
+            )
+        }
         val baseContent: @Composable (ScreenMotionKey) -> Unit = { activeKey ->
             when (activeKey.route) {
                 SurfaceRoute.Root -> when (activeKey.rootTab) {
