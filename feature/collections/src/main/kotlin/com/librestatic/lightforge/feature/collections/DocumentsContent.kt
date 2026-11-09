@@ -10,10 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +29,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.paging.compose.LazyPagingItems
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
@@ -263,68 +262,16 @@ fun DocumentsContent(
                             hero = true,
                             modifier = Modifier.weight(1f).fillMaxWidth().testTag("documents-empty"),
                         )
-                    else LazyVerticalGrid(
-                        GridCells.Adaptive(260.dp),
-                        Modifier.weight(1f).fillMaxWidth().testTag("documents-list"),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = listBottomPadding),
-                    ) {
-                        if (rows.loadState.refresh is LoadState.Loading && rows.itemCount == 0)
-                            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator() }
-                        if (rows.loadState.refresh is LoadState.Error)
-                            item(span = { GridItemSpan(maxLineSpan) }) { GalleryLoadErrorRow({ rows.retry() }) }
-                        items(rows.itemCount, key = rows.itemKey { it.key().saved() }) { index ->
-                            rows[index]?.let { row ->
-                                val id = row.key().saved()
-                                val name = row.media.displayName ?: stringResource(R.string.documents_untitled)
-                                Card(
-                                    Modifier.fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.extraLarge,
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                ) {
-                                    Box {
-                                        DocumentImage(
-                                            row,
-                                            thumbnailLoader,
-                                            Modifier.fillMaxWidth().height(220.dp).clickable { focused = id },
-                                        )
-                                        Checkbox(
-                                            checked = id in selection,
-                                            enabled = !busy && (id in selection || selection.size < 24),
-                                            onCheckedChange = { selected ->
-                                                selection = ArrayList(if (selected) selection + id else selection - id)
-                                            },
-                                            modifier = Modifier.align(Alignment.TopStart).semantics { contentDescription = name },
-                                        )
-                                    }
-                                    Column(
-                                        Modifier.clickable { focused = id }.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                                        AssistChip(
-                                            onClick = { focused = id },
-                                            label = {
-                                                Text(
-                                                    stringResource(
-                                                        (row.category?.let { DocumentCategory.valueOf(it) } ?: DocumentCategory.Suggested).label(),
-                                                    ) + if (row.archived) " · " + stringResource(R.string.documents_archived) else "",
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (rows.loadState.append is LoadState.Loading)
-                            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator() }
-                        if (rows.loadState.append is LoadState.Error)
-                            item(span = { GridItemSpan(maxLineSpan) }) { GalleryLoadErrorRow({ rows.retry() }) }
-                    }
+                    else DocumentsGrid(
+                        rows = rows,
+                        thumbnailLoader = thumbnailLoader,
+                        selection = selection,
+                        busy = busy,
+                        bottomPadding = listBottomPadding,
+                        onOpen = { focused = it },
+                        onSelectionChange = { selection = it },
+                        modifier = Modifier.weight(1f).fillMaxWidth().testTag("documents-list"),
+                    )
                     }
                     selectionBar()
                     }
@@ -364,81 +311,17 @@ fun DocumentsContent(
                                 modifier = Modifier.weight(1f).fillMaxWidth().testTag("documents-empty"),
                             )
                     }
-                } else LazyColumn(
-                    Modifier.weight(1f).testTag("documents-list"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = listBottomPadding),
-                ) {
-                    item {
-                        Column { controls() }
-                    }
-                    if (rows.loadState.refresh is LoadState.Loading && rows.itemCount == 0)
-                        item { GalleryIndeterminateProgressIndicator() }
-                    if (rows.loadState.refresh is LoadState.Error)
-                        item { GalleryLoadErrorRow({ rows.retry() }) }
-                    items(rows.itemCount, key = rows.itemKey { it.key().saved() }) { index ->
-                        rows[index]?.let { row ->
-                            val id = row.key().saved()
-                            val selectionLabel =
-                                row.media.displayName ?: stringResource(R.string.documents_untitled)
-                            Card(Modifier.fillMaxWidth()) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Checkbox(
-                                        checked = id in selection,
-                                        enabled = !busy && (id in selection || selection.size < 24),
-                                        onCheckedChange = { selected ->
-                                            selection =
-                                                ArrayList(
-                                                    if (selected) selection + id else selection - id
-                                                )
-                                        },
-                                        modifier =
-                                            Modifier.semantics {
-                                                contentDescription = selectionLabel
-                                            },
-                                    )
-                                    Row(
-                                        Modifier.weight(1f)
-                                            .clickable { focused = id }
-                                            .padding(4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        DocumentImage(row, thumbnailLoader, Modifier.size(64.dp))
-                                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                            Text(
-                                                row.media.displayName
-                                                    ?: stringResource(R.string.documents_untitled),
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                stringResource(
-                                                    (row.category?.let {
-                                                            DocumentCategory.valueOf(it)
-                                                        } ?: DocumentCategory.Suggested)
-                                                        .label()
-                                                ),
-                                                style = MaterialTheme.typography.labelMedium,
-                                            )
-                                            if (row.archived)
-                                                Text(
-                                                    stringResource(R.string.documents_archived),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (rows.loadState.append is LoadState.Loading)
-                        item { GalleryIndeterminateProgressIndicator() }
-                    if (rows.loadState.append is LoadState.Error)
-                        item { GalleryLoadErrorRow({ rows.retry() }) }
-                }
+                } else DocumentsGrid(
+                    rows = rows,
+                    thumbnailLoader = thumbnailLoader,
+                    selection = selection,
+                    busy = busy,
+                    bottomPadding = listBottomPadding,
+                    onOpen = { focused = it },
+                    onSelectionChange = { selection = it },
+                    modifier = Modifier.weight(1f).testTag("documents-list"),
+                    header = { Column { controls() } },
+                )
             } else {
                 val row = detail
                 if (row == null)
@@ -587,6 +470,85 @@ fun DocumentsContent(
     }
     }
 }
+
+/**
+ * The documents list as the shared media grid: square thumbnails, name and category underneath.
+ * [header] (the filter controls on compact windows) scrolls away as the grid's first full-width item.
+ */
+@Composable
+private fun DocumentsGrid(
+    rows: LazyPagingItems<DocumentRow>,
+    thumbnailLoader: ThumbnailLoader?,
+    selection: List<String>,
+    busy: Boolean,
+    bottomPadding: Dp,
+    onOpen: (String) -> Unit,
+    onSelectionChange: (ArrayList<String>) -> Unit,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+) {
+    com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid(
+        modifier = modifier,
+        minCellSize = DocumentMinCellSize,
+        bottomPadding = bottomPadding,
+    ) {
+        if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
+        if (rows.loadState.refresh is LoadState.Loading && rows.itemCount == 0)
+            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator() }
+        if (rows.loadState.refresh is LoadState.Error)
+            item(span = { GridItemSpan(maxLineSpan) }) { GalleryLoadErrorRow({ rows.retry() }) }
+        items(rows.itemCount, key = rows.itemKey { it.key().saved() }) { index ->
+            rows[index]?.let { row ->
+                val id = row.key().saved()
+                val name = row.media.displayName ?: stringResource(R.string.documents_untitled)
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    Box {
+                        DocumentImage(
+                            row,
+                            thumbnailLoader,
+                            Modifier.fillMaxWidth().aspectRatio(1f).clickable { onOpen(id) },
+                        )
+                        Checkbox(
+                            checked = id in selection,
+                            enabled = !busy && (id in selection || selection.size < 24),
+                            onCheckedChange = { selected ->
+                                onSelectionChange(ArrayList(if (selected) selection + id else selection - id))
+                            },
+                            modifier = Modifier.align(Alignment.TopStart).semantics { contentDescription = name },
+                        )
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clickable { onOpen(id) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            stringResource((row.category?.let { DocumentCategory.valueOf(it) } ?: DocumentCategory.Suggested).label()) +
+                                if (row.archived) " · " + stringResource(R.string.documents_archived) else "",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+        }
+        if (rows.loadState.append is LoadState.Loading)
+            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator() }
+        if (rows.loadState.append is LoadState.Error)
+            item(span = { GridItemSpan(maxLineSpan) }) { GalleryLoadErrorRow({ rows.retry() }) }
+    }
+}
+
+/** Documents carry a name and a category, so their cells are wider than a photo thumbnail. */
+private val DocumentMinCellSize = 150.dp
 
 @Composable
 private fun DocumentImage(row: DocumentRow, loader: ThumbnailLoader?, modifier: Modifier) =
