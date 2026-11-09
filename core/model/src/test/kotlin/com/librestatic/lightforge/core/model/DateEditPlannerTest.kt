@@ -14,11 +14,11 @@ class DateEditPlannerTest {
 
     private fun key(id: Long) = MediaKey("external", id)
     private fun millis(text: String, zone: ZoneId) = ZonedDateTime.parse("$text[${zone.id}]").toInstant().toEpochMilli()
-    private fun at(millis: Long, zone: ZoneId) = java.time.Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime().toString()
-    private fun one(original: Long, mode: DateEditMode, zone: ZoneId) =
+    private fun at(millis: Long, zone: ZoneId): String = java.time.Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime().toString()
+    private fun one(original: Long, mode: DateEditMode, zone: ZoneId): Long =
         DateEditPlanner.plan(listOf(DateEditInput(key(1), original)), mode, zone).single().newMillis
 
-    @Test fun emptyList() = assertEquals(emptyList<DateEditChange>(), DateEditPlanner.plan(emptyList(), DateEditMode.Shift(1, 0, 0), utc))
+    @Test fun emptyInputGivesEmptyPlan() = assertEquals(emptyList<DateEditChange>(), DateEditPlanner.plan(emptyList(), DateEditMode.Shift(1, 0, 0), utc))
 
     @Test fun plusOneDayAcrossSpringForwardKeepsWallClock() {
         val original = millis("2024-03-09T12:00:00-05:00", ny)
