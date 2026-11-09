@@ -568,6 +568,7 @@ private fun SmartHome(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SmartEditor(
     draft: SmartAlbumDraft,
@@ -612,10 +613,60 @@ private fun SmartEditor(
             )
         }
         item {
+            Text(stringResource(R.string.smart_media_kind), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (kind in SmartMediaKind.entries)
+                    FilterChip(
+                        selected = draft.kind == kind,
+                        onClick = {
+                            onDraft { current ->
+                                // Video has no topic or person analysis.
+                                if (kind == SmartMediaKind.Video)
+                                    current.copy(
+                                        mediaKind = kind.name,
+                                        topic = null,
+                                        personId = null,
+                                        personVersion = null,
+                                    )
+                                else current.copy(mediaKind = kind.name, minDurationMinutes = "")
+                            }
+                        },
+                        enabled = !busy,
+                        label = { Text(smartKindLabel(kind)) },
+                        modifier = Modifier.testTag("smart-kind-${kind.name.lowercase()}"),
+                    )
+            }
+        }
+        if (draft.kind == SmartMediaKind.Video)
+            item {
+                OutlinedTextField(
+                    draft.minDurationMinutes,
+                    { value ->
+                        onDraft { current ->
+                            current.copy(minDurationMinutes = value.filter { it in '0'..'9' }.take(4))
+                        }
+                    },
+                    enabled = !busy,
+                    label = { Text(stringResource(R.string.smart_min_duration)) },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (draft.validMinutes) R.string.smart_min_duration_hint
+                                else R.string.smart_min_duration_error
+                            )
+                        )
+                    },
+                    isError = !draft.validMinutes,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("smart-min-duration"),
+                )
+            }
+        item {
             SmartPickerRow(
                 headline = stringResource(R.string.smart_topic),
                 value = smartTopic(draft.topic),
-                enabled = !busy,
+                enabled = !busy && draft.kind != SmartMediaKind.Video,
                 tag = "smart-topic",
                 onClick = onTopic,
             )
@@ -631,7 +682,7 @@ private fun SmartEditor(
                                 if (person == null) R.string.smart_unavailable_person
                                 else R.string.smart_unnamed_person
                             ),
-                enabled = !busy,
+                enabled = !busy && draft.kind != SmartMediaKind.Video,
                 tag = "smart-person",
                 onClick = onPerson,
             )
@@ -640,7 +691,7 @@ private fun SmartEditor(
             OutlinedTextField(
                 draft.year,
                 { value -> onDraft { current -> current.copy(year = value.take(4)) } },
-                enabled = !busy,
+                enabled = !busy && !draft.thisMonth,
                 label = { Text(stringResource(R.string.smart_year)) },
                 supportingText = {
                     Text(
@@ -659,6 +710,28 @@ private fun SmartEditor(
                 stringResource(R.string.smart_timezone, draft.zoneId),
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+        item {
+            val monthLabel = stringResource(R.string.smart_this_month)
+            Row(
+                Modifier.fillMaxWidth().testTag("smart-this-month-row"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(monthLabel, Modifier.weight(1f))
+                Switch(
+                    draft.thisMonth,
+                    { value ->
+                        onDraft { current ->
+                            current.copy(thisMonth = value, year = if (value) "" else current.year)
+                        }
+                    },
+                    enabled = !busy,
+                    modifier =
+                        Modifier.testTag("smart-this-month").semantics {
+                            contentDescription = monthLabel
+                        },
+                )
+            }
         }
         item {
             val favoriteLabel = stringResource(R.string.smart_favorites)
@@ -681,7 +754,7 @@ private fun SmartEditor(
         item {
             Button(
                 onClick = onSave,
-                enabled = !busy && draft.validName && draft.validYear && !stale,
+                enabled = !busy && draft.validName && draft.validYear && draft.validMinutes && !stale,
                 modifier = Modifier.fillMaxWidth().testTag("smart-save"),
             ) {
                 Text(stringResource(R.string.smart_save))
@@ -869,15 +942,33 @@ private fun SmartSummary(
                     row.year?.toString() ?: stringResource(R.string.smart_any_year),
                 )
             )
-            if (row.year != null)
+            if (row.thisMonth) Text(stringResource(R.string.smart_this_month))
+            if (row.year != null || row.thisMonth)
                 Text(
                     stringResource(R.string.smart_timezone, row.zoneId),
                     style = MaterialTheme.typography.bodySmall,
                 )
             if (row.favoritesOnly) Text(stringResource(R.string.smart_favorites))
+            val rule = row.rule()
+            Text(stringResource(R.string.smart_media_kind_value, smartKindLabel(rule.mediaKind)))
+            rule.minDurationMillis?.let {
+                Text(stringResource(R.string.smart_min_duration_value, (it / 60_000L).toInt()))
+            }
         }
     }
 }
+
+@Composable
+private fun smartKindLabel(kind: SmartMediaKind) =
+    stringResource(
+        when (kind) {
+            SmartMediaKind.Photos -> R.string.smart_kind_photos
+            SmartMediaKind.Video -> R.string.smart_kind_video
+            SmartMediaKind.Raw -> R.string.smart_kind_raw
+            SmartMediaKind.Screenshot -> R.string.smart_kind_screenshot
+            SmartMediaKind.Selfie -> R.string.smart_kind_selfie
+        }
+    )
 
 @Composable
 private fun SmartResults(

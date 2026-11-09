@@ -2,6 +2,8 @@ package com.librestatic.lightforge.feature.collections
 
 import androidx.compose.runtime.saveable.listSaver
 import com.librestatic.lightforge.core.data.SmartAlbumRule
+import com.librestatic.lightforge.core.data.SmartMediaKind
+import com.librestatic.lightforge.core.data.rule
 import com.librestatic.lightforge.core.database.SmartAlbumEntity
 import com.librestatic.lightforge.core.model.MediaKey
 import java.time.ZoneId
@@ -18,7 +20,20 @@ internal data class SmartAlbumDraft(
     val excluded: List<MediaKey> = emptyList(),
     val albumId: String? = null,
     val revision: String? = null,
+    val mediaKind: String = SmartMediaKind.Photos.name,
+    val minDurationMinutes: String = "",
+    val thisMonth: Boolean = false,
 ) {
+    val kind
+        get() = SmartMediaKind.entries.firstOrNull { it.name == mediaKind } ?: SmartMediaKind.Photos
+
+    val validMinutes
+        get() =
+            minDurationMinutes.isEmpty() ||
+                (kind == SmartMediaKind.Video &&
+                    minDurationMinutes.all { it in '0'..'9' } &&
+                    minDurationMinutes.toIntOrNull() in 1..1440)
+
     val validYear
         get() = year.isEmpty() || (year.all { it in '0'..'9' } && year.toIntOrNull() in 1..9998)
 
@@ -26,8 +41,22 @@ internal data class SmartAlbumDraft(
         get() = runCatching { SmartAlbumRule.normalizeName(name) }.isSuccess
 
     fun rule(): SmartAlbumRule? =
-        if (!validYear) null
-        else SmartAlbumRule(topic, personId, personVersion, year.toIntOrNull(), zoneId, favorites)
+        if (!validYear || !validMinutes) null
+        else
+            runCatching {
+                    SmartAlbumRule(
+                        topic,
+                        personId,
+                        personVersion,
+                        if (thisMonth) null else year.toIntOrNull(),
+                        zoneId,
+                        favorites,
+                        kind,
+                        minDurationMinutes.toLongOrNull()?.let { it * 60_000L },
+                        thisMonth,
+                    )
+                }
+                .getOrNull()
 
     fun exclude(key: MediaKey) =
         if (key in excluded || excluded.size >= 200) this else copy(excluded = excluded + key)
@@ -46,6 +75,9 @@ internal data class SmartAlbumDraft(
                 album.favoritesOnly,
                 albumId = album.albumId,
                 revision = album.revision,
+                mediaKind = album.rule().mediaKind.name,
+                minDurationMinutes = album.minDurationMillis?.let { (it / 60_000L).toString() }.orEmpty(),
+                thisMonth = album.thisMonth,
             )
 
         val Saver =
@@ -66,6 +98,9 @@ internal data class SmartAlbumDraft(
                         ),
                         it.albumId.orEmpty(),
                         it.revision.orEmpty(),
+                        it.mediaKind,
+                        it.minDurationMinutes,
+                        it.thisMonth,
                     )
                 },
                 restore = { a ->
@@ -82,6 +117,9 @@ internal data class SmartAlbumDraft(
                         },
                         (a[8] as String).ifEmpty { null },
                         (a[9] as String).ifEmpty { null },
+                        a[10] as String,
+                        a[11] as String,
+                        a[12] as Boolean,
                     )
                 },
             )

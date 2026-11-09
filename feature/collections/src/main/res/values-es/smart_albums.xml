@@ -62,4 +62,16 @@
     <string name="smart_city">Ciudad</string>
     <string name="smart_coffee">Café</string>
     <string name="smart_more">Más opciones</string>
+    <string name="smart_media_kind">Tipo de contenido</string>
+    <string name="smart_min_duration">Duración mínima (minutos)</string>
+    <string name="smart_min_duration_hint">Déjalo vacío para cualquier duración. Solo vídeos.</string>
+    <string name="smart_min_duration_error">Introduce de 1 a 1440 minutos.</string>
+    <string name="smart_media_kind_value">Tipo: %1$s</string>
+    <string name="smart_min_duration_value">Duración mínima: %1$d min</string>
+    <string name="smart_this_month">Este mes</string>
+    <string name="smart_kind_photos">Fotos</string>
+    <string name="smart_kind_video">Vídeos</string>
+    <string name="smart_kind_raw">RAW</string>
+    <string name="smart_kind_screenshot">Capturas de pantalla</string>
+    <string name="smart_kind_selfie">Selfis</string>
 </resources>
