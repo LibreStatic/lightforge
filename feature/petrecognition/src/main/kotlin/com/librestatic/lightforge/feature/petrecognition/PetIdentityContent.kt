@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +35,8 @@ import com.librestatic.lightforge.core.ml.ModelDownloadWait
 import com.librestatic.lightforge.core.ml.ModelDownloads
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -79,7 +82,7 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
     var leaving by remember { mutableStateOf(false) }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     var section by rememberSaveable { mutableStateOf("groups") }
-    var cursor by rememberSaveable { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
     var refresh by remember { mutableIntStateOf(0) }
     var identities by remember { mutableStateOf(PetPage<PetIdentityCard>(emptyList(), null)) }
     var observations by remember { mutableStateOf(PetPage<PetObservationCard>(emptyList(), null)) }
@@ -125,16 +128,27 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
         }
     }
     fun navigate(next: String, identity: String? = null) {
-        section = next; group = identity; cursor = null; selected = emptySet(); selectedGroups = emptySet(); suggestions = emptyList()
+        section = next; group = identity; selected = emptySet(); selectedGroups = emptySet(); suggestions = emptyList()
     }
-    LaunchedEffect(summary.revision, section, group, cursor, refresh) {
+    // Pages accumulate while scrolling; any change of revision, tab, group or refresh starts again from the first page.
+    LaunchedEffect(summary.revision, section, group, refresh) {
+        val filter = when (section) {
+            "unassigned" -> PetObservationFilter.Unassigned
+            "excluded" -> PetObservationFilter.Excluded
+            else -> PetObservationFilter.All
+        }
         try {
-            if (section == "groups") identities = repository.identitiesPage(cursor, 40)
-            else observations = repository.observationsPage(group, when(section) {
-                "unassigned" -> PetObservationFilter.Unassigned
-                "excluded" -> PetObservationFilter.Excluded
-                else -> PetObservationFilter.All
-            }, cursor, 40)
+            if (section == "groups") identities = repository.identitiesPage(null, PetPageSize)
+            else observations = repository.observationsPage(group, filter, null, PetPageSize)
+            snapshotFlow {
+                val next = if (section == "groups") identities.nextId else observations.nextId
+                val info = listState.layoutInfo
+                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                if (petNearEnd(lastVisible, info.totalItemsCount)) next else null
+            }.filterNotNull().distinctUntilChanged().collect { next ->
+                if (section == "groups") identities = identities.appended(repository.identitiesPage(next, PetPageSize)) { it.id }
+                else observations = observations.appended(repository.observationsPage(group, filter, next, PetPageSize)) { it.id }
+            }
         } catch (failure: Throwable) { if (failure !is CancellationException) error = true }
     }
     // Suggested groups are computed off the main thread when the screen opens and as analysis advances.
@@ -183,7 +197,7 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
         navigationContentDescription = stringResource(R.string.pet_back),
         actions = {
             if (summary.enabled) {
-                IconButton(enabled = !working, onClick = { cursor = null; refresh++; clearSelection() }, modifier = Modifier.testTag("pet-refresh")) {
+                IconButton(enabled = !working, onClick = { refresh++; clearSelection() }, modifier = Modifier.testTag("pet-refresh")) {
                     Icon(GalleryIcons.Refresh, contentDescription = stringResource(R.string.pet_refresh))
                 }
                 IconButton(enabled = !working && summary.undoToken != null, onClick = {
@@ -210,7 +224,7 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
         },
     )
     Box(Modifier.weight(1f).fillMaxWidth()) {
-    LazyColumn(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("pet-identity-screen"), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (selectionCount > 0) 160.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("pet-identity-screen"), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (selectionCount > 0) 160.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.pet_explanation)) }
         if (error || analysis.failed) item { Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) { Text(stringResource(R.string.pet_error), Modifier.padding(12.dp).testTag("pet-error")) } }
         if (busy || analysis.running) item {
@@ -327,8 +341,6 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
                     } }
                 }
             }
-            val next = if (section == "groups") identities.nextId else observations.nextId
-            item { TextButton(enabled = !working && next != null, onClick = { cursor = next; selected = emptySet(); selectedGroups = emptySet(); suggestions = emptyList() }, modifier = Modifier.testTag("pet-next")) { Text(stringResource(R.string.pet_next)) } }
         }
     }
     if (summary.enabled && selectionCount > 0) GallerySelectionBar(

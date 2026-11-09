@@ -31,7 +31,6 @@
     <string name="pet_unassigned">Nicht zugeordnete prüfen</string>
     <string name="pet_excluded">Ausgeschlossen</string>
     <string name="pet_all">Alle Beobachtungen</string>
-    <string name="pet_next">Nächste Seite</string>
     <string name="pet_refresh">Aktualisieren / erste Seite</string>
     <string name="pet_name">Tiername</string>
     <string name="pet_create">Gruppe erstellen</string>
