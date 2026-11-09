@@ -18,6 +18,7 @@ object DetectedContentRuntime {
     private var database: GalleryDatabase? = null
     private var labelEngine: ImageLabelMlEngine? = null
     private var ocrEngine: OcrMlEngine? = null
+    private var qrEngine: QrMlEngine? = null
     private var duplicateEngine: ExactDuplicateMlEngine? = null
     private var similarityEngine: SimilarityMlEngine? = null
     private var faceDetectionEngine: FaceDetectionMlEngine? = null
@@ -32,6 +33,7 @@ object DetectedContentRuntime {
             LazyEngine(MlTaskType.ImageLabels, ImageLabelMlEngine.ModelVersion),
         )
         MlRuntimeRegistry.register(LazyEngine(MlTaskType.Ocr, OcrMlEngine.ModelVersion))
+        MlRuntimeRegistry.register(LazyEngine(MlTaskType.QrCodes, QrMlEngine.ModelVersion))
         MlRuntimeRegistry.register(
             LazyEngine(MlTaskType.ExactDuplicates, ExactDuplicateMlEngine.HashVersion),
         )
@@ -45,6 +47,7 @@ object DetectedContentRuntime {
     internal fun resetForTest() {
         MlRuntimeRegistry.unregister(MlTaskType.ImageLabels)
         MlRuntimeRegistry.unregister(MlTaskType.Ocr)
+        MlRuntimeRegistry.unregister(MlTaskType.QrCodes)
         MlRuntimeRegistry.unregister(MlTaskType.ExactDuplicates)
         MlRuntimeRegistry.unregister(MlTaskType.Similarity)
         MlRuntimeRegistry.unregister(MlTaskType.FaceDetection)
@@ -52,12 +55,14 @@ object DetectedContentRuntime {
         MlRuntimeRegistry.unregister(MlTaskType.PersonClustering)
         labelEngine?.close()
         ocrEngine?.close()
+        qrEngine?.close()
         faceEmbeddingEngine?.close()
         // The GalleryDatabase is the process-wide shared instance; only drop our reference.
         database = null
         application = null
         labelEngine = null
         ocrEngine = null
+        qrEngine = null
         duplicateEngine = null
         similarityEngine = null
         faceDetectionEngine = null
@@ -70,6 +75,7 @@ object DetectedContentRuntime {
     private fun resolved(task: MlTaskType): MlTaskEngine {
         labelEngine?.takeIf { task == MlTaskType.ImageLabels }?.let { return it }
         ocrEngine?.takeIf { task == MlTaskType.Ocr }?.let { return it }
+        qrEngine?.takeIf { task == MlTaskType.QrCodes }?.let { return it }
         duplicateEngine?.takeIf { task == MlTaskType.ExactDuplicates }?.let { return it }
         similarityEngine?.takeIf { task == MlTaskType.Similarity }?.let { return it }
         faceDetectionEngine?.takeIf { task == MlTaskType.FaceDetection }?.let { return it }
@@ -91,6 +97,11 @@ object DetectedContentRuntime {
                 AppSearchMediaIndex(context),
                 imagePermission,
             ).also { ocrEngine = it }
+            MlTaskType.QrCodes -> QrMlEngine(
+                context.contentResolver,
+                activeDatabase,
+                imagePermission,
+            ).also { qrEngine = it }
             MlTaskType.ExactDuplicates -> ExactDuplicateMlEngine(
                 activeDatabase,
                 ResolverDuplicateContentHasher(context.contentResolver),
@@ -140,6 +151,7 @@ object DetectedContentRuntime {
                     try { rewriteSearchDocuments(dao, index) } finally { index.close() }
                 }
             }
+            MlTaskType.QrCodes -> dao.purgeQr()
             MlTaskType.ExactDuplicates -> dao.purgeDuplicateHashes()
             MlTaskType.Similarity -> {
                 dao.purgeSimilarityFeatures()

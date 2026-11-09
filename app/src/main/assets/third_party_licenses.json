@@ -1429,6 +1429,14 @@
       "licenseId": "LicenseRef-ML-Kit-Terms",
       "licenseName": "ML Kit Terms of Service",
       "licenseTextAsset": "licenses/ML-Kit-Terms.txt",
+      "name": "play-services-mlkit-barcode-scanning",
+      "version": "18.3.1"
+    },
+    {
+      "group": "com.google.android.gms",
+      "licenseId": "LicenseRef-ML-Kit-Terms",
+      "licenseName": "ML Kit Terms of Service",
+      "licenseTextAsset": "licenses/ML-Kit-Terms.txt",
       "name": "play-services-mlkit-face-detection",
       "version": "17.1.0"
     },
@@ -1599,6 +1607,22 @@
       "licenseTextAsset": "licenses/Apache-2.0.txt",
       "name": "j2objc-annotations",
       "version": "3.1"
+    },
+    {
+      "group": "com.google.mlkit",
+      "licenseId": "LicenseRef-ML-Kit-Terms",
+      "licenseName": "ML Kit Terms of Service",
+      "licenseTextAsset": "licenses/ML-Kit-Terms.txt",
+      "name": "barcode-scanning",
+      "version": "17.3.0"
+    },
+    {
+      "group": "com.google.mlkit",
+      "licenseId": "LicenseRef-ML-Kit-Terms",
+      "licenseName": "ML Kit Terms of Service",
+      "licenseTextAsset": "licenses/ML-Kit-Terms.txt",
+      "name": "barcode-scanning-common",
+      "version": "17.0.0"
     },
     {
       "group": "com.google.mlkit",

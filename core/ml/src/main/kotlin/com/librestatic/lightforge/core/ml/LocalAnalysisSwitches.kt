@@ -9,6 +9,7 @@ enum class LocalAnalysisFeature {
     Cleanup,
     Pets,
     Semantic,
+    QrCodes,
 }
 
 /**

@@ -2,7 +2,7 @@ package com.librestatic.lightforge.core.ml
 
 import com.librestatic.lightforge.core.model.MediaKey
 
-enum class MlTaskType { ImageLabels, Ocr, ExactDuplicates, Similarity, FaceDetection, FaceEmbeddings, PersonClustering }
+enum class MlTaskType { ImageLabels, Ocr, ExactDuplicates, Similarity, FaceDetection, FaceEmbeddings, PersonClustering, QrCodes }
 enum class MlRunMode { Recent, FullLibrary }
 
 data class MlCheckpoint(

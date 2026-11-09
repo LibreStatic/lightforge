@@ -471,7 +471,8 @@ class GalleryViewModel @Inject constructor(
         MlTaskType.PersonClustering,
     )
     private val contentAnalysisTasks = listOf(MlTaskType.ImageLabels, MlTaskType.Ocr)
-    private val localAnalysisTasks = peopleAnalysisTasks + contentAnalysisTasks
+    private val qrAnalysisTasks = listOf(MlTaskType.QrCodes)
+    private val localAnalysisTasks = peopleAnalysisTasks + contentAnalysisTasks + qrAnalysisTasks
     /** Opt-in "Free up space" analysis; both run under the full-library charging/foreground gate. */
     private val cleanupAnalysisTasks = listOf(MlTaskType.ExactDuplicates, MlTaskType.Similarity)
     private val gallerySettingsRepository = GallerySettingsRepository(application)
@@ -586,6 +587,7 @@ class GalleryViewModel @Inject constructor(
                 if (peopleAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.People)
                 if (contentAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.Content)
                 if (cleanupAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.Cleanup)
+                if (qrAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.QrCodes)
                 if (petSettings.isEnabled()) add(LocalAnalysisFeature.Pets)
                 if (SemanticModelManager.isEnabled(application)) add(LocalAnalysisFeature.Semantic)
             }
@@ -2534,6 +2536,10 @@ class GalleryViewModel @Inject constructor(
         it.withFeature(LocalAnalysisFeature.Cleanup, enabled)
     }
 
+    fun setQrCodeAnalysisEnabled(enabled: Boolean) = updateLocalAnalysisSwitches {
+        it.withFeature(LocalAnalysisFeature.QrCodes, enabled)
+    }
+
     /**
      * Persists the new switch state and starts or stops only the features whose effective state
      * changed. [fullLibrary] keeps the master switch's historical full-library pass.
@@ -2554,6 +2560,7 @@ class GalleryViewModel @Inject constructor(
                 LocalAnalysisFeature.Cleanup -> runCleanupAnalysis(active)
                 LocalAnalysisFeature.Pets -> if (active) runPetCollections() else stopPetCollections()
                 LocalAnalysisFeature.Semantic -> runSemanticSearch(active)
+                LocalAnalysisFeature.QrCodes -> runQrAnalysis(active)
             }
         }
         // Pet collections also need image labels; stop them once neither feature wants them.
@@ -2565,6 +2572,7 @@ class GalleryViewModel @Inject constructor(
             if (changes[LocalAnalysisFeature.Content] == true) {
                 contentAnalysisTasks.forEach { mlScheduler.restart(it, MlRunMode.FullLibrary) }
             }
+            if (changes[LocalAnalysisFeature.QrCodes] == true) mlScheduler.restart(MlTaskType.QrCodes, MlRunMode.FullLibrary)
             refreshLocalAnalysisControls()
         }
         refreshLocalAnalysisControls()
@@ -2585,6 +2593,18 @@ class GalleryViewModel @Inject constructor(
             peopleProgressJob?.cancel()
             mutableFaceAnalysis.value = mlScheduler.controlState(MlTaskType.FaceDetection)
             mutablePeopleAnalysis.value = peopleControlState()
+        }
+    }
+
+    private fun runQrAnalysis(enabled: Boolean) {
+        qrAnalysisTasks.forEach {
+            if (enabled) {
+                mlScheduler.grantConsent(it)
+                mlScheduler.unpause(it)
+                mlScheduler.enqueue(it, MlRunMode.Recent)
+            } else {
+                mlScheduler.setConsent(it, false)
+            }
         }
     }
 
