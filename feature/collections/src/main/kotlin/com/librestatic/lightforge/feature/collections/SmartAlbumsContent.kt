@@ -646,7 +646,7 @@ private fun SmartEmptyHome(
                             },
                             headlineContent = { Text(name) },
                             supportingContent = {
-                                Text(stringResource(template.summaryRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(template.summaryRes), maxLines = 3, overflow = TextOverflow.Ellipsis)
                             },
                         )
                     }
