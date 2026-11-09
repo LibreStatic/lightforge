@@ -4745,6 +4745,7 @@ private fun ViewerRoute(
     }
     // Effects below key on and dispose this composition's controller, never a later state value.
     val videoController = createdVideoController
+    val onAddSubtitleFile = rememberVideoSubtitleRoute(videoController, media, viewModel)
     LaunchedEffect(videoController, gallerySettings.playback.loopVideos) {
         videoController?.setLooping(gallerySettings.playback.loopVideos)
     }
@@ -4918,6 +4919,7 @@ private fun ViewerRoute(
             onMuteToggle = { muted -> onSessionVideoMutedChange(muted) },
             playbackSpeed = gallerySettings.playback.videoPlaybackSpeed,
             onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
+            onAddSubtitleFile = onAddSubtitleFile,
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
             textRecognizer = rememberViewerTextRecognizer(),
             qrSource = rememberViewerQrSource(viewModel),
