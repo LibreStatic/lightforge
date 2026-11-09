@@ -5,6 +5,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +35,22 @@ class GalleryFoundationsTest {
             assertTrue("${style.fontSize}", style.fontSize.value >= GalleryTypeFloor.Metadata.value)
         }
         assertTrue(t.labelLarge.fontSize.value >= GalleryTypeFloor.Control.value)
+    }
+
+    @Test
+    fun titlesAndLabelsNeverHyphenate() {
+        val t = galleryTypography()
+        listOf(
+            t.displayLarge, t.displayMedium, t.displaySmall,
+            t.headlineLarge, t.headlineMedium, t.headlineSmall,
+            t.titleLarge, t.titleMedium, t.titleSmall,
+            t.labelLarge, t.labelMedium, t.labelSmall,
+        ).forEach { style ->
+            assertEquals(Hyphens.None, style.hyphens)
+            assertEquals(LineBreak.Heading, style.lineBreak)
+        }
+        assertEquals(Typography().bodyMedium.hyphens, t.bodyMedium.hyphens)
+        assertEquals(Typography().bodyLarge.lineBreak, t.bodyLarge.lineBreak)
     }
 
     @Test
