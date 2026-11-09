@@ -227,6 +227,11 @@ private fun PhotosFrame(
                 onSortChange = { sort = it },
                 onSelectAll = { selected = media.mapTo(mutableSetOf()) { it.key.mediaStoreId } },
                 onClearSelection = { selected = emptySet() },
+                onSelectDay = { day ->
+                    selected = media.filter {
+                        java.time.Instant.ofEpochMilli(it.timelineSortMillis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() == day
+                    }.mapTo(mutableSetOf()) { it.key.mediaStoreId }
+                },
                 onShareDay = {},
                 onCreateMemoryFromDay = {},
             )

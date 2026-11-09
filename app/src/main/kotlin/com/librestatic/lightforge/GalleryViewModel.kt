@@ -3385,6 +3385,31 @@ class GalleryViewModel @Inject constructor(
 
     fun selectAllTimeline() = selectAll(currentLibraryQuery())
 
+    /** The timeline query narrowed to one local day, so it covers the whole day, not just loaded pages. */
+    private fun dayQuery(epochDay: Long): MediaQuery {
+        val (from, to) = localDayRangeMillis(epochDay)
+        return currentLibraryQuery().copy(fromTimelineMillisInclusive = from, toTimelineMillisExclusive = to)
+    }
+
+    /** Selects every item of the local day [epochDay] under the current filters (resolved lazily like select all). */
+    fun selectDay(epochDay: Long) = selectAll(dayQuery(epochDay))
+
+    /** The keys of every item of the local day [epochDay], paged from the selection source. */
+    suspend fun keysForDay(epochDay: Long): List<MediaKey> = withContext(Dispatchers.IO) {
+        val active = runtime.value ?: return@withContext emptyList()
+        val query = dayQuery(epochDay)
+        val resolved = mutableListOf<MediaKey>()
+        var after: MediaKey? = null
+        while (true) {
+            val page = active.selectionTargets.page(query, after, 500)
+            if (page.isEmpty()) break
+            resolved += page.map { it.key }
+            after = page.last().key
+            if (page.size < 500) break
+        }
+        resolved
+    }
+
     fun selectAllTrash() = selectAll(
         MediaQuery(trashedOnly = true, archiveMode = MediaQuery.ArchiveMode.Include),
     )

@@ -145,10 +145,12 @@ fun AdaptivePagedPhotosTimeline(
     onClearSelection: (() -> Unit)? = null,
     /** Room above the first row for a header the caller draws over the grid; it scrolls away with the rows. */
     topContentPadding: Dp = 0.dp,
-    /** Day header menu "Share day"; null hides the entry. Receives the day's loaded items. */
-    onShareDay: ((List<TimelineMedia>) -> Unit)? = null,
+    /** Day header menu "Select day"; null hides the entry. Receives the day's epoch day. */
+    onSelectDay: ((Long) -> Unit)? = null,
+    /** Day header menu "Share day"; null hides the entry. */
+    onShareDay: ((Long) -> Unit)? = null,
     /** Day header menu "Create memory from day"; null hides the entry. */
-    onCreateMemoryFromDay: ((List<TimelineMedia>) -> Unit)? = null,
+    onCreateMemoryFromDay: ((Long) -> Unit)? = null,
 ) {
     var scrubbing by remember { mutableStateOf(false) }
     var fastScrub by remember { mutableStateOf(false) }
@@ -205,6 +207,7 @@ fun AdaptivePagedPhotosTimeline(
             groupCounts = groupCounts,
             onSelectAll = onSelectAll,
             onClearSelection = onClearSelection,
+            onSelectDay = onSelectDay,
             onShareDay = onShareDay,
             onCreateMemoryFromDay = onCreateMemoryFromDay,
         )
@@ -260,10 +263,12 @@ fun PagedPhotosTimeline(
     groupCounts: TimelineGroupCounts? = null,
     onSelectAll: (() -> Unit)? = null,
     onClearSelection: (() -> Unit)? = null,
-    /** Day header menu "Share day"; null hides the entry. Receives the day's loaded items. */
-    onShareDay: ((List<TimelineMedia>) -> Unit)? = null,
+    /** Day header menu "Select day"; null hides the entry. Receives the day's epoch day. */
+    onSelectDay: ((Long) -> Unit)? = null,
+    /** Day header menu "Share day"; null hides the entry. */
+    onShareDay: ((Long) -> Unit)? = null,
     /** Day header menu "Create memory from day"; null hides the entry. */
-    onCreateMemoryFromDay: ((List<TimelineMedia>) -> Unit)? = null,
+    onCreateMemoryFromDay: ((Long) -> Unit)? = null,
 ) {
     require(columns > 0 && thumbnailSizePx > 0)
     // Shift-click extends from the last tile the user clicked or toggled, by stable key so the
@@ -384,15 +389,13 @@ fun PagedPhotosTimeline(
                             onToggleGroup = if (selectionMode && group.isNotEmpty()) {
                                 { group.forEach { if (isMediaSelected(it) == groupSelected) onMediaSelectionChange(it, !groupSelected) } }
                             } else null,
-                            dayMenu = if (entry.granularity == TimelineGrouping.Day) {
+                            dayMenu = if (entry.granularity == TimelineGrouping.Day &&
+                                (onSelectDay != null || onShareDay != null || onCreateMemoryFromDay != null)
+                            ) {
                                 DayMenuActions(
-                                    onSelect = {
-                                        val items = groupMedia(index)
-                                        val allSelected = items.isNotEmpty() && items.all(isMediaSelected)
-                                        if (!allSelected) items.forEach { if (!isMediaSelected(it)) onMediaSelectionChange(it, true) }
-                                    },
-                                    onShare = onShareDay?.let { share -> { groupMedia(index).takeIf { it.isNotEmpty() }?.let(share) } },
-                                    onCreateMemory = onCreateMemoryFromDay?.let { create -> { groupMedia(index).takeIf { it.isNotEmpty() }?.let(create) } },
+                                    onSelect = onSelectDay?.let { select -> { select(entry.epochDay) } },
+                                    onShare = onShareDay?.let { share -> { share(entry.epochDay) } },
+                                    onCreateMemory = onCreateMemoryFromDay?.let { create -> { create(entry.epochDay) } },
                                 )
                             } else null,
                         )
@@ -541,7 +544,7 @@ private fun TimelineDayHeader(
 
 /** What the day header's overflow menu can do; a null action hides its entry. */
 private class DayMenuActions(
-    val onSelect: () -> Unit,
+    val onSelect: (() -> Unit)?,
     val onShare: (() -> Unit)?,
     val onCreateMemory: (() -> Unit)?,
 )
@@ -554,12 +557,14 @@ private fun TimelineDayMenu(actions: DayMenuActions) {
             Icon(GalleryIcons.More, contentDescription = stringResource(R.string.timeline_day_options))
         }
         GalleryDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            GalleryMenuItem(
-                text = stringResource(R.string.timeline_day_select),
-                icon = GalleryIcons.CheckCircle,
-                onClick = { expanded = false; actions.onSelect() },
-                testTag = "timeline_day_select",
-            )
+            actions.onSelect?.let { select ->
+                GalleryMenuItem(
+                    text = stringResource(R.string.timeline_day_select),
+                    icon = GalleryIcons.CheckCircle,
+                    onClick = { expanded = false; select() },
+                    testTag = "timeline_day_select",
+                )
+            }
             actions.onShare?.let { share ->
                 GalleryMenuItem(
                     text = stringResource(R.string.timeline_day_share),

@@ -1,0 +1,39 @@
+package com.librestatic.lightforge
+
+import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DayRangeTest {
+    private val utc = ZoneId.of("UTC")
+    private val newYork = ZoneId.of("America/New_York")
+    private fun hours(range: Pair<Long, Long>) = Duration.ofMillis(range.second - range.first).toHours()
+
+    @Test fun utcDayIsTwentyFourHoursFromMidnight() {
+        val day = LocalDate.of(2026, 11, 9).toEpochDay()
+        val range = localDayRangeMillis(day, utc)
+        assertEquals(day * 86_400_000L, range.first)
+        assertEquals(24, hours(range))
+    }
+
+    @Test fun daysAreContiguous() {
+        val day = LocalDate.of(2026, 11, 9).toEpochDay()
+        assertEquals(localDayRangeMillis(day, newYork).second, localDayRangeMillis(day + 1, newYork).first)
+    }
+
+    @Test fun springForwardDayIsTwentyThreeHours() {
+        assertEquals(23, hours(localDayRangeMillis(LocalDate.of(2026, 3, 8).toEpochDay(), newYork)))
+    }
+
+    @Test fun fallBackDayIsTwentyFiveHours() {
+        assertEquals(25, hours(localDayRangeMillis(LocalDate.of(2026, 11, 1).toEpochDay(), newYork)))
+    }
+
+    @Test fun localMidnightOffsetsFromUtc() {
+        val day = LocalDate.of(2026, 1, 15).toEpochDay()
+        // New York is UTC-5 in January: local midnight is 05:00 UTC.
+        assertEquals(day * 86_400_000L + 5 * 3_600_000L, localDayRangeMillis(day, newYork).first)
+    }
+}
