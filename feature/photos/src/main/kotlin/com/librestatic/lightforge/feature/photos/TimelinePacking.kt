@@ -12,6 +12,8 @@ const val TimelinePackMinWidthDp = 840
 /** Fewest columns for which packing makes sense; below it every day keeps its own rows. */
 const val TimelinePackMinColumns = 4
 
+private const val HeaderFillerBase = -(1 shl 30)
+
 /** A day with one tile still gets this many columns so its header stays readable. */
 const val TimelinePackMinSlot = 2
 
@@ -21,7 +23,8 @@ const val TimelinePackMinSlot = 2
  * [hdrA hdrB] is shown as `hdrA hdrB tilesA fillerA tilesB fillerB`; everything else keeps its place.
  *
  * Source indices are positions in the Paging snapshot, display indices are positions in the grid.
- * A negative entry of [source] is a filler owned by the day header at source index `-1 - value`.
+ * A negative entry of [source] is a filler owned by a day header: `-1 - value` for a tile-row
+ * filler, `HeaderFillerBase - value` for the one closing the header row.
  */
 class TimelinePlan internal constructor(
     /** The snapshot this plan was built for. */
@@ -52,7 +55,11 @@ class TimelinePlan internal constructor(
     fun isFiller(display: Int): Boolean = source.getOrNull(display)?.let { it < 0 } ?: false
 
     /** Source index of the day header a filler belongs to. */
-    fun fillerOwner(display: Int): Int = -1 - source[display]
+    fun fillerOwner(display: Int): Int =
+        if (source[display] <= HeaderFillerBase) HeaderFillerBase - source[display] else -1 - source[display]
+
+    /** True for the filler that closes a pack's header row (as opposed to one in the tile row). */
+    fun isHeaderFiller(display: Int): Boolean = source.getOrNull(display)?.let { it <= HeaderFillerBase } ?: false
 
     fun spanAt(display: Int): Int = spans.getOrElse(display) { 1 }
 
@@ -100,7 +107,12 @@ fun planTimelinePacks(
         val remainder = columns - pack.sumOf { it.slot }
         pack.forEachIndexed { k, day ->
             source.add(day.header)
-            spans.add(day.slot + if (k == pack.lastIndex) remainder else 0)
+            spans.add(day.slot)
+        }
+        // The spare columns of the header row stay empty, so no header drifts from its own tiles.
+        if (remainder > 0) {
+            source.add(HeaderFillerBase - pack.last().header)
+            spans.add(remainder)
         }
         pack.forEachIndexed { k, day ->
             for (t in 1..day.count) {

@@ -393,7 +393,8 @@ fun PagedPhotosTimeline(
             count = plan?.size ?: entries.itemCount,
             key = { index ->
                 if (plan?.isFiller(index) == true) {
-                    "filler:" + (snapshot.getOrNull(plan.fillerOwner(index))?.stableKey ?: index)
+                    "filler:" + (if (plan.isHeaderFiller(index)) "head:" else "tiles:") +
+                        (snapshot.getOrNull(plan.fillerOwner(index))?.stableKey ?: index)
                 } else {
                     snapshot.getOrNull(plan?.sourceAt(index) ?: index)?.stableKey ?: "unloaded:$index"
                 }

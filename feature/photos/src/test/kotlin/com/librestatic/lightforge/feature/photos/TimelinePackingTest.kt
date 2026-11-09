@@ -42,6 +42,7 @@ class TimelinePackingTest {
     private fun TimelinePlan.layout(entries: List<TimelineEntry?>): List<String> = (0 until size).map { d ->
         val s = sourceAt(d)
         when {
+            isHeaderFiller(d) -> "HF${spanAt(d)}"
             isFiller(d) -> "F${spanAt(d)}"
             entries[s] is TimelineEntry.DayHeader -> "H${spanAt(d)}"
             else -> "t"
@@ -53,7 +54,7 @@ class TimelinePackingTest {
         val days = arrayOf(day(2026, 9, 28) to 2, day(2026, 9, 27) to 3)
         val entries = timeline(*days)
         val plan = plan(6, *days, entries = entries)!!
-        assertEquals(listOf("H2", "H4", "t", "t", "t", "t", "t", "F1"), plan.layout(entries))
+        assertEquals(listOf("H2", "H3", "HF1", "t", "t", "t", "t", "t", "F1"), plan.layout(entries))
     }
 
     @Test
@@ -69,9 +70,9 @@ class TimelinePackingTest {
         val days = arrayOf(day(2026, 9, 28) to 1, day(2026, 9, 27) to 1, day(2026, 9, 26) to 1)
         val entries = timeline(*days)
         val plan = plan(8, *days, entries = entries)!!
-        // Three 2-wide slots; the last header and filler absorb the 2 spare columns.
-        assertEquals(listOf("H2", "H2", "H4", "t", "F1", "t", "F1", "t", "F3"), plan.layout(entries))
-        assertEquals(8, (0 until plan.size).filter { it < 3 }.sumOf { plan.spanAt(it) })
+        // Three 2-wide slots; the 2 spare columns are a filler in the header row and in the tile row.
+        assertEquals(listOf("H2", "H2", "H2", "HF2", "t", "F1", "t", "F1", "t", "F3"), plan.layout(entries))
+        assertEquals(8, (0 until 4).sumOf { plan.spanAt(it) })
     }
 
     @Test
@@ -188,6 +189,27 @@ class TimelinePackingTest {
         val plan = plan(8, *days, entries = entries)!!
         val fillers = (0 until plan.size).filter { plan.isFiller(it) }
         assertEquals(setOf(0, 2), fillers.map { plan.fillerOwner(it) }.toSet())
+        // The last day owns a header-row and a tile-row filler; they are told apart by kind.
+        val ofLast = fillers.filter { plan.fillerOwner(it) == 2 }
+        assertEquals(2, ofLast.size)
+        assertEquals(setOf(true, false), ofLast.map { plan.isHeaderFiller(it) }.toSet())
         assertNotNull(entries[plan.fillerOwner(fillers.first())] as? TimelineEntry.DayHeader)
+    }
+
+    @Test
+    fun everyHeaderSpansExactlyItsSlotAndTheLeftoverIsFiller() {
+        val days = arrayOf(day(2026, 9, 28) to 2, day(2026, 9, 27) to 1, day(2026, 9, 26) to 3)
+        val entries = timeline(*days)
+        val plan = plan(8, *days, entries = entries)!!
+        val headers = (0 until plan.size).filter { !plan.isFiller(it) && entries[plan.sourceAt(it)] is TimelineEntry.DayHeader }
+        assertEquals(listOf(2, 2, 3), headers.map { plan.spanAt(it) })
+        val headerFiller = (0 until plan.size).single { plan.isHeaderFiller(it) }
+        assertEquals(1, plan.spanAt(headerFiller))
+        assertEquals(headers.last() + 1, headerFiller)
+        assertEquals(8, (0..headerFiller).sumOf { plan.spanAt(it) })
+        assertTrue(plan.inFirstRow(headerFiller))
+        assertTrue(!plan.inFirstRow(headerFiller + 1))
+        // The last day's tile row ends with a filler for the same leftover column.
+        assertEquals(1, plan.spanAt(plan.size - 1).also { assertTrue(plan.isFiller(plan.size - 1)) })
     }
 }
