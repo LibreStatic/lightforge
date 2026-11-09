@@ -1567,6 +1567,8 @@ internal fun ProductionGalleryApp(
     BatchRenameRoute(viewModel, snackbarHostState)
     DateEditHost(viewModel.dateEdit, snackbarHostState, viewModel.locationAccessGate)
     GeoEditHost(viewModel.geoEdit, viewModel.offlinePlacesController, snackbarHostState)
+    AnnotationsHost(viewModel.annotations, snackbarHostState)
+    XmpWriteHost(viewModel.xmpWrite, snackbarHostState)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
     val exportFallbackMessage = stringResource(R.string.video_export_complete_fallback)
@@ -3011,6 +3013,7 @@ internal fun ProductionGalleryApp(
                             onEditDate = viewModel::editSelectionDates,
                             onBatchRename = { viewModel.openBatchRename() },
                             onEditLocation = viewModel::editSelectionLocations,
+                            onEditTags = viewModel.annotations::openForSelection,
                             onShare = {
                                 if (gallerySettings.operations.shareWithoutLocationByDefault) {
                                     viewModel.sanitizedSelectionShare()
@@ -4328,6 +4331,7 @@ private fun SelectionActions(
     onEditDate: () -> Unit,
     onBatchRename: () -> Unit = {},
     onEditLocation: () -> Unit,
+    onEditTags: () -> Unit,
     onShare: () -> Unit,
     onClear: () -> Unit,
     onDocuments: () -> Unit,
@@ -4434,6 +4438,10 @@ private fun SelectionActions(
                 action(
                     stringResource(com.librestatic.lightforge.feature.photos.R.string.geo_edit_title),
                     com.librestatic.lightforge.core.designsystem.GalleryMenuIcons.EditLocation, onEditLocation, count > 0, false, "selection-edit-location",
+                ),
+                action(
+                    stringResource(com.librestatic.lightforge.feature.photos.R.string.tags_rating_menu),
+                    com.librestatic.lightforge.core.designsystem.GalleryMenuIcons.EditTags, onEditTags, count > 0, false, "selection-edit-tags",
                 ),
                 action(stringResource(R.string.archive_move), GalleryIcons.Archive, onArchive, true, false, null),
                 action(stringResource(R.string.selection_select_all), GalleryIcons.Check, onSelectAll, true, false, null),
@@ -5066,6 +5074,7 @@ private fun ViewerRoute(
                     showTitle = false,
                     contentPadding = padding,
                     virtualCrop = virtualCrop,
+                    annotations = rememberDetailsAnnotations(viewModel.annotations, media.key),
                 )
             }
         },

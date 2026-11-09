@@ -7434,9 +7434,40 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    private fun dateEditOwnsWrite() = dateEdit.handlesWrite && !batchRename.handlesWrite && !geoEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+    /** Batch "Tags and rating" (selection bar) and the Details panel's tag, rating and description edits. */
+    internal val annotations = AnnotationsController(
+        scope = viewModelScope,
+        store = RoomAnnotationsStore({ runtime.value?.database }, runtime.map { it?.database }.distinctUntilChanged()),
+        selectionKeys = { selectionActionTargets().map { it.key } },
+        onBatchApplied = ::clearSelection,
+        onWriteToFiles = { keys ->
+            // The file is rewritten from a read that redacts GPS unless the media-location permission is held.
+            if (!metadataEditBlocked()) locationAccessGate.run { if (!metadataEditBlocked()) xmpWrite.request(keys) }
+        },
+    )
 
-    private fun batchRenameOwnsWrite() = batchRename.handlesWrite && !dateEdit.handlesWrite && !geoEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+    /** "Write tags and rating to the file (XMP)" for JPEGs; consent, journal and undo like the date edit. */
+    internal val xmpWrite = XmpWriteController(
+        scope = viewModelScope,
+        store = RoomXmpWriteStore({ runtime.value?.database }, { runtime.value?.synchronizer }),
+        files = ResolverXmpWriteFiles(getApplication<Application>().contentResolver, getApplication<Application>().cacheDir),
+        journal = FileXmpJournal(
+            com.librestatic.lightforge.core.mediastore.XmpEditJournal(java.io.File(getApplication<Application>().filesDir, "xmp-edit")),
+        ),
+        consent = object : DateEditConsent {
+            override fun requestWrite(targets: List<MediaActionTarget>) = beginTargetsAction(targets, MediaAction.Write)
+            override fun abandon() = abandonSystemAction()
+        },
+        clock = System::currentTimeMillis,
+        newId = { java.util.UUID.randomUUID().toString() },
+        busy = { dateEdit.handlesWrite || geoEdit.handlesWrite || batchRename.handlesWrite },
+    )
+
+    /** The batch (date, location, rename or XMP) that owns the next approved write consent, if exactly one does. */
+    private fun writeConsentOwner(): WriteConsentOwner? {
+        if (pendingWriteMutation != null || pendingPathMove != null) return null
+        return listOf<WriteConsentOwner>(dateEdit, geoEdit, batchRename, xmpWrite).filter { it.handlesWrite }.singleOrNull()
+    }
 
     /** Batch rename with a pattern (selection bar and viewer); the logic and state live in [BatchRenameController]. */
     internal val batchRename = BatchRenameController(
@@ -7477,7 +7508,7 @@ class GalleryViewModel @Inject constructor(
         // A batch the app stopped in the middle of is offered for restore or undo once the library is up.
         viewModelScope.launch {
             runtime.filterNotNull().first()
-            if (dateEdit.handlesWrite || geoEdit.handlesWrite || pendingWriteMutation != null || pendingPathMove != null) return@launch
+            if (metadataEditBlocked() || pendingWriteMutation != null || pendingPathMove != null) return@launch
             // A consent restored after process death belongs to that dead batch: nothing would apply it.
             if (mutableSystemAction.value != null && batchRename.hasPending()) abandonSystemAction()
             batchRename.checkInterrupted()
@@ -7487,7 +7518,7 @@ class GalleryViewModel @Inject constructor(
     /** Opens the batch rename sheet for the selection, or for [only] (the viewer's open item). */
     fun openBatchRename(only: MediaKey? = null) {
         viewModelScope.launch {
-            if (dateEdit.handlesWrite || geoEdit.handlesWrite) return@launch
+            if (metadataEditBlocked()) return@launch
             val keys = only?.let(::listOf) ?: selectedKeys()
             if (keys.isNotEmpty()) batchRename.open(keys)
         }
@@ -7501,7 +7532,7 @@ class GalleryViewModel @Inject constructor(
     private fun runBatchRename(begin: suspend () -> Long?) {
         viewModelScope.launch {
             // One write flow at a time: another batch, a path move or a system request owns the consent.
-            if (dateEdit.handlesWrite || geoEdit.handlesWrite || batchRename.handlesWrite || pendingWriteMutation != null ||
+            if (metadataEditBlocked() || pendingWriteMutation != null ||
                 pendingPathMove != null || mutableSystemAction.value != null
             ) return@launch
             val id = begin() ?: return@launch
@@ -7517,7 +7548,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     /** One write flow at a time: another batch edit or rename owns the consent. */
-    private fun metadataEditBlocked() = dateEdit.handlesWrite || geoEdit.handlesWrite || batchRename.handlesWrite
+    private fun metadataEditBlocked() = dateEdit.handlesWrite || geoEdit.handlesWrite || batchRename.handlesWrite || xmpWrite.handlesWrite
 
     /** Opens the date sheet for [targets] (selection bar and viewer). */
     fun openDateEdit(targets: List<MediaActionTarget>) {
@@ -7542,7 +7573,6 @@ class GalleryViewModel @Inject constructor(
     }
 
 
-    private fun geoEditOwnsWrite() = geoEdit.handlesWrite && !dateEdit.handlesWrite && !batchRename.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
 
     /** Drops the system consent flow (and the cursors that would stage its next chunks). */
     private fun abandonSystemAction() {
@@ -8179,17 +8209,10 @@ class GalleryViewModel @Inject constructor(
                 if (bulkCursor == null && favoriteImportCursor == null) clearSelection()
             }
             val snapshot = coordinator.onSystemResult(requestId, approved)
-            if (approvedAction == MediaAction.Write && dateEditOwnsWrite()) {
-                // A batch date edit: write the approved chunk; a denial or a cancel ends the batch.
-                val keepGoing = if (approved) dateEdit.onChunkApproved(approvedTargets) else { dateEdit.onConsentDenied(); false }
-                if (!keepGoing) { abandonSystemAction(); return@launch }
-            } else if (approvedAction == MediaAction.Write && batchRenameOwnsWrite()) {
-                // A batch rename: rename what the system approved; a denial or a cancel ends the batch.
-                val keepGoing = if (approved) batchRename.onChunkApproved(approvedTargets) else { batchRename.onConsentDenied(); false }
-                if (!keepGoing) { abandonSystemAction(); return@launch }
-            } else if (approvedAction == MediaAction.Write && geoEditOwnsWrite()) {
-                // A batch location edit: same rules as the date edit above.
-                val keepGoing = if (approved) geoEdit.onChunkApproved(approvedTargets) else { geoEdit.onConsentDenied(); false }
+            val writeOwner = if (approvedAction == MediaAction.Write) writeConsentOwner() else null
+            if (writeOwner != null) {
+                // A batch file write (date, location, rename, XMP): handle the approved chunk; a denial or a cancel ends the batch.
+                val keepGoing = if (approved) writeOwner.onChunkApproved(approvedTargets) else { writeOwner.onConsentDenied(); false }
                 if (!keepGoing) { abandonSystemAction(); return@launch }
             } else if (approved && approvedAction == MediaAction.Write) {
                 if (pendingPathMove != null) applyPathMove(approvedTargets) else applyPendingWriteMutation(approvedTargets.singleOrNull())
@@ -8206,19 +8229,11 @@ class GalleryViewModel @Inject constructor(
                     favoriteImportCursor != null -> stageNextFavoriteImportChunk()
                 }
                 // Nothing left to stage: the batch has seen every chunk the system will grant.
-                if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && dateEditOwnsWrite()) {
-                    dateEdit.onActionComplete()
-                }
-                if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && batchRenameOwnsWrite()) {
-                    batchRename.onActionComplete()
-                }
-                if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && geoEditOwnsWrite()) {
-                    geoEdit.onActionComplete()
+                if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null) {
+                    writeConsentOwner()?.onActionComplete()
                 }
             } else if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) {
-                if (approvedAction == MediaAction.Write && dateEditOwnsWrite()) dateEdit.onActionComplete()
-                if (approvedAction == MediaAction.Write && batchRenameOwnsWrite()) batchRename.onActionComplete()
-                if (approvedAction == MediaAction.Write && geoEditOwnsWrite()) geoEdit.onActionComplete()
+                if (approvedAction == MediaAction.Write) writeConsentOwner()?.onActionComplete()
                 if (approvedAction == MediaAction.Write) finishPathMove()
                 trashUndo.onActionFinished()
                 val completedProgress = snapshot.progress
