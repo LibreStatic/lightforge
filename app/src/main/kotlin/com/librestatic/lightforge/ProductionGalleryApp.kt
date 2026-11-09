@@ -4576,6 +4576,7 @@ private fun ExternalViewer(
         onCancelSlowMotionSave = viewModel::cancelQuickSlowMotionSave,
         slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
         textRecognizer = rememberViewerTextRecognizer(),
+        qrSource = rememberViewerQrSource(viewModel),
         modifier = Modifier.fillMaxSize(),
     )
     val cropped = virtualCrop
@@ -4955,6 +4956,7 @@ private fun ViewerRoute(
             onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
             textRecognizer = rememberViewerTextRecognizer(),
+            qrSource = rememberViewerQrSource(viewModel),
             detailsState = viewerDetailsState,
             modifier = Modifier.fillMaxSize(),
             onSlideshow = onSlideshow.takeUnless { trashContext },
