@@ -354,4 +354,6 @@
     <string name="settings_summary_all_shown">Tutti mostrati</string>
     <string name="settings_summary_warnings_hidden">%1$d nascosti</string>
     <string name="settings_summary_with_default">%1$s (predefinito)</string>
+    <string name="settings_save_search_history">Salva la cronologia di ricerca</string>
+    <string name="settings_save_search_history_supporting">Conserva le ricerche recenti su questo dispositivo. Disattivandola vengono eliminate.</string>
 </resources>

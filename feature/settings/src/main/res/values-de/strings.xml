@@ -347,4 +347,6 @@
     <string name="settings_summary_all_shown">Alle angezeigt</string>
     <string name="settings_summary_warnings_hidden">%1$d ausgeblendet</string>
     <string name="settings_summary_with_default">%1$s (Standard)</string>
+    <string name="settings_save_search_history">Suchverlauf speichern</string>
+    <string name="settings_save_search_history_supporting">Behält letzte Suchanfragen auf diesem Gerät. Beim Ausschalten werden sie gelöscht.</string>
 </resources>

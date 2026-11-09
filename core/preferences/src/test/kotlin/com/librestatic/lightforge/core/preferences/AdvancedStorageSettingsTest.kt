@@ -251,4 +251,17 @@ class AdvancedStorageSettingsTest {
         repo.reset()
         assertFalse(repo.pending())
     }
+
+    @Test
+    fun `save search history defaults on and round trips through storage and export`() = test { repo ->
+        assertTrue(repo.settings.first().security.saveSearchHistory)
+        repo.update { it.copy(security = it.security.copy(saveSearchHistory = false)) }
+        assertFalse(repo.settings.first().security.saveSearchHistory)
+        val exported = repo.exportJson()
+        assertFalse(exported.getJSONObject("security").getBoolean("saveSearchHistory"))
+        repo.reset()
+        assertTrue(repo.settings.first().security.saveSearchHistory)
+        repo.importJson(exported)
+        assertFalse(repo.settings.first().security.saveSearchHistory)
+    }
 }

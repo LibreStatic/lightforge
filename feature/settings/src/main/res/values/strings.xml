@@ -353,4 +353,6 @@
     <string name="settings_summary_all_shown">All shown</string>
     <string name="settings_summary_warnings_hidden">%1$d hidden</string>
     <string name="settings_summary_with_default">%1$s (default)</string>
+    <string name="settings_save_search_history">Save search history</string>
+    <string name="settings_save_search_history_supporting">Keep recent searches on this device. Turning it off deletes them.</string>
 </resources>

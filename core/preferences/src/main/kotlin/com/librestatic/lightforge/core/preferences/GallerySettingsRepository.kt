@@ -439,6 +439,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         destructiveActionLockEnabled = p[Keys.DestructiveLock] ?: false,
                         relockTimeoutMinutes = p[Keys.RelockTimeout] ?: 1,
                         protectHiddenItems = p[Keys.ProtectHiddenItems] ?: false,
+                        saveSearchHistory = p[Keys.SaveSearchHistory] ?: true,
                     ),
                 analysis =
                     AnalysisSettings(
@@ -526,6 +527,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.DestructiveLock] = s.security.destructiveActionLockEnabled
         p[Keys.RelockTimeout] = s.security.relockTimeoutMinutes
         p[Keys.ProtectHiddenItems] = s.security.protectHiddenItems
+        p[Keys.SaveSearchHistory] = s.security.saveSearchHistory
         p[Keys.FullAnalysisMinimumBattery] = s.analysis.fullAnalysisMinimumBatteryPercent
         p[Keys.ModelDownloadsOnMobileData] = s.analysis.modelDownloadsOnMobileData
         p[Keys.ShowLibraryStatus] = s.analysis.showLibraryStatus
@@ -637,6 +639,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("destructiveActionLockEnabled", security.destructiveActionLockEnabled)
                     put("relockTimeoutMinutes", security.relockTimeoutMinutes)
                     put("protectHiddenItems", security.protectHiddenItems)
+                    put("saveSearchHistory", security.saveSearchHistory)
                 },
             )
             put(
@@ -797,6 +800,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     s.bool("destructiveActionLockEnabled", false),
                     s.optInt("relockTimeoutMinutes", 1),
                     s.optBoolean("protectHiddenItems", false),
+                    s.bool("saveSearchHistory", true),
                 ),
             analysis =
                 AnalysisSettings(
@@ -880,6 +884,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val StartScreen = stringPreferencesKey("operations.start_screen")
         val ScannedFolders = stringSetPreferencesKey("operations.scanned_folders")
         val ProtectHiddenItems = booleanPreferencesKey("security.protect_hidden_items")
+        val SaveSearchHistory = booleanPreferencesKey("security.save_search_history")
         val AppLock = booleanPreferencesKey("security.app_lock")
         val DestructiveLock = booleanPreferencesKey("security.destructive_lock")
         val RelockTimeout = intPreferencesKey("security.relock_timeout")
