@@ -18,4 +18,12 @@
     <string name="search_analysis_delete_confirm">Delete data</string>
     <string name="search_cancel">Cancel</string>
     <string name="search_empty_analysis_hint">Turn on on-device analysis to also search what is in your photos.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear all</string>
+    <string name="search_recent_remove">Remove</string>
+    <string name="search_recent_remove_named">Remove %1$s from search history</string>
+    <string name="search_recent_remove_title">Remove from search history?</string>
+    <string name="search_history_off">Don\'t save search history</string>
+    <string name="search_history_on">Save search history</string>
+    <string name="search_more">More options</string>
 </resources>

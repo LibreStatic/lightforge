@@ -37,6 +37,7 @@ private fun SearchFrame(
     partialIndex: Boolean = false,
     error: Boolean = false,
     detectedContentEnabled: Boolean = true,
+    recentSearches: List<String> = emptyList(),
 ) {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -58,6 +59,8 @@ private fun SearchFrame(
                 onPauseDetectedContent = {},
                 onDeleteDetectedContent = {},
                 onOpenPlaces = {},
+                recentSearches = recentSearches,
+                onToggleSaveHistory = {},
             )
         }
     }
@@ -86,3 +89,9 @@ fun SearchErrorPreview() = SearchFrame(query = "dogs", error = true)
 /** Results while the analysis index is still being built: the partial-index notice above the grid. */
 @Composable
 fun SearchPartialIndexPreview() = SearchFrame(query = "dogs", hits = hits(9), partialIndex = true)
+
+/** Search with an empty query and saved recent searches above the discovery shortcuts. */
+@Composable
+fun SearchRecentsPreview() = SearchFrame(
+    recentSearches = listOf("dogs on the beach", "receipts 2025", "Anna birthday", "snow", "screenshots"),
+)
