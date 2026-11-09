@@ -7453,6 +7453,7 @@ class GalleryViewModel @Inject constructor(
     /** Opens the batch rename sheet for the selection, or for [only] (the viewer's open item). */
     fun openBatchRename(only: MediaKey? = null) {
         viewModelScope.launch {
+            if (dateEdit.handlesWrite || geoEdit.handlesWrite) return@launch
             val keys = only?.let(::listOf) ?: selectedKeys()
             if (keys.isNotEmpty()) batchRename.open(keys)
         }
@@ -7481,14 +7482,19 @@ class GalleryViewModel @Inject constructor(
             android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
+    /** One write flow at a time: another batch edit or rename owns the consent. */
+    private fun metadataEditBlocked() = dateEdit.handlesWrite || geoEdit.handlesWrite || batchRename.handlesWrite
+
     /** Opens the date sheet for [targets] (selection bar and viewer). */
     fun openDateEdit(targets: List<MediaActionTarget>) {
-        locationAccessGate.run { dateEdit.open(targets) }
+        if (metadataEditBlocked()) return
+        locationAccessGate.run { if (!metadataEditBlocked()) dateEdit.open(targets) }
     }
 
     /** Opens the location picker for [targets] (selection bar and viewer). */
     fun openGeoEdit(targets: List<MediaActionTarget>) {
-        locationAccessGate.run { if (!dateEdit.handlesWrite && !batchRename.handlesWrite) geoEdit.open(targets) }
+        if (metadataEditBlocked()) return
+        locationAccessGate.run { if (!metadataEditBlocked()) geoEdit.open(targets) }
     }
 
     /** Opens the date sheet for the whole selection. */
