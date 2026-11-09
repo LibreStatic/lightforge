@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -154,5 +155,113 @@ class SearchQueryParserTest {
         assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw type:video")))
         assertFalse(isLibraryOnlyTypeQuery(parser.parse("in:Pictures/Trip")))
         assertFalse(isLibraryOnlyTypeQuery(parser.parse("beach")))
+    }
+}
+
+class SearchQueryParserNaturalDateTest {
+    private val zone = ZoneId.of("Europe/Madrid")
+    private val clock = Clock.fixed(LocalDate.of(2026, 11, 9).atTime(10, 0).atZone(zone).toInstant(), zone)
+    private val parser = SearchQueryParser(zone, clock)
+
+    private fun LocalDate.start() = atStartOfDay(zone).toInstant().toEpochMilli()
+
+    @Test fun `a season with a year becomes the date range and leaves the other terms`() {
+        val parsed = parser.parse("beach summer 2023")
+
+        assertEquals(listOf("beach"), parsed.normalizedTerms)
+        assertEquals(LocalDate.of(2023, 6, 1).start(), parsed.fromMillisInclusive)
+        assertEquals(LocalDate.of(2023, 9, 1).start(), parsed.toMillisExclusive)
+        assertEquals(DateChip(LocalDate.of(2023, 6, 1), LocalDate.of(2023, 8, 31), "summer", "summer 2023"), parsed.dateChip)
+        assertFalse(parsed.isEmpty)
+    }
+
+    @Test fun `a date alone is a valid query`() {
+        val parsed = parser.parse("yesterday")
+        assertTrue(parsed.normalizedTerms.isEmpty())
+        assertEquals(LocalDate.of(2026, 11, 8).start(), parsed.fromMillisInclusive)
+        assertEquals(LocalDate.of(2026, 11, 9).start(), parsed.toMillisExclusive)
+        assertFalse(parsed.isEmpty)
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw yesterday")))
+    }
+
+    @Test fun `ambiguous month words stay text unless anchored`() {
+        val may2023 = parser.parse("may 2023")
+        assertTrue(may2023.normalizedTerms.isEmpty())
+        assertEquals(LocalDate.of(2023, 5, 1).start(), may2023.fromMillisInclusive)
+        assertEquals(LocalDate.of(2023, 6, 1).start(), may2023.toMillisExclusive)
+
+        val bare = parser.parse("may")
+        assertEquals(listOf("may"), bare.normalizedTerms)
+        assertNull(bare.fromMillisInclusive)
+        assertNull(bare.dateChip)
+        assertEquals(listOf("march", "sunset"), parser.parse("March sunset").normalizedTerms)
+        assertEquals(listOf("5"), parser.parse("5").normalizedTerms)
+    }
+
+    @Test fun `explicit date tokens win over natural dates`() {
+        val parsed = parser.parse("date:2020 yesterday")
+
+        assertEquals(LocalDate.of(2020, 1, 1).start(), parsed.fromMillisInclusive)
+        assertEquals(LocalDate.of(2021, 1, 1).start(), parsed.toMillisExclusive)
+        assertNull(parsed.dateChip)
+        assertEquals(listOf("yesterday"), parsed.normalizedTerms)
+    }
+
+    @Test fun `a date combines with the folder scope and other filters`() {
+        val parsed = parser.parse("in:Pictures/Trip yesterday favoritos")
+
+        assertEquals("Pictures/Trip/", parsed.folderPath)
+        assertTrue(parsed.favoriteOnly)
+        assertTrue(parsed.normalizedTerms.isEmpty())
+        assertEquals(LocalDate.of(2026, 11, 8).start(), parsed.fromMillisInclusive)
+    }
+
+    @Test fun `words separated by another token do not form an expression`() {
+        val parsed = parser.parse("last favorites week")
+        assertEquals(listOf("last", "week"), parsed.normalizedTerms)
+        assertNull(parsed.dateChip)
+        assertNull(parsed.fromMillisInclusive)
+    }
+
+    @Test fun `only the first expression is used and localized phrases work`() {
+        val parsed = parser.parse("playa la semana pasada ayer")
+        assertEquals(listOf("beach", "ayer"), parsed.normalizedTerms)
+        assertEquals("la semana pasada", parsed.dateChip?.sourceText)
+        assertEquals(LocalDate.of(2026, 11, 2), parsed.dateChip?.fromDate)
+        assertEquals(LocalDate.of(2026, 11, 8), parsed.dateChip?.toDateInclusive)
+    }
+
+    @Test fun `a daylight saving day lasts 23 or 25 hours`() {
+        val newYork = ZoneId.of("America/New_York")
+        fun parserOn(date: LocalDate) = SearchQueryParser(
+            newYork, Clock.fixed(date.atTime(12, 0).atZone(newYork).toInstant(), newYork),
+        )
+
+        val spring = parserOn(LocalDate.of(2026, 3, 9)).parse("yesterday")
+        assertEquals(23L * 3_600_000, spring.toMillisExclusive!! - spring.fromMillisInclusive!!)
+        val fall = parserOn(LocalDate.of(2026, 11, 2)).parse("yesterday")
+        assertEquals(25L * 3_600_000, fall.toMillisExclusive!! - fall.fromMillisInclusive!!)
+    }
+
+    @Test fun `the southern hemisphere and week start reach the parser`() {
+        val south = SearchQueryParser(zone, clock, Hemisphere.South).parse("summer")
+        assertEquals(LocalDate.of(2025, 12, 1), south.dateChip?.fromDate)
+        val sunday = SearchQueryParser(zone, clock, weekStart = java.time.DayOfWeek.SUNDAY).parse("last week")
+        assertEquals(LocalDate.of(2026, 11, 1), sunday.dateChip?.fromDate)
+    }
+
+    @Test fun `removing the date expression restores the text query`() {
+        val chip = parser.parse("beach summer 2023").dateChip!!
+        assertEquals("beach", removeDateExpression("beach summer 2023", chip))
+        assertEquals("beach", removeDateExpression("Summer   2023 beach", chip))
+        assertEquals("beach sunset", removeDateExpression("beach SUMMER 2023 sunset", chip))
+        assertEquals("beach", removeDateExpression("beach", chip))
+        assertEquals("", removeDateExpression("summer 2023", chip))
+
+        val folder = parser.parse("in:\"My Trip/A B\" ayer playa")
+        assertEquals("in:\"My Trip/A B\" playa", removeDateExpression("in:\"My Trip/A B\" ayer playa", folder.dateChip!!))
+
+        val accented = parser.parse("Cumpleaños 5. Juni")
+        assertEquals("Cumpleaños", removeDateExpression("Cumpleaños 5. Juni", accented.dateChip!!))
     }
 }

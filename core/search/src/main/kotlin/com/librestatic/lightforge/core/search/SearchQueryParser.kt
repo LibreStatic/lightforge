@@ -2,6 +2,8 @@ package com.librestatic.lightforge.core.search
 
 import com.librestatic.lightforge.core.model.MediaKind
 import java.text.Normalizer
+import java.time.Clock
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Year
 import java.time.YearMonth
@@ -28,10 +30,39 @@ data class ParsedSearchQuery(
     val selfieOnly: Boolean = false,
     /** `has:qr` / `type:qr`: only media with at least one stored QR code or barcode. */
     val hasQr: Boolean = false,
+    /** The natural-language date expression ("last week", "summer 2023") that set the date range, if any. */
+    val dateChip: DateChip? = null,
 ) {
     val isEmpty: Boolean get() = normalizedTerms.isEmpty() && kind == null && !favoriteOnly &&
         personIds.isEmpty() && fromMillisInclusive == null && toMillisExclusive == null && folderPath == null &&
         !rawOnly && !selfieOnly && !hasQr
+}
+
+/**
+ * A natural-language date expression recognized in a query. [kind] is the stable [DateMatch.label] key and
+ * [sourceText] the raw words consumed, space-joined as typed (used by [removeDateExpression]).
+ */
+data class DateChip(
+    val fromDate: LocalDate,
+    val toDateInclusive: LocalDate,
+    val kind: String,
+    val sourceText: String,
+)
+
+/**
+ * Removes the words of [chip] (matched whole-word on accent-stripped lowercase, first occurrence, any spacing)
+ * from [rawQuery] so the UI chip's X can drop the date filter. The rest of the query is kept as typed.
+ */
+fun removeDateExpression(rawQuery: String, chip: DateChip): String {
+    val wanted = chip.sourceText.split(Regex("\\s+")).filter(String::isNotBlank).map(SearchTextNormalizer::normalize)
+    if (wanted.isEmpty()) return rawQuery.trim()
+    val tokens = Regex("\\S+").findAll(rawQuery).toList()
+    val at = (0..tokens.size - wanted.size).firstOrNull { start ->
+        wanted.indices.all { SearchTextNormalizer.normalize(tokens[start + it].value) == wanted[it] }
+    } ?: return rawQuery.trim()
+    val before = rawQuery.substring(0, tokens[at].range.first).trimEnd()
+    val after = rawQuery.substring(tokens[at + wanted.size - 1].range.last + 1).trimStart()
+    return listOf(before, after).filter(String::isNotEmpty).joinToString(" ")
 }
 
 /**
@@ -80,7 +111,12 @@ private val FavoriteTokens = setOf(
 
 class SearchQueryParser(
     private val zoneId: ZoneId = ZoneId.systemDefault(),
+    clock: Clock = Clock.systemDefaultZone(),
+    hemisphere: Hemisphere = Hemisphere.North,
+    weekStart: DayOfWeek = DayOfWeek.MONDAY,
 ) {
+    private val naturalDates = NaturalDateParser(clock, zoneId, hemisphere, weekStart)
+
     fun parse(raw: String): ParsedSearchQuery {
         SearchVocabulary.resolve(raw)?.let { concept ->
             return concept.asExactQuery(raw)
@@ -95,12 +131,13 @@ class SearchQueryParser(
         var hasQr = false
         val people = linkedSetOf<String>()
         val terms = mutableListOf<String>()
+        val freeText = mutableListOf<FreeTextToken>()
 
         // A quoted folder keeps its spaces: swap them for a placeholder while the query is split into tokens.
         val quoted = QuotedFolder.replace(raw.trim()) { match ->
             match.groupValues[1] + ":" + match.groupValues[2].replace(' ', SpacePlaceholder)
         }
-        quoted.split(Whitespace).filter(String::isNotBlank).forEach { rawToken ->
+        quoted.split(Whitespace).filter(String::isNotBlank).forEachIndexed { position, rawToken ->
             val token = SearchTextNormalizer.normalize(rawToken)
             val separator = rawToken.indexOf(':')
             val key = if (separator > 0) SearchTextNormalizer.normalize(rawToken.substring(0, separator)) else ""
@@ -128,11 +165,19 @@ class SearchQueryParser(
                     SearchConcept.Video -> kind = MediaKind.Video
                     null -> when (token) {
                         in FavoriteTokens -> favoriteOnly = true
-                        else -> terms += token
+                        else -> {
+                            freeText += FreeTextToken(position, rawToken, token, terms.size)
+                            terms += token
+                        }
                     }
                     else -> terms += concept.canonicalTerm ?: token
                 }
             }
+        }
+        val dateChip = if (from == null && to == null) extractNaturalDate(freeText, terms) else null
+        if (dateChip != null) {
+            from = dateChip.fromDate.startMillis()
+            to = dateChip.toDateInclusive.plusDays(1).startMillis()
         }
         return ParsedSearchQuery(
             original = raw,
@@ -146,7 +191,30 @@ class SearchQueryParser(
             rawOnly = rawOnly,
             selfieOnly = selfieOnly,
             hasQr = hasQr,
+            dateChip = dateChip,
         )
+    }
+
+    /** A plain word of the query: its [position] among the raw tokens and its [termIndex] in the term list. */
+    private class FreeTextToken(val position: Int, val raw: String, val normalized: String, val termIndex: Int)
+
+    /**
+     * Finds the first natural-language date expression among runs of adjacent plain words, removes the words it
+     * used from [terms] and describes it. Explicit `date:`/`from:`/`to:` tokens win: the caller skips this then.
+     */
+    private fun extractNaturalDate(freeText: List<FreeTextToken>, terms: MutableList<String>): DateChip? {
+        val runs = mutableListOf<MutableList<FreeTextToken>>()
+        freeText.forEach { token ->
+            val last = runs.lastOrNull()
+            if (last != null && last.last().position == token.position - 1) last += token else runs += mutableListOf(token)
+        }
+        for (run in runs) {
+            val (match, _) = naturalDates.extract(run.map { it.normalized }) ?: continue
+            val used = run.subList(match.startToken, match.endTokenExclusive)
+            used.map { it.termIndex }.sortedDescending().forEach(terms::removeAt)
+            return DateChip(match.fromDate, match.toDateInclusive, match.label, used.joinToString(" ") { it.raw })
+        }
+        return null
     }
 
     private fun parseFolder(value: String): String? =
