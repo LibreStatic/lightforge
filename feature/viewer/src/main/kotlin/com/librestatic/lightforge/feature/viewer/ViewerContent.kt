@@ -174,6 +174,10 @@ import com.librestatic.lightforge.feature.viewer.qr.QrViewerCode
 import com.librestatic.lightforge.feature.viewer.qr.ViewerChipRow
 import com.librestatic.lightforge.feature.viewer.qr.ViewerQrSource
 import com.librestatic.lightforge.feature.viewer.qr.rememberViewerQrCodes
+import com.librestatic.lightforge.feature.viewer.text.TextChip
+import com.librestatic.lightforge.feature.viewer.text.TextDetectedSheet
+import com.librestatic.lightforge.feature.viewer.text.ViewerTextSource
+import com.librestatic.lightforge.feature.viewer.text.rememberViewerDetectedText
 import com.librestatic.lightforge.feature.viewer.textselect.TextRecognitionProgress
 import com.librestatic.lightforge.feature.viewer.textselect.TextSelectionController
 import com.librestatic.lightforge.feature.viewer.textselect.TextSelectionHighlights
@@ -243,6 +247,10 @@ fun ViewerContent(
     textRecognizer: ViewerTextRecognizer? = null,
     /** Finds QR codes and barcodes in the photo for the chip row; null leaves the feature off. */
     qrSource: ViewerQrSource? = null,
+    /** Finds the text of the photo for the chip row; null leaves the Text chip off. */
+    textSource: ViewerTextSource? = null,
+    /** Opens Search with the given words from the Text sheet; null hides that action. */
+    onSearchText: ((String) -> Unit)? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
     detailsState: ViewerDetailsState? = null,
     /** Opens the slideshow options from this item; null hides the menu item. */
@@ -276,6 +284,8 @@ fun ViewerContent(
     var contentZoomed by remember(media.viewerId) { mutableStateOf(false) }
     val qrCodes = rememberViewerQrCodes(media, photoState, qrSource)
     var selectedQr by remember(media.viewerId) { mutableStateOf<QrViewerCode?>(null) }
+    val detectedText = rememberViewerDetectedText(media, photoState, textSource, textRecognizer)
+    var textSheetOpen by remember(media.viewerId) { mutableStateOf(false) }
     var seekAccumulation by remember(media.viewerId) { mutableStateOf<SeekAccumulation?>(null) }
     var playPausePulse by remember(media.viewerId) { mutableStateOf<PlayPausePulse?>(null) }
     LaunchedEffect(seekAccumulation) {
@@ -1086,7 +1096,8 @@ fun ViewerContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Chips for what the photo holds sit just above the strip and actions; they step aside while zoomed.
-                ViewerChipRow(visible = qrCodes.isNotEmpty() && !contentZoomed && !textSelectionActive) {
+                ViewerChipRow(visible = (qrCodes.isNotEmpty() || detectedText != null) && !contentZoomed && !textSelectionActive) {
+                    detectedText?.let { TextChip(onClick = { textSheetOpen = true }) }
                     qrCodes.forEach { code -> QrChip(code, onClick = { selectedQr = code }) }
                 }
                 if (media.kind == MediaKind.Video && videoDurationMillis > 0L && videoController != null) {
@@ -1175,6 +1186,9 @@ fun ViewerContent(
             }
         }
         selectedQr?.let { code -> QrCodeSheet(code, onDismiss = { selectedQr = null }) }
+        detectedText?.takeIf { textSheetOpen }?.let { text ->
+            TextDetectedSheet(text, onDismiss = { textSheetOpen = false }, onSearch = onSearchText)
+        }
     }
 }
 

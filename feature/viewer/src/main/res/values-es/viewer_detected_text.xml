@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_detected_text_chip">Texto</string>
+    <string name="viewer_detected_text_title">Texto de esta foto</string>
+    <string name="viewer_detected_text_search">Buscar este texto</string>
+    <string name="viewer_detected_text_copy">Copiar</string>
+    <string name="viewer_detected_text_share">Compartir</string>
+    <string name="viewer_detected_text_clip_label">Texto de la foto</string>
+    <string name="viewer_detected_text_copied">Texto copiado</string>
+</resources>
