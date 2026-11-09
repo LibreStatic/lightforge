@@ -8,7 +8,12 @@ import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.search.MediaSearchHit
+import com.librestatic.lightforge.core.search.PersonSuggestion
+import com.librestatic.lightforge.core.search.PlaceSuggestion
 import com.librestatic.lightforge.core.search.SearchRankingDebug
+import com.librestatic.lightforge.core.search.SearchSuggestions
+import com.librestatic.lightforge.core.search.TypeSuggestion
+import com.librestatic.lightforge.core.search.TypeSuggestionKind
 
 // Debug-only, zero-argument entry points for tools/compose-driver. They feed fake state into the
 // real SearchContent; there is no thumbnail loader, so results render as placeholder tiles.
@@ -38,6 +43,7 @@ private fun SearchFrame(
     error: Boolean = false,
     detectedContentEnabled: Boolean = true,
     recentSearches: List<String> = emptyList(),
+    suggestions: SearchSuggestions? = null,
 ) {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -60,15 +66,45 @@ private fun SearchFrame(
                 onDeleteDetectedContent = {},
                 onOpenPlaces = {},
                 recentSearches = recentSearches,
+                suggestions = suggestions,
                 onToggleSaveHistory = {},
             )
         }
     }
 }
 
-/** Search with an empty query: the discovery shortcuts under the field. */
+private val fakeSuggestions = SearchSuggestions(
+    people = listOf(
+        PersonSuggestion("p1", "Ana", 214),
+        PersonSuggestion("p2", "Bruno", 96),
+        PersonSuggestion("p3", "Carla", 41),
+    ),
+    places = listOf(
+        PlaceSuggestion("Buenos Aires", -34.6, -58.4, 10.0, 640),
+        PlaceSuggestion("Bariloche", -41.1, -71.3, 10.0, 212),
+        PlaceSuggestion("Italy", 41.9, 12.5, 5.0, 130),
+    ),
+    types = listOf(
+        TypeSuggestion(TypeSuggestionKind.Screenshots, 320),
+        TypeSuggestion(TypeSuggestionKind.Selfies, 58, "in:DCIM/Selfies"),
+        TypeSuggestion(TypeSuggestionKind.Videos, 87),
+        TypeSuggestion(TypeSuggestionKind.Camera, 2400),
+        TypeSuggestion(TypeSuggestionKind.Raw, 12, "raw"),
+        TypeSuggestion(TypeSuggestionKind.Documents, 23),
+    ),
+)
+
+/** Search with an empty query: shortcuts built from the library (people, places, content types). */
 @Composable
-fun SearchInitialPreview() = SearchFrame()
+fun SearchInitialPreview() = SearchFrame(suggestions = fakeSuggestions)
+
+/** Search with an empty query on a library with nothing indexed: empty groups are hidden. */
+@Composable
+fun SearchEmptyIndexPreview() = SearchFrame(suggestions = SearchSuggestions.Empty)
+
+/** Search before the suggestions load (or without them): the static presets. */
+@Composable
+fun SearchStaticPresetsPreview() = SearchFrame()
 
 /** A finished search with a grid of results, some favourite and one video. */
 @Composable

@@ -16,4 +16,6 @@
     <string name="search_history_off">Ne pas enregistrer l\'historique de recherche</string>
     <string name="search_history_on">Enregistrer l\'historique de recherche</string>
     <string name="search_more">Plus d\'options</string>
+    <string name="search_selfies">Selfies</string>
+    <string name="search_raw">RAW</string>
 </resources>

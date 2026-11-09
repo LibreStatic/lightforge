@@ -1166,6 +1166,32 @@ class GalleryViewModel @Inject constructor(
                 }
             }.distinctUntilChanged()
 
+    /**
+     * Search-tab shortcuts from local indexes (named people, geotagged places, content types).
+     * Null until the first build, so the screen shows its static presets meanwhile. Only collected
+     * while Search is on screen; the repository rebuilds on library changes, not per frame.
+     */
+    val searchSuggestions: StateFlow<com.librestatic.lightforge.core.search.SearchSuggestions?> =
+        runtime.filterNotNull().flatMapLatest { active ->
+            val people = PeopleRepository(active.database).people().map { rows ->
+                com.librestatic.lightforge.core.search.namedPeople(
+                    rows.map { com.librestatic.lightforge.core.search.PersonCandidate(it.cluster.clusterId, it.cluster.displayName, it.visibleMemberCount) },
+                )
+            }
+            com.librestatic.lightforge.core.data.SearchSuggestionsRepository(active.database).suggestions(
+                people = people,
+                includePlaces = access.map { it.unredactedLocation }.distinctUntilChanged(),
+                resolvePlace = { lat, lon ->
+                    momentTitleGazetteer.reverseGeocode(lat, lon)?.let { found ->
+                        com.librestatic.lightforge.core.search.ResolvedPlace(
+                            found.city.name, found.city.country, found.city.lat, found.city.lon, found.distanceKm,
+                        )
+                    }
+                },
+            )
+        }
+            .stateIn<com.librestatic.lightforge.core.search.SearchSuggestions?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private var pendingRestoredGif = restoredCreationState?.gif
     private val mutableCreationGifRestoring = MutableStateFlow(pendingRestoredGif != null)
     val creationGifRestoring = mutableCreationGifRestoring.asStateFlow()

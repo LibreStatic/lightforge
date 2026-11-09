@@ -16,4 +16,6 @@
     <string name="search_history_off">Suchverlauf nicht speichern</string>
     <string name="search_history_on">Suchverlauf speichern</string>
     <string name="search_more">Weitere Optionen</string>
+    <string name="search_selfies">Selfies</string>
+    <string name="search_raw">RAW</string>
 </resources>

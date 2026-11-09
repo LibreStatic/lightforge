@@ -860,11 +860,17 @@ internal fun ProductionGalleryApp(
     var albumReturnToDeviceFolders by rememberSaveable { mutableStateOf(false) }
     var placesReturnRoute by rememberSaveable { mutableStateOf(SurfaceRoute.Settings) }
     var placesReturnRootTab by rememberSaveable { mutableStateOf(RootTab.Photos) }
+    var placesFocus by remember { mutableStateOf<com.librestatic.lightforge.feature.places.OfflineMapCamera?>(null) }
     fun openOfflinePlaces() {
+        placesFocus = null
         val target = placesReturnTarget(route, rootTab)
         placesReturnRoute = target.route
         placesReturnRootTab = target.rootTab
         route = SurfaceRoute.OfflinePlaces
+    }
+    fun openPlaceSuggestion(place: com.librestatic.lightforge.core.search.PlaceSuggestion) {
+        openOfflinePlaces()
+        placesFocus = com.librestatic.lightforge.feature.places.OfflineMapCamera(place.latitude, place.longitude, place.zoom)
     }
     fun leaveOfflinePlaces() { rootTab = placesReturnRootTab; route = placesReturnRoute }
     var collageReturnRoute by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
@@ -1749,7 +1755,14 @@ internal fun ProductionGalleryApp(
                     RootTab.Search -> {
                         val archivedKeys by viewModel.archivedMediaKeys.collectAsState()
                         val searchHistory = rememberSearchHistory(gallerySettings, viewModel::updateGallerySettings)
+                        val searchSuggestions by viewModel.searchSuggestions.collectAsState()
                         SearchContent(
+                            suggestions = searchSuggestions,
+                            onSuggestionSearch = { suggestion ->
+                                viewModel.setSearchQuery(suggestion)
+                                viewModel.search(suggestion)
+                            },
+                            onOpenPlace = ::openPlaceSuggestion,
                             recentSearches = searchHistory.items,
                             onRecentSearch = { recent ->
                                 viewModel.setSearchQuery(recent)
@@ -2317,7 +2330,7 @@ internal fun ProductionGalleryApp(
                     val source by viewModel.placesSource.collectAsState()
                     source?.let { OfflinePlacesScreen(viewModel.offlinePlacesController,it,
                         onBack = ::leaveOfflinePlaces,onPhotoClick = { key -> openViewer(ViewerReturnDestination.Places) { viewModel.openPlacePhoto(key) } },
-                        thumbnail = viewModel::placeThumbnail) }
+                        thumbnail = viewModel::placeThumbnail,focus = placesFocus) }
                 }
                 SurfaceRoute.RemoteBackup -> {
                     val controller by viewModel.remoteBackupController.collectAsState()

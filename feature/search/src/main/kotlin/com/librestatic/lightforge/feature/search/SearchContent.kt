@@ -74,6 +74,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.search.MediaSearchHit
+import com.librestatic.lightforge.core.search.PlaceSuggestion
+import com.librestatic.lightforge.core.search.SearchSuggestions
+import com.librestatic.lightforge.core.search.TypeSuggestionKind
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.mediaGridLayout
@@ -120,6 +123,11 @@ fun SearchContent(
     petCollection: Pair<String, Long>? = null,
     onOpenPetCollection: ((String) -> Unit)? = null,
     onOpenPlaces: (() -> Unit)? = null,
+    // Data-driven shortcuts from the local indexes; null while unavailable, then the static presets show.
+    suggestions: SearchSuggestions? = null,
+    // Runs a suggestion's own query (person, selfie folder, RAW); defaults to a plain search.
+    onSuggestionSearch: ((String) -> Unit)? = null,
+    onOpenPlace: ((PlaceSuggestion) -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader?,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
@@ -235,12 +243,13 @@ fun SearchContent(
             inputField = inputField,
             modifier = Modifier.fillMaxWidth(),
         )
+        val suggestedTypes = suggestions?.types.orEmpty()
         val presetChips: List<Pair<Int, (String) -> Unit>> = listOf(
             R.string.search_photos to onPresetSearch,
             R.string.search_videos to onPresetSearch,
             R.string.search_documents to onPresetSearch,
             R.string.search_local_analysis to { _ -> showDetectedContent = true },
-        )
+        ).filterNot { (res, _) -> presetDuplicatesType(res, suggestedTypes) }
         val presetChip: @Composable (Pair<Int, (String) -> Unit>) -> Unit = { (res, action) ->
             val label = stringResource(res)
             AssistChip(onClick = { action(label) }, label = { Text(label) })
@@ -267,6 +276,9 @@ fun SearchContent(
                 onClearRecents = onClearRecents,
                 onPresetSearch = onPresetSearch,
                 onOpenPlaces = onOpenPlaces,
+                suggestions = suggestions,
+                onSuggestionSearch = onSuggestionSearch ?: onPresetSearch,
+                onOpenPlace = onOpenPlace ?: { _ -> onOpenPlaces?.invoke(); Unit },
                 modifier = Modifier.weight(1f),
                 wide = wideDiscovery,
             )
@@ -480,38 +492,68 @@ private fun SearchDiscovery(
     onClearRecents: () -> Unit,
     onPresetSearch: (String) -> Unit,
     onOpenPlaces: (() -> Unit)? = null,
+    suggestions: SearchSuggestions? = null,
+    onSuggestionSearch: (String) -> Unit = onPresetSearch,
+    onOpenPlace: (PlaceSuggestion) -> Unit = { _ -> onOpenPlaces?.invoke(); Unit },
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(bottom = galleryBottomContentPadding(GallerySpacing.Lg)),
     headingModifier: Modifier = Modifier,
     wide: Boolean = false,
 ) {
-    val people = listOf(
+    // Real data comes first; the static concept presets stay behind it (they are searches, not data).
+    val staticPeople = listOf(
         R.string.search_me to GalleryIcons.User,
         R.string.search_people to GalleryIcons.User,
         R.string.search_cats to GalleryIcons.Pet,
         R.string.search_dogs to GalleryIcons.Pet,
-    )
-    val places = listOf(R.string.search_coast, R.string.search_mountain, R.string.search_city, R.string.search_rain)
-    val contentTypes = listOf(R.string.search_documents, R.string.search_screenshots, R.string.search_video, R.string.search_camera)
-    val topics = listOf(R.string.search_landscapes, R.string.search_food)
-    val peopleSection: @Composable (Modifier) -> Unit = { m ->
-        SearchDiscoverySection(stringResource(R.string.search_people_pets), m, wide, null) {
-            SearchPeopleRow(people, wide, onPresetSearch)
+    ).map { (res, icon) ->
+        val label = stringResource(res)
+        SuggestionCard(label, icon) { onPresetSearch(label) }
+    }
+    val people = suggestions?.people.orEmpty()
+        .map { person -> SuggestionCard(person.name, GalleryIcons.User) { onSuggestionSearch(person.query) } } + staticPeople
+    val sceneChips = listOf(R.string.search_coast, R.string.search_mountain, R.string.search_city, R.string.search_rain)
+        .map { res ->
+            val label = stringResource(res)
+            SuggestionChip(label) { onPresetSearch(label) }
+        }
+    val places = suggestions?.places.orEmpty()
+        .map { place -> SuggestionChip(place.label) { onOpenPlace(place) } } + sceneChips
+    // Without suggestions the static types stand in; with them, a type with nothing in the library is hidden.
+    val contentTypes = if (suggestions == null) {
+        listOf(R.string.search_documents, R.string.search_screenshots, R.string.search_video, R.string.search_camera)
+            .map { res ->
+                val label = stringResource(res)
+                SuggestionChip(label) { onPresetSearch(label) }
+            }
+    } else {
+        suggestions.types.map { type ->
+            val label = typeSuggestionLabel(type)
+            // Documents always routes through the preset so the app can open the Documents screen.
+            val search = if (type.kind == TypeSuggestionKind.Documents) onPresetSearch else onSuggestionSearch
+            SuggestionChip(label) { search(type.query ?: label) }
         }
     }
-    val placesSection: @Composable (Modifier) -> Unit = { m ->
-        SearchDiscoverySection(stringResource(R.string.search_places), m, wide, onOpenPlaces) {
-            SearchChipRow(places, GalleryIcons.Image, wide, onPresetSearch)
-        }
+    val topics = listOf(R.string.search_landscapes, R.string.search_food).map { res ->
+        val label = stringResource(res)
+        SuggestionChip(label) { onPresetSearch(label) }
     }
-    val contentTypesSection: @Composable (Modifier) -> Unit = { m ->
-        SearchDiscoverySection(stringResource(R.string.search_content_types), m, wide, null) {
-            SearchChipRow(contentTypes, GalleryIcons.Collections, wide, onPresetSearch)
+    val sections = buildList<@Composable (Modifier) -> Unit> {
+        add { m ->
+            SearchDiscoverySection(stringResource(R.string.search_people_pets), m, wide, null) { SuggestionCardRow(people, wide) }
         }
-    }
-    val topicsSection: @Composable (Modifier) -> Unit = { m ->
-        SearchDiscoverySection(stringResource(R.string.search_topics), m, wide, null) {
-            SearchChipRow(topics, null, wide, onPresetSearch)
+        add { m ->
+            SearchDiscoverySection(stringResource(R.string.search_places), m, wide, onOpenPlaces) {
+                SuggestionChipRow(places, GalleryIcons.Place, wide)
+            }
+        }
+        if (contentTypes.isNotEmpty()) add { m ->
+            SearchDiscoverySection(stringResource(R.string.search_content_types), m, wide, null) {
+                SuggestionChipRow(contentTypes, GalleryIcons.Collections, wide)
+            }
+        }
+        add { m ->
+            SearchDiscoverySection(stringResource(R.string.search_topics), m, wide, null) { SuggestionChipRow(topics, null, wide) }
         }
     }
     LazyColumn(
@@ -524,23 +566,14 @@ private fun SearchDiscovery(
         }
         if (wide) {
             // Width is plentiful: two tonal cards per row instead of stacked scrolling rows.
-            item {
+            items(sections.chunked(2)) { pair ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    peopleSection(Modifier.weight(1f).fillMaxHeight())
-                    placesSection(Modifier.weight(1f).fillMaxHeight())
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    contentTypesSection(Modifier.weight(1f).fillMaxHeight())
-                    topicsSection(Modifier.weight(1f).fillMaxHeight())
+                    pair.forEach { section -> section(Modifier.weight(1f).fillMaxHeight()) }
+                    if (pair.size == 1) Box(Modifier.weight(1f))
                 }
             }
         } else {
-            item { peopleSection(headingModifier) }
-            item { placesSection(headingModifier) }
-            item { contentTypesSection(headingModifier) }
-            item { topicsSection(headingModifier) }
+            items(sections) { section -> section(headingModifier) }
         }
         item { Box(Modifier.size(1.dp)) }
     }
@@ -592,70 +625,6 @@ private fun SearchDiscoverySection(
         Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             heading()
             content()
-        }
-    }
-}
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun SearchPeopleRow(
-    people: List<Pair<Int, androidx.compose.ui.graphics.vector.ImageVector>>,
-    wrap: Boolean,
-    onPresetSearch: (String) -> Unit,
-) {
-    val entry: @Composable (Pair<Int, androidx.compose.ui.graphics.vector.ImageVector>) -> Unit = { (labelResource, icon) ->
-        val label = stringResource(labelResource)
-        Card(onClick = { onPresetSearch(label) }) {
-            Column(
-                Modifier.padding(10.dp),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.extraLarge),
-                    contentAlignment = androidx.compose.ui.Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                }
-                Text(label, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-    if (wrap) {
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) { people.forEach { entry(it) } }
-    } else {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 16.dp)) {
-            items(people) { entry(it) }
-        }
-    }
-}
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun SearchChipRow(
-    labels: List<Int>,
-    icon: androidx.compose.ui.graphics.vector.ImageVector?,
-    wrap: Boolean,
-    onPresetSearch: (String) -> Unit,
-) {
-    val chip: @Composable (Int) -> Unit = { labelResource ->
-        val label = stringResource(labelResource)
-        AssistChip(
-            onClick = { onPresetSearch(label) },
-            label = { Text(label) },
-            leadingIcon = icon?.let { vector -> { Icon(vector, contentDescription = null) } },
-        )
-    }
-    if (wrap) {
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) { labels.forEach { chip(it) } }
-    } else {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 16.dp)) {
-            items(labels) { chip(it) }
         }
     }
 }

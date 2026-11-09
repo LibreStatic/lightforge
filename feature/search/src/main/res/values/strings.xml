@@ -26,4 +26,6 @@
     <string name="search_history_off">Don\'t save search history</string>
     <string name="search_history_on">Save search history</string>
     <string name="search_more">More options</string>
+    <string name="search_selfies">Selfies</string>
+    <string name="search_raw">RAW</string>
 </resources>
