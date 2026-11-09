@@ -188,6 +188,7 @@ private fun geoEditOutcomeMessage(outcome: GeoEditResult): String {
         if (outcome.unsupported > 0) add(stringResource(PhotosR.string.geo_edit_result_unsupported, outcome.unsupported))
         if (outcome.readOnly > 0) add(stringResource(PhotosR.string.geo_edit_result_read_only, outcome.readOnly))
         if (outcome.ioError > 0) add(stringResource(PhotosR.string.geo_edit_result_io_error, outcome.ioError))
+        if (outcome.locationAccess > 0) add(stringResource(PhotosR.string.geo_edit_result_location_access, outcome.locationAccess))
         if (outcome.notChanged > 0) add(stringResource(PhotosR.string.geo_edit_result_not_changed, outcome.notChanged))
     }
     return if (parts.isEmpty()) stringResource(PhotosR.string.geo_edit_result_none) else parts.joinToString(". ")

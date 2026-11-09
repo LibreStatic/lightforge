@@ -10,6 +10,7 @@
     <string name="date_edit_result_unsupported">Ignoradas, formato não compatível: %d</string>
     <string name="date_edit_result_read_only">Ignoradas, somente leitura: %d</string>
     <string name="date_edit_result_io_error">Ignoradas, não foi possível gravar: %d</string>
+    <string name="date_edit_result_location_access">Ignoradas, é necessário acesso à localização para mantê-la: %d</string>
     <string name="date_edit_result_not_changed">Não alteradas: %d</string>
     <string name="date_edit_result_none">Nenhuma data foi alterada</string>
 </resources>

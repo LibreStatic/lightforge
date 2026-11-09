@@ -10,6 +10,7 @@
     <string name="date_edit_result_unsupported">Ignorate, formato non supportato: %d</string>
     <string name="date_edit_result_read_only">Ignorate, sola lettura: %d</string>
     <string name="date_edit_result_io_error">Ignorate, impossibile scrivere: %d</string>
+    <string name="date_edit_result_location_access">Ignorate, serve l’accesso alla posizione per mantenerla: %d</string>
     <string name="date_edit_result_not_changed">Non modificate: %d</string>
     <string name="date_edit_result_none">Nessuna data è stata modificata</string>
 </resources>

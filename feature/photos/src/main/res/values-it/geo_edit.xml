@@ -19,6 +19,7 @@
     <string name="geo_edit_result_unsupported">Saltati, formato non supportato: %d</string>
     <string name="geo_edit_result_read_only">Saltati, sola lettura: %d</string>
     <string name="geo_edit_result_io_error">Saltati, impossibile scrivere: %d</string>
+    <string name="geo_edit_result_location_access">Saltati, serve l’accesso alla posizione per mantenerla: %d</string>
     <string name="geo_edit_result_not_changed">Non modificati: %d</string>
     <string name="geo_edit_result_none">Nessuna posizione è stata modificata</string>
     <plurals name="geo_edit_confirm_items">

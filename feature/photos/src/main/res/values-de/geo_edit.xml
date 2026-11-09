@@ -19,6 +19,7 @@
     <string name="geo_edit_result_unsupported">Übersprungen, Format nicht unterstützt: %d</string>
     <string name="geo_edit_result_read_only">Übersprungen, schreibgeschützt: %d</string>
     <string name="geo_edit_result_io_error">Übersprungen, Schreiben nicht möglich: %d</string>
+    <string name="geo_edit_result_location_access">Übersprungen, Standortzugriff ist nötig, um den Standort zu erhalten: %d</string>
     <string name="geo_edit_result_not_changed">Nicht geändert: %d</string>
     <string name="geo_edit_result_none">Es wurden keine Standorte geändert</string>
     <plurals name="geo_edit_confirm_items">

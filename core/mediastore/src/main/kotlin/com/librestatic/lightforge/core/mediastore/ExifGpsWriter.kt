@@ -29,7 +29,7 @@ data class GpsSnapshot(val tags: Map<String, String>) {
     }
 }
 
-enum class GeoEditFailReason { UnsupportedFormat, ReadOnly, IoError }
+enum class GeoEditFailReason { UnsupportedFormat, ReadOnly, IoError, LocationAccess }
 
 sealed interface GeoEditWriteResult {
     /** [original] is what the file held before the edit (or before the restore). */
@@ -135,15 +135,6 @@ object ExifGpsWriter {
         cacheDir: File,
     ): GeoEditWriteResult = restoreToDescriptor(originalOpener(resolver, uri), snapshot, cacheDir)
 
-    private fun originalOpener(resolver: ContentResolver, uri: Uri): (String) -> ParcelFileDescriptor? = { mode ->
-        if (mode == "r") {
-            val source = try { MediaStore.setRequireOriginal(uri) } catch (_: UnsupportedOperationException) { uri }
-            resolver.openFileDescriptor(source, mode)
-        } else {
-            resolver.openFileDescriptor(uri, mode)
-        }
-    }
-
     internal suspend fun applyToDescriptor(
         open: (String) -> ParcelFileDescriptor?,
         coordinate: GeoCoordinate?,
@@ -179,6 +170,7 @@ object ExifGpsWriter {
                 SafeRewriteFailure.UnsupportedFormat -> GeoEditFailReason.UnsupportedFormat
                 SafeRewriteFailure.ReadOnly -> GeoEditFailReason.ReadOnly
                 SafeRewriteFailure.IoError -> GeoEditFailReason.IoError
+                SafeRewriteFailure.LocationAccess -> GeoEditFailReason.LocationAccess
             },
             result.cause,
         )

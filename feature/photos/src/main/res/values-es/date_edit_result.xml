@@ -10,6 +10,7 @@
     <string name="date_edit_result_unsupported">Omitidas, formato no compatible: %d</string>
     <string name="date_edit_result_read_only">Omitidas, solo lectura: %d</string>
     <string name="date_edit_result_io_error">Omitidas, no se pudo escribir: %d</string>
+    <string name="date_edit_result_location_access">Omitidas, se necesita acceso a la ubicación para conservarla: %d</string>
     <string name="date_edit_result_not_changed">Sin cambios: %d</string>
     <string name="date_edit_result_none">No se cambió ninguna fecha</string>
 </resources>

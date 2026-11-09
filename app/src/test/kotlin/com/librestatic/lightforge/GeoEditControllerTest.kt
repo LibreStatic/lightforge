@@ -185,6 +185,18 @@ class GeoEditControllerTest {
         assertNull(entries[2].snapshot)
     }
 
+    @Test fun aLocationAccessFailureIsCountedSeparatelyAndKeepsTheLocation() = runBlocking {
+        val rig = Rig(listOf(source(1), source(2)), failing = mapOf(2L to GeoEditFailReason.LocationAccess))
+        rig.pick(target(1), target(2))
+        rig.controller.onChunkApproved(listOf(target(1), target(2)))
+        rig.controller.onActionComplete()
+        val outcome = rig.controller.outcome.value!!
+        assertEquals(1, outcome.changed)
+        assertEquals(1, outcome.locationAccess)
+        assertEquals(0, outcome.ioError)
+        assertFalse(rig.store.locations.containsKey(key(2)))
+    }
+
     @Test fun aFailedFileKeepsItsLocationEverywhereAndIsCountedWithItsReason() = runBlocking {
         val rig = Rig(listOf(source(1), source(2)), failing = mapOf(2L to GeoEditFailReason.ReadOnly))
         rig.pick(target(1), target(2))

@@ -145,6 +145,17 @@ class ExifDateWriterTest {
         assertTrue(bytes.contentEquals(file.readBytes()))
     }
 
+    @Test fun deniedOriginalReadFailsWithLocationAccessAndWritesNothing() = runBlocking {
+        val file = jpeg()
+        val bytes = file.readBytes()
+        val deny: (String) -> ParcelFileDescriptor? = { mode -> if (mode == "r") throw SecurityException("no ACCESS_MEDIA_LOCATION") else descriptor(file, mode) }
+        val applied = ExifDateWriter.applyToDescriptor(deny, newMillis, utc, folder.newFolder("cache"))
+        assertEquals(DateEditSkipReason.LocationAccess, (applied as DateEditWriteResult.Failed).reason)
+        val restored = ExifDateWriter.restoreToDescriptor(deny, ExifDateWriter.read(file), folder.newFolder("cache2"))
+        assertEquals(DateEditSkipReason.LocationAccess, (restored as DateEditWriteResult.Failed).reason)
+        assertTrue(bytes.contentEquals(file.readBytes()))
+    }
+
     @Test fun invalidDateIsRejectedWithoutTouchingFile() = runBlocking {
         val file = jpeg()
         val bytes = file.readBytes()

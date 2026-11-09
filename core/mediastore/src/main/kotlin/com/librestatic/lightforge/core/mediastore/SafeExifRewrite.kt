@@ -1,6 +1,9 @@
 package com.librestatic.lightforge.core.mediastore
 
+import android.content.ContentResolver
+import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -11,7 +14,20 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 
-internal enum class SafeRewriteFailure { UnsupportedFormat, ReadOnly, IoError }
+/**
+ * Opens [uri] for reading through [MediaStore.setRequireOriginal] so Android's GPS redaction is never written
+ * back; other modes use the plain uri. Throws [SecurityException] when ACCESS_MEDIA_LOCATION is not granted.
+ */
+internal fun originalOpener(resolver: ContentResolver, uri: Uri): (String) -> ParcelFileDescriptor? = { mode ->
+    if (mode == "r") {
+        val source = try { MediaStore.setRequireOriginal(uri) } catch (_: UnsupportedOperationException) { uri }
+        resolver.openFileDescriptor(source, mode)
+    } else {
+        resolver.openFileDescriptor(uri, mode)
+    }
+}
+
+internal enum class SafeRewriteFailure { UnsupportedFormat, ReadOnly, IoError, LocationAccess }
 
 internal sealed interface SafeRewriteResult<out T> {
     /** [original] is whatever the transform returned (what the file held before the edit). */
@@ -43,7 +59,10 @@ internal object SafeExifRewrite {
         val work = File(cacheDir, "$cachePrefix-$token.work")
         try {
             cacheDir.mkdirs()
-            val source = try { open("r") } catch (e: IOException) { return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.ReadOnly, e) }
+            val source = try { open("r") } catch (e: SecurityException) {
+                // The unredacted original is not readable (no ACCESS_MEDIA_LOCATION): writing the redacted bytes would strip the GPS.
+                return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.LocationAccess, e)
+            } catch (e: IOException) { return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.ReadOnly, e) }
                 ?: return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.IoError)
             source.use { FileInputStream(it.fileDescriptor).use { input -> backup.outputStream().use { out -> input.copyTo(out) } } }
             ensureActive()

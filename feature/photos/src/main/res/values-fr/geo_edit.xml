@@ -19,6 +19,7 @@
     <string name="geo_edit_result_unsupported">Ignorés, format non pris en charge : %d</string>
     <string name="geo_edit_result_read_only">Ignorés, lecture seule : %d</string>
     <string name="geo_edit_result_io_error">Ignorés, écriture impossible : %d</string>
+    <string name="geo_edit_result_location_access">Ignorés, l’accès à la position est nécessaire pour la conserver : %d</string>
     <string name="geo_edit_result_not_changed">Non modifiés : %d</string>
     <string name="geo_edit_result_none">Aucun lieu n’a été modifié</string>
     <plurals name="geo_edit_confirm_items">

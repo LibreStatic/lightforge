@@ -19,6 +19,7 @@
     <string name="geo_edit_result_unsupported">Skipped, unsupported format: %d</string>
     <string name="geo_edit_result_read_only">Skipped, read-only: %d</string>
     <string name="geo_edit_result_io_error">Skipped, could not be written: %d</string>
+    <string name="geo_edit_result_location_access">Skipped, location access is needed to keep their location intact: %d</string>
     <string name="geo_edit_result_not_changed">Not changed: %d</string>
     <string name="geo_edit_result_none">No locations were changed</string>
     <plurals name="geo_edit_confirm_items">

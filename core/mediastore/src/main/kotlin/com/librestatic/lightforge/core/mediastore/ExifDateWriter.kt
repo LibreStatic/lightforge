@@ -18,7 +18,7 @@ data class ExifDateSnapshot(
     val offsetTime: String?,
 )
 
-enum class DateEditSkipReason { UnsupportedFormat, ReadOnly, IoError }
+enum class DateEditSkipReason { UnsupportedFormat, ReadOnly, IoError, LocationAccess }
 
 /** What a date edit does with one item. */
 sealed interface DateEditTarget {
@@ -123,7 +123,7 @@ object ExifDateWriter {
         newMillis: Long,
         fallbackZone: TimeZone,
         cacheDir: File,
-    ): DateEditWriteResult = applyToDescriptor({ mode -> resolver.openFileDescriptor(uri, mode) }, newMillis, fallbackZone, cacheDir)
+    ): DateEditWriteResult = applyToDescriptor(originalOpener(resolver, uri), newMillis, fallbackZone, cacheDir)
 
     /** Writes [snapshot] back into the file behind [uri], with the same safety as [applyToUri]. */
     suspend fun restoreToUri(
@@ -131,7 +131,7 @@ object ExifDateWriter {
         uri: Uri,
         snapshot: ExifDateSnapshot,
         cacheDir: File,
-    ): DateEditWriteResult = restoreToDescriptor({ mode -> resolver.openFileDescriptor(uri, mode) }, snapshot, cacheDir)
+    ): DateEditWriteResult = restoreToDescriptor(originalOpener(resolver, uri), snapshot, cacheDir)
 
     internal suspend fun applyToDescriptor(
         open: (String) -> ParcelFileDescriptor?,
@@ -169,6 +169,7 @@ object ExifDateWriter {
                 SafeRewriteFailure.UnsupportedFormat -> DateEditSkipReason.UnsupportedFormat
                 SafeRewriteFailure.ReadOnly -> DateEditSkipReason.ReadOnly
                 SafeRewriteFailure.IoError -> DateEditSkipReason.IoError
+                SafeRewriteFailure.LocationAccess -> DateEditSkipReason.LocationAccess
             },
             result.cause,
         )

@@ -74,6 +74,8 @@ internal data class GeoEditResult(
     /** Items a cancelled batch never reached, or a removal found no location on. */
     val notChanged: Int,
     val undoBatchId: String?,
+    /** Files left alone because their unredacted original could not be read (location access not granted). */
+    val locationAccess: Int = 0,
 )
 
 internal data class GeoEditUndoPlan(
@@ -137,6 +139,7 @@ internal object GeoEditBatchLogic {
         val files = pending.fileTargets
         var readOnly = 0
         var ioError = 0
+        var locationAccess = 0
         var unsupported = pending.unsupportedAtPlan
         var notChanged = pending.notChangedAtPlan
         files.filter { it.key !in written }.forEach { item ->
@@ -144,6 +147,7 @@ internal object GeoEditBatchLogic {
                 GeoEditFailReason.ReadOnly -> readOnly++
                 GeoEditFailReason.UnsupportedFormat -> unsupported++
                 GeoEditFailReason.IoError -> ioError++
+                GeoEditFailReason.LocationAccess -> locationAccess++
                 // Never attempted: a cancelled batch did not reach it, otherwise the system did not grant it.
                 null -> if (cancelled) notChanged++ else ioError++
             }
@@ -159,6 +163,7 @@ internal object GeoEditBatchLogic {
             unsupported = unsupported,
             readOnly = readOnly,
             ioError = ioError,
+            locationAccess = locationAccess,
             notChanged = notChanged + if (!indexOnlyApplied) indexItems else 0,
             undoBatchId = undoBatchId,
         )
@@ -179,6 +184,7 @@ internal object GeoEditBatchLogic {
         unsupported = failures.count { it == GeoEditFailReason.UnsupportedFormat },
         readOnly = failures.count { it == GeoEditFailReason.ReadOnly },
         ioError = failures.count { it == GeoEditFailReason.IoError },
+        locationAccess = failures.count { it == GeoEditFailReason.LocationAccess },
         notChanged = notChanged,
         undoBatchId = undoBatchId,
     )

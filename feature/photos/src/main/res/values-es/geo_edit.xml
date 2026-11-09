@@ -19,6 +19,7 @@
     <string name="geo_edit_result_unsupported">Omitidos, formato no compatible: %d</string>
     <string name="geo_edit_result_read_only">Omitidos, solo lectura: %d</string>
     <string name="geo_edit_result_io_error">Omitidos, no se pudo escribir: %d</string>
+    <string name="geo_edit_result_location_access">Omitidos, se necesita acceso a la ubicación para conservarla: %d</string>
     <string name="geo_edit_result_not_changed">Sin cambios: %d</string>
     <string name="geo_edit_result_none">No se cambió ninguna ubicación</string>
     <plurals name="geo_edit_confirm_items">

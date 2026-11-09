@@ -168,6 +168,19 @@ class DateEditControllerTest {
         assertEquals(listOf(key(1)), rig.journal.batches.getValue("batch-1").entries.map { it.key })
     }
 
+    @Test fun aLocationAccessFailureIsCountedSeparatelyAndKeepsTheDate() = runBlocking {
+        val rig = Rig(listOf(source(1), source(2)), failing = mapOf(2L to DateEditSkipReason.LocationAccess))
+        rig.controller.open(listOf(target(1), target(2)))
+        rig.controller.apply(plusOneHour)
+        rig.controller.onChunkApproved(listOf(target(1), target(2)))
+        rig.controller.onActionComplete()
+        val outcome = rig.controller.outcome.value!!
+        assertEquals(1, outcome.changed)
+        assertEquals(1, outcome.locationAccess)
+        assertEquals(0, outcome.ioError)
+        assertNull(rig.store.overrides[key(2)])
+    }
+
     @Test fun anAllUnsupportedSelectionReportsSkipsWithoutAskingForConsent() = runBlocking {
         val rig = Rig(listOf(source(1, "image/heic"), source(2, "image/gif")))
         rig.controller.open(listOf(target(1), target(2)))

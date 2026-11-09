@@ -191,6 +191,17 @@ class ExifGpsWriterTest {
         assertTrue(bytes.contentEquals(file.readBytes()))
     }
 
+    @Test fun deniedOriginalReadFailsWithLocationAccessAndWritesNothing() = runBlocking {
+        val file = jpeg()
+        val bytes = file.readBytes()
+        val deny: (String) -> ParcelFileDescriptor? = { mode -> if (mode == "r") throw SecurityException("no ACCESS_MEDIA_LOCATION") else descriptor(file, mode) }
+        val applied = ExifGpsWriter.applyToDescriptor(deny, GeoCoordinate(1.0, 2.0), folder.newFolder("cache"))
+        assertEquals(GeoEditFailReason.LocationAccess, (applied as GeoEditWriteResult.Failed).reason)
+        val restored = ExifGpsWriter.restoreToDescriptor(deny, ExifGpsWriter.read(file), folder.newFolder("cache2"))
+        assertEquals(GeoEditFailReason.LocationAccess, (restored as GeoEditWriteResult.Failed).reason)
+        assertTrue(bytes.contentEquals(file.readBytes()))
+    }
+
     @Test fun readOnlyTargetFails() = runBlocking {
         val file = jpeg()
         val bytes = file.readBytes()
