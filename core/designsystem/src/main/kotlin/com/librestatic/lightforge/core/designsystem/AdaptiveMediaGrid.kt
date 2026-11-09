@@ -137,6 +137,8 @@ fun mediaGridLayout(
  * so it adapts to panes, rails and side panels as well as to the window.
  *
  * @param itemCount pass the total for a small, fully known list to enable the sparse variant.
+ * @param layout a layout the caller already computed with [mediaGridLayout] for this grid's width,
+ *   for screens that need the column count and cell size outside the grid (thumbnail prefetch).
  * @param content receives the computed layout (columns, cell size, decode size) so items and
  *   headers (`GridItemSpan(maxLineSpan)`) can use it.
  */
@@ -149,23 +151,24 @@ fun AdaptiveMediaGrid(
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = galleryBottomContentPadding(),
     gridModifier: Modifier = Modifier,
+    layout: MediaGridLayout? = null,
     content: LazyGridScope.(MediaGridLayout) -> Unit,
 ) {
     BoxWithConstraints(modifier) {
-        val layout = mediaGridLayout(
+        val gridLayout = layout ?: mediaGridLayout(
             availableWidth = maxWidth,
             minCellSize = minCellSize ?: AdaptiveMediaGridDefaults.minCellSize(maxWidth),
             itemCount = itemCount,
         )
         LazyVerticalGrid(
-            columns = GridCells.Fixed(layout.columns),
+            columns = GridCells.Fixed(gridLayout.columns),
             state = state,
-            contentPadding = layout.contentPadding(top = topPadding, bottom = bottomPadding),
-            horizontalArrangement = Arrangement.spacedBy(layout.gap),
-            verticalArrangement = Arrangement.spacedBy(layout.gap),
+            contentPadding = gridLayout.contentPadding(top = topPadding, bottom = bottomPadding),
+            horizontalArrangement = Arrangement.spacedBy(gridLayout.gap),
+            verticalArrangement = Arrangement.spacedBy(gridLayout.gap),
             modifier = Modifier.fillMaxSize().then(gridModifier),
         ) {
-            content(layout)
+            content(gridLayout)
         }
     }
 }
