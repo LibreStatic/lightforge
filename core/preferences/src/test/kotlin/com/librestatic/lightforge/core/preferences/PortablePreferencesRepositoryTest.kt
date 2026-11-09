@@ -257,6 +257,37 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun slideshowSettingsDefaultRoundTripAndNormalizeInterval() = test { repo, _ ->
+        val defaults = repo.settings.first().slideshow
+        assertEquals(SlideshowSettings(), defaults)
+        assertEquals(5, defaults.intervalSeconds)
+        assertEquals(true, defaults.repeat)
+        assertEquals(false, defaults.mirrorToSharedView)
+
+        val custom = SlideshowSettings(
+            intervalSeconds = 30,
+            shuffle = true,
+            transition = SlideshowTransition.KenBurns,
+            includeVideos = false,
+            keepScreenOn = false,
+            repeat = false,
+            mirrorToSharedView = true,
+        )
+        repo.update { it.copy(slideshow = custom) }
+        assertEquals(custom, repo.settings.first().slideshow)
+        val exported = repo.exportJson().getJSONObject("slideshow")
+        assertEquals(30, exported.getInt("intervalSeconds"))
+        assertEquals("KenBurns", exported.getString("transition"))
+
+        repo.update { it.copy(slideshow = it.slideshow.copy(intervalSeconds = 7)) }
+        assertEquals(5, repo.settings.first().slideshow.intervalSeconds)
+
+        repo.importJson(org.json.JSONObject().put("slideshow", org.json.JSONObject().put("intervalSeconds", 10).put("repeat", true)))
+        assertEquals(10, repo.settings.first().slideshow.intervalSeconds)
+        assertEquals(true, repo.settings.first().slideshow.repeat)
+    }
+
+    @Test
     fun malformedOversizedDeepAndWrongTypedPayloadsRejectBeforeWrite() = test { repo, _ ->
         val invalid =
             listOf(
