@@ -368,7 +368,8 @@ private fun SearchResultsGrid(
         onLoadMore = onLoadMore,
     )
     BoxWithConstraints(modifier) {
-        val layout = mediaGridLayout(maxWidth, itemCount = hits.size)
+        // The results page already insets its content, so the grid adds no edge margin of its own.
+        val layout = mediaGridLayout(maxWidth, edgePadding = 0.dp, itemCount = hits.size)
         val columns = layout.columns
         val thumbnailSizePx = layout.cellSizePx(LocalDensity.current.density)
         AdaptiveMediaGrid(
