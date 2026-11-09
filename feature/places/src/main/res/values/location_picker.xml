@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_picker_title">Choose location</string>
+    <string name="location_picker_close">Close</string>
+    <string name="location_picker_more">More options</string>
+    <string name="location_picker_remove">Remove location</string>
+    <string name="location_picker_search_hint">Search a city or country</string>
+    <string name="location_picker_search_clear">Clear search</string>
+    <string name="location_picker_library">Places in your library</string>
+    <string name="location_picker_recent">Recent</string>
+    <string name="location_picker_chip_count">%1$s (%2$d)</string>
+    <string name="location_picker_use">Use this location</string>
+    <plurals name="location_picker_confirm_items">
+        <item quantity="one">Set location for %d item</item>
+        <item quantity="many">Set location for %d items</item>
+        <item quantity="other">Set location for %d items</item>
+    </plurals>
+    <string name="location_picker_axis">%1$s° %2$s</string>
+    <string name="location_picker_coordinates">%1$s, %2$s</string>
+    <string name="location_picker_north">N</string>
+    <string name="location_picker_south">S</string>
+    <string name="location_picker_east">E</string>
+    <string name="location_picker_west">W</string>
+    <string name="location_picker_near">Near %1$s, %2$s</string>
+    <string name="location_picker_pin">Selected location</string>
+    <string name="location_picker_drag_hint">Move the map to place the pin</string>
+    <string name="location_picker_no_map">No offline map is installed, so there is no map here. Search for a place or pick one from your library.</string>
+    <string name="location_picker_map_failed">The offline map could not be loaded. You can still search for a place or pick one below.</string>
+    <string name="location_picker_loading_map">Loading map…</string>
+    <string name="location_picker_no_results">No places match your search</string>
+    <string name="location_picker_pick_prompt">Choose a place to continue</string>
+</resources>

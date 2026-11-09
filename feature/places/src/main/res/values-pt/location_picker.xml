@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_picker_title">Escolher local</string>
+    <string name="location_picker_close">Fechar</string>
+    <string name="location_picker_more">Mais opções</string>
+    <string name="location_picker_remove">Remover local</string>
+    <string name="location_picker_search_hint">Pesquisar uma cidade ou país</string>
+    <string name="location_picker_search_clear">Limpar pesquisa</string>
+    <string name="location_picker_library">Locais da sua biblioteca</string>
+    <string name="location_picker_recent">Recentes</string>
+    <string name="location_picker_chip_count">%1$s (%2$d)</string>
+    <string name="location_picker_use">Usar este local</string>
+    <plurals name="location_picker_confirm_items">
+        <item quantity="one">Definir local para %d item</item>
+        <item quantity="many">Definir local para %d de itens</item>
+        <item quantity="other">Definir local para %d itens</item>
+    </plurals>
+    <string name="location_picker_axis">%1$s° %2$s</string>
+    <string name="location_picker_coordinates">%1$s, %2$s</string>
+    <string name="location_picker_north">N</string>
+    <string name="location_picker_south">S</string>
+    <string name="location_picker_east">L</string>
+    <string name="location_picker_west">O</string>
+    <string name="location_picker_near">Perto de %1$s, %2$s</string>
+    <string name="location_picker_pin">Local selecionado</string>
+    <string name="location_picker_drag_hint">Mova o mapa para posicionar o marcador</string>
+    <string name="location_picker_no_map">Nenhum mapa offline está instalado, por isso não há mapa aqui. Pesquise um local ou escolha um da sua biblioteca.</string>
+    <string name="location_picker_map_failed">Não foi possível carregar o mapa offline. Você ainda pode pesquisar um local ou escolher um abaixo.</string>
+    <string name="location_picker_loading_map">Carregando mapa…</string>
+    <string name="location_picker_no_results">Nenhum local corresponde à sua pesquisa</string>
+    <string name="location_picker_pick_prompt">Escolha um local para continuar</string>
+</resources>

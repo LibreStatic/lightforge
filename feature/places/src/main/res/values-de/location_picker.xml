@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_picker_title">Ort auswählen</string>
+    <string name="location_picker_close">Schließen</string>
+    <string name="location_picker_more">Weitere Optionen</string>
+    <string name="location_picker_remove">Ort entfernen</string>
+    <string name="location_picker_search_hint">Stadt oder Land suchen</string>
+    <string name="location_picker_search_clear">Suche löschen</string>
+    <string name="location_picker_library">Orte in deiner Mediathek</string>
+    <string name="location_picker_recent">Zuletzt</string>
+    <string name="location_picker_chip_count">%1$s (%2$d)</string>
+    <string name="location_picker_use">Diesen Ort verwenden</string>
+    <plurals name="location_picker_confirm_items">
+        <item quantity="one">Ort für %d Element festlegen</item>
+        <item quantity="many">Ort für %d Elemente festlegen</item>
+        <item quantity="other">Ort für %d Elemente festlegen</item>
+    </plurals>
+    <string name="location_picker_axis">%1$s° %2$s</string>
+    <string name="location_picker_coordinates">%1$s, %2$s</string>
+    <string name="location_picker_north">N</string>
+    <string name="location_picker_south">S</string>
+    <string name="location_picker_east">O</string>
+    <string name="location_picker_west">W</string>
+    <string name="location_picker_near">In der Nähe von %1$s, %2$s</string>
+    <string name="location_picker_pin">Ausgewählter Ort</string>
+    <string name="location_picker_drag_hint">Verschiebe die Karte, um die Markierung zu setzen</string>
+    <string name="location_picker_no_map">Es ist keine Offline-Karte installiert, daher gibt es hier keine Karte. Suche einen Ort oder wähle einen aus deiner Mediathek.</string>
+    <string name="location_picker_map_failed">Die Offline-Karte konnte nicht geladen werden. Du kannst trotzdem einen Ort suchen oder unten einen auswählen.</string>
+    <string name="location_picker_loading_map">Karte wird geladen…</string>
+    <string name="location_picker_no_results">Keine Orte passen zu deiner Suche</string>
+    <string name="location_picker_pick_prompt">Wähle einen Ort, um fortzufahren</string>
+</resources>

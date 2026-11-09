@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_picker_title">Choisir un lieu</string>
+    <string name="location_picker_close">Fermer</string>
+    <string name="location_picker_more">Plus d’options</string>
+    <string name="location_picker_remove">Supprimer le lieu</string>
+    <string name="location_picker_search_hint">Rechercher une ville ou un pays</string>
+    <string name="location_picker_search_clear">Effacer la recherche</string>
+    <string name="location_picker_library">Lieux de votre bibliothèque</string>
+    <string name="location_picker_recent">Récents</string>
+    <string name="location_picker_chip_count">%1$s (%2$d)</string>
+    <string name="location_picker_use">Utiliser ce lieu</string>
+    <plurals name="location_picker_confirm_items">
+        <item quantity="one">Définir le lieu pour %d élément</item>
+        <item quantity="many">Définir le lieu pour %d d’éléments</item>
+        <item quantity="other">Définir le lieu pour %d éléments</item>
+    </plurals>
+    <string name="location_picker_axis">%1$s° %2$s</string>
+    <string name="location_picker_coordinates">%1$s, %2$s</string>
+    <string name="location_picker_north">N</string>
+    <string name="location_picker_south">S</string>
+    <string name="location_picker_east">E</string>
+    <string name="location_picker_west">O</string>
+    <string name="location_picker_near">Près de %1$s, %2$s</string>
+    <string name="location_picker_pin">Lieu sélectionné</string>
+    <string name="location_picker_drag_hint">Déplacez la carte pour placer l’épingle</string>
+    <string name="location_picker_no_map">Aucune carte hors ligne n’est installée, il n’y a donc pas de carte ici. Recherchez un lieu ou choisissez-en un dans votre bibliothèque.</string>
+    <string name="location_picker_map_failed">La carte hors ligne n’a pas pu être chargée. Vous pouvez toujours rechercher un lieu ou en choisir un ci-dessous.</string>
+    <string name="location_picker_loading_map">Chargement de la carte…</string>
+    <string name="location_picker_no_results">Aucun lieu ne correspond à votre recherche</string>
+    <string name="location_picker_pick_prompt">Choisissez un lieu pour continuer</string>
+</resources>

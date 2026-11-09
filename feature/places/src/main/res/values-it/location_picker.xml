@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_picker_title">Scegli posizione</string>
+    <string name="location_picker_close">Chiudi</string>
+    <string name="location_picker_more">Altre opzioni</string>
+    <string name="location_picker_remove">Rimuovi posizione</string>
+    <string name="location_picker_search_hint">Cerca una città o un paese</string>
+    <string name="location_picker_search_clear">Cancella ricerca</string>
+    <string name="location_picker_library">Luoghi della tua libreria</string>
+    <string name="location_picker_recent">Recenti</string>
+    <string name="location_picker_chip_count">%1$s (%2$d)</string>
+    <string name="location_picker_use">Usa questa posizione</string>
+    <plurals name="location_picker_confirm_items">
+        <item quantity="one">Imposta la posizione per %d elemento</item>
+        <item quantity="many">Imposta la posizione per %d di elementi</item>
+        <item quantity="other">Imposta la posizione per %d elementi</item>
+    </plurals>
+    <string name="location_picker_axis">%1$s° %2$s</string>
+    <string name="location_picker_coordinates">%1$s, %2$s</string>
+    <string name="location_picker_north">N</string>
+    <string name="location_picker_south">S</string>
+    <string name="location_picker_east">E</string>
+    <string name="location_picker_west">O</string>
+    <string name="location_picker_near">Vicino a %1$s, %2$s</string>
+    <string name="location_picker_pin">Posizione selezionata</string>
+    <string name="location_picker_drag_hint">Sposta la mappa per posizionare il segnaposto</string>
+    <string name="location_picker_no_map">Nessuna mappa offline è installata, quindi qui non c’è una mappa. Cerca un luogo o scegline uno dalla tua libreria.</string>
+    <string name="location_picker_map_failed">Impossibile caricare la mappa offline. Puoi comunque cercare un luogo o sceglierne uno qui sotto.</string>
+    <string name="location_picker_loading_map">Caricamento della mappa…</string>
+    <string name="location_picker_no_results">Nessun luogo corrisponde alla ricerca</string>
+    <string name="location_picker_pick_prompt">Scegli un luogo per continuare</string>
+</resources>
