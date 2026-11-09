@@ -119,6 +119,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryExpressiveButton
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryMotionEdge
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
+import com.librestatic.lightforge.feature.viewer.shared.VideoPlaybackSpeedControl
 import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
 import java.text.DateFormat
 import java.util.Date
@@ -220,6 +221,9 @@ fun ViewerContent(
     onCancelSlowMotionSave: () -> Unit = {},
     gestureSettings: GestureSettings = GestureSettings(),
     onMuteToggle: (Boolean) -> Unit = {},
+    /** Saved speed from settings; applied to the video controller whenever it changes. */
+    playbackSpeed: Float = 1f,
+    onPlaybackSpeedChange: (Float) -> Unit = {},
     videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
     textRecognizer: ViewerTextRecognizer? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
@@ -305,6 +309,7 @@ fun ViewerContent(
         }
     }
     val videoState = videoController?.state?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(videoController, playbackSpeed) { videoController?.setChosenSpeed(playbackSpeed) }
     val videoIsPlaying = (videoState as? VideoViewerState.Ready)?.isPlaying == true
     val videoDurationMillis = (videoState as? VideoViewerState.Ready)?.durationMillis ?: 0L
     var videoPositionMillis by remember(media.viewerId) { mutableLongStateOf(0L) }
@@ -1009,6 +1014,12 @@ fun ViewerContent(
                         onScrub = ::seekVideoFromScrubber,
                         onScrubFinished = ::finishVideoScrub,
                         muteButton = {
+                            VideoPlaybackSpeedControl(
+                                controller = videoController,
+                                state = videoState,
+                                onInteraction = { chromeInteractionGeneration++ },
+                                onPlaybackSpeedChange = onPlaybackSpeedChange,
+                            )
                             VideoMuteButton(
                                 controller = videoController,
                                 state = videoState,

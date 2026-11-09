@@ -4889,6 +4889,8 @@ private fun ViewerRoute(
             slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
             gestureSettings = gallerySettings.gestures,
             onMuteToggle = { muted -> onSessionVideoMutedChange(muted) },
+            playbackSpeed = gallerySettings.playback.videoPlaybackSpeed,
+            onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
             textRecognizer = rememberViewerTextRecognizer(),
             detailsState = viewerDetailsState,
