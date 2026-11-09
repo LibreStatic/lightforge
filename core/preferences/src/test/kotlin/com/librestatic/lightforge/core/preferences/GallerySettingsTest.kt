@@ -13,6 +13,11 @@ class GallerySettingsTest {
         assertEquals(5, GallerySettings.CurrentSchemaVersion)
     }
 
+    @Test fun `video playback speed defaults to normal and is one of the offered speeds`() {
+        assertEquals(1f, GallerySettings().playback.videoPlaybackSpeed)
+        assertEquals(listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f), PlaybackSettings.PlaybackSpeeds)
+    }
+
     @Test fun `video gesture defaults`() {
         val g = GestureSettings()
         assertEquals(VideoHoldAction.FastRewind, g.videoHoldLeft)

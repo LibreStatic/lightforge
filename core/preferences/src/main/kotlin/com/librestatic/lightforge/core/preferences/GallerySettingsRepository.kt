@@ -284,6 +284,12 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                             }
                         }
                 ),
+            playback =
+                playback.copy(
+                    videoPlaybackSpeed =
+                        playback.videoPlaybackSpeed.takeIf { it in PlaybackSettings.PlaybackSpeeds }
+                            ?: 1f
+                ),
             gestures =
                 gestures.copy(
                     photoMaxZoom = gestures.photoMaxZoom.coerceIn(2f, 8f),
@@ -357,6 +363,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                             p[Keys.VideoScrubbingMode]?.enumOrDefault(
                                 VideoScrubbingMode.LegacySeekBar
                             ) ?: VideoScrubbingMode.LegacySeekBar,
+                        videoPlaybackSpeed = p[Keys.VideoPlaybackSpeed] ?: 1f,
                         frameInterpolationEngine =
                             p[Keys.FrameInterpolationEngine]?.enumOrDefault(
                                 FrameInterpolationEngine.Automatic
@@ -478,6 +485,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.RememberPosition] = s.playback.rememberVideoPosition
         p[Keys.MaximumBrightness] = s.playback.maximumBrightness
         p[Keys.VideoScrubbingMode] = s.playback.videoScrubbingMode.name
+        p[Keys.VideoPlaybackSpeed] = s.playback.videoPlaybackSpeed
         p[Keys.FrameInterpolationEngine] = s.playback.frameInterpolationEngine.name
         p[Keys.DoubleTapZoom] = s.gestures.doubleTapZoom
         p[Keys.PinchZoom] = s.gestures.pinchZoom
@@ -570,6 +578,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("rememberVideoPosition", playback.rememberVideoPosition)
                     put("maximumBrightness", playback.maximumBrightness)
                     put("videoScrubbingMode", playback.videoScrubbingMode.name)
+                    put("videoPlaybackSpeed", playback.videoPlaybackSpeed)
                     put("frameInterpolationEngine", playback.frameInterpolationEngine.name)
                 },
             )
@@ -716,6 +725,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     videoScrubbingMode =
                         p.optString("videoScrubbingMode")
                             .enumOrDefault(VideoScrubbingMode.LegacySeekBar),
+                    videoPlaybackSpeed = p.optDouble("videoPlaybackSpeed", 1.0).toFloat(),
                     frameInterpolationEngine =
                         p.optString("frameInterpolationEngine")
                             .enumOrDefault(FrameInterpolationEngine.Automatic),
@@ -836,6 +846,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val RememberPosition = booleanPreferencesKey("playback.remember_position")
         val MaximumBrightness = booleanPreferencesKey("playback.maximum_brightness")
         val VideoScrubbingMode = stringPreferencesKey("playback.video_scrubbing_mode")
+        val VideoPlaybackSpeed = floatPreferencesKey("playback.video_speed")
         val FrameInterpolationEngine = stringPreferencesKey("playback.frame_interpolation_engine")
         val DoubleTapZoom = booleanPreferencesKey("gestures.double_tap_zoom")
         val PinchZoom = booleanPreferencesKey("gestures.pinch_zoom")

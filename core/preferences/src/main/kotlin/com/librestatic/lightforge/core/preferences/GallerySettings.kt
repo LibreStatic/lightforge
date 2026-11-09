@@ -152,7 +152,14 @@ data class PlaybackSettings(
     val maximumBrightness: Boolean = false,
     val videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
     val frameInterpolationEngine: FrameInterpolationEngine = FrameInterpolationEngine.Automatic,
-)
+    /** Speed chosen in the viewer's speed picker; applies to every video until changed. */
+    val videoPlaybackSpeed: Float = 1f,
+) {
+    companion object {
+        /** Speeds offered by the viewer's playback speed picker, slowest first. */
+        val PlaybackSpeeds: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+    }
+}
 
 enum class VideoScrubbingMode { LegacySeekBar, Filmstrip }
 

@@ -231,6 +231,22 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun videoPlaybackSpeedRoundTripsAndFallsBackToNormalWhenInvalid() = test { repo, _ ->
+        assertEquals(1f, repo.settings.first().playback.videoPlaybackSpeed)
+        repo.update { it.copy(playback = it.playback.copy(videoPlaybackSpeed = 0.25f)) }
+        assertEquals(0.25f, repo.settings.first().playback.videoPlaybackSpeed)
+        assertEquals(0.25, repo.exportJson().getJSONObject("playback").getDouble("videoPlaybackSpeed"), 0.0)
+
+        repo.update { it.copy(playback = it.playback.copy(videoPlaybackSpeed = 1.6f)) }
+        assertEquals(1f, repo.settings.first().playback.videoPlaybackSpeed)
+
+        repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("videoPlaybackSpeed", 1.5)))
+        assertEquals(1.5f, repo.settings.first().playback.videoPlaybackSpeed)
+        repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("videoPlaybackSpeed", 9.0)))
+        assertEquals(1f, repo.settings.first().playback.videoPlaybackSpeed)
+    }
+
+    @Test
     fun malformedOversizedDeepAndWrongTypedPayloadsRejectBeforeWrite() = test { repo, _ ->
         val invalid =
             listOf(
