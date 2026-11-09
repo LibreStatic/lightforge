@@ -109,6 +109,7 @@ import com.librestatic.lightforge.core.search.AppSearchMediaSearchRepository
 import com.librestatic.lightforge.core.search.MediaSearchCursor
 import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.search.SearchConcept
+import com.librestatic.lightforge.core.search.SearchMatchReason
 import com.librestatic.lightforge.core.search.SearchRankingDebug
 import com.librestatic.lightforge.core.search.SearchVocabulary
 import com.librestatic.lightforge.core.model.AlbumKey
@@ -2305,7 +2306,7 @@ class GalleryViewModel @Inject constructor(
                 if (isCurrentSearch(generation, raw)) {
                     mutableSearch.value = GallerySearchUiState(
                         raw,
-                        fuseSearchHits(page.hits, semanticHits),
+                        fuseSearchHits(page.hits, semanticHits).withDateReason(parsed),
                         false,
                         page.isTerminal,
                         false,
@@ -2344,6 +2345,12 @@ class GalleryViewModel @Inject constructor(
             hemisphereFromPhotoLatitudes(database.placesDao().placeCells(60).map { it.latitude to it.itemCount })
         }.getOrNull()
     }
+
+    /** Hits inside a typed date expression also matched by date; the chip already says so, the tile says it per hit. */
+    private fun List<MediaSearchHit>.withDateReason(parsed: ParsedSearchQuery): List<MediaSearchHit> =
+        if (parsed.dateChip == null) this else map {
+            it.copy(reasons = SearchMatchReason.merge(it.reasons, listOf(SearchMatchReason(SearchMatchReason.Kind.Date))))
+        }
 
     private fun List<MediaSearchHit>.inDateRange(parsed: ParsedSearchQuery): List<MediaSearchHit> {
         val from = parsed.fromMillisInclusive
@@ -2395,7 +2402,9 @@ class GalleryViewModel @Inject constructor(
     private fun fuseSearchHits(keyword: List<MediaSearchHit>, semantic: List<MediaSearchHit>): List<MediaSearchHit> {
         if (semantic.isEmpty()) return keyword
         fun MediaSearchHit.encodedKey() = "${key.volumeName}:${key.mediaStoreId}"
-        val byKey = (keyword + semantic).associateBy { it.encodedKey() }
+        val keywordByKey = keyword.associateBy { it.encodedKey() }
+        val semanticByKey = semantic.associateBy { it.encodedKey() }
+        val byKey = keywordByKey + semanticByKey
         return ReciprocalRankFusion.fuse(
             keyword.map { RankedSemanticKey(it.encodedKey(), it.debug.rankingSignal) },
             semantic.map { RankedSemanticKey(it.encodedKey(), it.debug.rankingSignal) },
@@ -2408,6 +2417,7 @@ class GalleryViewModel @Inject constructor(
                         fused.score,
                         hit.debug.matchedProperties,
                     ),
+                    reasons = SearchMatchReason.merge(keywordByKey[fused.key]?.reasons.orEmpty(), semanticByKey[fused.key]?.reasons.orEmpty()),
                 )
             }
         }
@@ -2481,6 +2491,7 @@ class GalleryViewModel @Inject constructor(
                     durationMillis = media.durationMillis,
                     width = media.width,
                     height = media.height,
+                    reasons = listOf(SearchMatchReason(SearchMatchReason.Kind.Person)),
                 )
             }
     }
@@ -2510,6 +2521,7 @@ class GalleryViewModel @Inject constructor(
                 durationMillis = item.durationMillis,
                 width = item.width,
                 height = item.height,
+                reasons = listOf(SearchMatchReason(SearchMatchReason.Kind.Tag)),
             )
         }
     }

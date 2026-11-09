@@ -30,6 +30,8 @@ data class MediaSearchHit(
     val durationMillis: Long = 0,
     val width: Int = 0,
     val height: Int = 0,
+    /** Why the hit matched, in display priority; empty when the source recorded no reason. */
+    val reasons: List<SearchMatchReason> = emptyList(),
 )
 
 data class MediaSearchPage(
@@ -47,6 +49,8 @@ class MediaSearchCursor internal constructor(
     private val results: SearchResults,
     private val expression: String,
     private val strategy: String,
+    private val terms: List<String> = emptyList(),
+    private val dateChip: Boolean = false,
     /** Drops hits the index cannot judge itself (a folder scope); null keeps every hit. */
     private val hitFilter: (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? = null,
 ) : SearchResultCursor {
@@ -80,6 +84,17 @@ class MediaSearchCursor internal constructor(
         session.close()
     }
 
+    /** Read from the match infos AppSearch already returned with the page, so it costs no extra query. */
+    private fun SearchResult.reasons(): List<SearchMatchReason> {
+        val infos = matchInfos
+        return SearchMatchReason.merge(
+            SearchMatchReason.fromProperties(infos.map { it.propertyPath }.distinct(), terms) { path ->
+                infos.firstOrNull { it.propertyPath == path }?.snippet?.toString()
+            },
+            if (dateChip) listOf(SearchMatchReason(SearchMatchReason.Kind.Date)) else emptyList(),
+        )
+    }
+
     private fun SearchResult.hit(expression: String, strategy: String): MediaSearchHit {
         val document = genericDocument
         return MediaSearchHit(
@@ -103,6 +118,7 @@ class MediaSearchCursor internal constructor(
             durationMillis = document.getPropertyLong(MediaSearchSchema.Property.DurationMillis),
             width = document.getPropertyLong(MediaSearchSchema.Property.Width).toInt().coerceAtLeast(0),
             height = document.getPropertyLong(MediaSearchSchema.Property.Height).toInt().coerceAtLeast(0),
+            reasons = reasons(),
         )
     }
 }
@@ -146,7 +162,10 @@ class AppSearchMediaSearchRepository(
                     )
                     .setOrder(SearchSpec.ORDER_DESCENDING)
                     .build()
-                MediaSearchCursor(session, session.search(expression, spec), expression, strategy, hitFilter)
+                MediaSearchCursor(
+                    session, session.search(expression, spec), expression, strategy,
+                    query.normalizedTerms, query.dateChip != null, hitFilter,
+                )
             } catch (failure: Throwable) {
                 session.close()
                 throw failure

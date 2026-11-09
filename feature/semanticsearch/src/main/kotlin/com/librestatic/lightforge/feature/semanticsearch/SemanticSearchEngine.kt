@@ -7,6 +7,7 @@ import com.librestatic.lightforge.core.database.SemanticEmbeddingCandidate
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.search.MediaSearchHit
+import com.librestatic.lightforge.core.search.SearchMatchReason
 import com.librestatic.lightforge.core.search.SearchRankingDebug
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,6 +57,7 @@ class SemanticSearchEngine(
                     durationMillis = media.durationMillis,
                     width = media.width,
                     height = media.height,
+                    reasons = listOf(SearchMatchReason(SearchMatchReason.Kind.Semantic)),
                 )
             }
         }

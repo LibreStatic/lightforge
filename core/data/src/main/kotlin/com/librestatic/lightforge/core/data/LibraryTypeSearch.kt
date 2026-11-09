@@ -7,6 +7,7 @@ import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.search.MediaSearchPage
+import com.librestatic.lightforge.core.search.SearchMatchReason
 import com.librestatic.lightforge.core.search.SearchRankingDebug
 import com.librestatic.lightforge.core.search.SearchResultCursor
 
@@ -51,7 +52,11 @@ internal fun libraryTypeQuery(
     return SimpleSQLiteQuery(sql, args.toTypedArray())
 }
 
-internal fun MediaItemEntity.toSearchHit(query: String, strategy: String) = MediaSearchHit(
+internal fun MediaItemEntity.toSearchHit(
+    query: String,
+    strategy: String,
+    reasons: List<SearchMatchReason> = emptyList(),
+) = MediaSearchHit(
     key = MediaKey(volumeName, mediaStoreId),
     kind = if (mediaType == VideoMediaType) MediaKind.Video else MediaKind.Image,
     displayName = displayName,
@@ -62,6 +67,7 @@ internal fun MediaItemEntity.toSearchHit(query: String, strategy: String) = Medi
     durationMillis = durationMillis,
     width = width,
     height = height,
+    reasons = reasons,
 )
 
 /** Pages a library-only type query with keyset pagination; the last short page is terminal. */
@@ -82,7 +88,11 @@ class LibraryTypeSearchCursor(
         val rows = dao.rawSelectionPage(libraryTypeQuery(rawOnly, selfieOnly, folderLikePattern, last, pageSize, qrOnly))
         last = rows.lastOrNull() ?: last
         done = rows.size < pageSize
-        return MediaSearchPage(rows.map { it.toSearchHit(query, "library-type") }, done)
+        val reasons = buildList {
+            if (qrOnly) add(SearchMatchReason(SearchMatchReason.Kind.Qr))
+            if (folderLikePattern != null || selfieOnly) add(SearchMatchReason(SearchMatchReason.Kind.Folder))
+        }
+        return MediaSearchPage(rows.map { it.toSearchHit(query, "library-type", reasons) }, done)
     }
 
     override fun close() {
