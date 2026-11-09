@@ -18,7 +18,7 @@ enum class TypeSuggestionKind { Screenshots, Selfies, Videos, Camera, Raw, Docum
 
 /**
  * A content type that exists in the library. [query] overrides the localized label as the search
- * text (selfies are a folder scope, RAW is a file-name term); null means "search the label".
+ * text (Selfies and RAW are `type:` filters); null means "search the label".
  */
 data class TypeSuggestion(val kind: TypeSuggestionKind, val count: Long, val query: String? = null)
 
@@ -56,11 +56,10 @@ fun namedPeople(candidates: List<PersonCandidate>, limit: Int = MaxPeopleSuggest
         .take(limit)
         .toList()
 
-/** Raw counts per content type; [selfieFolder] is the relative path scoped by the Selfies chip. */
+/** Raw counts per content type. Selfies and RAW are counted by the same rule their `type:` token filters by. */
 data class TypeCounts(
     val screenshots: Long = 0,
     val selfies: Long = 0,
-    val selfieFolder: String? = null,
     val videos: Long = 0,
     val camera: Long = 0,
     val raw: Long = 0,
@@ -70,13 +69,10 @@ data class TypeCounts(
 /** Types with something in the library, in a stable order; empty types are hidden. */
 fun typeSuggestions(counts: TypeCounts): List<TypeSuggestion> = buildList {
     if (counts.screenshots > 0) add(TypeSuggestion(TypeSuggestionKind.Screenshots, counts.screenshots))
-    val folder = counts.selfieFolder?.takeIf { it.isNotBlank() }
-    if (counts.selfies > 0 && folder != null) {
-        add(TypeSuggestion(TypeSuggestionKind.Selfies, counts.selfies, folderScopeToken(folder)))
-    }
+    if (counts.selfies > 0) add(TypeSuggestion(TypeSuggestionKind.Selfies, counts.selfies, "type:selfie"))
     if (counts.videos > 0) add(TypeSuggestion(TypeSuggestionKind.Videos, counts.videos))
     if (counts.camera > 0) add(TypeSuggestion(TypeSuggestionKind.Camera, counts.camera))
-    if (counts.raw > 0) add(TypeSuggestion(TypeSuggestionKind.Raw, counts.raw, "raw"))
+    if (counts.raw > 0) add(TypeSuggestion(TypeSuggestionKind.Raw, counts.raw, "type:raw"))
     if (counts.documents > 0) add(TypeSuggestion(TypeSuggestionKind.Documents, counts.documents))
 }
 

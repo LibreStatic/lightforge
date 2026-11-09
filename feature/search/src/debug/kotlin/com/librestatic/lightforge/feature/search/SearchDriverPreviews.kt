@@ -86,10 +86,10 @@ private val fakeSuggestions = SearchSuggestions(
     ),
     types = listOf(
         TypeSuggestion(TypeSuggestionKind.Screenshots, 320),
-        TypeSuggestion(TypeSuggestionKind.Selfies, 58, "in:DCIM/Selfies"),
+        TypeSuggestion(TypeSuggestionKind.Selfies, 58, "type:selfie"),
         TypeSuggestion(TypeSuggestionKind.Videos, 87),
         TypeSuggestion(TypeSuggestionKind.Camera, 2400),
-        TypeSuggestion(TypeSuggestionKind.Raw, 12, "raw"),
+        TypeSuggestion(TypeSuggestionKind.Raw, 12, "type:raw"),
         TypeSuggestion(TypeSuggestionKind.Documents, 23),
     ),
 )

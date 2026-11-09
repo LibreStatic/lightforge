@@ -38,7 +38,7 @@ class SearchSuggestionsTest {
         assertTrue(typeSuggestions(TypeCounts()).isEmpty())
 
         val types = typeSuggestions(
-            TypeCounts(screenshots = 4, selfies = 2, selfieFolder = "DCIM/Selfies/", videos = 1, raw = 3, documents = 7),
+            TypeCounts(screenshots = 4, selfies = 2, videos = 1, raw = 3, documents = 7),
         )
 
         assertEquals(
@@ -50,14 +50,13 @@ class SearchSuggestionsTest {
         )
     }
 
-    @Test fun `selfies need a folder and scope the search to it`() {
-        assertTrue(typeSuggestions(TypeCounts(selfies = 3)).isEmpty())
-        assertTrue(typeSuggestions(TypeCounts(selfies = 3, selfieFolder = " ")).isEmpty())
+    @Test fun `selfies and RAW chips run the type filters the parser understands`() {
+        val types = typeSuggestions(TypeCounts(selfies = 3, raw = 2)).associateBy { it.kind }
 
-        val selfies = typeSuggestions(TypeCounts(selfies = 3, selfieFolder = "Pictures/My Selfies/")).single()
-
-        assertEquals("in:\"Pictures/My Selfies\"", selfies.query)
-        assertEquals("Pictures/My Selfies/", SearchQueryParser().parse(selfies.query!!).folderPath)
+        val selfies = SearchQueryParser().parse(types.getValue(TypeSuggestionKind.Selfies).query!!)
+        val raw = SearchQueryParser().parse(types.getValue(TypeSuggestionKind.Raw).query!!)
+        assertTrue(selfies.selfieOnly && !selfies.rawOnly && selfies.normalizedTerms.isEmpty())
+        assertTrue(raw.rawOnly && !raw.selfieOnly && raw.normalizedTerms.isEmpty())
     }
 
     private val buenosAires = ResolvedPlace("Buenos Aires", "Argentina", -34.6, -58.4, 3.0)

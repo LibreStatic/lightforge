@@ -54,6 +54,8 @@ import com.librestatic.lightforge.core.data.RoomMediaIndexStore
 import com.librestatic.lightforge.core.data.RoomSelectionTargetSource
 import com.librestatic.lightforge.core.data.RoomViewerMediaSource
 import com.librestatic.lightforge.core.data.GallerySearchIndexRepository
+import com.librestatic.lightforge.core.data.rawMediaIds
+import com.librestatic.lightforge.core.search.ParsedSearchQuery
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.mediastore.MediaStoreGenerationProbe
@@ -2242,7 +2244,7 @@ class GalleryViewModel @Inject constructor(
                 }
                 val repository = AppSearchMediaSearchRepository(getApplication())
                 val parsed = repository.parse(raw)
-                val scope = parsed.folderPath?.let { path -> folderScopeFilter(path) }
+                val scope = searchScopeFilter(parsed)
                 val cursor = repository.search(parsed, 100, scope)
                 if (!isCurrentSearch(generation, raw)) {
                     cursor.close()
@@ -2281,6 +2283,30 @@ class GalleryViewModel @Inject constructor(
                     mutableSearch.value = GallerySearchUiState(raw, error = true)
                 }
             }
+        }
+    }
+
+    /** Combines the filters the index cannot judge itself: `in:`, `type:raw` and `type:selfie`. */
+    private fun searchScopeFilter(parsed: ParsedSearchQuery): (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? {
+        val filters = buildList {
+            parsed.folderPath?.let { add(folderScopeFilter(it)) }
+            if (parsed.rawOnly) add(libraryIdFilter { db, volume, ids -> db.rawMediaIds(volume, ids) })
+            if (parsed.selfieOnly) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsInSelfieFolders(volume, ids) })
+        }
+        if (filters.isEmpty()) return null
+        return { hits -> filters.fold(hits) { remaining, filter -> if (remaining.isEmpty()) remaining else filter(remaining) } }
+    }
+
+    /** Keeps the hits whose ids [matching] returns for their volume, judged from the library index. */
+    private fun libraryIdFilter(
+        matching: suspend (GalleryDatabase, String, List<Long>) -> List<Long>,
+    ): suspend (List<MediaSearchHit>) -> List<MediaSearchHit> = { hits ->
+        val database = runtime.value?.database
+        if (database == null) emptyList() else {
+            val inside = hits.groupBy { it.key.volumeName }.flatMap { (volume, group) ->
+                group.map { it.key.mediaStoreId }.chunked(500).flatMap { ids -> matching(database, volume, ids).map { volume to it } }
+            }.toSet()
+            hits.filter { (it.key.volumeName to it.key.mediaStoreId) in inside }
         }
     }
 

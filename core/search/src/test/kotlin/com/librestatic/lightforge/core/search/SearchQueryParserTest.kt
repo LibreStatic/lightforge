@@ -100,4 +100,18 @@ class SearchQueryParserTest {
     }
 
     private fun LocalDate.start() = atStartOfDay(zone).toInstant().toEpochMilli()
+
+    @Test fun `type raw and type selfie are filters, not text terms`() {
+        val raw = parser.parse("type:raw")
+        assertTrue(raw.rawOnly)
+        assertTrue(raw.normalizedTerms.isEmpty())
+        assertFalse(raw.isEmpty)
+        assertTrue(parser.parse("tipo:RAW").rawOnly)
+        assertTrue(parser.parse("type:selfies").selfieOnly)
+        val combined = parser.parse("type:raw beach")
+        assertTrue(combined.rawOnly)
+        assertEquals(listOf("beach"), combined.normalizedTerms)
+        assertEquals(MediaKind.Video, parser.parse("type:video").kind)
+        assertFalse(parser.parse("type:video").rawOnly)
+    }
 }

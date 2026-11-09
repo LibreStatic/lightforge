@@ -78,9 +78,8 @@ class SearchSuggestionsRepository(database: GalleryDatabase) {
             types = typeSuggestions(
                 TypeCounts(
                     screenshots = counts.screenshots,
-                    // The chip scopes the search to one folder, so it counts that folder only.
-                    selfies = selfieFolders.firstOrNull()?.itemCount ?: 0,
-                    selfieFolder = selfieFolders.firstOrNull()?.relativePath,
+                    // Same rule as the `type:selfie` filter: every selfie folder.
+                    selfies = selfieFolders.sumOf { it.itemCount },
                     videos = counts.videos,
                     camera = counts.camera,
                     raw = raw,

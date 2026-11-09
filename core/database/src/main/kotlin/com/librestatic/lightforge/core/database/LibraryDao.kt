@@ -1003,6 +1003,18 @@ interface LibraryDao {
     )
     suspend fun selfieFolders(): List<PhysicalAlbumRow>
 
+    /** Which of [ids] sit in a selfie folder: the same rule as [selfieFolders] (`type:selfie`). */
+    @Query(
+        """SELECT mediaStoreId FROM media_items WHERE volumeName = :volumeName AND isAccessible = 1 AND isTrashed = 0
+            AND mediaStoreId IN (:ids) AND bucketId IS NOT NULL
+            AND (LOWER(COALESCE(bucketDisplayName,'')) LIKE '%selfie%'
+                OR LOWER(COALESCE(relativePath,'')) LIKE '%selfie%')""",
+    )
+    suspend fun idsInSelfieFolders(volumeName: String, ids: List<Long>): List<Long>
+
+    @RawQuery
+    suspend fun rawIds(query: SupportSQLiteQuery): List<Long>
+
     /** Counts behind the Search tab's content-type suggestions; same visibility rules as the library. */
     @Query(
         """SELECT
