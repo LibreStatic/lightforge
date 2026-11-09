@@ -123,7 +123,7 @@ internal class VideoHoldController(
                 if (wasPlaying) controller.play()
             }
             VideoHoldAction.FastForward -> {
-                controller.setPlaybackSpeed(1f)
+                controller.setPlaybackSpeed(controller.chosenSpeed)
                 if (!wasMuted) controller.unmute()
                 if (!wasPlaying) controller.pause()
             }
