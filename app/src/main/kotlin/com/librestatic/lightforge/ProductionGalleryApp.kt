@@ -1691,7 +1691,6 @@ internal fun ProductionGalleryApp(
                         },
                     )
                     RootTab.Collections -> {
-                    val favoritesSearchQuery = stringResource(com.librestatic.lightforge.feature.collections.R.string.collections_favorites)
                     CollectionsContent(
                         physicalAlbums,
                         virtualAlbums,
@@ -1738,18 +1737,13 @@ internal fun ProductionGalleryApp(
                         onSmartAlbumsClick = { route = SurfaceRoute.SmartAlbums },
                         onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
                         onDocumentsClick = { route = SurfaceRoute.Documents },
+                        qrPhotos = rememberQrPhotosEntry(viewModel),
                         onStacksClick = { initialStackId = null; route = SurfaceRoute.Stacks },
                         onPdfStudioClick = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
                         collageLabel = stringResource(R.string.m6_collage),
                         onCollageClick = ::openCreationCollage,
                         onCleanupClick = { route = SurfaceRoute.Cleanup },
-                        // Reuses the Search favorites filter: the parser maps the localized label
-                        // ("Favoritos", "Favoris"…) to favoriteOnly, so the field shows a real word.
-                        onFavoritesClick = {
-                            viewModel.setSearchQuery(favoritesSearchQuery)
-                            viewModel.search(favoritesSearchQuery)
-                            rootTab = RootTab.Search
-                        },
+                        showFavorites = true,
                         momentPlaceLabels = momentPlaceLabels,
                     )
                     }

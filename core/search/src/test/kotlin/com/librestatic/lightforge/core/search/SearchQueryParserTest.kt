@@ -101,6 +101,33 @@ class SearchQueryParserTest {
 
     private fun LocalDate.start() = atStartOfDay(zone).toInstant().toEpochMilli()
 
+    @Test fun `has qr and type qr are a filter, not text terms, and combine with other filters`() {
+        listOf("has:qr", "type:qr", "TIENE:QR", "avec:qr", "com:qr", "hat:qr", "ha:qr").forEach { query ->
+            val parsed = parser.parse(query)
+            assertTrue(query, parsed.hasQr)
+            assertTrue(query, parsed.normalizedTerms.isEmpty())
+            assertNull(query, parsed.kind)
+            assertFalse(query, parsed.isEmpty)
+        }
+        assertFalse(parser.parse("has:qr").rawOnly)
+        val combined = parser.parse("has:qr type:video in:Pictures/Trip fecha:2025 beach")
+        assertTrue(combined.hasQr)
+        assertEquals(MediaKind.Video, combined.kind)
+        assertEquals("Pictures/Trip/", combined.folderPath)
+        assertEquals(listOf("beach"), combined.normalizedTerms)
+        assertEquals(LocalDate.of(2025, 1, 1).start(), combined.fromMillisInclusive)
+        assertFalse(parser.parse("beach").hasQr)
+        // Other values of the key are ordinary words, never silently dropped.
+        val other = parser.parse("has:dog")
+        assertFalse(other.hasQr)
+        assertEquals(listOf("has dog"), other.normalizedTerms)
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("has:qr")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("has:qr in:Pictures/Trip")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("has:qr beach")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("has:qr type:video")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("has:qr fecha:2025")))
+    }
+
     @Test fun `type raw and type selfie are filters, not text terms`() {
         val raw = parser.parse("type:raw")
         assertTrue(raw.rawOnly)

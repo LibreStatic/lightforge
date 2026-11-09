@@ -13,8 +13,8 @@ import com.librestatic.lightforge.core.search.SearchResultCursor
 private const val VideoMediaType = 3
 
 /**
- * The SQL of a library-only `type:raw` / `type:selfie` search: the same predicates as the chip
- * counts (RAW photos, selfie folders), visible and not archived, newest first, resuming after the
+ * The SQL of a library-only `type:raw` / `type:selfie` / `has:qr` search: the same predicates as the chip
+ * counts (RAW photos, selfie folders) and the stored QR codes, visible and not archived, newest first, resuming after the
  * [after] row (timeline sort, id, volume) so every page is stable and complete.
  */
 internal fun libraryTypeQuery(
@@ -23,6 +23,7 @@ internal fun libraryTypeQuery(
     folderLikePattern: String?,
     after: MediaItemEntity?,
     limit: Int,
+    qrOnly: Boolean = false,
 ): SimpleSQLiteQuery {
     val args = mutableListOf<Any?>()
     val sql = buildString {
@@ -31,6 +32,9 @@ internal fun libraryTypeQuery(
         if (rawOnly) append("AND m.mediaType=1 AND ").append(rawPredicate("m")).append(' ')
         if (selfieOnly) {
             append("AND ").append(selfiePredicate("m")).append(' ')
+        }
+        if (qrOnly) {
+            append("AND EXISTS (SELECT 1 FROM media_qr_codes q WHERE q.volumeName=m.volumeName AND q.mediaStoreId=m.mediaStoreId) ")
         }
         if (folderLikePattern != null) {
             append("AND COALESCE(m.relativePath,'') LIKE ? ESCAPE '\\' ")
@@ -68,13 +72,14 @@ class LibraryTypeSearchCursor(
     private val selfieOnly: Boolean,
     private val folderLikePattern: String?,
     private val pageSize: Int = 100,
+    private val qrOnly: Boolean = false,
 ) : SearchResultCursor {
     private var last: MediaItemEntity? = null
     private var done = false
 
     override suspend fun nextPage(): MediaSearchPage {
         if (done) return MediaSearchPage(emptyList(), true)
-        val rows = dao.rawSelectionPage(libraryTypeQuery(rawOnly, selfieOnly, folderLikePattern, last, pageSize))
+        val rows = dao.rawSelectionPage(libraryTypeQuery(rawOnly, selfieOnly, folderLikePattern, last, pageSize, qrOnly))
         last = rows.lastOrNull() ?: last
         done = rows.size < pageSize
         return MediaSearchPage(rows.map { it.toSearchHit(query, "library-type") }, done)

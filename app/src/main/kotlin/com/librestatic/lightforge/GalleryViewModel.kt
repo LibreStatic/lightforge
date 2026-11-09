@@ -874,6 +874,12 @@ class GalleryViewModel @Inject constructor(
         com.librestatic.lightforge.core.data.GalleryDocumentRepository(it.database).count()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
+    /** Photos with a stored QR code behind the Collections shortcut; zero while the QR switch is off. */
+    val qrPhotoCount = combine(
+        runtime.filterNotNull().flatMapLatest { it.database.libraryDao().observeQrPhotoCount() },
+        localAnalysisSwitches.map { it.isActive(LocalAnalysisFeature.QrCodes) }.distinctUntilChanged(),
+    ) { count, enabled -> if (enabled) count else 0L }.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
     suspend fun organizeSelectedDocuments(): Boolean {
         val selected = mutableSelection.value as? SelectionSpec.Explicit ?: return false
         if (selectedPdfSources().isEmpty()) return false
@@ -2263,6 +2269,7 @@ class GalleryViewModel @Inject constructor(
                 val cursor = if (libraryDao != null && isLibraryOnlyTypeQuery(parsed)) {
                     com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
                         libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
+                        qrOnly = parsed.hasQr,
                     )
                 } else repository.search(parsed, 100, scope)
                 if (!isCurrentSearch(generation, raw)) {
@@ -2305,12 +2312,13 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    /** Combines the filters the index cannot judge itself: `in:`, `type:raw` and `type:selfie`. */
+    /** Combines the filters the index cannot judge itself: `in:`, `type:raw`, `type:selfie` and `has:qr`. */
     private fun searchScopeFilter(parsed: ParsedSearchQuery): (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? {
         val filters = buildList {
             parsed.folderPath?.let { add(folderScopeFilter(it)) }
             if (parsed.rawOnly) add(libraryIdFilter { db, volume, ids -> db.rawMediaIds(volume, ids) })
             if (parsed.selfieOnly) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsInSelfieFolders(volume, ids) })
+            if (parsed.hasQr) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsWithQr(volume, ids) })
         }
         if (filters.isEmpty()) return null
         return { hits -> filters.fold(hits) { remaining, filter -> if (remaining.isEmpty()) remaining else filter(remaining) } }
