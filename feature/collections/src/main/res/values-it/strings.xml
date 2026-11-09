@@ -84,4 +84,9 @@
     <string name="updates_action_photos">Vedi foto</string>
     <string name="updates_action_review">Rivedi</string>
     <string name="updates_action_settings">Apri impostazioni</string>
+    <string name="collections_see_all">Mostra tutto</string>
+    <string name="collections_see_all_for">Mostra tutto, %1$s</string>
+    <string name="collections_pets">Animali domestici</string>
+    <string name="collections_albums_all_title">Album</string>
+    <string name="collections_albums_all_back">Raccolte</string>
 </resources>
