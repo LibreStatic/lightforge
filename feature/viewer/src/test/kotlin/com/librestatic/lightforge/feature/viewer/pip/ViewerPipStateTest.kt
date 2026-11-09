@@ -106,4 +106,41 @@ class ViewerPipStateTest {
         pip.requestEnter()
         assertEquals(1, entered)
     }
+
+    @Test
+    fun aHeldControllerNeverAutoEntersWhileAFullScreenSurfaceCoversTheViewer() {
+        val pip = ViewerPipController()
+        var entered = 0
+        pip.enterRequest = { entered++ }
+        val playing = PipSpec(16f / 9f, null, isPlaying = true, canEnter = true)
+        pip.update(playing)
+        assertTrue(shouldAutoEnterPip(pip.spec.value, settingEnabled = true))
+
+        val release = pip.hold()
+        assertEquals(null, pip.spec.value)
+        // The viewer underneath keeps publishing; nothing gets through while held.
+        pip.update(playing)
+        assertEquals(null, pip.spec.value)
+        assertFalse(shouldAutoEnterPip(pip.spec.value, settingEnabled = true))
+        pip.requestEnter()
+        assertEquals(0, entered)
+
+        release()
+        release()
+        pip.update(playing)
+        assertTrue(shouldAutoEnterPip(pip.spec.value, settingEnabled = true))
+    }
+
+    @Test
+    fun overlappingHoldsReleaseOnlyWhenTheLastOneEnds() {
+        val pip = ViewerPipController()
+        val first = pip.hold()
+        val second = pip.hold()
+        first()
+        pip.update(PipSpec(1f, null, isPlaying = true, canEnter = true))
+        assertEquals(null, pip.spec.value)
+        second()
+        pip.update(PipSpec(1f, null, isPlaying = true, canEnter = true))
+        assertTrue(pip.spec.value != null)
+    }
 }

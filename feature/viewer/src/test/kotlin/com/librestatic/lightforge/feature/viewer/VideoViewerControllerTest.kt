@@ -8,6 +8,20 @@ import org.junit.Test
 
 class VideoViewerControllerTest {
     @Test
+    fun playbackEndIsReportedToTheOwner() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        var ended = 0
+        controller.onPlaybackEnded = { ended++ }
+
+        engine.listener?.onReady(10_000L, true)
+        assertEquals(0, ended)
+        engine.listener?.onEnded()
+
+        assertEquals(1, ended)
+    }
+
+    @Test
     fun refreshingEffectsSeeksPausedFrameAgain() {
         val engine = FakeVideoEngine()
         val controller = VideoViewerController(engine)

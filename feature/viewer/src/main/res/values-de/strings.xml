@@ -52,4 +52,24 @@
     <string name="viewer_playback_speed_normal">Normal</string>
     <string name="viewer_playback_speed_description">Wiedergabegeschwindigkeit, %1$s</string>
     <string name="viewer_enter_pip">Bild-im-Bild</string>
+    <string name="slideshow_menu">Diashow</string>
+    <string name="slideshow_options_title">Diashow</string>
+    <string name="slideshow_start">Starten</string>
+    <string name="slideshow_interval">Zeit pro Foto</string>
+    <string name="slideshow_interval_seconds">%1$d s</string>
+    <string name="slideshow_transition">Übergang</string>
+    <string name="slideshow_transition_fade">Überblenden</string>
+    <string name="slideshow_transition_ken_burns">Ken Burns</string>
+    <string name="slideshow_shuffle">Zufällige Reihenfolge</string>
+    <string name="slideshow_include_videos">Videos einbeziehen</string>
+    <string name="slideshow_repeat">Wiederholen</string>
+    <string name="slideshow_keep_screen_on">Bildschirm eingeschaltet lassen</string>
+    <string name="slideshow_description">Diashow</string>
+    <string name="slideshow_close">Diashow schließen</string>
+    <string name="slideshow_options">Diashow-Optionen</string>
+    <string name="slideshow_pause">Diashow pausieren</string>
+    <string name="slideshow_play">Diashow fortsetzen</string>
+    <string name="slideshow_next">Weiter</string>
+    <string name="slideshow_previous">Zurück</string>
+    <string name="slideshow_empty">Hier gibt es nichts für eine Diashow.</string>
 </resources>

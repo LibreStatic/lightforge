@@ -236,6 +236,8 @@ fun ViewerContent(
     textRecognizer: ViewerTextRecognizer? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
     detailsState: ViewerDetailsState? = null,
+    /** Opens the slideshow options from this item; null hides the menu item. */
+    onSlideshow: (() -> Unit)? = null,
     /** Shows the media on the outer screen; null hides the menu item. */
     onShowOnOuterDisplay: (() -> Unit)? = null,
     /** Opens the face-to-face split view; null hides the menu item. */
@@ -1004,6 +1006,12 @@ fun ViewerContent(
                             text = stringResource(R.string.viewer_print),
                             onClick = { menuExpanded = false; action() },
                             icon = GalleryMenuIcons.Print,
+                        ) }
+                        onSlideshow?.let { action -> GalleryMenuItem(
+                            text = stringResource(R.string.slideshow_menu),
+                            onClick = { menuExpanded = false; action() },
+                            icon = GalleryIcons.Play,
+                            testTag = "viewer-slideshow",
                         ) }
                         onShowOnOuterDisplay?.let { action -> GalleryMenuItem(
                             text = stringResource(R.string.viewer_show_on_outer_screen),

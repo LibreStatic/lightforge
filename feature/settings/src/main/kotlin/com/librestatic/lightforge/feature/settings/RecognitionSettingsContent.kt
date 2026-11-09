@@ -1275,6 +1275,9 @@ private fun PlaybackSection(
         SettingsSwitchRow(stringResource(R.string.settings_max_brightness), settings.playback.maximumBrightness) {
             onSettingsChange { current -> current.copy(playback = current.playback.copy(maximumBrightness = it)) }
         }
+        SettingsSwitchRow(stringResource(R.string.settings_slideshow_mirror), settings.slideshow.mirrorToSharedView) {
+            onSettingsChange { current -> current.copy(slideshow = current.slideshow.copy(mirrorToSharedView = it)) }
+        }
     }
     if (interpolationDialogVisible) AlertDialog(
         modifier = Modifier.testTag("frame_interpolation_dialog"),

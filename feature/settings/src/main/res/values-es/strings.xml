@@ -357,4 +357,5 @@
     <string name="settings_summary_with_default">%1$s (predeterminado)</string>
     <string name="settings_save_search_history">Guardar historial de búsqueda</string>
     <string name="settings_save_search_history_supporting">Conserva las búsquedas recientes en este dispositivo. Al desactivarlo se eliminan.</string>
+    <string name="settings_slideshow_mirror">Reflejar la presentación en la pantalla exterior o cara a cara</string>
 </resources>

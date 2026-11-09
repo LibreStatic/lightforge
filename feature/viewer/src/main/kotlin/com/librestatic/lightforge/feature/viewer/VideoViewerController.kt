@@ -61,6 +61,8 @@ internal interface VideoEngine {
         fun onFailure(errorCode: Int, unsupported: Boolean)
         fun onDecoderChanged(codecName: String, softwareOnly: Boolean) = Unit
         fun onFirstFrameRendered() = Unit
+        /** Playback reached the end of the media (never fired while repeating). */
+        fun onEnded() = Unit
     }
 
     var listener: Listener?
@@ -119,6 +121,9 @@ class VideoViewerController internal constructor(
 
     private val mutableState = MutableStateFlow<VideoViewerState>(VideoViewerState.Idle)
     val state: StateFlow<VideoViewerState> = mutableState
+
+    /** Called on the main thread when playback reaches the end; never while looping. */
+    var onPlaybackEnded: (() -> Unit)? = null
     private var activeUri: Uri? = null
     private var activePoster: Bitmap? = null
     private var muted = false
@@ -167,6 +172,9 @@ class VideoViewerController internal constructor(
                 val uri = activeUri ?: return
                 if (recover(uri, errorCode)) return
                 mutableState.value = VideoViewerState.Failure(uri, unsupported, errorCode)
+            }
+            override fun onEnded() {
+                onPlaybackEnded?.invoke()
             }
             override fun onFirstFrameRendered() {
                 if (firstFrameRendered) return
@@ -488,6 +496,8 @@ private class Media3VideoEngine(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     listener?.onReady(player.duration.coerceAtLeast(0), player.isPlaying)
+                } else if (playbackState == Player.STATE_ENDED) {
+                    listener?.onEnded()
                 }
             }
 
