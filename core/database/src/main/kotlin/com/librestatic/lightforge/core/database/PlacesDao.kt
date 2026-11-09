@@ -5,16 +5,20 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-private const val EligiblePlaces = """ FROM media_items m JOIN media_exif_cache e
+/** The position of an item: a library override (videos, or an image whose EXIF row is absent) beats the EXIF cache. */
+private const val PlaceLat = "COALESCE(o.latitude,e.latitude)"
+private const val PlaceLon = "COALESCE(o.longitude,e.longitude)"
+private const val EligiblePlaces = """ FROM media_items m LEFT JOIN media_exif_cache e
     ON e.volumeName=m.volumeName AND e.mediaStoreId=m.mediaStoreId
-    AND e.generationModified=m.generationModified
+    AND e.generationModified=m.generationModified AND e.locationReadWithPermission=1
+    LEFT JOIN portable_location_overrides o ON o.volumeName=m.volumeName AND o.mediaStoreId=m.mediaStoreId
     WHERE m.isAccessible=1 AND m.isTrashed=0 AND m.mediaType IN (1,3)
-    AND e.locationReadWithPermission=1 AND e.latitude BETWEEN -90.0 AND 90.0
-    AND e.longitude BETWEEN -180.0 AND 180.0
+    AND COALESCE(o.latitude,e.latitude) BETWEEN -90.0 AND 90.0
+    AND COALESCE(o.longitude,e.longitude) BETWEEN -180.0 AND 180.0
     AND NOT EXISTS(SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId) """
-private const val PlacesViewport = """ AND e.latitude BETWEEN :south AND :north
-    AND ((:west<=:east AND e.longitude BETWEEN :west AND :east)
-      OR (:west>:east AND (e.longitude>=:west OR e.longitude<=:east)))
+private const val PlacesViewport = """ AND COALESCE(o.latitude,e.latitude) BETWEEN :south AND :north
+    AND ((:west<=:east AND COALESCE(o.longitude,e.longitude) BETWEEN :west AND :east)
+      OR (:west>:east AND (COALESCE(o.longitude,e.longitude)>=:west OR COALESCE(o.longitude,e.longitude)<=:east)))
     AND (:startMillis IS NULL OR m.timelineSortMillis>=:startMillis)
     AND (:endMillis IS NULL OR m.timelineSortMillis<:endMillis) """
 
@@ -28,13 +32,14 @@ data class PlaceCellRow(val latitude: Double, val longitude: Double, val itemCou
 @Dao
 interface PlacesDao {
     /** Busiest cells first; the cap bounds the geocoding work however large the library is. */
-    @Query("SELECT ROUND(e.latitude,1) AS latitude, ROUND(e.longitude,1) AS longitude, COUNT(*) AS itemCount" +
-        EligiblePlaces + " GROUP BY ROUND(e.latitude,1), ROUND(e.longitude,1) ORDER BY itemCount DESC LIMIT :limit")
+    @Query("SELECT ROUND(" + PlaceLat + ",1) AS latitude, ROUND(" + PlaceLon + ",1) AS longitude, COUNT(*) AS itemCount" +
+        EligiblePlaces + " GROUP BY ROUND(" + PlaceLat + ",1), ROUND(" + PlaceLon + ",1) ORDER BY itemCount DESC LIMIT :limit")
     suspend fun placeCells(limit: Int): List<PlaceCellRow>
 
     /** Observes these tables without scanning all rows. Consumers turn each invalidation into an epoch. */
     @Query("""SELECT EXISTS(SELECT 1 FROM media_items LIMIT 1)
         + EXISTS(SELECT 1 FROM media_exif_cache LIMIT 1)
+        + EXISTS(SELECT 1 FROM portable_location_overrides LIMIT 1)
         + EXISTS(SELECT 1 FROM archived_media LIMIT 1)""")
     fun observeInputs(): Flow<Int>
 
@@ -55,7 +60,7 @@ interface PlacesDao {
     @Query("SELECT COUNT(*)" + EligiblePlaces + PlacesViewport)
     suspend fun count(south:Double,north:Double,west:Double,east:Double,startMillis:Long?,endMillis:Long?):Long
 
-    @Query("SELECT m.volumeName,m.mediaStoreId,e.latitude,e.longitude,m.timelineSortMillis,m.generationModified" +
+    @Query("SELECT m.volumeName,m.mediaStoreId," + PlaceLat + " AS latitude," + PlaceLon + " AS longitude,m.timelineSortMillis,m.generationModified" +
         EligiblePlaces + PlacesViewport + " ORDER BY m.timelineSortMillis DESC,m.volumeName,m.mediaStoreId LIMIT :limit")
     suspend fun page(south:Double,north:Double,west:Double,east:Double,startMillis:Long?,endMillis:Long?,limit:Int):List<PlacesMediaRow>
 

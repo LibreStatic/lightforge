@@ -746,6 +746,19 @@ interface LibraryDao {
     @Query("DELETE FROM media_exif_cache WHERE volumeName = :volumeName AND mediaStoreId = :id")
     suspend fun deleteExif(volumeName: String, id: Long): Int
 
+    /**
+     * Records a location written into the file: the cache row follows the item's new generation so the
+     * Places queries accept it. Returns 0 when the item has no cache row (the scanner reads it later).
+     */
+    @Query(
+        """
+        UPDATE media_exif_cache SET generationModified = :generation, latitude = :latitude,
+            longitude = :longitude, locationReadWithPermission = 1
+        WHERE volumeName = :volumeName AND mediaStoreId = :id
+        """,
+    )
+    suspend fun setExifLocation(volumeName: String, id: Long, generation: Long, latitude: Double?, longitude: Double?): Int
+
     @Query(
         """
         UPDATE media_exif_cache SET latitude = NULL, longitude = NULL,

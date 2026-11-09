@@ -81,12 +81,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             PeerImportVersionEntity::class,
             PeerImportSourceEntity::class,
             CleanupKeepChoiceEntity::class,
+            PortableLocationOverrideEntity::class,
         ],
-    version = 39,
+    version = 40,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
     abstract fun portableTimelineOverrideDao(): PortableTimelineOverrideDao
+
+    abstract fun portableLocationOverrideDao(): PortableLocationOverrideDao
 
     abstract fun motionKeyFrameDao(): MotionKeyFrameDao
 
@@ -686,6 +689,12 @@ object GalleryDatabaseFactory {
         }
     }
 
+    val Migration39To40 = object : Migration(39, 40) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `portable_location_overrides` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `generationAdded` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`), FOREIGN KEY(`volumeName`, `mediaStoreId`) REFERENCES `media_items`(`volumeName`, `mediaStoreId`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+        }
+    }
+
     val Migration38To39 = object : Migration(38, 39) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `media_qr_runs` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `generationModified` INTEGER NOT NULL, `modelVersion` TEXT NOT NULL, `completedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`))")
@@ -861,6 +870,7 @@ object GalleryDatabaseFactory {
                 Migration36To37,
                 Migration37To38,
                 Migration38To39,
+                Migration39To40,
             )
             .build()
 }
