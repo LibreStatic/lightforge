@@ -247,6 +247,18 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun preferredTrackLanguagesRoundTripAndDropUnknownValues() = test { repo, _ ->
+        assertEquals("", repo.settings.first().playback.preferredAudioLanguage)
+        repo.update { it.copy(playback = it.playback.copy(preferredAudioLanguage = "es", preferredSubtitleLanguage = "pt-BR")) }
+        assertEquals("es", repo.settings.first().playback.preferredAudioLanguage)
+        assertEquals("pt-BR", repo.settings.first().playback.preferredSubtitleLanguage)
+        assertEquals("pt-BR", repo.exportJson().getJSONObject("playback").getString("preferredSubtitleLanguage"))
+
+        repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("preferredAudioLanguage", "garbage!")))
+        assertEquals("", repo.settings.first().playback.preferredAudioLanguage)
+    }
+
+    @Test
     fun autoPictureInPictureDefaultsOnAndRoundTrips() = test { repo, _ ->
         assertEquals(true, repo.settings.first().playback.autoPictureInPicture)
         repo.update { it.copy(playback = it.playback.copy(autoPictureInPicture = false)) }

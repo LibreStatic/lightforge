@@ -157,6 +157,10 @@ data class PlaybackSettings(
     val videoPlaybackSpeed: Float = 1f,
     /** Enter picture-in-picture automatically when leaving the app while a video plays. */
     val autoPictureInPicture: Boolean = true,
+    /** Audio language picked last (or set in Settings); [TrackLanguages.None] keeps the file's default track. */
+    val preferredAudioLanguage: String = TrackLanguages.None,
+    /** Subtitle language picked last (or set in Settings); [TrackLanguages.None] keeps subtitles off. */
+    val preferredSubtitleLanguage: String = TrackLanguages.None,
 ) {
     companion object {
         /** Speeds offered by the viewer's playback speed picker, slowest first. */

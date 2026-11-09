@@ -288,7 +288,9 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                 playback.copy(
                     videoPlaybackSpeed =
                         playback.videoPlaybackSpeed.takeIf { it in PlaybackSettings.PlaybackSpeeds }
-                            ?: 1f
+                            ?: 1f,
+                    preferredAudioLanguage = TrackLanguages.sanitize(playback.preferredAudioLanguage),
+                    preferredSubtitleLanguage = TrackLanguages.sanitize(playback.preferredSubtitleLanguage),
                 ),
             slideshow =
                 slideshow.copy(
@@ -371,6 +373,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                             ) ?: VideoScrubbingMode.LegacySeekBar,
                         videoPlaybackSpeed = p[Keys.VideoPlaybackSpeed] ?: 1f,
                         autoPictureInPicture = p[Keys.AutoPictureInPicture] ?: true,
+                        preferredAudioLanguage = p[Keys.PreferredAudioLanguage].orEmpty(),
+                        preferredSubtitleLanguage = p[Keys.PreferredSubtitleLanguage].orEmpty(),
                         frameInterpolationEngine =
                             p[Keys.FrameInterpolationEngine]?.enumOrDefault(
                                 FrameInterpolationEngine.Automatic
@@ -506,6 +510,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.VideoScrubbingMode] = s.playback.videoScrubbingMode.name
         p[Keys.VideoPlaybackSpeed] = s.playback.videoPlaybackSpeed
         p[Keys.AutoPictureInPicture] = s.playback.autoPictureInPicture
+        p[Keys.PreferredAudioLanguage] = s.playback.preferredAudioLanguage
+        p[Keys.PreferredSubtitleLanguage] = s.playback.preferredSubtitleLanguage
         p[Keys.FrameInterpolationEngine] = s.playback.frameInterpolationEngine.name
         p[Keys.DoubleTapZoom] = s.gestures.doubleTapZoom
         p[Keys.PinchZoom] = s.gestures.pinchZoom
@@ -607,6 +613,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("videoScrubbingMode", playback.videoScrubbingMode.name)
                     put("videoPlaybackSpeed", playback.videoPlaybackSpeed)
                     put("autoPictureInPicture", playback.autoPictureInPicture)
+                    put("preferredAudioLanguage", playback.preferredAudioLanguage)
+                    put("preferredSubtitleLanguage", playback.preferredSubtitleLanguage)
                     put("frameInterpolationEngine", playback.frameInterpolationEngine.name)
                 },
             )
@@ -768,6 +776,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                             .enumOrDefault(VideoScrubbingMode.LegacySeekBar),
                     videoPlaybackSpeed = p.optDouble("videoPlaybackSpeed", 1.0).toFloat(),
                     autoPictureInPicture = p.optBoolean("autoPictureInPicture", true),
+                    preferredAudioLanguage = TrackLanguages.sanitize(p.optString("preferredAudioLanguage")),
+                    preferredSubtitleLanguage = TrackLanguages.sanitize(p.optString("preferredSubtitleLanguage")),
                     frameInterpolationEngine =
                         p.optString("frameInterpolationEngine")
                             .enumOrDefault(FrameInterpolationEngine.Automatic),
@@ -900,6 +910,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val VideoScrubbingMode = stringPreferencesKey("playback.video_scrubbing_mode")
         val VideoPlaybackSpeed = floatPreferencesKey("playback.video_speed")
         val AutoPictureInPicture = booleanPreferencesKey("playback.auto_pip")
+        val PreferredAudioLanguage = stringPreferencesKey("playback.preferred_audio_language")
+        val PreferredSubtitleLanguage = stringPreferencesKey("playback.preferred_subtitle_language")
         val FrameInterpolationEngine = stringPreferencesKey("playback.frame_interpolation_engine")
         val DoubleTapZoom = booleanPreferencesKey("gestures.double_tap_zoom")
         val PinchZoom = booleanPreferencesKey("gestures.pinch_zoom")
