@@ -221,7 +221,7 @@ private val previewItems: List<ViewerMedia> = (1L..80L).map { id ->
 }
 
 /** Stand-in pixels for media: a diagonal two-tone gradient, varied per item. */
-private fun fakePhoto(width: Int, height: Int, seed: Long): Bitmap {
+internal fun fakePhoto(width: Int, height: Int, seed: Long): Bitmap {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val hue = (seed * 47 % 360).toFloat()
     val start = android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.85f))
@@ -257,13 +257,15 @@ private class PreviewVideoEngine : VideoEngine {
 }
 
 @Composable
-private fun ViewerPreviewFrame(
+internal fun ViewerPreviewFrame(
     selected: Int,
     detailsOpen: Boolean,
     motion: Boolean = false,
     trashed: Boolean = false,
     sharing: Boolean = false,
     inPip: Boolean = false,
+    /** Shows a decoded photo instead of the thumbnail and feeds its QR codes to the chip row. */
+    qr: QrPreviewScene? = null,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) = LightforgeTheme {
     val items = previewItems
@@ -284,7 +286,14 @@ private fun ViewerPreviewFrame(
     }
     DisposableEffect(video) { onDispose { video?.close() } }
     val photo = remember(current.viewerId) {
-        PhotoLoadState.Thumbnail(fakePhoto(1200, 900, current.mediaKey?.mediaStoreId ?: 0))
+        val bitmap = fakePhoto(1200, 900, current.mediaKey?.mediaStoreId ?: 0)
+        if (qr == null) PhotoLoadState.Thumbnail(bitmap)
+        else PhotoLoadState.Ready(
+            drawable = android.graphics.drawable.BitmapDrawable(null, qr.paint(bitmap)),
+            isAnimated = false,
+            supportsDeepZoom = false,
+            deepZoomUnavailableReason = null,
+        )
     }
     val detailsState = rememberViewerDetailsState()
     ViewerDetailsScaffold(
@@ -299,6 +308,7 @@ private fun ViewerPreviewFrame(
                     media = current,
                     mediaItems = items,
                     photoState = if (current.kind == MediaKind.Image) photo else null,
+                    qrSource = qr?.source,
                     videoController = video,
                     thumbnailLoader = thumbnails,
                     isFavorite = favorite,
