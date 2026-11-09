@@ -3,6 +3,8 @@ package com.librestatic.lightforge.feature.photos
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
+import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -143,6 +145,10 @@ fun AdaptivePagedPhotosTimeline(
     onClearSelection: (() -> Unit)? = null,
     /** Room above the first row for a header the caller draws over the grid; it scrolls away with the rows. */
     topContentPadding: Dp = 0.dp,
+    /** Day header menu "Share day"; null hides the entry. Receives the day's loaded items. */
+    onShareDay: ((List<TimelineMedia>) -> Unit)? = null,
+    /** Day header menu "Create memory from day"; null hides the entry. */
+    onCreateMemoryFromDay: ((List<TimelineMedia>) -> Unit)? = null,
 ) {
     var scrubbing by remember { mutableStateOf(false) }
     var fastScrub by remember { mutableStateOf(false) }
@@ -199,6 +205,8 @@ fun AdaptivePagedPhotosTimeline(
             groupCounts = groupCounts,
             onSelectAll = onSelectAll,
             onClearSelection = onClearSelection,
+            onShareDay = onShareDay,
+            onCreateMemoryFromDay = onCreateMemoryFromDay,
         )
         if (scrubberIndex != null && !scrubberIndex.isEmpty) {
             TimelineScrubber(
@@ -252,6 +260,10 @@ fun PagedPhotosTimeline(
     groupCounts: TimelineGroupCounts? = null,
     onSelectAll: (() -> Unit)? = null,
     onClearSelection: (() -> Unit)? = null,
+    /** Day header menu "Share day"; null hides the entry. Receives the day's loaded items. */
+    onShareDay: ((List<TimelineMedia>) -> Unit)? = null,
+    /** Day header menu "Create memory from day"; null hides the entry. */
+    onCreateMemoryFromDay: ((List<TimelineMedia>) -> Unit)? = null,
 ) {
     require(columns > 0 && thumbnailSizePx > 0)
     // Shift-click extends from the last tile the user clicked or toggled, by stable key so the
@@ -372,6 +384,17 @@ fun PagedPhotosTimeline(
                             onToggleGroup = if (selectionMode && group.isNotEmpty()) {
                                 { group.forEach { if (isMediaSelected(it) == groupSelected) onMediaSelectionChange(it, !groupSelected) } }
                             } else null,
+                            dayMenu = if (entry.granularity == TimelineGrouping.Day) {
+                                DayMenuActions(
+                                    onSelect = {
+                                        val items = groupMedia(index)
+                                        val allSelected = items.isNotEmpty() && items.all(isMediaSelected)
+                                        if (!allSelected) items.forEach { if (!isMediaSelected(it)) onMediaSelectionChange(it, true) }
+                                    },
+                                    onShare = onShareDay?.let { share -> { groupMedia(index).takeIf { it.isNotEmpty() }?.let(share) } },
+                                    onCreateMemory = onCreateMemoryFromDay?.let { create -> { groupMedia(index).takeIf { it.isNotEmpty() }?.let(create) } },
+                                )
+                            } else null,
                         )
                     }
                     is TimelineEntry.Media -> TimelineThumbnail(
@@ -465,6 +488,7 @@ private fun TimelineDayHeader(
     inset: Dp = GallerySpacing.Lg,
     groupSelected: Boolean = false,
     onToggleGroup: (() -> Unit)? = null,
+    dayMenu: DayMenuActions? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val date = LocalDate.ofEpochDay(epochDay)
@@ -477,7 +501,7 @@ private fun TimelineDayHeader(
         Modifier
             .fillMaxWidth()
             // The chrome above already spaces the grid's first row; extra room here only shows at the top.
-            .padding(start = inset, end = if (onToggleGroup != null) 0.dp else inset, top = if (leading) 0.dp else GallerySpacing.Sm)
+            .padding(start = inset, end = if (onToggleGroup != null || dayMenu != null) 0.dp else inset, top = if (leading) 0.dp else GallerySpacing.Sm)
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -508,6 +532,48 @@ private fun TimelineDayHeader(
                     if (groupSelected) GalleryIcons.CheckCircle else GalleryIcons.Unchecked,
                     contentDescription = description,
                     tint = if (groupSelected) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
+                )
+            }
+        }
+        if (dayMenu != null) TimelineDayMenu(dayMenu)
+    }
+}
+
+/** What the day header's overflow menu can do; a null action hides its entry. */
+private class DayMenuActions(
+    val onSelect: () -> Unit,
+    val onShare: (() -> Unit)?,
+    val onCreateMemory: (() -> Unit)?,
+)
+
+@Composable
+private fun TimelineDayMenu(actions: DayMenuActions) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        GalleryExpressiveIconButton(onClick = { expanded = true }, modifier = Modifier.testTag("timeline_day_menu")) {
+            Icon(GalleryIcons.More, contentDescription = stringResource(R.string.timeline_day_options))
+        }
+        GalleryDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            GalleryMenuItem(
+                text = stringResource(R.string.timeline_day_select),
+                icon = GalleryIcons.CheckCircle,
+                onClick = { expanded = false; actions.onSelect() },
+                testTag = "timeline_day_select",
+            )
+            actions.onShare?.let { share ->
+                GalleryMenuItem(
+                    text = stringResource(R.string.timeline_day_share),
+                    icon = GalleryIcons.Share,
+                    onClick = { expanded = false; share() },
+                    testTag = "timeline_day_share",
+                )
+            }
+            actions.onCreateMemory?.let { create ->
+                GalleryMenuItem(
+                    text = stringResource(R.string.timeline_day_create_memory),
+                    icon = GalleryIcons.AutoAwesome,
+                    onClick = { expanded = false; create() },
+                    testTag = "timeline_day_create_memory",
                 )
             }
         }

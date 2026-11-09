@@ -136,6 +136,10 @@ fun LibraryPhotosRoute(
     onSelectAll: (() -> Unit)? = null,
     /** Esc while selecting. */
     onClearSelection: (() -> Unit)? = null,
+    /** Day header menu "Share day"; null hides the entry. Receives the day's loaded items. */
+    onShareDay: ((List<TimelineMedia>) -> Unit)? = null,
+    /** Day header menu "Create memory from day"; null hides the entry. */
+    onCreateMemoryFromDay: ((List<TimelineMedia>) -> Unit)? = null,
 ) {
     val densityState = rememberTimelineDensityState()
     val pagingError = entries.loadState.refresh as? LoadState.Error
@@ -352,6 +356,8 @@ fun LibraryPhotosRoute(
                     selectionMode = selectionMode,
                     onSelectAll = onSelectAll,
                     onClearSelection = onClearSelection,
+                    onShareDay = onShareDay,
+                    onCreateMemoryFromDay = onCreateMemoryFromDay,
                 )
             }
         }

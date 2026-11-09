@@ -1604,6 +1604,13 @@ internal fun ProductionGalleryApp(
                         },
                         onSelectAll = viewModel::selectAllTimeline,
                         onClearSelection = viewModel::clearSelection,
+                        onShareDay = { items ->
+                            viewModel.clearSelection()
+                            items.filterNot { it.isHiddenOverlay }.forEach { viewModel.setMediaSelected(it, true) }
+                            if (gallerySettings.operations.shareWithoutLocationByDefault) viewModel.sanitizedSelectionShare()
+                            else viewModel.shareSelectionOriginals()
+                        },
+                        onCreateMemoryFromDay = { items -> openManualMoment(items.map { it.key }) },
                         backgroundStatus = libraryBackgroundStatus(libraryMaintenance, peopleAnalysis, petAnalysis, faceAnalysisProgress, petAnalysisProgress, petIdentityProgress),
                         showStatusCards = showLibraryStatus,
                         libraryItemCount = libraryItemCount,
