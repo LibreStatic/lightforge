@@ -56,6 +56,7 @@ import com.librestatic.lightforge.core.data.RoomViewerMediaSource
 import com.librestatic.lightforge.core.data.GallerySearchIndexRepository
 import com.librestatic.lightforge.core.data.rawMediaIds
 import com.librestatic.lightforge.core.search.ParsedSearchQuery
+import com.librestatic.lightforge.core.search.isLibraryOnlyTypeQuery
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.mediastore.MediaStoreGenerationProbe
@@ -649,7 +650,7 @@ class GalleryViewModel @Inject constructor(
     private var benchmarkMlJob: Job? = null
     private var videoLutLoadJob: Job? = null
     private var videoLutLoadId: Long? = null
-    private var searchCursor: MediaSearchCursor? = null
+    private var searchCursor: com.librestatic.lightforge.core.search.SearchResultCursor? = null
     private var searchJob: Job? = null
     private var searchGeneration = 0L
     private var semanticModelManager: SemanticModelManager? = null
@@ -2245,7 +2246,14 @@ class GalleryViewModel @Inject constructor(
                 val repository = AppSearchMediaSearchRepository(getApplication())
                 val parsed = repository.parse(raw)
                 val scope = searchScopeFilter(parsed)
-                val cursor = repository.search(parsed, 100, scope)
+                val libraryDao = runtime.value?.database?.libraryDao()
+                // Filter-only RAW / selfie queries are listed from the library: the index is capped per page and
+                // post-filtering it would show a handful of a count in the hundreds.
+                val cursor = if (libraryDao != null && isLibraryOnlyTypeQuery(parsed)) {
+                    com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
+                        libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
+                    )
+                } else repository.search(parsed, 100, scope)
                 if (!isCurrentSearch(generation, raw)) {
                     cursor.close()
                     return@launch

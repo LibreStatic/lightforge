@@ -114,4 +114,18 @@ class SearchQueryParserTest {
         assertEquals(MediaKind.Video, parser.parse("type:video").kind)
         assertFalse(parser.parse("type:video").rawOnly)
     }
+
+    @Test fun `only filter-only type queries are answered by the library`() {
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:raw")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:selfie")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:raw type:selfie")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:raw in:Pictures/Trip")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw beach")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw favorites")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw persona:abc")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw fecha:2025")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw type:video")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("in:Pictures/Trip")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("beach")))
+    }
 }

@@ -32,6 +32,16 @@ data class ParsedSearchQuery(
         !rawOnly && !selfieOnly
 }
 
+/**
+ * True for a query that is only `type:raw` and/or `type:selfie` (optionally scoped by `in:`): the
+ * library can list every match itself, so the AppSearch index (capped, post-filtered) is skipped.
+ * Any free text, kind, favorite, person or date filter keeps the index in charge.
+ */
+fun isLibraryOnlyTypeQuery(parsed: ParsedSearchQuery): Boolean =
+    (parsed.rawOnly || parsed.selfieOnly) && parsed.normalizedTerms.isEmpty() && parsed.kind == null &&
+        !parsed.favoriteOnly && parsed.personIds.isEmpty() &&
+        parsed.fromMillisInclusive == null && parsed.toMillisExclusive == null
+
 /** Builds the `in:` token for a folder, quoting the path when it has spaces. */
 fun folderScopeToken(relativePath: String): String {
     val path = relativePath.trim('/')
