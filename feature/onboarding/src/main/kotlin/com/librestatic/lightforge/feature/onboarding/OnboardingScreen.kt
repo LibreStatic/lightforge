@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -228,16 +230,15 @@ fun OnboardingScreen(
             onDispersed = { finishing?.let { onFinish(it.analysis) } },
         )
         BoxWithConstraints(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalOnboardingShortWindow provides (maxHeight < ShortWindowHeight)) {
-        Column(
-            Modifier.fillMaxSize().graphicsLayer {
-                val arrival = FastOutSlowInEasing.transform(((intro.value - 0.65f) / 0.35f).coerceIn(0f, 1f))
-                alpha = contentAlpha * arrival
-                translationY = (1f - arrival) * 24.dp.toPx()
-            }
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        val twoPane = onboardingTwoPane(maxWidth, maxHeight)
+        CompositionLocalProvider(LocalOnboardingShortWindow provides (maxHeight < OnboardingShortWindowHeight)) {
+        val arrivalLayer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+            val arrival = FastOutSlowInEasing.transform(((intro.value - 0.65f) / 0.35f).coerceIn(0f, 1f))
+            alpha = contentAlpha * arrival
+            translationY = (1f - arrival) * 24.dp.toPx()
+        }
+        val controls: @Composable (Modifier) -> Unit = { columnModifier ->
+        Column(columnModifier, horizontalAlignment = Alignment.CenterHorizontally) {
             OnboardingTopBar(
                 step = step,
                 stepLabel = stepLabel,
@@ -294,6 +295,26 @@ fun OnboardingScreen(
             )
         }
         }
+        if (twoPane) {
+            // Wide windows: the hero of the current page on one side, copy and actions on the other.
+            Row(Modifier.fillMaxSize().graphicsLayer(arrivalLayer).windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Box(Modifier.weight(1f).fillMaxHeight().padding(GallerySpacing.Xl), contentAlignment = Alignment.Center) {
+                    CompositionLocalProvider(LocalOnboardingHeroPane provides true) {
+                        Crossfade(step, label = "onboarding-hero") { current ->
+                            Box(Modifier.testTag("onboarding-hero-pane"), contentAlignment = Alignment.Center) {
+                                StepHeroPane(current, if (current == OnboardingStep.Features) pager.currentPage else 0, reducedMotion)
+                            }
+                        }
+                    }
+                }
+                CompositionLocalProvider(LocalOnboardingTwoPane provides true) {
+                    controls(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            controls(Modifier.fillMaxSize().graphicsLayer(arrivalLayer).windowInsetsPadding(WindowInsets.safeDrawing))
+        }
+        }
         }
     }
 }
@@ -304,8 +325,11 @@ fun OnboardingScreen(
  */
 private val PageMaxWidth = 560.dp
 
-/** Below this height (landscape phones) heroes get lower so the copy fits above the footer. */
-private val ShortWindowHeight = 480.dp
+/** True in the text pane of the two-pane layout, whose hero lives in the other pane. */
+internal val LocalOnboardingTwoPane = staticCompositionLocalOf { false }
+
+/** True inside the hero pane of the two-pane layout, where heroes grow to fill it. */
+internal val LocalOnboardingHeroPane = staticCompositionLocalOf { false }
 
 /** True in short windows; read by heroes and samples to lower themselves. */
 internal val LocalOnboardingShortWindow = staticCompositionLocalOf { false }
@@ -445,8 +469,15 @@ internal fun OnboardingHero(
         MaterialShapes.SoftBurst,
         MaterialShapes.Flower,
     )
+    // The hero lives in its own pane in the two-pane layout; the text pane must not repeat it.
+    if (LocalOnboardingTwoPane.current) return
     val reducedMotion = rememberGalleryReducedMotion()
-    val height = if (LocalOnboardingShortWindow.current) minOf(height, ShortHeroHeight) else height
+    val short = LocalOnboardingShortWindow.current
+    val height = when {
+        LocalOnboardingHeroPane.current -> if (short) HeroPaneShortHeight else HeroPaneHeight
+        short -> minOf(height, ShortHeroHeight)
+        else -> height
+    }
     val rotation by animateFloatAsState(
         targetValue = if (reducedMotion) 0f else shapeIndex * 24f,
         animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
@@ -454,6 +485,7 @@ internal fun OnboardingHero(
     )
     Box(
         Modifier
+            .widthIn(max = HeroPaneMaxWidth)
             .fillMaxWidth()
             .height(height.dp)
             .clip(MaterialTheme.shapes.extraLarge)
@@ -474,6 +506,24 @@ internal fun OnboardingHero(
 /** Hero height in short windows: enough for the shape to read, low enough for the copy to show. */
 internal const val ShortHeroHeight = 96
 
+/** Hero height in the two-pane layout's hero pane, in tall and short windows, and its width cap. */
+private const val HeroPaneHeight = 360
+private const val HeroPaneShortHeight = 160
+private val HeroPaneMaxWidth = 400.dp
+
+/** The hero of [step] for the two-pane layout's hero pane; [page] is the current Features page. */
+@Composable
+internal fun StepHeroPane(step: OnboardingStep, page: Int, reducedMotion: Boolean) {
+    when (step) {
+        OnboardingStep.Welcome -> WelcomeHero()
+        OnboardingStep.Features -> FeatureSample(page, reducedMotion)
+        OnboardingStep.Permissions -> PermissionsHero()
+        OnboardingStep.Analysis -> AnalysisHero()
+        OnboardingStep.OpenSource -> OpenSourceHero()
+        OnboardingStep.Done -> DoneHero(reducedMotion)
+    }
+}
+
 @Composable
 internal fun OnboardingHeadline(title: String, body: String, compact: Boolean = false) {
     val short = LocalOnboardingShortWindow.current || compact
@@ -489,14 +539,17 @@ internal fun OnboardingHeadline(title: String, body: String, compact: Boolean = 
 }
 
 @Composable
+private fun WelcomeHero() = OnboardingHero(
+    icon = GalleryIcons.PhotoLibrary,
+    shapeIndex = 0,
+    container = MaterialTheme.colorScheme.primaryContainer,
+    content = MaterialTheme.colorScheme.onPrimaryContainer,
+    height = 240,
+)
+
+@Composable
 private fun WelcomeStep() {
-    OnboardingHero(
-        icon = GalleryIcons.PhotoLibrary,
-        shapeIndex = 0,
-        container = MaterialTheme.colorScheme.primaryContainer,
-        content = MaterialTheme.colorScheme.onPrimaryContainer,
-        height = 240,
-    )
+    WelcomeHero()
     OnboardingHeadline(
         stringResource(R.string.onboarding_welcome_title),
         stringResource(R.string.onboarding_welcome_body),
@@ -520,7 +573,7 @@ private fun WelcomeStep() {
 private fun FeaturesStep(pager: androidx.compose.foundation.pager.PagerState, reducedMotion: Boolean) {
     HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { page ->
         Column(Modifier.fillMaxWidth()) {
-            FeatureSample(page, reducedMotion)
+            if (!LocalOnboardingTwoPane.current) FeatureSample(page, reducedMotion)
             val (title, body) = when (page) {
                 0 -> R.string.onboarding_feature_search_title to R.string.onboarding_feature_search_body
                 1 -> R.string.onboarding_feature_timeline_title to R.string.onboarding_feature_timeline_body
@@ -539,6 +592,15 @@ private fun FeaturesStep(pager: androidx.compose.foundation.pager.PagerState, re
 
 /** Key under which the wizard remembers it launched the All files access screen. */
 private const val AllFilesAskKey = "lightforge.ALL_FILES_ACCESS"
+
+@Composable
+private fun PermissionsHero() = OnboardingHero(
+    icon = GalleryIcons.Photo,
+    shapeIndex = 2,
+    container = MaterialTheme.colorScheme.secondaryContainer,
+    content = MaterialTheme.colorScheme.onSecondaryContainer,
+    height = ShortHeroHeight,
+)
 
 @Composable
 private fun PermissionsStep(
@@ -610,13 +672,7 @@ private fun PermissionsStep(
         )
     }
 
-    OnboardingHero(
-        icon = GalleryIcons.Photo,
-        shapeIndex = 2,
-        container = MaterialTheme.colorScheme.secondaryContainer,
-        content = MaterialTheme.colorScheme.onSecondaryContainer,
-        height = ShortHeroHeight,
-    )
+    PermissionsHero()
     OnboardingHeadline(
         stringResource(R.string.onboarding_permissions_title),
         stringResource(R.string.onboarding_permissions_body),
@@ -678,15 +734,18 @@ private fun PermissionsStep(
 }
 
 @Composable
+private fun OpenSourceHero() = OnboardingHero(
+    icon = GalleryIcons.Heart,
+    shapeIndex = 4,
+    container = MaterialTheme.colorScheme.tertiaryContainer,
+    content = MaterialTheme.colorScheme.onTertiaryContainer,
+    height = 160,
+)
+
+@Composable
 private fun OpenSourceStep(versionName: String, onOpenLicenses: () -> Unit) {
     val uriHandler = LocalUriHandler.current
-    OnboardingHero(
-        icon = GalleryIcons.Heart,
-        shapeIndex = 4,
-        container = MaterialTheme.colorScheme.tertiaryContainer,
-        content = MaterialTheme.colorScheme.onTertiaryContainer,
-        height = 160,
-    )
+    OpenSourceHero()
     OnboardingHeadline(
         stringResource(R.string.onboarding_open_source_title),
         stringResource(R.string.onboarding_open_source_body),
@@ -729,7 +788,7 @@ private fun OpenSourceStep(versionName: String, onOpenLicenses: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DoneStep(reducedMotion: Boolean) {
+private fun DoneHero(reducedMotion: Boolean) {
     val success = LocalGallerySuccessColors.current
     val entrance = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val check = remember { Animatable(if (reducedMotion) 1f else 0f) }
@@ -753,30 +812,41 @@ private fun DoneStep(reducedMotion: Boolean) {
         label = "done-breath",
     )
     val short = LocalOnboardingShortWindow.current
+    val big = LocalOnboardingHeroPane.current
+    val size = when { big && short -> 160.dp; big -> 300.dp; short -> 120.dp; else -> 220.dp }
+    val checkSize = when { big && short -> 72.dp; big -> 140.dp; short -> 56.dp; else -> 104.dp }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scale = entrance.value * breath
+                    scaleX = scale
+                    scaleY = scale
+                    rotationZ = (1f - entrance.value) * -150f + turn
+                }
+                .background(success.container, MaterialShapes.Cookie12Sided.toShape()),
+        )
+        Icon(
+            GalleryIcons.Check,
+            contentDescription = null,
+            tint = success.onContainer,
+            modifier = Modifier.size(checkSize).graphicsLayer {
+                scaleX = check.value
+                scaleY = check.value
+                alpha = check.value.coerceIn(0f, 1f)
+            },
+        )
+    }
+}
+
+@Composable
+private fun DoneStep(reducedMotion: Boolean) {
+    val short = LocalOnboardingShortWindow.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(if (short) GallerySpacing.Sm else GallerySpacing.Xxl))
-        Box(Modifier.size(if (short) 120.dp else 220.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scale = entrance.value * breath
-                        scaleX = scale
-                        scaleY = scale
-                        rotationZ = (1f - entrance.value) * -150f + turn
-                    }
-                    .background(success.container, MaterialShapes.Cookie12Sided.toShape()),
-            )
-            Icon(
-                GalleryIcons.Check,
-                contentDescription = null,
-                tint = success.onContainer,
-                modifier = Modifier.size(if (short) 56.dp else 104.dp).graphicsLayer {
-                    scaleX = check.value
-                    scaleY = check.value
-                    alpha = check.value.coerceIn(0f, 1f)
-                },
-            )
+        if (!LocalOnboardingTwoPane.current) {
+            Spacer(Modifier.height(if (short) GallerySpacing.Sm else GallerySpacing.Xxl))
+            DoneHero(reducedMotion)
         }
         Spacer(Modifier.height(if (short) GallerySpacing.Lg else GallerySpacing.Xxl))
         Text(
