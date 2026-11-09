@@ -74,4 +74,5 @@
     <string name="slideshow_next">Seguinte</string>
     <string name="slideshow_previous">Anterior</string>
     <string name="slideshow_empty">Não há nada para mostrar numa apresentação aqui.</string>
+    <string name="viewer_save_frame">Salvar quadro</string>
 </resources>

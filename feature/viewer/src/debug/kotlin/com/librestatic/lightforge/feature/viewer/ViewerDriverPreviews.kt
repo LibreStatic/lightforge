@@ -325,6 +325,7 @@ private fun ViewerPreviewFrame(
                     detailsState = detailsState,
                     onShowOnOuterDisplay = if (trashed) null else ({}),
                     onFaceToFace = if (trashed) null else ({}),
+                    onSaveFrame = if (trashed) null else ({ _ -> }),
                     outerDisplayActive = sharing,
                     onStopOuterDisplay = if (sharing) ({}) else null,
                     isInPip = inPip,

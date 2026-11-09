@@ -238,6 +238,8 @@ fun ViewerContent(
     detailsState: ViewerDetailsState? = null,
     /** Opens the slideshow options from this item; null hides the menu item. */
     onSlideshow: (() -> Unit)? = null,
+    /** Saves the paused video's current frame as a still; receives the position in ms. Null hides the actions. */
+    onSaveFrame: ((positionMs: Long) -> Unit)? = null,
     /** Shows the media on the outer screen; null hides the menu item. */
     onShowOnOuterDisplay: (() -> Unit)? = null,
     /** Opens the face-to-face split view; null hides the menu item. */
@@ -1007,6 +1009,15 @@ fun ViewerContent(
                             onClick = { menuExpanded = false; action() },
                             icon = GalleryMenuIcons.Print,
                         ) }
+                        onSaveFrame?.takeIf { media.kind == MediaKind.Video && videoController != null }?.let { action ->
+                            GalleryMenuItem(
+                                text = stringResource(R.string.viewer_save_frame),
+                                onClick = { menuExpanded = false; action(videoController!!.currentPositionMillis()) },
+                                icon = GalleryIcons.Camera,
+                                enabled = videoState is VideoViewerState.Ready && !videoIsPlaying,
+                                testTag = "viewer-save-frame",
+                            )
+                        }
                         onSlideshow?.let { action -> GalleryMenuItem(
                             text = stringResource(R.string.slideshow_menu),
                             onClick = { menuExpanded = false; action() },
@@ -1076,6 +1087,18 @@ fun ViewerContent(
                                 onInteraction = { chromeInteractionGeneration++ },
                                 onPlaybackSpeedChange = onPlaybackSpeedChange,
                             )
+                            if (onSaveFrame != null && !videoIsPlaying && videoState is VideoViewerState.Ready) {
+                                val saveFrameLabel = stringResource(R.string.viewer_save_frame)
+                                GalleryExpressiveIconButton(
+                                    onClick = {
+                                        chromeInteractionGeneration++
+                                        onSaveFrame(videoController.currentPositionMillis())
+                                    },
+                                    modifier = Modifier.testTag("viewer-save-frame-button"),
+                                ) {
+                                    Icon(GalleryIcons.Camera, contentDescription = saveFrameLabel, tint = GalleryOverlayTokens.Content)
+                                }
+                            }
                             if (enterPip != null) VideoPipButton(onClick = { chromeInteractionGeneration++; enterPip() })
                             VideoMuteButton(
                                 controller = videoController,
