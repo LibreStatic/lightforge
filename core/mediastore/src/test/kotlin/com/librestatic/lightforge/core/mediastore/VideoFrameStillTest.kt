@@ -41,4 +41,17 @@ class VideoFrameStillTest {
         assertNull(parseIso6709Location("garbage"))
         assertNull(parseIso6709Location("+95.0+010.0/"))
     }
+
+    @Test fun relativePathKeepsDcim() = assertEquals("DCIM/Camera/", frameStillRelativePath("DCIM/Camera/"))
+    @Test fun relativePathKeepsPicturesAndAddsSlash() = assertEquals("Pictures/x/", frameStillRelativePath("Pictures/x"))
+    @Test fun relativePathCaseInsensitive() = assertEquals("dcim/Camera/", frameStillRelativePath("dcim/Camera/"))
+    @Test fun relativePathMoviesFallsBack() = assertEquals("Pictures/Lightforge/", frameStillRelativePath("Movies/"))
+    @Test fun relativePathMoviesSubfolderFallsBack() =
+        assertEquals("Pictures/Lightforge/", frameStillRelativePath("Movies/WhatsApp/"))
+    @Test fun relativePathDownloadFallsBack() = assertEquals("Pictures/Lightforge/", frameStillRelativePath("Download/"))
+    @Test fun relativePathNullOrBlank() {
+        assertEquals("Pictures/Lightforge/", frameStillRelativePath(null))
+        assertEquals("Pictures/Lightforge/", frameStillRelativePath("  "))
+    }
+    @Test fun relativePathNotPrefixMatch() = assertEquals("Pictures/Lightforge/", frameStillRelativePath("PicturesBackup/x/"))
 }

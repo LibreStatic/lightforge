@@ -8027,7 +8027,7 @@ class GalleryViewModel @Inject constructor(
                         uri = mediaUri(media),
                         displayName = row.displayName ?: media.displayName ?: "video",
                         volumeName = row.volumeName,
-                        relativePath = row.relativePath?.takeIf { it.isNotBlank() } ?: "Movies/Lightforge",
+                        relativePath = com.librestatic.lightforge.core.mediastore.frameStillRelativePath(row.relativePath),
                         dateTakenMillis = row.dateTakenMillis ?: row.timelineSortMillis,
                         width = row.width, height = row.height,
                     )
@@ -8035,7 +8035,7 @@ class GalleryViewModel @Inject constructor(
                         uri = editorSource.uri,
                         displayName = editorSource.displayName ?: "video",
                         volumeName = MediaStore.VOLUME_EXTERNAL_PRIMARY,
-                        relativePath = "Pictures/Lightforge",
+                        relativePath = com.librestatic.lightforge.core.mediastore.frameStillRelativePath(null),
                         dateTakenMillis = System.currentTimeMillis(),
                         width = editorSource.width, height = editorSource.height,
                     )

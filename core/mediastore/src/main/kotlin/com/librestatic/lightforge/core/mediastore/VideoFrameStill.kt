@@ -24,6 +24,19 @@ fun frameStillDisplayName(videoDisplayName: String, positionMs: Long): String {
     return "%s_frame_%02d-%02d-%02d-%03d.jpg".format(Locale.ROOT, base, hours, minutes, seconds, millis)
 }
 
+/**
+ * Folder for a still taken from a video in [videoRelativePath]. MediaStore only accepts image inserts
+ * under DCIM/ and Pictures/, so the video's folder is kept when it starts with one of them
+ * (case-insensitive) and everything else (Movies/, Download/, null, blank) goes to Pictures/Lightforge/.
+ */
+fun frameStillRelativePath(videoRelativePath: String?): String {
+    val path = videoRelativePath?.trim().orEmpty().trimStart('/')
+    val first = path.substringBefore('/')
+    val allowed = first.equals("DCIM", ignoreCase = true) || first.equals("Pictures", ignoreCase = true)
+    if (!allowed) return "Pictures/Lightforge/"
+    return if (path.endsWith("/")) path else "$path/"
+}
+
 /** Capture time of the frame: the video's date taken plus the playback offset (negative offsets count as 0). */
 fun frameStillDateTakenMillis(videoDateTakenMillis: Long, positionMs: Long): Long =
     videoDateTakenMillis + positionMs.coerceAtLeast(0L)
