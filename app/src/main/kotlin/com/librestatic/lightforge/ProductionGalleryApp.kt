@@ -1564,6 +1564,7 @@ internal fun ProductionGalleryApp(
         }
     }
     TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
+    BatchRenameRoute(viewModel, snackbarHostState)
     DateEditHost(viewModel.dateEdit, snackbarHostState)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
@@ -3006,6 +3007,7 @@ internal fun ProductionGalleryApp(
                             onHideByName = viewModel::hideSelectionByName,
                             onArchive = { viewModel.setSelectionArchived(true) },
                             onEditDate = viewModel::editSelectionDates,
+                            onBatchRename = { viewModel.openBatchRename() },
                             onShare = {
                                 if (gallerySettings.operations.shareWithoutLocationByDefault) {
                                     viewModel.sanitizedSelectionShare()
@@ -4321,6 +4323,7 @@ private fun SelectionActions(
     onHideByName: () -> Unit = {},
     onArchive: () -> Unit,
     onEditDate: () -> Unit,
+    onBatchRename: () -> Unit = {},
     onShare: () -> Unit,
     onClear: () -> Unit,
     onDocuments: () -> Unit,
@@ -4423,6 +4426,7 @@ private fun SelectionActions(
                     stringResource(com.librestatic.lightforge.feature.photos.R.string.date_edit_title),
                     com.librestatic.lightforge.core.designsystem.GalleryMenuIcons.EditDate, onEditDate, count > 0, false, "selection-edit-date",
                 ),
+                action(stringResource(R.string.batch_rename_menu), GalleryIcons.Rename, onBatchRename, count > 0, false, "selection-batch-rename"),
                 action(stringResource(R.string.archive_move), GalleryIcons.Archive, onArchive, true, false, null),
                 action(stringResource(R.string.selection_select_all), GalleryIcons.Check, onSelectAll, true, false, null),
                 action(stringResource(R.string.selection_delete), GalleryIcons.Trash, onDelete, true, false, null),
@@ -5056,30 +5060,22 @@ private fun ViewerRoute(
             }
         },
     )
-    if (renameDialogVisible) AlertDialog(
-        onDismissRequest = { renameDialogVisible = false },
-        title = { Text(stringResource(R.string.viewer_rename)) },
-        text = {
-            OutlinedTextField(
-                value = renameValue,
-                onValueChange = { renameValue = it },
-                singleLine = true,
-                label = { Text(stringResource(R.string.viewer_file_name)) },
-            )
+    if (renameDialogVisible) com.librestatic.lightforge.feature.folders.RenameFileDialog(
+        title = stringResource(R.string.viewer_rename),
+        fieldLabel = stringResource(R.string.viewer_file_name),
+        value = renameValue,
+        onValueChange = { renameValue = it },
+        confirmLabel = stringResource(R.string.viewer_rename),
+        confirmEnabled = runCatching { ScopedMediaOperations.validateDisplayName(renameValue) }.isSuccess,
+        onConfirm = {
+            runCatching { viewModel.requestRename(media, renameValue) }
+                .onSuccess { renameDialogVisible = false }
+                .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_SHORT).show() }
         },
-        confirmButton = {
-            TextButton(
-                enabled = runCatching { ScopedMediaOperations.validateDisplayName(renameValue) }.isSuccess,
-                onClick = {
-                    runCatching { viewModel.requestRename(media, renameValue) }
-                        .onSuccess { renameDialogVisible = false }
-                        .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_SHORT).show() }
-                },
-            ) { Text(stringResource(R.string.viewer_rename)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { renameDialogVisible = false }) { Text(stringResource(android.R.string.cancel)) }
-        },
+        usePatternLabel = stringResource(R.string.batch_rename_use_pattern),
+        onUsePattern = { renameDialogVisible = false; viewModel.openBatchRename(media.key) },
+        cancelLabel = stringResource(android.R.string.cancel),
+        onDismiss = { renameDialogVisible = false },
     )
 }
 

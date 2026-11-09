@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_rename_menu">Mit Muster umbenennen</string>
+    <plurals name="batch_rename_done">
+        <item quantity="one">%1$d Datei umbenannt</item>
+        <item quantity="other">%1$d Dateien umbenannt</item>
+    </plurals>
+    <string name="batch_rename_undo">Rückgängig</string>
+    <string name="batch_rename_summary_title">Umbenennen abgeschlossen</string>
+    <string name="batch_rename_summary_failed">%1$d umbenannt, %2$d konnten nicht umbenannt werden.</string>
+    <string name="batch_rename_summary_cancelled">Gestoppt: %1$d umbenannt, der Rest blieb unverändert.</string>
+    <string name="batch_rename_summary_undone">Rückgängig gemacht: %1$d wiederhergestellt.</string>
+    <string name="batch_rename_ok">OK</string>
+    <string name="batch_rename_use_pattern">Muster verwenden</string>
+    <string name="batch_rename_recovery_title">Umbenennen unterbrochen</string>
+    <string name="batch_rename_recovery_body">Eine Stapel-Umbenennung wurde unterbrochen. %1$d Dateien wurden umbenannt, %2$d tragen möglicherweise noch einen temporären Namen.</string>
+    <string name="batch_rename_recovery_restore">Namen wiederherstellen</string>
+    <string name="batch_rename_recovery_keep">Behalten</string>
+    <string name="batch_rename_recovery_undo">Umbenennen rückgängig</string>
+</resources>

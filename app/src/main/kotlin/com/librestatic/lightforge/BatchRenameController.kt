@@ -6,7 +6,6 @@ import com.librestatic.lightforge.core.mediastore.AdvancedStorage
 import com.librestatic.lightforge.core.mediastore.BatchRenameItem
 import com.librestatic.lightforge.core.mediastore.BatchRenameOrdering
 import com.librestatic.lightforge.core.mediastore.BatchRenamePlanner
-import com.librestatic.lightforge.core.mediastore.MediaActionReducer
 import com.librestatic.lightforge.core.mediastore.MediaActionTarget
 import com.librestatic.lightforge.core.mediastore.PlannedRename
 import com.librestatic.lightforge.core.mediastore.RenameOrderEntry
@@ -126,8 +125,8 @@ internal sealed interface BatchRenameProgress {
 /**
  * Plans and applies a pattern rename of many library items. [advanced] is non-null while All files
  * access is on: files are then renamed by path (their sidecars with them) with no confirmation.
- * Otherwise the caller asks the system for one write grant per chunk and hands the approved targets
- * to [applyScoped]. Every change goes through the journal first, so Undo restores the old names.
+ * Otherwise the caller asks the system for write consent over [beginScopedConsent]'s targets and hands
+ * each approved chunk to [onChunkApproved]. Every change goes through the journal first, so Undo restores the old names.
  */
 internal class BatchRenameController(
     private val journal: BatchRenameJournal,
@@ -137,11 +136,16 @@ internal class BatchRenameController(
     private val existingNames: suspend (volumeName: String, relativePath: String) -> Set<String>,
     private val loadSources: suspend (List<MediaKey>) -> List<BatchRenameSource>,
     private val applyHint: suspend (MediaKey) -> Unit,
+    /** The name the file has on the device right now, or null when it is gone. */
+    private val currentName: suspend (MediaActionTarget) -> String?,
 ) {
     private val mutableDraft = MutableStateFlow<BatchRenameDraft?>(null)
     val draft: StateFlow<BatchRenameDraft?> = mutableDraft.asStateFlow()
     private val mutableProgress = MutableStateFlow<BatchRenameProgress>(BatchRenameProgress.Idle)
     val progress: StateFlow<BatchRenameProgress> = mutableProgress.asStateFlow()
+
+    private val mutableRecovery = MutableStateFlow<BatchRenameRecoveryPlan?>(null)
+    val recovery: StateFlow<BatchRenameRecoveryPlan?> = mutableRecovery.asStateFlow()
 
     private val runLock = Mutex()
     @Volatile private var cancelRequested = false
@@ -151,6 +155,10 @@ internal class BatchRenameController(
     private var undoable = false
 
     val advancedActive: Boolean get() = advanced() != null
+
+    /** True while a scoped batch owns the next approved write consent. */
+    @Volatile var handlesWrite = false
+        private set
 
     fun open(keys: List<MediaKey>) {
         if (mutableProgress.value is BatchRenameProgress.Working) return
@@ -237,24 +245,45 @@ internal class BatchRenameController(
         batchId
     }
 
-    /** The journal's next chunk to ask the system to approve, or none when nothing is pending. */
-    suspend fun nextScopedTargets(): List<MediaActionTarget> = withContext(Dispatchers.IO) {
-        journal.read().second.filter { it.state == BatchEntryState.Pending }
-            .take(MediaActionReducer.MaxChunkSize).map { MediaActionTarget(it.key, it.kind) }
+    /**
+     * Scoped storage: the targets to put in the system write request, in an order that lets a chunk
+     * rename without meeting a name another chunk still holds. From here on the controller [handlesWrite]
+     * until [onActionComplete], [onConsentDenied] or a cancel ends the batch.
+     */
+    suspend fun beginScopedConsent(): List<MediaActionTarget> = withContext(Dispatchers.IO) {
+        val pending = journal.read().second.filter { it.state == BatchEntryState.Pending }
+        val steps = BatchRenameOrdering.order(pending.map { RenameOrderEntry(it.folderKey, it.oldName, it.newName) })
+        handlesWrite = true
+        steps.map { it.index }.distinct().map { MediaActionTarget(pending[it].key, pending[it].kind) }
     }
 
-    /** Renames the entries the system approved; returns the next chunk to approve, empty once finished. */
-    suspend fun applyScoped(approved: List<MediaActionTarget>): List<MediaActionTarget> = runLock.withLock {
+    /**
+     * Renames only the entries the system approved. Returns false once the batch is over early (the
+     * user cancelled), so the caller drops the rest of the consent flow.
+     */
+    suspend fun onChunkApproved(approved: List<MediaActionTarget>): Boolean = runLock.withLock {
         withContext(Dispatchers.IO) {
+            if (!handlesWrite) return@withContext true
             val approvedKeys = approved.mapTo(HashSet()) { it.key }
             runEntries({ it.key in approvedKeys }) { entry, name ->
                 val target = MediaActionTarget(entry.key, entry.kind)
                 runCatching { ScopedMediaOperations.rename(resolver(), target, name) }.isSuccess
             }
-            val next = if (cancelRequested) emptyList() else nextScopedTargets()
-            if (next.isEmpty()) finish()
-            next
+            if (cancelRequested) { finish(); false } else true
         }
+    }
+
+    /** Every consent chunk has been handled; what the system did not approve stays as it was. */
+    suspend fun onActionComplete() = runLock.withLock {
+        if (handlesWrite) withContext(Dispatchers.IO) { finish() }
+    }
+
+    /** The user declined a consent request; what was already renamed stays. */
+    suspend fun onConsentDenied() = onActionComplete()
+
+    /** True when the journal still holds entries nobody has settled (the app stopped mid-batch). */
+    suspend fun hasPending(): Boolean = withContext(Dispatchers.IO) {
+        journal.read().second.any { it.state == BatchEntryState.Pending }
     }
 
     /** All files access: renames every pending entry by path, with sidecars, and finishes. */
@@ -266,11 +295,6 @@ internal class BatchRenameController(
             }
             finish()
         }
-    }
-
-    /** A system request the user turned down: what was not renamed stays as it was. */
-    suspend fun abandon() = runLock.withLock {
-        if (mutableProgress.value is BatchRenameProgress.Working) withContext(Dispatchers.IO) { finish() }
     }
 
     private suspend fun renameByPath(storage: AdvancedStorage, entry: BatchRenameEntry, name: String): Boolean {
@@ -349,12 +373,54 @@ internal class BatchRenameController(
             cancelled = entries.any { it.state == BatchEntryState.Pending },
             isUndo = undoable,
         )
+        // Nothing stays pending once a batch is over, or the next start would take it for an interrupted one.
+        journal.write(id, entries.map { if (it.state == BatchEntryState.Pending) it.copy(state = BatchEntryState.Failed) else it })
         cancelRequested = false
+        handlesWrite = false
         mutableDraft.value = null
         mutableProgress.value = BatchRenameProgress.Finished(summary)
     }
 
-    private companion object {
-        val SidecarExtensions = listOf("xmp", "srt", "vtt")
+    /**
+     * A batch the app stopped in the middle of: files parked under a temporary name are found, and the
+     * user chooses between restoring them, undoing the whole batch or keeping what was renamed.
+     */
+    suspend fun checkInterrupted() = runLock.withLock {
+        withContext(Dispatchers.IO) {
+            if (mutableProgress.value is BatchRenameProgress.Working) return@withContext
+            val (id, entries) = journal.read()
+            if (entries.none { it.state == BatchEntryState.Pending }) return@withContext
+            val current = entries.filter { it.state == BatchEntryState.Pending }
+                .associate { it.key to currentName(MediaActionTarget(it.key, it.kind)) }
+            val plan = BatchRenameRecovery.plan(entries, current)
+            journal.write(id, plan.resolved)
+            if (plan.needsDecision) mutableRecovery.value = plan else settleInterrupted()
+        }
+    }
+
+    /** Closes the interrupted batch: whatever is still pending is now treated as not renamed. */
+    fun keepInterrupted() {
+        mutableRecovery.value = null
+        settleInterrupted()
+    }
+
+    private fun settleInterrupted() {
+        val (id, entries) = journal.read()
+        journal.write(id, entries.map { if (it.state == BatchEntryState.Pending) it.copy(state = BatchEntryState.Failed) else it })
+    }
+
+    fun postponeRecovery() { mutableRecovery.value = null }
+
+    /** Starts the restore, and with [undoRenamed] also the undo, of the interrupted batch. */
+    suspend fun beginRecovery(undoRenamed: Boolean): Long? {
+        val plan = mutableRecovery.value ?: return null
+        val entries = BatchRenameRecovery.restoreEntries(plan, undoRenamed)
+        mutableRecovery.value = null
+        if (entries.isEmpty()) return null
+        return start(entries, isUndo = true)
+    }
+
+    companion object {
+        private val SidecarExtensions = listOf("xmp", "srt", "vtt")
     }
 }

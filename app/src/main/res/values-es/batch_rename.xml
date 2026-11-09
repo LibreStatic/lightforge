@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_rename_menu">Renombrar con un patrón</string>
+    <plurals name="batch_rename_done">
+        <item quantity="one">Se renombró %1$d archivo</item>
+        <item quantity="many">Se renombraron %1$d archivos</item>
+        <item quantity="other">Se renombraron %1$d archivos</item>
+    </plurals>
+    <string name="batch_rename_undo">Deshacer</string>
+    <string name="batch_rename_summary_title">Renombrado terminado</string>
+    <string name="batch_rename_summary_failed">%1$d renombrados, %2$d no se pudieron renombrar.</string>
+    <string name="batch_rename_summary_cancelled">Detenido: %1$d renombrados, el resto quedó como estaba.</string>
+    <string name="batch_rename_summary_undone">Deshecho: %1$d restaurados.</string>
+    <string name="batch_rename_ok">Aceptar</string>
+    <string name="batch_rename_use_pattern">Usar un patrón</string>
+    <string name="batch_rename_recovery_title">Renombrado interrumpido</string>
+    <string name="batch_rename_recovery_body">Se interrumpió un renombrado en lote. Se renombraron %1$d archivos y %2$d pueden conservar un nombre temporal.</string>
+    <string name="batch_rename_recovery_restore">Restaurar nombres</string>
+    <string name="batch_rename_recovery_keep">Conservar</string>
+    <string name="batch_rename_recovery_undo">Deshacer renombrado</string>
+</resources>

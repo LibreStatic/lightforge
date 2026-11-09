@@ -1139,6 +1139,10 @@ interface LibraryDao {
     @Query("SELECT * FROM media_items WHERE volumeName = :volumeName AND mediaStoreId = :id")
     suspend fun media(volumeName: String, id: Long): MediaItemEntity?
 
+    /** Every file name the index knows in one folder, trashed ones included: a rename must not take them. */
+    @Query("SELECT displayName FROM media_items WHERE volumeName = :volumeName AND relativePath = :relativePath AND displayName IS NOT NULL")
+    suspend fun displayNamesInFolder(volumeName: String, relativePath: String): List<String>
+
     @Query("SELECT isFavorite FROM media_items WHERE volumeName = :volumeName AND mediaStoreId = :id")
     fun observeIsFavorite(volumeName: String, id: Long): Flow<Boolean?>
 

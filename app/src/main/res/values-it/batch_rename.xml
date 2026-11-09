@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_rename_menu">Rinomina con uno schema</string>
+    <plurals name="batch_rename_done">
+        <item quantity="one">%1$d file rinominato</item>
+        <item quantity="many">%1$d file rinominati</item>
+        <item quantity="other">%1$d file rinominati</item>
+    </plurals>
+    <string name="batch_rename_undo">Annulla</string>
+    <string name="batch_rename_summary_title">Rinomina completata</string>
+    <string name="batch_rename_summary_failed">%1$d rinominati, %2$d non è stato possibile rinominarli.</string>
+    <string name="batch_rename_summary_cancelled">Interrotto: %1$d rinominati, gli altri sono rimasti invariati.</string>
+    <string name="batch_rename_summary_undone">Annullato: %1$d ripristinati.</string>
+    <string name="batch_rename_ok">OK</string>
+    <string name="batch_rename_use_pattern">Usa uno schema</string>
+    <string name="batch_rename_recovery_title">Rinomina interrotta</string>
+    <string name="batch_rename_recovery_body">Una rinomina in blocco è stata interrotta. %1$d file sono stati rinominati e %2$d potrebbero avere ancora un nome temporaneo.</string>
+    <string name="batch_rename_recovery_restore">Ripristina i nomi</string>
+    <string name="batch_rename_recovery_keep">Mantieni</string>
+    <string name="batch_rename_recovery_undo">Annulla rinomina</string>
+</resources>

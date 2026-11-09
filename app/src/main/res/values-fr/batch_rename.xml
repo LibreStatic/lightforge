@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_rename_menu">Renommer avec un modèle</string>
+    <plurals name="batch_rename_done">
+        <item quantity="one">%1$d fichier renommé</item>
+        <item quantity="many">%1$d fichiers renommés</item>
+        <item quantity="other">%1$d fichiers renommés</item>
+    </plurals>
+    <string name="batch_rename_undo">Annuler</string>
+    <string name="batch_rename_summary_title">Renommage terminé</string>
+    <string name="batch_rename_summary_failed">%1$d renommés, %2$d n’ont pas pu être renommés.</string>
+    <string name="batch_rename_summary_cancelled">Arrêté : %1$d renommés, les autres sont restés inchangés.</string>
+    <string name="batch_rename_summary_undone">Annulé : %1$d restaurés.</string>
+    <string name="batch_rename_ok">OK</string>
+    <string name="batch_rename_use_pattern">Utiliser un modèle</string>
+    <string name="batch_rename_recovery_title">Renommage interrompu</string>
+    <string name="batch_rename_recovery_body">Un renommage par lot a été interrompu. %1$d fichiers ont été renommés et %2$d portent peut-être encore un nom temporaire.</string>
+    <string name="batch_rename_recovery_restore">Restaurer les noms</string>
+    <string name="batch_rename_recovery_keep">Conserver</string>
+    <string name="batch_rename_recovery_undo">Annuler le renommage</string>
+</resources>

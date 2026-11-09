@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_rename_menu">Renomear com um padrão</string>
+    <plurals name="batch_rename_done">
+        <item quantity="one">%1$d arquivo renomeado</item>
+        <item quantity="many">%1$d arquivos renomeados</item>
+        <item quantity="other">%1$d arquivos renomeados</item>
+    </plurals>
+    <string name="batch_rename_undo">Desfazer</string>
+    <string name="batch_rename_summary_title">Renomeação concluída</string>
+    <string name="batch_rename_summary_failed">%1$d renomeados, %2$d não puderam ser renomeados.</string>
+    <string name="batch_rename_summary_cancelled">Interrompido: %1$d renomeados, o restante ficou como estava.</string>
+    <string name="batch_rename_summary_undone">Desfeito: %1$d restaurados.</string>
+    <string name="batch_rename_ok">OK</string>
+    <string name="batch_rename_use_pattern">Usar um padrão</string>
+    <string name="batch_rename_recovery_title">Renomeação interrompida</string>
+    <string name="batch_rename_recovery_body">Uma renomeação em lote foi interrompida. %1$d arquivos foram renomeados e %2$d podem ainda ter um nome temporário.</string>
+    <string name="batch_rename_recovery_restore">Restaurar nomes</string>
+    <string name="batch_rename_recovery_keep">Manter</string>
+    <string name="batch_rename_recovery_undo">Desfazer renomeação</string>
+</resources>

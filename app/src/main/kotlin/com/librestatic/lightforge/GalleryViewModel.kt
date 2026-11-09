@@ -273,6 +273,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.provider.OpenableColumns
 import android.provider.MediaStore
+import com.librestatic.lightforge.core.mediastore.mediaUri
 import android.webkit.MimeTypeMap
 import javax.inject.Inject
 import org.json.JSONObject
@@ -7333,7 +7334,81 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    private fun dateEditOwnsWrite() = dateEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+    private fun dateEditOwnsWrite() = dateEdit.handlesWrite && !batchRename.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+
+    private fun batchRenameOwnsWrite() = batchRename.handlesWrite && !dateEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+
+    /** Batch rename with a pattern (selection bar and viewer); the logic and state live in [BatchRenameController]. */
+    internal val batchRename = BatchRenameController(
+        journal = BatchRenameJournal(java.io.File(application.noBackupFilesDir, "batch-rename-journal.txt")),
+        scope = viewModelScope,
+        resolver = { getApplication<Application>().contentResolver },
+        advanced = { advancedStorage.takeIf { advancedStatus.status.value.active } },
+        existingNames = { volume, path ->
+            runtime.value?.database?.libraryDao()?.displayNamesInFolder(volume, path).orEmpty().toSet()
+        },
+        loadSources = { keys ->
+            val dao = runtime.value?.database?.libraryDao()
+            keys.mapNotNull { key ->
+                val row = dao?.media(key.volumeName, key.mediaStoreId) ?: return@mapNotNull null
+                val path = row.relativePath ?: return@mapNotNull null
+                BatchRenameSource(
+                    key = key,
+                    kind = if (row.mediaType == 3) MediaKind.Video else MediaKind.Image,
+                    volumeName = row.volumeName,
+                    relativePath = path,
+                    displayName = row.displayName ?: return@mapNotNull null,
+                    dateMillis = row.timelineSortMillis,
+                    albumName = row.bucketDisplayName ?: path.trimEnd('/').substringAfterLast('/').takeIf { it.isNotEmpty() },
+                )
+            }
+        },
+        applyHint = { key -> runtime.value?.synchronizer?.applyRowHint(key) },
+        currentName = { target ->
+            runCatching {
+                getApplication<Application>().contentResolver.query(
+                    target.mediaUri(), arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null,
+                )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            }.getOrNull()
+        },
+    )
+
+    init {
+        // A batch the app stopped in the middle of is offered for restore or undo once the library is up.
+        viewModelScope.launch {
+            runtime.filterNotNull().first()
+            if (dateEdit.handlesWrite || pendingWriteMutation != null || pendingPathMove != null) return@launch
+            // A consent restored after process death belongs to that dead batch: nothing would apply it.
+            if (mutableSystemAction.value != null && batchRename.hasPending()) abandonSystemAction()
+            batchRename.checkInterrupted()
+        }
+    }
+
+    /** Opens the batch rename sheet for the selection, or for [only] (the viewer's open item). */
+    fun openBatchRename(only: MediaKey? = null) {
+        viewModelScope.launch {
+            val keys = only?.let(::listOf) ?: selectedKeys()
+            if (keys.isNotEmpty()) batchRename.open(keys)
+        }
+    }
+
+    fun applyBatchRename(undo: Boolean = false) = runBatchRename { if (undo) batchRename.beginUndo() else batchRename.begin() }
+
+    /** Answers the interrupted-batch offer: restore the parked files, and with [undoRenamed] undo the rest. */
+    fun resolveBatchRecovery(undoRenamed: Boolean) = runBatchRename { batchRename.beginRecovery(undoRenamed) }
+
+    private fun runBatchRename(begin: suspend () -> Long?) {
+        viewModelScope.launch {
+            // One write flow at a time: another batch, a path move or a system request owns the consent.
+            if (dateEdit.handlesWrite || batchRename.handlesWrite || pendingWriteMutation != null ||
+                pendingPathMove != null || mutableSystemAction.value != null
+            ) return@launch
+            val id = begin() ?: return@launch
+            if (batchRename.advancedActive) batchRename.applyAdvanced()
+            else beginTargetsAction(batchRename.beginScopedConsent(), MediaAction.Write)
+            if (id != 0L) clearSelection()
+        }
+    }
 
     /** Drops the system consent flow (and the cursors that would stage its next chunks). */
     private fun abandonSystemAction() {
@@ -7973,6 +8048,10 @@ class GalleryViewModel @Inject constructor(
                 // A batch date edit: write the approved chunk; a denial or a cancel ends the batch.
                 val keepGoing = if (approved) dateEdit.onChunkApproved(approvedTargets) else { dateEdit.onConsentDenied(); false }
                 if (!keepGoing) { abandonSystemAction(); return@launch }
+            } else if (approvedAction == MediaAction.Write && batchRenameOwnsWrite()) {
+                // A batch rename: rename what the system approved; a denial or a cancel ends the batch.
+                val keepGoing = if (approved) batchRename.onChunkApproved(approvedTargets) else { batchRename.onConsentDenied(); false }
+                if (!keepGoing) { abandonSystemAction(); return@launch }
             } else if (approved && approvedAction == MediaAction.Write) {
                 if (pendingPathMove != null) applyPathMove(approvedTargets) else applyPendingWriteMutation(approvedTargets.singleOrNull())
             }
@@ -7991,8 +8070,12 @@ class GalleryViewModel @Inject constructor(
                 if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && dateEditOwnsWrite()) {
                     dateEdit.onActionComplete()
                 }
+                if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && batchRenameOwnsWrite()) {
+                    batchRename.onActionComplete()
+                }
             } else if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) {
                 if (approvedAction == MediaAction.Write && dateEditOwnsWrite()) dateEdit.onActionComplete()
+                if (approvedAction == MediaAction.Write && batchRenameOwnsWrite()) batchRename.onActionComplete()
                 if (approvedAction == MediaAction.Write) finishPathMove()
                 trashUndo.onActionFinished()
                 val completedProgress = snapshot.progress

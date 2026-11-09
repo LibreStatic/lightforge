@@ -22,7 +22,7 @@ private val sampleRows = listOf(
     BatchRenamePreviewRow("IMG_0003.jpg", "20261105_003.jpg", RenameStatus.Renamed),
     BatchRenamePreviewRow("20261105_004.jpg", "20261105_004.jpg", RenameStatus.Unchanged),
     BatchRenamePreviewRow("VID_0005.mp4", "20261106_005.mp4", RenameStatus.Renamed),
-    BatchRenamePreviewRow("IMG_0006.jpg", "20261106_006_1.jpg", RenameStatus.RenamedWithSuffix),
+    BatchRenamePreviewRow("IMG_0006.jpg", "20261106_006 (2).jpg", RenameStatus.RenamedWithSuffix),
     BatchRenamePreviewRow("IMG_0007.jpg", "", RenameStatus.Invalid),
     BatchRenamePreviewRow("IMG_0008.heic", "20261107_008.heic", RenameStatus.Renamed),
 )
@@ -52,4 +52,29 @@ private fun Frame(initial: BatchRenameSheetState) {
             )
         }
     }
+}
+
+/** Only the rows that need attention: a number added to avoid a clash, an invalid name, an unchanged file. */
+@Composable
+fun BatchRenameIssuesPreview() = Frame(
+    BatchRenameSheetState(
+        "{name}", null,
+        listOf(
+            BatchRenamePreviewRow("IMG_0006.jpg", "20261106_006 (2).jpg", RenameStatus.RenamedWithSuffix),
+            BatchRenamePreviewRow("IMG_0007.jpg", "", RenameStatus.Invalid),
+            BatchRenamePreviewRow("20261105_004.jpg", "20261105_004.jpg", RenameStatus.Unchanged),
+        ),
+        count = 1, sidecarsRenamed = true,
+    ),
+)
+
+/** The viewer's rename dialog with its pattern shortcut. */
+@Composable
+fun RenameFileDialogPreview() = LightforgeTheme {
+    RenameFileDialog(
+        title = "Rename", fieldLabel = "File name", value = "IMG_20261105_123456.jpg", onValueChange = {},
+        confirmLabel = "Rename", confirmEnabled = true, onConfirm = {},
+        usePatternLabel = "Use a pattern", onUsePattern = {},
+        cancelLabel = "Cancel", onDismiss = {},
+    )
 }

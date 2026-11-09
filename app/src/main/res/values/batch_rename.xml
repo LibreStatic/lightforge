@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_rename_menu">Rename with a pattern</string>
+    <plurals name="batch_rename_done">
+        <item quantity="one">Renamed %1$d file</item>
+        <item quantity="other">Renamed %1$d files</item>
+    </plurals>
+    <string name="batch_rename_undo">Undo</string>
+    <string name="batch_rename_summary_title">Rename finished</string>
+    <string name="batch_rename_summary_failed">%1$d renamed, %2$d could not be renamed.</string>
+    <string name="batch_rename_summary_cancelled">Stopped: %1$d renamed, the rest were left as they were.</string>
+    <string name="batch_rename_summary_undone">Undone: %1$d restored.</string>
+    <string name="batch_rename_ok">OK</string>
+    <string name="batch_rename_use_pattern">Use a pattern</string>
+    <string name="batch_rename_recovery_title">Rename interrupted</string>
+    <string name="batch_rename_recovery_body">A batch rename was interrupted. %1$d files were renamed and %2$d may still have a temporary name.</string>
+    <string name="batch_rename_recovery_restore">Restore names</string>
+    <string name="batch_rename_recovery_keep">Keep</string>
+    <string name="batch_rename_recovery_undo">Undo rename</string>
+</resources>
