@@ -358,4 +358,5 @@
     <string name="settings_save_search_history">Enregistrer l\'historique de recherche</string>
     <string name="settings_save_search_history_supporting">Conserve les recherches récentes sur cet appareil. La désactivation les supprime.</string>
     <string name="settings_slideshow_mirror">Reproduire le diaporama sur l’écran externe ou en face à face</string>
+    <string name="settings_slideshow_mirror_summary">Afficher les diaporamas sur l’écran externe ou en face à face</string>
 </resources>

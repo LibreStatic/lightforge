@@ -357,4 +357,5 @@
     <string name="settings_save_search_history">Save search history</string>
     <string name="settings_save_search_history_supporting">Keep recent searches on this device. Turning it off deletes them.</string>
     <string name="settings_slideshow_mirror">Mirror slideshow on outer screen or face to face</string>
+    <string name="settings_slideshow_mirror_summary">Show slideshows on the outer screen or face to face</string>
 </resources>

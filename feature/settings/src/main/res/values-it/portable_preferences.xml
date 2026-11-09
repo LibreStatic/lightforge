@@ -80,4 +80,12 @@
     <string name="portable_preferences_value_legacyseekbar">Barra di scorrimento</string>
     <string name="portable_preferences_value_filmstrip">Sequenza fotogrammi</string>
     <string name="portable_preferences_field_swipeup">Scorri in alto per i dettagli</string>
+    <string name="portable_preferences_field_slideshow_interval">Intervallo della presentazione</string>
+    <string name="portable_preferences_field_slideshow_shuffle">Ordine casuale della presentazione</string>
+    <string name="portable_preferences_field_slideshow_transition">Transizione della presentazione</string>
+    <string name="portable_preferences_field_slideshow_videos">Video nella presentazione</string>
+    <string name="portable_preferences_field_slideshow_keep_screen_on">Schermo acceso durante la presentazione</string>
+    <string name="portable_preferences_field_slideshow_repeat">Ripeti la presentazione</string>
+    <string name="portable_preferences_value_fade">Dissolvenza</string>
+    <string name="portable_preferences_value_kenburns">Ken Burns</string>
 </resources>

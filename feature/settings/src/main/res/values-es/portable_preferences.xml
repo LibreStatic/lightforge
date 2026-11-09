@@ -80,4 +80,12 @@
     <string name="portable_preferences_value_legacyseekbar">Barra de búsqueda</string>
     <string name="portable_preferences_value_filmstrip">Tira de fotogramas</string>
     <string name="portable_preferences_field_swipeup">Deslizar arriba para ver detalles</string>
+    <string name="portable_preferences_field_slideshow_interval">Intervalo de la presentación</string>
+    <string name="portable_preferences_field_slideshow_shuffle">Orden aleatorio de la presentación</string>
+    <string name="portable_preferences_field_slideshow_transition">Transición de la presentación</string>
+    <string name="portable_preferences_field_slideshow_videos">Incluir videos en la presentación</string>
+    <string name="portable_preferences_field_slideshow_keep_screen_on">Mantener la pantalla encendida en la presentación</string>
+    <string name="portable_preferences_field_slideshow_repeat">Repetir la presentación</string>
+    <string name="portable_preferences_value_fade">Fundido</string>
+    <string name="portable_preferences_value_kenburns">Ken Burns</string>
 </resources>
