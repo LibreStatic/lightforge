@@ -136,6 +136,27 @@ fun PhotosStatusSoftWaitingPreview() = PhotosFrame(
 fun PhotosStatusHiddenPreview() =
     PhotosFrame(backgroundStatus = FacesRunning, libraryItemCount = 13_600, showStatusCards = false)
 
+/** Day headers named relative to today: Today, Yesterday, a weekday, a dated day this year and one from another year. */
+@Preview
+@Composable
+fun PhotosDatedPreview() {
+    val today = LocalDate.now()
+    PhotosFrame(
+        days = listOf(
+            today to 2,
+            today.minusDays(1) to 3,
+            today.minusDays(3) to 4,
+            (today.minusDays(20).takeIf { it.year == today.year } ?: today.withDayOfYear(1)) to 3,
+            today.minusYears(1) to 3,
+        ),
+    )
+}
+
+/** Library problem: the status card shows (with the dotted bell) over the error state. */
+@Preview
+@Composable
+fun PhotosStatusErrorPreview() = PhotosFrame(engineState = LibraryUiState.Error)
+
 private val FacesRunning = LibraryBackgroundStatus(
     work = LibraryBackgroundWork.Faces,
     progress = AnalysisProgress(
@@ -206,6 +227,8 @@ private fun PhotosFrame(
                 onSortChange = { sort = it },
                 onSelectAll = { selected = media.mapTo(mutableSetOf()) { it.key.mediaStoreId } },
                 onClearSelection = { selected = emptySet() },
+                onShareDay = {},
+                onCreateMemoryFromDay = {},
             )
         }
     }
@@ -318,6 +341,11 @@ fun PhotosMenusPreview() {
                         GalleryMenuItem("Delete", {}, icon = GalleryIcons.Trash, destructive = true)
                         GalleryMenuItem("Disabled", {}, icon = GalleryIcons.Info, enabled = false)
                     }
+                }
+                MenuCard {
+                    GalleryMenuItem("Select day", {}, icon = GalleryIcons.CheckCircle)
+                    GalleryMenuItem("Share day", {}, icon = GalleryIcons.Share)
+                    GalleryMenuItem("Create memory from day", {}, icon = GalleryIcons.AutoAwesome)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     MenuCard {
