@@ -6,6 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.librestatic.lightforge.core.database.GalleryDatabase
+import com.librestatic.lightforge.core.database.normalizeAnnotationText
+import com.librestatic.lightforge.core.database.normalizeMediaTag
 import com.librestatic.lightforge.core.model.*
 import java.util.Locale
 import java.util.UUID
@@ -352,10 +354,11 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                     )
                 }
             }.filterNotNull()
+            val annotations = exportAnnotations(sql, bindingsByKey)
             val count =
                 readRows(sql, "SELECT COUNT(*) AS n FROM media_items") { it.long("n") }.single()
             PortableOrganizationSnapshot(
-                    schemaVersion = if (albums.any { it.coverSourceId != null }) 4 else if (memories.any { it.includeSpecialMedia }) 3 else 2,
+                    schemaVersion = if (annotations.isNotEmpty()) 5 else if (albums.any { it.coverSourceId != null }) 4 else if (memories.any { it.includeSpecialMedia }) 3 else 2,
                     snapshotId = UUID.randomUUID().toString(),
                     originNamespace = UUID.randomUUID().toString(),
                     createdAtMillis = now(),
@@ -372,6 +375,7 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                     autoArchiveReview = auto,
                     preferencesJsonForReview = preferencesJson,
                     photoRecipes = photoRecipes,
+                    annotations = annotations,
                 )
                 .validate()
         }
@@ -663,6 +667,34 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                 }
                 resultIds["photo-recipe:${recipe.sourceId}"] = recipeId
             }
+            snapshot.annotations.forEach { annotation ->
+                val target = source(annotation.sourceId).key
+                val tags = linkedMapOf<String, String>()
+                annotation.tags.forEach { t ->
+                    val display = (t.displayTag ?: t.tag).trim()
+                    val key = normalizeMediaTag(display)
+                    if (key.isNotEmpty()) tags.putIfAbsent(key, display)
+                }
+                if (annotation.rating > 0 || annotation.description.isNotEmpty())
+                    insert(
+                        sql, Table.Annotations,
+                        "volumeName" to target.volumeName,
+                        "mediaStoreId" to target.mediaStoreId,
+                        "rating" to annotation.rating,
+                        "description" to annotation.description,
+                        "updatedAtMillis" to annotation.updatedAtMillis,
+                        "searchText" to normalizeAnnotationText(annotation.description),
+                    )
+                tags.forEach { (key, display) ->
+                    insert(
+                        sql, Table.Tags,
+                        "volumeName" to target.volumeName,
+                        "mediaStoreId" to target.mediaStoreId,
+                        "tag" to key,
+                        "displayTag" to display,
+                    )
+                }
+            }
             if (options.importGlobalMemoryRules) {
                 newDates.forEach { a ->
                     val target = fresh("memory-date", a.entityId)
@@ -718,6 +750,8 @@ ORDER BY m.volumeName,m.mediaStoreId""",
         }
 
     private enum class Table(val sqlName: String) {
+        Annotations("media_annotations"),
+        Tags("media_tags"),
         PhotoRecipes("edit_recipes"),
         PhotoOperations("edit_operations"),
         Albums("virtual_albums"),
@@ -757,6 +791,49 @@ ORDER BY m.volumeName,m.mediaStoreId""",
             }
         }
         return sql.insert(table.sqlName, SQLiteDatabase.CONFLICT_ABORT, values)
+    }
+
+    /**
+     * Tags and annotations of the selected sources. Read with their own cursor loops: the shared row
+     * budget of the other sections must not turn a heavily tagged library into a failed export.
+     */
+    private fun exportAnnotations(
+        sql: SupportSQLiteDatabase,
+        bindings: Map<MediaKey, PortableSourceBinding>,
+    ): List<PortableMediaAnnotation> {
+        class Draft(var rating: Int = 0, var description: String = "", var updated: Long = 0) {
+            val tags = mutableListOf<PortableMediaTag>()
+        }
+        val drafts = linkedMapOf<MediaKey, Draft>()
+        sql.query("SELECT * FROM media_annotations ORDER BY volumeName, mediaStoreId").use { c ->
+            while (c.moveToNext()) {
+                val key = MediaKey(c.text("volumeName"), c.long("mediaStoreId"))
+                if (key !in bindings) continue
+                val description = c.text("description")
+                val d = drafts.getOrPut(key) { Draft() }
+                d.rating = c.int("rating").coerceIn(0, PortableMediaAnnotation.MaximumRating)
+                // An oversized description is dropped rather than failing the whole export.
+                d.description =
+                    if (description.toByteArray(Charsets.UTF_8).size <=
+                        PortableMediaAnnotation.MaximumDescriptionBytes) description else ""
+                d.updated = c.long("updatedAtMillis").coerceAtLeast(0)
+            }
+        }
+        sql.query("SELECT * FROM media_tags ORDER BY volumeName, mediaStoreId, tag").use { c ->
+            while (c.moveToNext()) {
+                val key = MediaKey(c.text("volumeName"), c.long("mediaStoreId"))
+                if (key !in bindings) continue
+                val d = drafts.getOrPut(key) { Draft() }
+                if (d.tags.size < PortableMediaAnnotation.MaximumTags)
+                    d.tags += PortableMediaTag(c.text("tag"), c.nullText("displayTag"))
+            }
+        }
+        return drafts.mapNotNull { (key, d) ->
+            if (d.rating == 0 && d.description.isEmpty() && d.tags.isEmpty()) null
+            else PortableMediaAnnotation(
+                bindings.getValue(key).sourceId, d.rating, d.description, d.updated, d.tags,
+            )
+        }
     }
 
     private fun <T> rows(

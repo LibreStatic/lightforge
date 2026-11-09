@@ -54,6 +54,7 @@ object PortableOrganizationCodec {
                 s(it, PortableOrganizationSnapshot.MaximumPreferencesBytes)
             }
             if (snapshot.schemaVersion >= 2) list(snapshot.photoRecipes, ::PortablePhotoRecipe)
+            if (snapshot.schemaVersion >= 5) list(snapshot.annotations, ::PortableMediaAnnotation)
         }
         return bytes.toByteArray()
     }
@@ -66,7 +67,7 @@ object PortableOrganizationCodec {
         require(header.contentEquals(magic))
         return Reader(input).run {
             val version = i()
-            require(version in 1..4)
+            require(version in 1..5)
             val snapshot =
                 PortableOrganizationSnapshot(
                     version,
@@ -88,6 +89,7 @@ object PortableOrganizationCodec {
                     if (version >= 2)
                         list(::PortablePhotoRecipe, PortableOrganizationSnapshot.MaximumSources)
                     else emptyList(),
+                    if (version >= 5) annotations() else emptyList(),
                 )
             require(input.read() == -1) { "Trailing organization bytes" }
             snapshot.validate()
@@ -260,6 +262,17 @@ object PortableOrganizationCodec {
             }
         }
 
+        fun PortableMediaAnnotation(v: PortableMediaAnnotation) {
+            s(v.sourceId)
+            i(v.rating)
+            s(v.description, com.librestatic.lightforge.core.model.PortableMediaAnnotation.MaximumDescriptionBytes)
+            l(v.updatedAtMillis)
+            list(v.tags) {
+                s(it.tag)
+                ns(it.displayTag)
+            }
+        }
+
         fun PortableAutoArchiveReview(v: PortableAutoArchiveReview) {
             b(v.enabled)
             s(v.category)
@@ -415,6 +428,25 @@ object PortableOrganizationCodec {
                     com.librestatic.lightforge.core.model.PortablePhotoRecipe.MaximumOperations,
                 ),
             )
+
+        /** Own bounds: annotation tags must not eat the shared item budget of the older sections. */
+        fun annotations(): List<PortableMediaAnnotation> {
+            val n = i()
+            require(n in 0..PortableOrganizationSnapshot.MaximumSources)
+            return List(n) {
+                com.librestatic.lightforge.core.model.PortableMediaAnnotation(
+                    s(),
+                    i(),
+                    s(com.librestatic.lightforge.core.model.PortableMediaAnnotation.MaximumDescriptionBytes),
+                    l(),
+                    run {
+                        val tags = i()
+                        require(tags in 0..com.librestatic.lightforge.core.model.PortableMediaAnnotation.MaximumTags)
+                        List(tags) { PortableMediaTag(s(), ns()) }
+                    },
+                )
+            }
+        }
 
         fun PortableAutoArchiveReview(): PortableAutoArchiveReview =
             com.librestatic.lightforge.core.model.PortableAutoArchiveReview(b(), s(), i())

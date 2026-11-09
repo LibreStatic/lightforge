@@ -142,6 +142,28 @@ data class PortableAutoArchiveReview(
     val minimumAgeDays: Int,
 )
 
+/** One user tag of an item: the normalized key and what the user typed. */
+data class PortableMediaTag(val tag: String, val displayTag: String?)
+
+/**
+ * Tags, star rating and description of one verified source instance (schema 5). Keyed by [sourceId] like
+ * every other per-file fact; destination MediaStore keys are never portable. At least one of rating,
+ * description or tags is set.
+ */
+data class PortableMediaAnnotation(
+    val sourceId: String,
+    val rating: Int,
+    val description: String,
+    val updatedAtMillis: Long,
+    val tags: List<PortableMediaTag>,
+) {
+    companion object {
+        const val MaximumTags = 32
+        const val MaximumRating = 5
+        const val MaximumDescriptionBytes = 16 * 1024
+    }
+}
+
 data class PortableOrganizationTotals(
     val sources: Int,
     val entities: Int,
@@ -168,6 +190,7 @@ data class PortableOrganizationSnapshot(
     val autoArchiveReview: PortableAutoArchiveReview? = null,
     val preferencesJsonForReview: String? = null,
     val photoRecipes: List<PortablePhotoRecipe> = emptyList(),
+    val annotations: List<PortableMediaAnnotation> = emptyList(),
 ) {
     fun totals() =
         PortableOrganizationTotals(
@@ -195,7 +218,8 @@ data class PortableOrganizationSnapshot(
         )
 
     fun validate(): PortableOrganizationSnapshot = apply {
-        require(schemaVersion in 1..4)
+        require(schemaVersion in 1..5)
+        require(schemaVersion >= 5 || annotations.isEmpty())
         require(schemaVersion >= 4 || albums.all { it.coverSourceId == null })
         require(schemaVersion >= 2 || photoRecipes.isEmpty())
         require(schemaVersion >= 3 || memories.none { it.includeSpecialMedia })
@@ -236,6 +260,24 @@ data class PortableOrganizationSnapshot(
             require(sourceKinds[it.sourceId] == PortableMediaKind.Image) {
                 "Photo recipe requires an image source"
             }
+        }
+        require(annotations.size <= MaximumSources)
+        unique(annotations.map { it.sourceId })
+        annotations.forEach { a ->
+            ref(a.sourceId)
+            require(a.rating in 0..PortableMediaAnnotation.MaximumRating && a.updatedAtMillis >= 0)
+            require(
+                a.description.toByteArray(Charsets.UTF_8).size <=
+                    PortableMediaAnnotation.MaximumDescriptionBytes
+            )
+            require(a.tags.size <= PortableMediaAnnotation.MaximumTags)
+            unique(a.tags.map { it.tag })
+            a.tags.forEach {
+                require(it.tag.isNotBlank())
+                text(it.tag)
+                text(it.displayTag)
+            }
+            require(a.rating > 0 || a.description.isNotEmpty() || a.tags.isNotEmpty())
         }
         val identities = people.map { it.identityId }.toSet()
         fun identity(id: String) {

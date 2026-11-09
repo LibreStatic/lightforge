@@ -24,6 +24,34 @@ class PortableOrganizationCodecTest {
         assertTrue(runCatching { selected.copy(albums = listOf(album.copy(members = album.members.drop(1), coverSourceId = cover))).validate() }.isFailure)
     }
 
+    @Test fun annotationsV5RoundTripAndOlderBytesDecodeWithoutThem() {
+        val base = fixture()
+        val a = base.sources[0].sourceId
+        val b = base.sources[1].sourceId
+        val annotated = base.copy(
+            schemaVersion = 5,
+            annotations = listOf(
+                PortableMediaAnnotation(a, 4, "Été à la plage ☀", 7, listOf(PortableMediaTag("ete", "Été"), PortableMediaTag("family", null))),
+                PortableMediaAnnotation(b, 0, "", 8, listOf(PortableMediaTag("solo", "Solo"))),
+            ),
+        )
+        assertEquals(annotated, PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(annotated)))
+        // An older snapshot (no annotation section) still decodes and restores nothing.
+        for (version in 1..4) {
+            val old = base.copy(schemaVersion = version)
+            val decoded = PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(old))
+            assertEquals(old, decoded)
+            assertTrue(decoded.annotations.isEmpty())
+        }
+        assertTrue(runCatching { annotated.copy(schemaVersion = 4).validate() }.isFailure)
+        assertTrue(runCatching { annotated.copy(annotations = listOf(annotated.annotations[0].copy(sourceId = "missing"))).validate() }.isFailure)
+        assertTrue(runCatching { annotated.copy(annotations = listOf(annotated.annotations[0].copy(rating = 6))).validate() }.isFailure)
+        assertTrue(runCatching { annotated.copy(annotations = listOf(annotated.annotations[0], annotated.annotations[0])).validate() }.isFailure)
+        assertTrue(runCatching { annotated.copy(annotations = listOf(PortableMediaAnnotation(a, 0, "", 1, emptyList()))).validate() }.isFailure)
+        val tooMany = List(PortableMediaAnnotation.MaximumTags + 1) { PortableMediaTag("t$it", null) }
+        assertTrue(runCatching { annotated.copy(annotations = listOf(annotated.annotations[0].copy(tags = tooMany))).validate() }.isFailure)
+    }
+
     private fun id() = UUID.randomUUID().toString()
 
     private fun fixture(): PortableOrganizationSnapshot {

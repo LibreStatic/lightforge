@@ -74,7 +74,7 @@ object LocalBackupArchive {
                         )
                     check()
                     BackupManifest.checkFormat(
-                        payload.schemaVersion in 1..3 &&
+                        payload.schemaVersion in 1..5 &&
                             payload.bytes.size in 1..BackupManifest.MAX_ORGANIZATION_BYTES
                     )
                     val digest =
