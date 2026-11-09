@@ -288,6 +288,56 @@ interface LibraryDao {
     )
     suspend fun pendingOcrCandidates(modelVersion: String, limit: Int): List<MediaItemEntity>
 
+    @Query(
+        "SELECT m.* FROM media_items m WHERE m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
+            "AND NOT EXISTS (SELECT 1 FROM media_qr_runs r WHERE r.volumeName=m.volumeName " +
+            "AND r.mediaStoreId=m.mediaStoreId AND r.generationModified=m.generationModified " +
+            "AND r.modelVersion=:modelVersion) ORDER BY CASE WHEN " +
+            "LOWER(COALESCE(m.bucketDisplayName,'')) LIKE '%screenshot%' OR " +
+            "LOWER(COALESCE(m.relativePath,'')) LIKE '%screenshot%' THEN 0 ELSE 1 END, " +
+            "m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT :limit",
+    )
+    suspend fun pendingQrCandidates(modelVersion: String, limit: Int): List<MediaItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQrRun(run: MediaQrRunEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQrCodes(codes: List<MediaQrCodeEntity>)
+
+    @Query("DELETE FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId")
+    suspend fun deleteQrCodes(volumeName: String, mediaStoreId: Long)
+
+    /** Replaces the codes of one item and records the run, so an item without codes is not retried. */
+    @Transaction
+    suspend fun replaceQrResult(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>) {
+        deleteQrCodes(run.volumeName, run.mediaStoreId)
+        if (codes.isNotEmpty()) upsertQrCodes(codes)
+        upsertQrRun(run)
+    }
+
+    @Query("SELECT * FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId ORDER BY codeIndex")
+    fun observeQrCodes(volumeName: String, mediaStoreId: Long): Flow<List<MediaQrCodeEntity>>
+
+    @Query("SELECT * FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId ORDER BY codeIndex")
+    suspend fun qrCodes(volumeName: String, mediaStoreId: Long): List<MediaQrCodeEntity>
+
+    /** Distinct media that currently have a code, for the `has:qr` search and the QR collection. */
+    @Query("SELECT DISTINCT volumeName, mediaStoreId FROM media_qr_codes")
+    fun observeMediaIdsWithQr(): Flow<List<SearchJournalKey>>
+
+    @Query("DELETE FROM media_qr_codes")
+    suspend fun purgeQrCodes(): Int
+
+    @Query("DELETE FROM media_qr_runs")
+    suspend fun purgeQrRuns(): Int
+
+    @Transaction
+    suspend fun purgeQr() {
+        purgeQrCodes()
+        purgeQrRuns()
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLabelRun(run: MediaLabelRunEntity)
 

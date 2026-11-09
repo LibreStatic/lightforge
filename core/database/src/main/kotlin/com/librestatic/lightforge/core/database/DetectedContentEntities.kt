@@ -53,6 +53,41 @@ data class MediaOcrEntity(
     val completedAtMillis: Long,
 )
 
+@Entity(
+    tableName = "media_qr_runs",
+    primaryKeys = ["volumeName", "mediaStoreId"],
+    indices = [Index(name = "index_media_qr_run_version", value = ["modelVersion", "generationModified"])],
+)
+data class MediaQrRunEntity(
+    val volumeName: String,
+    val mediaStoreId: Long,
+    val generationModified: Long,
+    val modelVersion: String,
+    val completedAtMillis: Long,
+)
+
+/** One detected code. [content] is the trimmed decoded payload; bounds are fractions of the image (0..1). */
+@Entity(
+    tableName = "media_qr_codes",
+    primaryKeys = ["volumeName", "mediaStoreId", "codeIndex"],
+    indices = [
+        Index(name = "index_media_qr_codes_type", value = ["type"]),
+        Index(name = "index_media_qr_codes_media", value = ["volumeName", "mediaStoreId"]),
+    ],
+)
+data class MediaQrCodeEntity(
+    val volumeName: String,
+    val mediaStoreId: Long,
+    val codeIndex: Int,
+    val type: String,
+    val content: String,
+    val format: String,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
+
 data class SearchRebuildRow(
     @Embedded val media: MediaItemEntity,
     val ocrText: String?,
