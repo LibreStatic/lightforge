@@ -3532,6 +3532,13 @@ class GalleryViewModel @Inject constructor(
         MediaAction.Delete,
     )
 
+    fun restoreAllTrash() = beginQueryAction(
+        SelectionSpec.queryAll(
+            MediaQuery(trashedOnly = true, archiveMode = MediaQuery.ArchiveMode.Include),
+        ),
+        MediaAction.Trash(false),
+    )
+
     fun openHighlight(highlight: GalleryHighlight) {
         mutableSelectedHighlight.value = highlight
     }
