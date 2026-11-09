@@ -8,11 +8,9 @@
     <string name="cleanup_analysis_hint">El análisis se ejecuta en este dispositivo mientras carga, o con Lightforge Studio abierta y batería suficiente. Los resultados aparecen a medida que avanza.</string>
     <string name="cleanup_duplicates_title">Duplicados exactos</string>
     <string name="cleanup_keep">Conservar</string>
-    <string name="cleanup_trash_copies">Mover copias a la papelera</string>
     <string name="cleanup_large_videos_title">Videos grandes (100 MB o más)</string>
     <string name="cleanup_screenshots_title">Capturas de pantalla</string>
     <string name="cleanup_blurry_title">Fotos borrosas</string>
-    <string name="cleanup_trash_all">Mover todo a la papelera</string>
     <string name="cleanup_empty">Todavía no se encontró nada.</string>
     <string name="cleanup_trash_body">Puedes restaurar los elementos desde la papelera hasta que se borren automáticamente.</string>
     <string name="cleanup_trash_confirm">Mover a la papelera</string>
@@ -44,8 +42,19 @@
         <item quantity="other">%d fotos pueden estar borrosas</item>
     </plurals>
     <plurals name="cleanup_trash_title">
-        <item quantity="one">¿Mover %d elemento a la papelera?</item>
-        <item quantity="many">¿Mover %d elementos a la papelera?</item>
-        <item quantity="other">¿Mover %d elementos a la papelera?</item>
+        <item quantity="one">¿Mover %1$d elemento (%2$s) a la papelera?</item>
+        <item quantity="many">¿Mover %1$d elementos (%2$s) a la papelera?</item>
+        <item quantity="other">¿Mover %1$d elementos (%2$s) a la papelera?</item>
     </plurals>
+    <plurals name="cleanup_trash_bulk">
+        <item quantity="one">Mover %1$d a la papelera · %2$s</item>
+        <item quantity="many">Mover %1$d a la papelera · %2$s</item>
+        <item quantity="other">Mover %1$d a la papelera · %2$s</item>
+    </plurals>
+    <string name="cleanup_keep_folder">Se conserva: %1$s</string>
+    <string name="cleanup_keep_change_hint">Toca para conservar esta copia</string>
+    <string name="cleanup_keep_selected">Copia conservada, en %1$s</string>
+    <string name="cleanup_copy_in_folder">Copia en %1$s, toca para conservarla</string>
+    <string name="cleanup_folder_unknown">Carpeta desconocida</string>
+    <string name="cleanup_open_copy">Abrir esta copia</string>
 </resources>

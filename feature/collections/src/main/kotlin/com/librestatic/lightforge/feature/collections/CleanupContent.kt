@@ -24,6 +24,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +59,14 @@ data class CleanupDuplicateGroupUi(
     val keep: MediaKey,
     val memberCount: Long,
     val recoverableBytes: Long,
+    /** Folder label of every member, so the user can tell which copy lives where. */
+    val memberFolders: Map<MediaKey, String> = emptyMap(),
 )
+
+/** Last folder of a MediaStore relative path, falling back to the bucket name. */
+fun cleanupFolderLabel(relativePath: String?, bucketDisplayName: String?): String? =
+    relativePath?.trim('/')?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        ?: bucketDisplayName?.takeIf { it.isNotBlank() }
 
 data class CleanupUiState(
     val loading: Boolean = true,
@@ -65,8 +79,10 @@ data class CleanupUiState(
     val largeVideoBytes: Long = 0,
     val screenshots: List<MediaKey> = emptyList(),
     val screenshotCount: Long = 0,
+    val screenshotBytes: Long = 0,
     val blurry: List<MediaKey> = emptyList(),
     val blurryCount: Long = 0,
+    val blurryBytes: Long = 0,
 )
 
 /** Sections that move every listed item to the trash in one select-all action. */
@@ -80,8 +96,14 @@ sealed interface CleanupList {
 
 private sealed interface CleanupTrashRequest {
     val count: Long
-    data class Copies(val groupId: String, val copies: List<MediaKey>, override val count: Long) : CleanupTrashRequest
-    data class Section(val section: CleanupSection, override val count: Long) : CleanupTrashRequest
+    val bytes: Long
+    data class Copies(
+        val groupId: String,
+        val copies: List<MediaKey>,
+        override val count: Long,
+        override val bytes: Long,
+    ) : CleanupTrashRequest
+    data class Section(val section: CleanupSection, override val count: Long, override val bytes: Long) : CleanupTrashRequest
 }
 
 /**
@@ -95,6 +117,7 @@ fun CleanupContent(
     onBack: () -> Unit,
     onEnableAnalysis: () -> Unit,
     onOpen: (MediaKey, CleanupList) -> Unit,
+    onChooseKeep: (groupId: String, key: MediaKey) -> Unit,
     onTrashDuplicateCopies: (groupId: String) -> Unit,
     onTrashSection: (CleanupSection) -> Unit,
     modifier: Modifier = Modifier,
@@ -132,6 +155,7 @@ fun CleanupContent(
     )
     val blurryTitle = stringResource(R.string.cleanup_blurry_title)
     val blurrySummary = pluralStringResource(R.plurals.cleanup_blurry_summary, state.blurryCount.toInt(), state.blurryCount)
+    val unknownFolder = stringResource(R.string.cleanup_folder_unknown)
     Column(modifier.fillMaxSize()) {
         GalleryTopAppBar(
             title = stringResource(R.string.cleanup_title),
@@ -183,12 +207,30 @@ fun CleanupContent(
                             ),
                             style = MaterialTheme.typography.titleSmall,
                         )
-                        ThumbnailRow(group.members, thumbnailLoader, keep = group.keep) {
-                            onOpen(it, CleanupList.DuplicateGroup(group.id))
-                        }
+                        Text(
+                            stringResource(R.string.cleanup_keep_folder, group.memberFolders[group.keep] ?: unknownFolder),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("cleanup-keeping-${group.id}"),
+                        )
+                        DuplicateThumbnailRow(
+                            group,
+                            thumbnailLoader,
+                            unknownFolder,
+                            onChooseKeep = { onChooseKeep(group.id, it) },
+                            onOpen = { onOpen(it, CleanupList.DuplicateGroup(group.id)) },
+                        )
+                        val copies = group.memberCount - 1
                         OutlinedButton(onClick = {
-                            request = CleanupTrashRequest.Copies(group.id, group.members.filter { it != group.keep }, group.memberCount - 1)
-                        }, modifier = Modifier.testTag("cleanup-trash-copies-${group.id}")) { Text(stringResource(R.string.cleanup_trash_copies)) }
+                            request = CleanupTrashRequest.Copies(
+                                group.id,
+                                group.members.filter { it != group.keep },
+                                copies,
+                                group.recoverableBytes,
+                            )
+                        }, modifier = Modifier.testTag("cleanup-trash-copies-${group.id}")) {
+                            Text(pluralStringResource(R.plurals.cleanup_trash_bulk, copies.toInt(), copies, size(group.recoverableBytes)))
+                        }
                     }
                 }
             }
@@ -201,7 +243,8 @@ fun CleanupContent(
                 state.largeVideoCount,
                 thumbnailLoader,
                 onOpen = { onOpen(it, CleanupList.Section(CleanupSection.LargeVideos)) },
-                onTrash = { request = CleanupTrashRequest.Section(CleanupSection.LargeVideos, state.largeVideoCount) },
+                bytes = state.largeVideoBytes,
+                onTrash = { request = CleanupTrashRequest.Section(CleanupSection.LargeVideos, state.largeVideoCount, state.largeVideoBytes) },
             )
             section(
                 "screenshots",
@@ -211,7 +254,8 @@ fun CleanupContent(
                 state.screenshotCount,
                 thumbnailLoader,
                 onOpen = { onOpen(it, CleanupList.Section(CleanupSection.Screenshots)) },
-                onTrash = { request = CleanupTrashRequest.Section(CleanupSection.Screenshots, state.screenshotCount) },
+                bytes = state.screenshotBytes,
+                onTrash = { request = CleanupTrashRequest.Section(CleanupSection.Screenshots, state.screenshotCount, state.screenshotBytes) },
             )
             section(
                 "blurry",
@@ -221,7 +265,8 @@ fun CleanupContent(
                 state.blurryCount,
                 thumbnailLoader,
                 onOpen = { onOpen(it, CleanupList.Section(CleanupSection.Blurry)) },
-                onTrash = { request = CleanupTrashRequest.Section(CleanupSection.Blurry, state.blurryCount) },
+                bytes = state.blurryBytes,
+                onTrash = { request = CleanupTrashRequest.Section(CleanupSection.Blurry, state.blurryCount, state.blurryBytes) },
             )
         }
     }
@@ -230,7 +275,7 @@ fun CleanupContent(
             onDismissRequest = { request = null },
             modifier = Modifier.testTag("cleanup-trash-dialog"),
             title = {
-                Text(pluralStringResource(R.plurals.cleanup_trash_title, pending.count.toInt(), pending.count))
+                Text(pluralStringResource(R.plurals.cleanup_trash_title, pending.count.toInt(), pending.count, size(pending.bytes)))
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -270,6 +315,7 @@ private fun LazyListScope.section(
     count: Long,
     loader: ThumbnailLoader?,
     onOpen: (MediaKey) -> Unit,
+    bytes: Long,
     onTrash: () -> Unit,
 ) {
     sectionHeader(key, title, summary)
@@ -278,7 +324,14 @@ private fun LazyListScope.section(
         else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ThumbnailRow(items, loader, keep = null, onOpen = onOpen)
             OutlinedButton(onClick = onTrash, enabled = count > 0, modifier = Modifier.testTag("cleanup-trash-$key")) {
-                Text(stringResource(R.string.cleanup_trash_all))
+                Text(
+                    pluralStringResource(
+                        R.plurals.cleanup_trash_bulk,
+                        count.toInt(),
+                        count,
+                        Formatter.formatShortFileSize(LocalContext.current, bytes),
+                    ),
+                )
             }
         }
     }
@@ -314,6 +367,73 @@ private fun ThumbnailRow(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Thumbnails of one duplicate group. The kept copy opens the viewer; tapping any other copy makes it
+ * the kept one, and a small open button on those still reaches the viewer.
+ */
+@Composable
+private fun DuplicateThumbnailRow(
+    group: CleanupDuplicateGroupUi,
+    loader: ThumbnailLoader?,
+    unknownFolder: String,
+    onChooseKeep: (MediaKey) -> Unit,
+    onOpen: (MediaKey) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(group.members, key = { "${it.volumeName}:${it.mediaStoreId}" }) { key ->
+            val kept = key == group.keep
+            val folder = group.memberFolders[key] ?: unknownFolder
+            val description = if (kept) stringResource(R.string.cleanup_keep_selected, folder)
+            else stringResource(R.string.cleanup_copy_in_folder, folder)
+            val openCopy = stringResource(R.string.cleanup_open_copy)
+            Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    Modifier.size(96.dp).clip(MaterialTheme.shapes.medium)
+                        .semantics(mergeDescendants = false) {
+                            contentDescription = description
+                            selected = kept
+                        }
+                        .testTag("cleanup-copy-${group.id}-${key.mediaStoreId}")
+                        .clickable(
+                            onClickLabel = if (kept) stringResource(R.string.cleanup_open_item)
+                            else stringResource(R.string.cleanup_keep_change_hint),
+                        ) { if (kept) onOpen(key) else onChooseKeep(key) },
+                ) {
+                    PersonThumbnail(key, loader, Modifier.fillMaxSize())
+                    if (kept) Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.cleanup_keep),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    } else IconButton(
+                        onClick = { onOpen(key) },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(32.dp)
+                            .semantics { contentDescription = openCopy }
+                            .testTag("cleanup-open-${group.id}-${key.mediaStoreId}"),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) { Icon(GalleryIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                }
+                Text(
+                    folder,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (kept) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

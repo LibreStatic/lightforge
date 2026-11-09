@@ -80,6 +80,7 @@ import com.librestatic.lightforge.core.ml.DetectedContentRepository
 import com.librestatic.lightforge.core.ml.CleanupRepository
 import com.librestatic.lightforge.core.ml.CleanupSummary
 import com.librestatic.lightforge.core.ml.ExactDuplicateGroup
+import com.librestatic.lightforge.core.ml.effectiveCleanupKeep
 import com.librestatic.lightforge.core.ml.ExactDuplicateRepository
 import com.librestatic.lightforge.core.ml.FaceIdentityKey
 import com.librestatic.lightforge.core.search.SearchQueryParser
@@ -187,6 +188,7 @@ import com.librestatic.lightforge.feature.collections.CleanupDuplicateGroupUi
 import com.librestatic.lightforge.feature.collections.CleanupList
 import com.librestatic.lightforge.feature.collections.CleanupSection
 import com.librestatic.lightforge.feature.collections.CleanupUiState
+import com.librestatic.lightforge.feature.collections.cleanupFolderLabel
 import com.librestatic.lightforge.feature.collections.LocalMeUiState
 import com.librestatic.lightforge.feature.collections.MomentMemberUi
 import com.librestatic.lightforge.feature.collections.PeopleUiState
@@ -600,7 +602,8 @@ class GalleryViewModel @Inject constructor(
     val cleanupAnalysisEnabled = mutableCleanupAnalysisEnabled.asStateFlow()
     @Volatile private var cleanupGroups: Map<String, ExactDuplicateGroup> = emptyMap()
     /** Re-read whenever Room reports a change to hashes, similarity features or media. */
-    val cleanup = combine(runtime.filterNotNull(), mutableCleanupAnalysisEnabled) { active, enabled -> active to enabled }
+    private val cleanupKeepRevision = MutableStateFlow(0)
+    val cleanup = combine(runtime.filterNotNull(), mutableCleanupAnalysisEnabled, cleanupKeepRevision) { active, enabled, _ -> active to enabled }
         .flatMapLatest { (active, enabled) ->
             CleanupRepository(active.database).summary.map { summary -> loadCleanup(active, summary, enabled) }
         }
@@ -2786,22 +2789,33 @@ class GalleryViewModel @Inject constructor(
     private suspend fun loadCleanup(active: GalleryRuntime, summary: CleanupSummary, enabled: Boolean): CleanupUiState =
         withContext(Dispatchers.IO) {
             val repository = CleanupRepository(active.database)
-            val groups = ExactDuplicateRepository(active.database).groups(null, CleanupGroupLimit)
-            cleanupGroups = groups.associateBy { it.id }
+            val storedKeeps = repository.keepChoices()
+            val dao = active.database.libraryDao()
+            val loaded = ExactDuplicateRepository(active.database).groups(null, CleanupGroupLimit).map { group ->
+                val members = active.selectionTargets.page(repository.exactDuplicateGroupQuery(group), null, CleanupPreviewLimit)
+                    .map { it.key }
+                val keep = effectiveCleanupKeep(group.recommendedKeep, storedKeeps[group.id], members)
+                group.copy(recommendedKeep = keep) to members
+            }
+            cleanupGroups = loaded.associate { (group, _) -> group.id to group }
             val largeVideos = repository.largeVideosQuery()
             val blurry = repository.blurryCandidatesQuery()
             val screenshots = repository.screenshotsQuery()
             CleanupUiState(
                 loading = false,
                 analysisEnabled = enabled,
-                duplicateGroups = groups.map { group ->
+                duplicateGroups = loaded.map { (group, members) ->
                     CleanupDuplicateGroupUi(
                         id = group.id,
-                        members = active.selectionTargets.page(repository.exactDuplicateGroupQuery(group), null, CleanupPreviewLimit)
-                            .map { it.key },
+                        members = members,
                         keep = group.recommendedKeep,
                         memberCount = group.memberCount,
                         recoverableBytes = group.recoverableBytes,
+                        memberFolders = members.mapNotNull { key ->
+                            dao.media(key.volumeName, key.mediaStoreId)
+                                ?.let { cleanupFolderLabel(it.relativePath, it.bucketDisplayName) }
+                                ?.let { key to it }
+                        }.toMap(),
                     )
                 },
                 duplicateGroupCount = summary.exactGroupCount,
@@ -2811,12 +2825,24 @@ class GalleryViewModel @Inject constructor(
                 largeVideoBytes = summary.largeVideoBytes,
                 screenshots = active.selectionTargets.page(screenshots, null, CleanupPreviewLimit).map { it.key },
                 screenshotCount = active.selectionTargets.count(screenshots),
+                screenshotBytes = summary.screenshotBytes,
                 blurry = active.selectionTargets.page(blurry, null, CleanupPreviewLimit).map { it.key },
                 blurryCount = active.selectionTargets.count(blurry),
+                blurryBytes = summary.blurryBytes,
             )
         }
 
-    /** Every copy except the recommended one goes through the shared select-all trash pipeline. */
+    /** Remembers which copy of a duplicate group to keep, then refreshes the cleanup state. */
+    fun setCleanupKeep(groupId: String, key: MediaKey) {
+        val active = runtime.value ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { CleanupRepository(active.database).setKeepChoice(groupId, key) }
+            // The summary flow does not change when only the choice does, so force a reload.
+            cleanupKeepRevision.value++
+        }
+    }
+
+    /** Every copy except the effective keep goes through the shared select-all trash pipeline. */
     fun trashDuplicateCopies(groupId: String) {
         val group = cleanupGroups[groupId] ?: return
         val query = runtime.value?.database?.let(::CleanupRepository)?.exactDuplicateGroupQuery(group) ?: return

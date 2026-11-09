@@ -8,11 +8,9 @@
     <string name="cleanup_analysis_hint">Analysis runs on this device while charging, or while Lightforge Studio is open with enough battery. Results appear as it progresses.</string>
     <string name="cleanup_duplicates_title">Exact duplicates</string>
     <string name="cleanup_keep">Keep</string>
-    <string name="cleanup_trash_copies">Move copies to trash</string>
     <string name="cleanup_large_videos_title">Large videos (100 MB or more)</string>
     <string name="cleanup_screenshots_title">Screenshots</string>
     <string name="cleanup_blurry_title">Blurry photos</string>
-    <string name="cleanup_trash_all">Move all to trash</string>
     <string name="cleanup_empty">Nothing found yet.</string>
     <string name="cleanup_trash_body">You can restore items from the trash until they are deleted automatically.</string>
     <string name="cleanup_trash_confirm">Move to trash</string>
@@ -39,7 +37,17 @@
         <item quantity="other">%d photos may be blurry</item>
     </plurals>
     <plurals name="cleanup_trash_title">
-        <item quantity="one">Move %d item to trash?</item>
-        <item quantity="other">Move %d items to trash?</item>
+        <item quantity="one">Move %1$d item (%2$s) to trash?</item>
+        <item quantity="other">Move %1$d items (%2$s) to trash?</item>
     </plurals>
+    <plurals name="cleanup_trash_bulk">
+        <item quantity="one">Move %1$d to trash · %2$s</item>
+        <item quantity="other">Move %1$d to trash · %2$s</item>
+    </plurals>
+    <string name="cleanup_keep_folder">Keeping: %1$s</string>
+    <string name="cleanup_keep_change_hint">Tap to keep this copy</string>
+    <string name="cleanup_keep_selected">Kept copy, in %1$s</string>
+    <string name="cleanup_copy_in_folder">Copy in %1$s, tap to keep this copy</string>
+    <string name="cleanup_folder_unknown">Unknown folder</string>
+    <string name="cleanup_open_copy">Open this copy</string>
 </resources>
