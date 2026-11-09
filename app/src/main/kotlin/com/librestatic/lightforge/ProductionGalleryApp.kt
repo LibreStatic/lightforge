@@ -860,6 +860,10 @@ internal fun ProductionGalleryApp(
     var momentReturnToBrowser by rememberSaveable { mutableStateOf(false) }
     // An album opened from On device returns to that list; one opened from Collections returns to Collections.
     var albumReturnToDeviceFolders by rememberSaveable { mutableStateOf(false) }
+    // Whether the window showed the Collections list-detail last (rail hysteresis), and the list
+    // surface an album opened in its detail pane returns to from the viewer.
+    var listDetailMemory by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var listDetailReturn by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
     var placesReturnRoute by rememberSaveable { mutableStateOf(SurfaceRoute.Settings) }
     var placesReturnRootTab by rememberSaveable { mutableStateOf(RootTab.Photos) }
     var placesFocus by remember { mutableStateOf<com.librestatic.lightforge.feature.places.OfflineMapCamera?>(null) }
@@ -988,7 +992,16 @@ internal fun ProductionGalleryApp(
 
     fun openAllAlbums() { route = SurfaceRoute.AllAlbums }
     fun openDeviceFolders() { route = SurfaceRoute.DeviceFolders }
+    /** In list-detail the album opens beside its list instead of replacing it; false when single-pane. */
+    fun openAlbumInPane(album: AlbumSummary): Boolean {
+        if (listDetailMemory != true || !collectionsListDetailSurface(route, rootTab)) return false
+        if (album.key != selectedAlbum?.key) viewModel.clearSelection()
+        listDetailReturn = route
+        viewModel.selectAlbum(album, filter, sort)
+        return true
+    }
     fun openAlbumFromList(album: AlbumSummary) {
+        if (openAlbumInPane(album)) return
         albumReturnToDeviceFolders = false
         viewModel.selectAlbum(album, filter, sort)
         route = SurfaceRoute.Album
@@ -1083,6 +1096,10 @@ internal fun ProductionGalleryApp(
         hasCreationCollageSources = creationCollageSources.size in 2..4,
         hasCreationCollageDraft = creationCollageSessionId != null,
     )
+    // In list-detail an album in the detail pane is closed by Back before anything else.
+    val paneAlbumOpen = collectionsListDetailBack(
+        listDetailMemory == true, renderedRoute, rootTab, selectedAlbum != null,
+    ) == CollectionsListDetailBack.ClearAlbum
     val userHardwareWorkload = when {
         renderedRoute == SurfaceRoute.VideoEditor && videoEditor?.externalAccessBlocked != true -> UserHardwareWorkload.VideoEditor
         renderedRoute == SurfaceRoute.PhotoEditor -> UserHardwareWorkload.PhotoEditor
@@ -1249,7 +1266,11 @@ internal fun ProductionGalleryApp(
                 photosViewerOrigin = null
                 photosViewerUsesWindow = false
             }
-            is ViewerReturnDestination.Album -> route = SurfaceRoute.Album
+            is ViewerReturnDestination.Album -> if (listDetailMemory == true && selectedAlbum != null) {
+                // Back to the list-detail surface the album was opened on, with the album still in its pane.
+                if (listDetailReturn == SurfaceRoute.Root) rootTab = RootTab.Collections
+                route = listDetailReturn
+            } else route = SurfaceRoute.Album
             ViewerReturnDestination.Archive -> route = SurfaceRoute.Archive
             ViewerReturnDestination.Trash -> route = SurfaceRoute.Trash
             ViewerReturnDestination.Places -> route = SurfaceRoute.OfflinePlaces
@@ -1279,6 +1300,7 @@ internal fun ProductionGalleryApp(
     fun handleBack() {
         when {
             showDetails -> showDetails = false
+            paneAlbumOpen -> { viewModel.clearSelection(); viewModel.clearAlbum() }
             route == SurfaceRoute.PhotoEditor -> {
                 if (photoEditor?.content?.isDirty == true) showDiscardEditorConfirmation = true
                 else {
@@ -1333,7 +1355,7 @@ internal fun ProductionGalleryApp(
         }
     }
 
-    BackHandler(enabled = renderedRoute != SurfaceRoute.Root || showDetails || selectionCount > 0) {
+    BackHandler(enabled = renderedRoute != SurfaceRoute.Root || showDetails || selectionCount > 0 || paneAlbumOpen) {
         // Back from a root selection returns to browsing, not to the previous Android task.
         // The same holds in collection grids (album, highlight, archive, trash): Back clears the
         // selection and stays there instead of leaving with a selection the next screen cannot show.
@@ -1346,7 +1368,7 @@ internal fun ProductionGalleryApp(
 
     // Back from a secondary root tab returns to Photos first, per Material navigation guidance.
     BackHandler(
-        enabled = renderedRoute == SurfaceRoute.Root && !showDetails && selectionCount == 0L && rootTab != RootTab.Photos,
+        enabled = renderedRoute == SurfaceRoute.Root && !showDetails && selectionCount == 0L && rootTab != RootTab.Photos && !paneAlbumOpen,
     ) {
         rootTab = RootTab.Photos
     }
@@ -1587,7 +1609,16 @@ internal fun ProductionGalleryApp(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val adaptiveInfo = galleryAdaptiveLayoutInfo(maxWidth, foldInfo, maxHeight, lastNavigationType)
         SideEffect { lastNavigationType = adaptiveInfo.navigationType }
+        val listDetail = collectionsListDetail(maxWidth, adaptiveInfo.navigationType, listDetailMemory)
+        SideEffect {
+            if (listDetailMemory != listDetail) {
+                // Widening onto Collections must not surface an album left open by single-pane browsing.
+                if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album) viewModel.clearAlbum()
+                listDetailMemory = listDetail
+            }
+        }
         val windowHeight = maxHeight
+        val windowWidth = maxWidth
         val albumSidePanelOpen = GallerySidePanelMetrics.initiallyOpen(
             adaptiveInfo.windowClass,
             gallerySettings.library.albumSidePanelOpen,
@@ -1595,7 +1626,119 @@ internal fun ProductionGalleryApp(
         fun setAlbumSidePanelOpen(open: Boolean) {
             viewModel.updateGallerySettings { it.copy(library = it.library.copy(albumSidePanelOpen = open)) }
         }
-        val content: @Composable (ScreenMotionKey) -> Unit = { activeKey ->
+        // One album's grid with its per-album filter and sort; the single-pane Album route and the
+        // Collections list-detail pane both show it.
+        val albumPane: @Composable (AlbumSummary, com.librestatic.lightforge.core.thumbnail.ThumbnailLoader, Modifier) -> Unit = { album, loader, contentModifier ->
+        key(album.key) {
+            // Each album remembers its own sort and filter; one never opened starts from the defaults.
+            LaunchedEffect(album.key) {
+                val (storedFilter, storedSort) = viewModel.albumView(album.key)
+                if (storedFilter != filter || storedSort != sort) {
+                    filter = storedFilter
+                    sort = storedSort
+                    viewModel.selectAlbum(album, filter, sort)
+                }
+            }
+            AlbumContent(
+                album,
+                albumItems,
+                loader,
+                filter,
+                sort,
+                selection,
+                album.itemCount,
+                onFilterChange = {
+                    filter = it
+                    viewModel.saveAlbumView(album.key, filter, sort)
+                    viewModel.selectAlbum(album, filter, sort)
+                },
+                onSortChange = {
+                    sort = it
+                    viewModel.saveAlbumView(album.key, filter, sort)
+                    viewModel.selectAlbum(album, filter, sort)
+                },
+                onMediaClick = { media ->
+                    if (selectionCount > 0) viewModel.toggleSelection(media)
+                    else openViewer(ViewerReturnDestination.Album(album.key)) {
+                        viewModel.openAlbumMedia(media, album, filter, sort)
+                    }
+                },
+                onMediaSelectionChange = viewModel::setMediaSelected,
+                onRenameAlbum = { viewModel.beginAlbumRename(album) },
+                onRenameFolder = if (advancedState.active && album.key is AlbumKey.Physical) {
+                    { viewModel.beginFolderRename(album) }
+                } else {
+                    null
+                },
+                onDeleteAlbum = deletableVirtualAlbumId(album.key)?.let { { viewModel.beginAlbumDelete(album) } },
+                deleteAlbumLabel = stringResource(R.string.album_delete),
+                onSetCover = { viewModel.setAlbumCover(album, it) },
+                coverWorking = albumCoverWorking,
+                coverFailed = albumCoverFailed,
+                coverRevision = albumCoverRevision,
+                showHeader = false,
+                onSlideshow = { slideshowSource = SlideshowSource.Album(album, filter, sort) },
+                modifier = contentModifier,
+            )
+        }
+        }
+        // The Collections home; its own lambda keeps the content lambda under the JVM method-size limit.
+        val collectionsHome: @Composable () -> Unit = {
+        CollectionsContent(
+            physicalAlbums,
+            virtualAlbums,
+            trashCount,
+            archiveCount,
+            momentSummaries,
+            onMomentClick = { momentReturnToBrowser = false; viewModel.openMoment(it.momentId); route = SurfaceRoute.Moment },
+            onAllMemoriesClick = { route = SurfaceRoute.MemoriesBrowser },
+            onSeeAllAlbums = ::openAllAlbums,
+            onSeeAllFolders = ::openDeviceFolders,
+            onAlbumClick = ::openAlbumFromList,
+            layoutOrder = gallerySettings.library.collectionOrder,
+            hiddenCollections = gallerySettings.library.hiddenCollections,
+            layoutWorking = collectionLayoutWorking,
+            layoutFailed = collectionLayoutFailed,
+            layoutRevision = collectionLayoutRevision,
+            onSaveLayout = viewModel::saveCollectionLayout,
+            onCreateAlbum = { showCreateAlbum = true },
+            onTrashClick = { route = SurfaceRoute.Trash },
+            onArchiveClick = { route = SurfaceRoute.Archive },
+            onLocalAnalysisClick = { route = SurfaceRoute.Settings },
+            peopleEnabled = true,
+            peopleCount = people.size.toLong(),
+            peopleCover = people.firstNotNullOfOrNull { it.coverKey },
+            onPeopleClick = { route = SurfaceRoute.People },
+            petCollectionsEnabled = petCollectionsEnabled,
+            dogCount = petSummary.dogCount,
+            catCount = petSummary.catCount,
+            dogCover = petSummary.dogCover,
+            catCover = petSummary.catCover,
+            onPetCollectionClick = { label ->
+                viewModel.setSearchQuery(label)
+                viewModel.search(label)
+                rootTab = RootTab.Search
+            },
+            thumbnailLoader = thumbnails,
+            privateAlbumLabel = stringResource(R.string.m6_private_album),
+            onPrivateAlbumClick = { route = SurfaceRoute.PrivateAlbum },
+            pdfStudioLabel = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
+            pdfStudioBody = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_local),
+            documentCount = documentCount,
+            onSmartAlbumsClick = { route = SurfaceRoute.SmartAlbums },
+            onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
+            onDocumentsClick = { route = SurfaceRoute.Documents },
+            qrPhotos = rememberQrPhotosEntry(viewModel),
+            onStacksClick = { initialStackId = null; route = SurfaceRoute.Stacks },
+            onPdfStudioClick = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
+            collageLabel = stringResource(R.string.m6_collage),
+            onCollageClick = ::openCreationCollage,
+            onCleanupClick = { route = SurfaceRoute.Cleanup },
+            showFavorites = true,
+            momentPlaceLabels = momentPlaceLabels,
+        )
+                }
+        val baseContent: @Composable (ScreenMotionKey) -> Unit = { activeKey ->
             when (activeKey.route) {
                 SurfaceRoute.Root -> when (activeKey.rootTab) {
                     RootTab.Photos -> LibraryPhotosRoute(
@@ -1705,65 +1848,7 @@ internal fun ProductionGalleryApp(
                             }
                         },
                     )
-                    RootTab.Collections -> {
-                    CollectionsContent(
-                        physicalAlbums,
-                        virtualAlbums,
-                        trashCount,
-                        archiveCount,
-                        momentSummaries,
-                        onMomentClick = { momentReturnToBrowser = false; viewModel.openMoment(it.momentId); route = SurfaceRoute.Moment },
-                        onAllMemoriesClick = { route = SurfaceRoute.MemoriesBrowser },
-                        onSeeAllAlbums = ::openAllAlbums,
-                        onSeeAllFolders = ::openDeviceFolders,
-                        onAlbumClick = { album ->
-                            albumReturnToDeviceFolders = false
-                            viewModel.selectAlbum(album, filter, sort)
-                            route = SurfaceRoute.Album
-                        },
-                        layoutOrder = gallerySettings.library.collectionOrder,
-                        hiddenCollections = gallerySettings.library.hiddenCollections,
-                        layoutWorking = collectionLayoutWorking,
-                        layoutFailed = collectionLayoutFailed,
-                        layoutRevision = collectionLayoutRevision,
-                        onSaveLayout = viewModel::saveCollectionLayout,
-                        onCreateAlbum = { showCreateAlbum = true },
-                        onTrashClick = { route = SurfaceRoute.Trash },
-                        onArchiveClick = { route = SurfaceRoute.Archive },
-                        onLocalAnalysisClick = { route = SurfaceRoute.Settings },
-                        peopleEnabled = true,
-                        peopleCount = people.size.toLong(),
-                        peopleCover = people.firstNotNullOfOrNull { it.coverKey },
-                        onPeopleClick = { route = SurfaceRoute.People },
-                        petCollectionsEnabled = petCollectionsEnabled,
-                        dogCount = petSummary.dogCount,
-                        catCount = petSummary.catCount,
-                        dogCover = petSummary.dogCover,
-                        catCover = petSummary.catCover,
-                        onPetCollectionClick = { label ->
-                            viewModel.setSearchQuery(label)
-                            viewModel.search(label)
-                            rootTab = RootTab.Search
-                        },
-                        thumbnailLoader = thumbnails,
-                        privateAlbumLabel = stringResource(R.string.m6_private_album),
-                        onPrivateAlbumClick = { route = SurfaceRoute.PrivateAlbum },
-                        pdfStudioLabel = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
-                        pdfStudioBody = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_local),
-                        documentCount = documentCount,
-                        onSmartAlbumsClick = { route = SurfaceRoute.SmartAlbums },
-                        onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
-                        onDocumentsClick = { route = SurfaceRoute.Documents },
-                        qrPhotos = rememberQrPhotosEntry(viewModel),
-                        onStacksClick = { initialStackId = null; route = SurfaceRoute.Stacks },
-                        onPdfStudioClick = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
-                        collageLabel = stringResource(R.string.m6_collage),
-                        onCollageClick = ::openCreationCollage,
-                        onCleanupClick = { route = SurfaceRoute.Cleanup },
-                        showFavorites = true,
-                        momentPlaceLabels = momentPlaceLabels,
-                    )
-                    }
+                    RootTab.Collections -> collectionsHome()
                     RootTab.Search -> {
                         val archivedKeys by viewModel.archivedMediaKeys.collectAsState()
                         val searchHistory = rememberSearchHistory(gallerySettings, viewModel::updateGallerySettings)
@@ -1898,9 +1983,11 @@ internal fun ProductionGalleryApp(
                         trash = { viewModel.beginSelectionSystemAction(MediaAction.Trash(true)) },
                     ),
                     onOpenFiles = { album ->
-                        albumReturnToDeviceFolders = true
-                        viewModel.selectAlbum(album, filter, sort)
-                        route = SurfaceRoute.Album
+                        if (!openAlbumInPane(album)) {
+                            albumReturnToDeviceFolders = true
+                            viewModel.selectAlbum(album, filter, sort)
+                            route = SurfaceRoute.Album
+                        }
                     },
                 )
                 SurfaceRoute.Album -> selectedAlbum?.let { album ->
@@ -1920,60 +2007,7 @@ internal fun ProductionGalleryApp(
                                 }
                             },
                             swipeEnabled = selectionCount == 0L && !albumCoverWorking,
-                        ) { contentModifier ->
-                        key(album.key) {
-                        // Each album remembers its own sort and filter; one never opened starts from the defaults.
-                        LaunchedEffect(album.key) {
-                            val (storedFilter, storedSort) = viewModel.albumView(album.key)
-                            if (storedFilter != filter || storedSort != sort) {
-                                filter = storedFilter
-                                sort = storedSort
-                                viewModel.selectAlbum(album, filter, sort)
-                            }
-                        }
-                        AlbumContent(
-                            album,
-                            albumItems,
-                            loader,
-                            filter,
-                            sort,
-                            selection,
-                            album.itemCount,
-                            onFilterChange = {
-                                filter = it
-                                viewModel.saveAlbumView(album.key, filter, sort)
-                                viewModel.selectAlbum(album, filter, sort)
-                            },
-                            onSortChange = {
-                                sort = it
-                                viewModel.saveAlbumView(album.key, filter, sort)
-                                viewModel.selectAlbum(album, filter, sort)
-                            },
-                            onMediaClick = { media ->
-                                if (selectionCount > 0) viewModel.toggleSelection(media)
-                                else openViewer(ViewerReturnDestination.Album(album.key)) {
-                                    viewModel.openAlbumMedia(media, album, filter, sort)
-                                }
-                            },
-                            onMediaSelectionChange = viewModel::setMediaSelected,
-                            onRenameAlbum = { viewModel.beginAlbumRename(album) },
-                            onRenameFolder = if (advancedState.active && album.key is AlbumKey.Physical) {
-                                { viewModel.beginFolderRename(album) }
-                            } else {
-                                null
-                            },
-                            onDeleteAlbum = deletableVirtualAlbumId(album.key)?.let { { viewModel.beginAlbumDelete(album) } },
-                            deleteAlbumLabel = stringResource(R.string.album_delete),
-                            onSetCover = { viewModel.setAlbumCover(album, it) },
-                            coverWorking = albumCoverWorking,
-                            coverFailed = albumCoverFailed,
-                            coverRevision = albumCoverRevision,
-                            showHeader = false,
-                            onSlideshow = { slideshowSource = SlideshowSource.Album(album, filter, sort) },
-                            modifier = contentModifier,
-                        )
-                        }
-                        }
+                        ) { contentModifier -> albumPane(album, loader, contentModifier) }
                     }
                 }
                 // The slideshow covers the viewer; the viewer stays out of composition so nothing plays behind it.
@@ -2879,6 +2913,16 @@ internal fun ProductionGalleryApp(
             }
             }
         }
+        // On very wide windows the album lists keep the opened album in a pane beside them.
+        val content: @Composable (ScreenMotionKey) -> Unit = { activeKey ->
+            if (listDetail && collectionsListDetailSurface(activeKey.route, activeKey.rootTab)) CollectionsListDetailRoute(
+                windowWidth = maxWidth,
+                album = selectedAlbum,
+                detailAppliesTopInset = activeKey.route == SurfaceRoute.AllAlbums,
+                list = { baseContent(activeKey) },
+                detail = { album -> thumbnails?.let { albumPane(album, it, Modifier.fillMaxSize()) } },
+            ) else baseContent(activeKey)
+        }
         // Contextual selection actions float over the bottom of the surface, just above the
         // navigation dock, so they sit next to the media they act on instead of under the header.
         val bottomControls: @Composable (SurfaceRoute) -> Unit = { activeRoute ->
@@ -3492,6 +3536,9 @@ internal fun ProductionGalleryApp(
                             ),
                             modifier = Modifier.weight(1f),
                             stateHolder = surfaceStateHolder,
+                            bottomControlsStartInset = if (listDetail && collectionsListDetailSurface(scaffoldRoute, rootTab)) {
+                                collectionsListDetailControlsInset(windowWidth)
+                            } else 0.dp,
                             controls = { activeRoute -> if (!accessibleViewerWindow) controls(activeRoute) },
                             bottomControls = { activeRoute -> if (!accessibleViewerWindow) bottomControls(activeRoute) },
                             onBottomOverlayHeight = { shellBottomOverlay = it },
@@ -4158,6 +4205,8 @@ internal fun AnimatedSurfaceBody(
     controls: @Composable (SurfaceRoute) -> Unit,
     bottomControls: @Composable (SurfaceRoute) -> Unit = {},
     bottomChromeHeight: Dp = 0.dp,
+    /** Keeps the bottom controls clear of a list pane on the start side (Collections list-detail). */
+    bottomControlsStartInset: Dp = 0.dp,
     onBottomOverlayHeight: (Dp) -> Unit = {},
     content: @Composable (ScreenMotionKey) -> Unit,
 ) {
@@ -4196,7 +4245,7 @@ internal fun AnimatedSurfaceBody(
             }
             Box(
                 Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
-                    .padding(bottom = bottomChromeHeight)
+                    .padding(start = bottomControlsStartInset, bottom = bottomChromeHeight)
                     .fillMaxWidth()
                     .onSizeChanged {
                         bottomOverlayHeight = with(density) { it.height.toDp() }

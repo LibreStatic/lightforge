@@ -3339,6 +3339,11 @@ class GalleryViewModel @Inject constructor(
         selectAlbum(album.key, filter, sort)
     }
 
+    /** Closes the album shown in the Collections list-detail pane, which then shows its placeholder. */
+    fun clearAlbum() {
+        mutableSelectedAlbum.value = null
+    }
+
     /** The media stored in one device folder (optionally with its subfolders), for the folder explorer's inline grid. */
     fun folderMedia(
         volumeName: String,
