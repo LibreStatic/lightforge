@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
+import com.librestatic.lightforge.core.thumbnail.fakeThumbnailLoader
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 
 // Debug-only, zero-argument entry points for tools/compose-driver. They feed fake state into the
@@ -25,7 +27,7 @@ private fun PeopleFrame(state: PeopleUiState) {
         Surface(Modifier.fillMaxSize()) {
             PeopleContent(
                 state = state,
-                thumbnailLoader = null,
+                thumbnailLoader = remember { fakeThumbnailLoader() },
                 onBack = {},
                 onEnable = {},
                 onPause = {},
