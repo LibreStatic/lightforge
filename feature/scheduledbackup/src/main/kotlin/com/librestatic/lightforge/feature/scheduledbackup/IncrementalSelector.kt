@@ -1,0 +1,70 @@
+package com.librestatic.lightforge.feature.scheduledbackup
+
+import com.librestatic.lightforge.core.remotestorage.RemoteNames
+
+data class BackupCandidate(
+    val mediaStoreId: Long,
+    val volumeName: String,
+    val generationModified: Long,
+    val displayName: String?,
+    val sizeBytes: Long,
+    val bucketId: Long?,
+    val trashed: Boolean,
+    val mime: String?,
+)
+
+fun BackupCandidate.ledgerKey(): String =
+    UploadLedger.ledgerKey(mediaStoreId, generationModified)
+
+/**
+ * Items never re-upload unless their generation changed (the ledger key includes it). The first run
+ * has an empty ledger, so [BackupScopeKind.NewSinceLast] uploads everything then; [lastSuccessAt] is
+ * accepted for callers but the ledger is the source of truth.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun select(
+    candidates: List<BackupCandidate>,
+    scope: BackupScope,
+    ledger: UploadLedger,
+    lastSuccessAt: Long?,
+): List<BackupCandidate> =
+    candidates
+        .asSequence()
+        .filter { !it.trashed }
+        .filter {
+            scope.kind != BackupScopeKind.Albums ||
+                (it.bucketId != null && it.bucketId in scope.albumIds)
+        }
+        .filter { it.ledgerKey() !in ledger }
+        .sortedWith(compareBy({ it.mediaStoreId }, { it.generationModified }))
+        .toList()
+
+private const val MAX_NAME = 240
+
+fun remoteName(candidate: BackupCandidate): String {
+    val prefix = "LF-${candidate.mediaStoreId}-${candidate.generationModified}-"
+    val raw = candidate.displayName.orEmpty()
+    val dot = raw.lastIndexOf('.')
+    val rawExt = if (dot > 0 && dot < raw.length - 1) raw.substring(dot) else ""
+    val rawBase = if (rawExt.isEmpty()) raw else raw.substring(0, dot)
+    val ext = sanitize(rawExt).trimEnd('.', ' ').take(16)
+    var base = sanitize(rawBase)
+    if (base.isBlank()) base = "media"
+    val room = MAX_NAME - prefix.length - ext.length
+    base = base.take(room.coerceAtLeast(1)).trimEnd('.', ' ').ifEmpty { "media" }
+    return RemoteNames.requireChild(prefix + base + ext)
+}
+
+private fun sanitize(s: String): String {
+    val sb = StringBuilder()
+    var i = 0
+    while (i < s.length) {
+        val cp = s.codePointAt(i)
+        i += Character.charCount(cp)
+        val ok =
+            cp in 32..126 && cp != 127 && cp.toChar() !in "/\\:*?\"<>|" ||
+                (cp > 127 && Character.isLetterOrDigit(cp))
+        sb.append(if (ok) String(Character.toChars(cp)) else "_")
+    }
+    return sb.toString()
+}

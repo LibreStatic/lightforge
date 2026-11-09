@@ -23,6 +23,7 @@ include(
     ":testdata",
     ":core:remotestorage",
     ":feature:remotebackup",
+    ":feature:scheduledbackup",
     ":feature:ownsync",
     ":core:common",
     ":core:model",
