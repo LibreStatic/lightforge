@@ -943,6 +943,16 @@ class GalleryViewModel @Inject constructor(
     val systemAction = mutableSystemAction.asStateFlow()
     private val mutableActionLaunches = MutableSharedFlow<MediaActionLaunch>(extraBufferCapacity = 1)
     val actionLaunches = mutableActionLaunches.asSharedFlow()
+
+    /** Offers an undo for the latest approved move to trash; the deferred advanced-mode folder clean-up rides on it. */
+    private val trashUndo = TrashUndoController(viewModelScope) { parents -> advancedOperations.deleteEmptyParents(parents) }
+    val trashUndoOffer = trashUndo.offer
+
+    fun undoTrash(offerId: Long) {
+        val targets = trashUndo.undo(offerId) ?: return
+        beginTargetsAction(targets, MediaAction.Trash(false))
+    }
+
     private val mutableHardwareVolumeKeys = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val hardwareVolumeKeys = mutableHardwareVolumeKeys.asSharedFlow()
     private var currentSystemCoordinator: MediaStoreActionCoordinator? = null
@@ -7710,6 +7720,7 @@ class GalleryViewModel @Inject constructor(
     fun dismissCancelledSystemAction() {
         if (mutableSystemAction.value?.phase !is com.librestatic.lightforge.core.mediastore.MediaActionPhase.Cancelled) return
         if (pendingPathMove != null) viewModelScope.launch { finishPathMove() }
+        trashUndo.onActionFinished()
         currentSystemCoordinator = null
         mutableSystemAction.value = null
         savedStateHandle[ActionStateKey] = null
@@ -7753,7 +7764,10 @@ class GalleryViewModel @Inject constructor(
                 if (pendingPathMove != null) applyPathMove(approvedTargets) else applyPendingWriteMutation(approvedTargets.singleOrNull())
             }
             if (approved) approvedTargets.forEach { runtime.value?.synchronizer?.applyRowHint(it.key) }
-            if (emptiedParents.isNotEmpty()) advancedOperations.deleteEmptyParents(emptiedParents)
+            if (approved && approvedAction == MediaAction.Trash(true)) {
+                // Folder clean-up waits for the undo window; the controller runs it afterwards.
+                trashUndo.onChunkApproved(approvedAction, approvedTargets, emptiedParents)
+            } else if (emptiedParents.isNotEmpty()) advancedOperations.deleteEmptyParents(emptiedParents)
             if (removals.isNotEmpty() && removedKeys.isNotEmpty()) releasePendingRemovals(removals, removedKeys)
             if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.ReadyForChunk) {
                 when {
@@ -7762,6 +7776,7 @@ class GalleryViewModel @Inject constructor(
                 }
             } else if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) {
                 if (approvedAction == MediaAction.Write) finishPathMove()
+                trashUndo.onActionFinished()
                 val completedProgress = snapshot.progress
                 runtime.value?.activity?.let { activity ->
                     when (val action = completedProgress.action) {
