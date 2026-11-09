@@ -32,6 +32,7 @@ fun PlacesContent(
     locationIndexed: Int = 0,
     locationFailed: Int = 0,
     onRefreshLocations: () -> Unit = {},
+    focus: OfflineMapCamera? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -147,5 +148,6 @@ fun PlacesContent(
         onRequestLocationAccess = onRequestLocationAccess,
         onRefreshLocations = onRefreshLocations,
         modifier = modifier,
+        focus = focus,
     )
 }
