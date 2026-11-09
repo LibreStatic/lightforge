@@ -81,9 +81,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             PeerImportVersionEntity::class,
             PeerImportSourceEntity::class,
             CleanupKeepChoiceEntity::class,
+            MediaTagEntity::class,
+            MediaAnnotationEntity::class,
             PortableLocationOverrideEntity::class,
         ],
-    version = 40,
+    version = 41,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
@@ -106,6 +108,8 @@ abstract class GalleryDatabase : RoomDatabase() {
     abstract fun documentArchiveDao(): DocumentArchiveDao
 
     abstract fun libraryDao(): LibraryDao
+
+    abstract fun annotationDao(): AnnotationDao
 
     abstract fun momentDao(): MomentDao
 
@@ -695,6 +699,14 @@ object GalleryDatabaseFactory {
         }
     }
 
+    val Migration40To41 = object : Migration(40, 41) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `media_tags` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `tag` TEXT NOT NULL, `displayTag` TEXT, PRIMARY KEY(`volumeName`, `mediaStoreId`, `tag`), FOREIGN KEY(`volumeName`, `mediaStoreId`) REFERENCES `media_items`(`volumeName`, `mediaStoreId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_tags_tag` ON `media_tags` (`tag`)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `media_annotations` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `rating` INTEGER NOT NULL, `description` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `searchText` TEXT NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`), FOREIGN KEY(`volumeName`, `mediaStoreId`) REFERENCES `media_items`(`volumeName`, `mediaStoreId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        }
+    }
+
     val Migration38To39 = object : Migration(38, 39) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `media_qr_runs` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `generationModified` INTEGER NOT NULL, `modelVersion` TEXT NOT NULL, `completedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`))")
@@ -871,6 +883,7 @@ object GalleryDatabaseFactory {
                 Migration37To38,
                 Migration38To39,
                 Migration39To40,
+                Migration40To41,
             )
             .build()
 }
