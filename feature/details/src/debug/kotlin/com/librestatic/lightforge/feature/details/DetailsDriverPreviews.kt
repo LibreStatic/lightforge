@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
@@ -219,4 +224,37 @@ private fun DetailsFrame(content: @Composable () -> Unit) {
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) { content() }
     }
+}
+
+/** Details of a photo with two tags, a rating of 3 and a description; the callbacks edit local state. */
+@Preview
+@Composable
+fun DetailsAnnotationsPreview() = DetailsFrame {
+    var tags by remember { mutableStateOf(listOf("Holiday", "Buenos Aires")) }
+    var rating by remember { mutableIntStateOf(3) }
+    var description by remember { mutableStateOf("Sunset walk along the river with the whole family.") }
+    DetailsContent(
+        DetailsPreviewData.photo, DetailsPreviewData.withLocation, false, {},
+        annotations = DetailsAnnotations(
+            itemId = "preview",
+            tags = tags,
+            rating = rating,
+            description = description,
+            availableTags = listOf("Holiday", "Family", "Food", "Friends", "Buenos Aires", "Beach"),
+            onAddTag = { tags = tags + it },
+            onRemoveTag = { removed -> tags = tags.filterNot { it == removed } },
+            onRating = { rating = it },
+            onDescription = { description = it },
+        ),
+    )
+}
+
+/** The same card for an item with no tags, rating or description yet. */
+@Preview
+@Composable
+fun DetailsAnnotationsEmptyPreview() = DetailsFrame {
+    DetailsContent(
+        DetailsPreviewData.photo, DetailsPreviewData.withLocation, false, {},
+        annotations = DetailsAnnotations("empty", emptyList(), 0, "", listOf("Family", "Food"), {}, {}, {}, {}),
+    )
 }

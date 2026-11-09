@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_rating_menu">Étiquettes et note</string>
+    <string name="tags_rating_add">Étiquettes à ajouter</string>
+    <string name="tags_rating_add_hint">Ajouter une étiquette</string>
+    <string name="tags_rating_add_action">Ajouter l’étiquette</string>
+    <string name="tags_rating_unqueue">Ne pas ajouter l’étiquette %1$s</string>
+    <string name="tags_rating_remove">Étiquettes à retirer</string>
+    <string name="tags_rating_remove_none">Les éléments sélectionnés n’ont aucune étiquette</string>
+    <string name="tags_rating_rating">Note</string>
+    <string name="tags_rating_keep">Inchangée</string>
+    <string name="tags_rating_clear">Aucune note</string>
+    <string name="tags_rating_stars">%1$d étoile(s) sur 5</string>
+    <string name="tags_rating_cancel">Annuler</string>
+    <string name="tags_rating_apply">Appliquer</string>
+    <string name="tags_rating_undo">Annuler</string>
+    <string name="tags_rating_result_none">Rien à modifier</string>
+    <plurals name="tags_rating_title">
+        <item quantity="one">Étiquettes et note de %d élément</item>
+        <item quantity="other">Étiquettes et note de %d éléments</item>
+    </plurals>
+    <plurals name="tags_rating_result_changed">
+        <item quantity="one">%d élément mis à jour</item>
+        <item quantity="other">%d éléments mis à jour</item>
+    </plurals>
+    <plurals name="tags_rating_result_restored">
+        <item quantity="one">%d élément restauré</item>
+        <item quantity="other">%d éléments restaurés</item>
+    </plurals>
+</resources>

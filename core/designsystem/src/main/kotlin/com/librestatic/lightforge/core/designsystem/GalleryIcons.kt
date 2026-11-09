@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -161,6 +162,7 @@ val GalleryIconCamera: ImageVector get() = Icons.Rounded.PhotoCamera
 val GalleryIconSubtitles: ImageVector get() = Icons.Rounded.Subtitles
 val GalleryIconMic: ImageVector get() = Icons.Rounded.Mic
 val GalleryIconClose: ImageVector get() = Icons.Rounded.Close
+val GalleryIconStar: ImageVector get() = Icons.Rounded.Star
 val GalleryIconCheck: ImageVector get() = Icons.Rounded.Check
 val GalleryIconShare: ImageVector get() = Icons.Rounded.Share
 val GalleryIconAlbum: ImageVector get() = Icons.Rounded.PhotoAlbum

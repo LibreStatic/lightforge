@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_rating_menu">Tags and rating</string>
+    <string name="tags_rating_add">Tags to add</string>
+    <string name="tags_rating_add_hint">Add a tag</string>
+    <string name="tags_rating_add_action">Add tag</string>
+    <string name="tags_rating_unqueue">Do not add tag %1$s</string>
+    <string name="tags_rating_remove">Tags to remove</string>
+    <string name="tags_rating_remove_none">The selected items have no tags</string>
+    <string name="tags_rating_rating">Rating</string>
+    <string name="tags_rating_keep">Unchanged</string>
+    <string name="tags_rating_clear">No rating</string>
+    <string name="tags_rating_stars">%1$d of 5 stars</string>
+    <string name="tags_rating_cancel">Cancel</string>
+    <string name="tags_rating_apply">Apply</string>
+    <string name="tags_rating_undo">Undo</string>
+    <string name="tags_rating_result_none">Nothing to change</string>
+    <plurals name="tags_rating_title">
+        <item quantity="one">Tags and rating of %d item</item>
+        <item quantity="other">Tags and rating of %d items</item>
+    </plurals>
+    <plurals name="tags_rating_result_changed">
+        <item quantity="one">Updated %d item</item>
+        <item quantity="other">Updated %d items</item>
+    </plurals>
+    <plurals name="tags_rating_result_restored">
+        <item quantity="one">Restored %d item</item>
+        <item quantity="other">Restored %d items</item>
+    </plurals>
+</resources>

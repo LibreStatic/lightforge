@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.CenterFocusStrong
@@ -138,6 +139,7 @@ object GalleryMenuIcons {
     val MoveUp: ImageVector get() = Icons.Outlined.ArrowUpward
     val MoveDown: ImageVector get() = Icons.Outlined.ArrowDownward
     val EditDate: ImageVector get() = Icons.Outlined.EditCalendar
+    val EditTags: ImageVector get() = Icons.Outlined.Sell
     val EditLocation: ImageVector get() = Icons.Outlined.EditLocationAlt
 
     // Photos sort options.

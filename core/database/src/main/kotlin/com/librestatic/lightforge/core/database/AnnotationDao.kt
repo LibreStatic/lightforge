@@ -25,6 +25,24 @@ interface AnnotationDao {
     @Query("SELECT * FROM media_annotations WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId")
     suspend fun annotationOf(volumeName: String, mediaStoreId: Long): MediaAnnotationEntity?
 
+    @Query("SELECT * FROM media_tags WHERE volumeName=:volumeName AND mediaStoreId IN (:ids)")
+    suspend fun tagsOfIds(volumeName: String, ids: List<Long>): List<MediaTagEntity>
+
+    @Query("SELECT * FROM media_annotations WHERE volumeName=:volumeName AND mediaStoreId IN (:ids)")
+    suspend fun annotationsOfIds(volumeName: String, ids: List<Long>): List<MediaAnnotationEntity>
+
+    /** The tags of every item of [keys] (chunked), for a batch snapshot or the union shown in the batch sheet. */
+    suspend fun tagsOfKeys(keys: Collection<MediaKey>): List<MediaTagEntity> =
+        keys.groupBy { it.volumeName }.flatMap { (volume, group) ->
+            group.map { it.mediaStoreId }.chunked(IdChunk).flatMap { tagsOfIds(volume, it) }
+        }
+
+    /** The annotation rows of [keys] (chunked); items without a row have no rating and no description. */
+    suspend fun annotationsOfKeys(keys: Collection<MediaKey>): List<MediaAnnotationEntity> =
+        keys.groupBy { it.volumeName }.flatMap { (volume, group) ->
+            group.map { it.mediaStoreId }.chunked(IdChunk).flatMap { annotationsOfIds(volume, it) }
+        }
+
     @Upsert
     suspend fun upsertAnnotation(annotation: MediaAnnotationEntity)
 

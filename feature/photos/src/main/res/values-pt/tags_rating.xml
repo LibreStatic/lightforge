@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_rating_menu">Etiquetas e classificação</string>
+    <string name="tags_rating_add">Etiquetas a adicionar</string>
+    <string name="tags_rating_add_hint">Adicionar etiqueta</string>
+    <string name="tags_rating_add_action">Adicionar etiqueta</string>
+    <string name="tags_rating_unqueue">Não adicionar a etiqueta %1$s</string>
+    <string name="tags_rating_remove">Etiquetas a remover</string>
+    <string name="tags_rating_remove_none">Os itens selecionados não têm etiquetas</string>
+    <string name="tags_rating_rating">Classificação</string>
+    <string name="tags_rating_keep">Sem alteração</string>
+    <string name="tags_rating_clear">Sem classificação</string>
+    <string name="tags_rating_stars">%1$d de 5 estrelas</string>
+    <string name="tags_rating_cancel">Cancelar</string>
+    <string name="tags_rating_apply">Aplicar</string>
+    <string name="tags_rating_undo">Anular</string>
+    <string name="tags_rating_result_none">Nada a alterar</string>
+    <plurals name="tags_rating_title">
+        <item quantity="one">Etiquetas e classificação de %d item</item>
+        <item quantity="other">Etiquetas e classificação de %d itens</item>
+    </plurals>
+    <plurals name="tags_rating_result_changed">
+        <item quantity="one">%d item atualizado</item>
+        <item quantity="other">%d itens atualizados</item>
+    </plurals>
+    <plurals name="tags_rating_result_restored">
+        <item quantity="one">%d item restaurado</item>
+        <item quantity="other">%d itens restaurados</item>
+    </plurals>
+</resources>

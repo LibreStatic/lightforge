@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="annotations_section">Etiquetas y valoración</string>
+    <string name="annotations_tag_hint">Añadir etiqueta</string>
+    <string name="annotations_tag_add">Añadir etiqueta</string>
+    <string name="annotations_tag_remove">Quitar etiqueta %1$s</string>
+    <string name="annotations_tags_empty">Aún no hay etiquetas</string>
+    <string name="annotations_rating">Valoración</string>
+    <string name="annotations_rating_stars">%1$d de 5 estrellas</string>
+    <string name="annotations_description">Descripción</string>
+    <string name="annotations_description_hint">Añadir una descripción</string>
+</resources>

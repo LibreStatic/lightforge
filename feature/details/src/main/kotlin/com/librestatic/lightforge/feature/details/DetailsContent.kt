@@ -92,6 +92,7 @@ fun DetailsContent(
     showTitle: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     virtualCrop: VirtualCropInfo? = null,
+    annotations: DetailsAnnotations? = null,
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -118,6 +119,8 @@ fun DetailsContent(
         }
 
         if (virtualCrop != null) VirtualCropNote(virtualCrop)
+
+        if (annotations != null) AnnotationsSection(annotations)
 
         if (moment != null) {
             DetailsSection("captured", Icons.Rounded.Event, stringResource(R.string.details_section_captured)) {
@@ -387,7 +390,7 @@ private fun OtherStreamRows(stream: OtherStream, locale: java.util.Locale) {
 
 /** A collapsible tonal card; the header icon sits on a secondary-container badge. */
 @Composable
-private fun DetailsSection(
+internal fun DetailsSection(
     key: String,
     icon: ImageVector,
     title: String,
