@@ -250,4 +250,5 @@
     <string name="video_editor_hevc_8bit">HEVC · 8 bits</string>
     <string name="video_editor_output_codec_set">Codec : %1$s, choisi dans les réglages de sortie.</string>
     <string name="video_editor_dismiss_message">Fermer le message</string>
+    <string name="video_editor_save_frame">Enregistrer l\'image</string>
 </resources>
