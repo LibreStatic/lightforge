@@ -56,7 +56,11 @@ import com.librestatic.lightforge.core.data.RoomSelectionTargetSource
 import com.librestatic.lightforge.core.data.RoomViewerMediaSource
 import com.librestatic.lightforge.core.data.GallerySearchIndexRepository
 import com.librestatic.lightforge.core.data.rawMediaIds
+import com.librestatic.lightforge.core.search.DateChip
+import com.librestatic.lightforge.core.search.Hemisphere
 import com.librestatic.lightforge.core.search.ParsedSearchQuery
+import com.librestatic.lightforge.core.search.hemisphereForRegion
+import com.librestatic.lightforge.core.search.hemisphereFromPhotoLatitudes
 import com.librestatic.lightforge.core.search.isLibraryOnlyTypeQuery
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
@@ -2261,7 +2265,8 @@ class GalleryViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                val repository = AppSearchMediaSearchRepository(getApplication())
+                runtime.value?.database?.let { resolveSearchHemisphere(it) }
+                val repository = AppSearchMediaSearchRepository(getApplication(), parser = searchQueryParser())
                 val parsed = repository.parse(raw)
                 val scope = searchScopeFilter(parsed)
                 val libraryDao = runtime.value?.database?.libraryDao()
@@ -2282,9 +2287,13 @@ class GalleryViewModel @Inject constructor(
                 // Filter-only queries such as "favorites" have no text to embed; semantic hits
                 // would add unrelated photos to an exact filter.
                 var semanticUnavailable = false
-                val semanticHits = if (SearchQueryParser().parse(raw).normalizedTerms.isEmpty()) emptyList()
+                val semanticHits = if (parsed.normalizedTerms.isEmpty()) emptyList()
                 else try {
-                    semanticSearchEngine?.search(raw).orEmpty().let { hits -> scope?.invoke(hits) ?: hits }
+                    // A recognized date expression is a filter, not part of what the photos should look like.
+                    val semanticQuery = if (parsed.dateChip == null) raw else parsed.normalizedTerms.joinToString(" ")
+                    semanticSearchEngine?.search(semanticQuery).orEmpty()
+                        .let { hits -> scope?.invoke(hits) ?: hits }
+                        .let { hits -> hits.inDateRange(parsed) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Throwable) {
@@ -2310,6 +2319,37 @@ class GalleryViewModel @Inject constructor(
                     mutableSearch.value = GallerySearchUiState(raw, error = true)
                 }
             }
+        }
+    }
+
+    @Volatile private var searchHemisphere: Hemisphere? = null
+
+    /** The parser for the Search tab: natural-language dates follow the device clock, locale week and hemisphere. */
+    fun searchQueryParser(): SearchQueryParser {
+        val locale = java.util.Locale.getDefault()
+        return SearchQueryParser(
+            clock = java.time.Clock.systemDefaultZone(),
+            hemisphere = searchHemisphere ?: hemisphereForRegion(locale.country) ?: Hemisphere.North,
+            weekStart = java.time.temporal.WeekFields.of(locale).firstDayOfWeek,
+        )
+    }
+
+    /** The date chip for [raw] as typed, so the Search field shows how a date expression is read. */
+    fun searchDateChip(raw: String): DateChip? = if (raw.isBlank()) null else searchQueryParser().parse(raw).dateChip
+
+    /** Locale region first; a region-less locale falls back to where most geotagged photos were taken. */
+    private suspend fun resolveSearchHemisphere(database: GalleryDatabase) {
+        if (searchHemisphere != null || hemisphereForRegion(java.util.Locale.getDefault().country) != null) return
+        searchHemisphere = runCatching {
+            hemisphereFromPhotoLatitudes(database.placesDao().placeCells(60).map { it.latitude to it.itemCount })
+        }.getOrNull()
+    }
+
+    private fun List<MediaSearchHit>.inDateRange(parsed: ParsedSearchQuery): List<MediaSearchHit> {
+        val from = parsed.fromMillisInclusive
+        val to = parsed.toMillisExclusive
+        return if (from == null && to == null) this else filter {
+            (from == null || it.timelineSortMillis >= from) && (to == null || it.timelineSortMillis < to)
         }
     }
 

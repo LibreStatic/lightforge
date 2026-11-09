@@ -1875,6 +1875,7 @@ internal fun ProductionGalleryApp(
                                 viewModel.search(suggestion)
                             },
                             onOpenPlace = ::openPlaceSuggestion,
+                            dateChipFor = viewModel::searchDateChip,
                             recentSearches = searchHistory.items,
                             onRecentSearch = { recent ->
                                 viewModel.setSearchQuery(recent)

@@ -18,4 +18,5 @@
     <string name="search_more">Plus d\'options</string>
     <string name="search_selfies">Selfies</string>
     <string name="search_raw">RAW</string>
+    <string name="search_date_remove">Retirer le filtre de date %1$s</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.search.DateChip
 import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.search.PersonSuggestion
 import com.librestatic.lightforge.core.search.PlaceSuggestion
@@ -44,6 +45,7 @@ private fun SearchFrame(
     detectedContentEnabled: Boolean = true,
     recentSearches: List<String> = emptyList(),
     suggestions: SearchSuggestions? = null,
+    dateChipFor: (String) -> DateChip? = { null },
 ) {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -67,6 +69,7 @@ private fun SearchFrame(
                 onOpenPlaces = {},
                 recentSearches = recentSearches,
                 suggestions = suggestions,
+                dateChipFor = dateChipFor,
                 onToggleSaveHistory = {},
             )
         }
@@ -130,4 +133,14 @@ fun SearchPartialIndexPreview() = SearchFrame(query = "dogs", hits = hits(9), pa
 @Composable
 fun SearchRecentsPreview() = SearchFrame(
     recentSearches = listOf("dogs on the beach", "receipts 2025", "Anna birthday", "snow", "screenshots"),
+)
+
+/** "beach summer 2023": the date words become a removable chip and the rest stays a text query. */
+@Composable
+fun SearchDateChipPreview() = SearchFrame(
+    query = "beach summer 2023",
+    hits = hits(12),
+    dateChipFor = {
+        DateChip(java.time.LocalDate.of(2023, 6, 1), java.time.LocalDate.of(2023, 8, 31), "summer", "summer 2023")
+    },
 )

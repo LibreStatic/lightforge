@@ -73,7 +73,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.librestatic.lightforge.core.search.DateChip
 import com.librestatic.lightforge.core.search.MediaSearchHit
+import com.librestatic.lightforge.core.search.removeDateExpression
 import com.librestatic.lightforge.core.search.PlaceSuggestion
 import com.librestatic.lightforge.core.search.SearchSuggestions
 import com.librestatic.lightforge.core.search.TypeSuggestionKind
@@ -128,6 +130,8 @@ fun SearchContent(
     // Runs a suggestion's own query (person, selfie folder, RAW); defaults to a plain search.
     onSuggestionSearch: ((String) -> Unit)? = null,
     onOpenPlace: ((PlaceSuggestion) -> Unit)? = null,
+    // How a natural-language date in the query is read ("last week", "summer 2023"); shown as a removable chip.
+    dateChipFor: (String) -> DateChip? = { null },
     thumbnailLoader: ThumbnailLoader?,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
@@ -243,6 +247,13 @@ fun SearchContent(
             inputField = inputField,
             modifier = Modifier.fillMaxWidth(),
         )
+        val dateChip = remember(query, dateChipFor) { dateChipFor(query) }
+        if (dateChip != null) {
+            SearchDateChipRow(
+                chip = dateChip,
+                onRemove = { (onSuggestionSearch ?: onPresetSearch)(removeDateExpression(query, dateChip)) },
+            )
+        }
         val suggestedTypes = suggestions?.types.orEmpty()
         val presetChips: List<Pair<Int, (String) -> Unit>> = listOf(
             R.string.search_photos to onPresetSearch,
