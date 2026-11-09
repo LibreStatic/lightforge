@@ -85,7 +85,7 @@ Current previews: `PhotoEditorPreview`, `PhotoEditorLoadingPreview`, `EraserMode
 `VideoEditorForcedAspectPreview` (`feature/videoeditor`),
 `CollageEditorPreview`, `GifEditorPreview` (`feature/collage`), `SettingsPreview`,
 `SettingsDismissedWarningsPreview`, `SettingsAiAnalysisPreview`, `SettingsGesturesPreview` (`feature/settings`), `PetIdentityPreview`,
-`PetIdentityEmptyPreview` (`feature/petrecognition`),
+`PetIdentityEmptyPreview`, `PetIdentityNoModelsPreview`, `PetIdentityManyGroupsPreview` (`feature/petrecognition`),
 `RemoteBackupPreview` (`feature/remotebackup`),
 `CollectionsHomePreview`, `CollectionsHomeSparsePreview`, `UpdatesPreview`, `UpdatesEmptyPreview` (`feature/collections`),
 `SearchInitialPreview`, `SearchResultsPreview`, `SearchNoResultsPreview`, `SearchLoadingPreview`, `SearchErrorPreview`,

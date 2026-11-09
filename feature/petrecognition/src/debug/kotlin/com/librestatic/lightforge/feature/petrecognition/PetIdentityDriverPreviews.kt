@@ -1,6 +1,8 @@
 package com.librestatic.lightforge.feature.petrecognition
 
 import android.net.Uri
+import java.io.File
+import java.io.RandomAccessFile
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -20,38 +22,49 @@ import kotlinx.coroutines.flow.MutableStateFlow
 // has no groups or suggestions, to show the explanatory empty state.
 // Photos do not decode (empty URI), so cards render without thumbnails.
 
-/** Pet groups with analysis enabled. Open "Review unassigned" and tick a card to see the selection bar. */
+/** Pet groups with analysis enabled and the models installed. Open "Review unassigned" and tick a card to see the selection bar. */
 @Composable
-fun PetIdentityPreview() {
-    val context = LocalContext.current
-    val repository = remember {
-        // The screen observes WorkManager for model downloads; Robolectric does not initialize it.
-        if (!WorkManager.isInitialized()) WorkManager.initialize(context.applicationContext, Configuration.Builder().build())
-        PreviewPetRepository()
-    }
-    LightforgeTheme {
-        Surface(Modifier.fillMaxSize()) {
-            PetIdentityContent(repository = repository, onBack = {})
-        }
-    }
-}
+fun PetIdentityPreview() = PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository() })
 
 /** Groups tab with nothing grouped and nothing to suggest: the empty state explains what to do next. */
 @Composable
-fun PetIdentityEmptyPreview() {
+fun PetIdentityEmptyPreview() = PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository(grouped = false) })
+
+/** Analysis enabled but the models are not installed: Analyze explains why it is disabled. */
+@Composable
+fun PetIdentityNoModelsPreview() = PetIdentityPreviewHost(installed = false, repository = { PreviewPetRepository(grouped = false) })
+
+/** Many groups, so the Groups grid can be checked for column count and long names. */
+@Composable
+fun PetIdentityManyGroupsPreview() = PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository(extraGroups = 7) })
+
+@Composable
+private fun PetIdentityPreviewHost(installed: Boolean, repository: () -> PetIdentityRepository) {
     val context = LocalContext.current
-    val repository = remember {
+    val repo = remember {
+        // The screen observes WorkManager for model downloads; Robolectric does not initialize it.
         if (!WorkManager.isInitialized()) WorkManager.initialize(context.applicationContext, Configuration.Builder().build())
-        PreviewPetRepository(grouped = false)
+        setModelsInstalled(context, installed)
+        repository()
     }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
-            PetIdentityContent(repository = repository, onBack = {})
+            PetIdentityContent(repository = repo, onBack = {})
         }
     }
 }
 
-private class PreviewPetRepository(private val grouped: Boolean = true) : PetIdentityRepository {
+/** The screen only checks the model file sizes, so sparse files of the pinned lengths stand in for the models. */
+private fun setModelsInstalled(context: android.content.Context, installed: Boolean) {
+    val directory = File(File(context.applicationContext.filesDir, "pet-models"), PetModelCatalog.Fingerprint)
+    if (installed) {
+        directory.mkdirs()
+        RandomAccessFile(File(directory, "detector.tflite"), "rw").use { it.setLength(PetModelCatalog.DetectorBytes) }
+        RandomAccessFile(File(directory, "recognition.tflite"), "rw").use { it.setLength(PetModelCatalog.RecognitionBytes) }
+    } else directory.deleteRecursively()
+}
+
+private class PreviewPetRepository(private val grouped: Boolean = true, extraGroups: Int = 0) : PetIdentityRepository {
     private val source = { id: Long -> PetMediaSource(MediaKey("external", id), 1, Uri.EMPTY) }
     private val observations = listOf(
         PetObservationCard("a", source(1), PetBox(0f, 0f, .45f, 1f), PetSpecies.Uncertain, .8f, null, false, PetModelCatalog.Fingerprint),
@@ -60,7 +73,10 @@ private class PreviewPetRepository(private val grouped: Boolean = true) : PetIde
         PetObservationCard("d", source(4), PetBox(0f, 0f, 1f, 1f), PetSpecies.Cat, .88f, null, false, PetModelCatalog.Fingerprint),
         PetObservationCard("e", source(5), PetBox(0f, 0f, 1f, 1f), PetSpecies.Cat, .92f, null, false, PetModelCatalog.Fingerprint),
     ).filter { grouped || it.identityId == null }
-    private val groups = if (grouped) listOf(PetIdentityCard("rex", PetSpecies.Dog, "Rex", 1, observations.first { it.id == "c" })) else emptyList()
+    private val groups = if (grouped) {
+        listOf(PetIdentityCard("rex", PetSpecies.Dog, "Rex", 1, observations.first { it.id == "c" })) +
+            List(extraGroups) { PetIdentityCard("g$it", if (it % 2 == 0) PetSpecies.Cat else PetSpecies.Dog, if (it == 1) null else if (it == 2) "Sir Reginald Fluffington the Third" else "Pet $it", 3L + it * 40, observations.first { o -> o.id == "d" }) }
+    } else emptyList()
     override val summary = MutableStateFlow(PetSummary(1, true, PetModelCatalog.Fingerprint, groups.size.toLong(), observations.size.toLong(), observations.count { it.identityId == null }.toLong(), 0, "undo-1"))
     override val progress = MutableStateFlow(PetIdentityProgress(processed = 1_200, total = 8_400))
     override suspend fun currentSummary() = summary.value
