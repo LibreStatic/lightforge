@@ -1051,6 +1051,10 @@ class GalleryViewModel @Inject constructor(
     private val mutableEditorCopyNotice = MutableSharedFlow<String>(extraBufferCapacity = 1)
     /** Localized notices about lossy fallbacks in a copy that was just saved and opened. */
     val editorCopyNotice = mutableEditorCopyNotice.asSharedFlow()
+    private val mutableSavedVideoFrame = MutableSharedFlow<VideoFrameSaveResult>(extraBufferCapacity = 1)
+    /** One event per [saveVideoFrame] / [saveVideoEditorFrame]: the saved still or the failure. */
+    val savedVideoFrame = mutableSavedVideoFrame.asSharedFlow()
+    private var videoFrameJob: Job? = null
     private val mutableQuickSlowMotionSave = MutableStateFlow(QuickSlowMotionSaveState())
     val quickSlowMotionSave = mutableQuickSlowMotionSave.asStateFlow()
     private val mutableSanitizedShare = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
@@ -7988,6 +7992,86 @@ class GalleryViewModel @Inject constructor(
         }
         mutableViewerState.value = mutableViewerState.value.let { viewer ->
             viewer.copy(items = viewer.items.map { if (it.key == key) it.copy(timelineSortMillis = dateTakenMillis) else it })
+        }
+    }
+
+    /**
+     * Saves the frame of a public library video at [positionMs] as a JPEG next to the video, with the
+     * video's date taken (+ position) and GPS. Result arrives on [savedVideoFrame]. Not for private album videos.
+     */
+    fun saveVideoFrame(media: TimelineMedia, positionMs: Long) {
+        if (media.kind != MediaKind.Video || media.isHiddenOverlay) return
+        launchVideoFrameSave(media, null, positionMs)
+    }
+
+    /**
+     * Same as [saveVideoFrame] for the open video editor's source at [positionMs] (source time).
+     * The editor stays open. A source that is not library media is saved to Pictures/Lightforge.
+     */
+    fun saveVideoEditorFrame(positionMs: Long) {
+        val source = mutableVideoEditor.value?.source ?: return
+        launchVideoFrameSave(source.libraryMedia?.takeIf { !it.isHiddenOverlay }, source, positionMs)
+    }
+
+    private fun launchVideoFrameSave(media: TimelineMedia?, editorSource: EditorMediaSource?, positionMs: Long) {
+        if (videoFrameJob?.isActive == true) return
+        videoFrameJob = viewModelScope.launch {
+            val application = getApplication<Application>()
+            val database = runtime.value?.database
+            val result = try {
+                val row = media?.let {
+                    withContext(Dispatchers.IO) { database?.libraryDao()?.media(it.key.volumeName, it.key.mediaStoreId) }
+                }
+                val source = when {
+                    media != null && row != null -> VideoFrameSource(
+                        uri = mediaUri(media),
+                        displayName = row.displayName ?: media.displayName ?: "video",
+                        volumeName = row.volumeName,
+                        relativePath = row.relativePath?.takeIf { it.isNotBlank() } ?: "Movies/Lightforge",
+                        dateTakenMillis = row.dateTakenMillis ?: row.timelineSortMillis,
+                        width = row.width, height = row.height,
+                    )
+                    media == null && editorSource != null -> VideoFrameSource(
+                        uri = editorSource.uri,
+                        displayName = editorSource.displayName ?: "video",
+                        volumeName = MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                        relativePath = "Pictures/Lightforge",
+                        dateTakenMillis = System.currentTimeMillis(),
+                        width = editorSource.width, height = editorSource.height,
+                    )
+                    else -> null
+                }
+                if (source == null) VideoFrameSaveResult.Failed(null)
+                else VideoFrameSaver(application).save(source, positionMs)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                VideoFrameSaveResult.Failed(failure)
+            }
+            if (result is VideoFrameSaveResult.Saved) {
+                refreshLibrary()
+                // MediaProvider ignores third-party DATE_TAKEN writes: keep the frame's date locally,
+                // like the repaired-date flow. The override needs the library row, which the refresh
+                // above creates; the row hint then re-reads the item and applies it.
+                val key = result.key
+                if (key != null && database != null) {
+                    withContext(Dispatchers.IO) {
+                        database.libraryDao().media(key.volumeName, key.mediaStoreId)?.let { row ->
+                            database.portableTimelineOverrideDao().put(
+                                PortableTimelineOverrideEntity(
+                                    volumeName = row.volumeName,
+                                    mediaStoreId = row.mediaStoreId,
+                                    generationAdded = row.generationAdded,
+                                    timelineSortMillis = result.dateTakenMillis,
+                                    dateTakenMillis = result.dateTakenMillis,
+                                ),
+                            )
+                            runtime.value?.synchronizer?.applyRowHint(key)
+                        }
+                    }
+                }
+            }
+            mutableSavedVideoFrame.emit(result)
         }
     }
 
