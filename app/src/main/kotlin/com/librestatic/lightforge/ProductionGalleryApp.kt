@@ -2027,6 +2027,12 @@ internal fun ProductionGalleryApp(
                             route = SurfaceRoute.PrivateAlbum
                         },
                         onSlideshow = { slideshowSource = SlideshowSource.Viewer(media, viewerState.items) },
+                        onSearchText = { query ->
+                            restoreViewerReturnDestination()
+                            viewModel.setSearchQuery(query)
+                            rootTab = RootTab.Search
+                            route = SurfaceRoute.Root
+                        },
                     )
                 } ?: PublicMediaRecoveryContent(
                     title = stringResource(R.string.external_unavailable),
@@ -4643,6 +4649,7 @@ private fun ViewerRoute(
     trashContext: Boolean = false,
     onMoveToPrivate: () -> Unit = {},
     onSlideshow: () -> Unit = {},
+    onSearchText: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -4914,6 +4921,8 @@ private fun ViewerRoute(
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
             textRecognizer = rememberViewerTextRecognizer(),
             qrSource = rememberViewerQrSource(viewModel),
+            textSource = rememberViewerTextSource(viewModel),
+            onSearchText = onSearchText,
             detailsState = viewerDetailsState,
             modifier = Modifier.fillMaxSize(),
             onSlideshow = onSlideshow.takeUnless { trashContext },
