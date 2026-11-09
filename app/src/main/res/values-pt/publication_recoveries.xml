@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="publication_recoveries_title">Publicações para recuperar</string>
+    <string name="publication_recoveries_title">Salvamentos interrompidos</string>
     <string name="publication_recoveries_back">Voltar</string>
     <string name="publication_recoveries_refresh">Atualizar</string>
     <string name="publication_recoveries_result">Resultado salvo</string>

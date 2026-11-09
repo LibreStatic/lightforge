@@ -3197,7 +3197,6 @@ internal fun ProductionGalleryApp(
             onGif = { openCreationGif() },
             onCollage = { openCreationCollage() },
             onPdf = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
-            onRecoveries = { route = SurfaceRoute.PublicationRecoveries },
         )
         val createPopover: @Composable () -> Unit = {
             GalleryActionMenuPopover(
@@ -5025,7 +5024,7 @@ private fun AlbumNameDialog(
 
 /**
  * The Create menu, grouped so the sheet and the popover show every entry: things that organize
- * the library, things made from photos, and the rarely needed recoveries last.
+ * the library and things made from photos.
  */
 @Composable
 private fun createMenuSections(
@@ -5036,7 +5035,6 @@ private fun createMenuSections(
     onGif: () -> Unit,
     onCollage: () -> Unit,
     onPdf: () -> Unit,
-    onRecoveries: () -> Unit,
 ): List<GalleryActionMenuSection> {
     fun entry(title: String, description: String, icon: ImageVector, tag: String, action: () -> Unit) =
         GalleryActionMenuEntry(title, description, icon, tag) { onDone(); action() }
@@ -5066,15 +5064,6 @@ private fun createMenuSections(
                 entry(
                     stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
                     stringResource(R.string.create_pdf_desc), GalleryIcons.PictureAsPdf, "create-pdf", onPdf,
-                ),
-            ),
-        ),
-        GalleryActionMenuSection(
-            stringResource(R.string.create_section_more),
-            listOf(
-                entry(
-                    stringResource(R.string.publication_recoveries_title),
-                    stringResource(R.string.create_recoveries_desc), GalleryIcons.History, "publication-recoveries-entry", onRecoveries,
                 ),
             ),
         ),
