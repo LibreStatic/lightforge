@@ -86,6 +86,9 @@
     <string name="video_editor_interpolate_frames_description">Generates in-between frames when slowing down for smooth motion. Export takes longer.</string>
     <string name="video_editor_marked_in_at">In marked at %1$s</string>
     <string name="video_editor_slow_segments">Slow-motion segments</string>
+    <string name="video_editor_advanced_slow_motion">Advanced slow motion</string>
+    <string name="video_editor_section_expanded">Expanded</string>
+    <string name="video_editor_section_collapsed">Collapsed</string>
     <string name="video_editor_segment_speed">Segment speed</string>
     <string name="video_editor_segment_audio">Segment audio</string>
     <string name="video_editor_audio_preserve_pitch">Preserve pitch</string>
