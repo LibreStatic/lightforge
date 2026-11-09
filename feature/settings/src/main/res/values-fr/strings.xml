@@ -41,6 +41,10 @@
     <string name="settings_video_scrubbing_legacy">Barre de défilement classique</string>
     <string name="settings_video_scrubbing_filmstrip">Pellicule</string>
     <string name="settings_frame_interpolation">Interpolation d’images</string>
+    <string name="settings_preferred_audio_language">Langue audio préférée</string>
+    <string name="settings_preferred_subtitle_language">Langue des sous-titres préférée</string>
+    <string name="settings_language_automatic">Automatique</string>
+    <string name="settings_language_off">Désactivés</string>
     <string name="settings_frame_interpolation_automatic">Automatique</string>
     <string name="settings_frame_interpolation_gpu">GPU</string>
     <string name="settings_frame_interpolation_dsp">DSP (HVX)</string>

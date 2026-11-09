@@ -41,6 +41,10 @@
     <string name="settings_video_scrubbing_legacy">Barra di avanzamento classica</string>
     <string name="settings_video_scrubbing_filmstrip">Sequenza fotogrammi</string>
     <string name="settings_frame_interpolation">Interpolazione dei fotogrammi</string>
+    <string name="settings_preferred_audio_language">Lingua audio preferita</string>
+    <string name="settings_preferred_subtitle_language">Lingua dei sottotitoli preferita</string>
+    <string name="settings_language_automatic">Automatica</string>
+    <string name="settings_language_off">Disattivati</string>
     <string name="settings_frame_interpolation_automatic">Automatico</string>
     <string name="settings_frame_interpolation_gpu">GPU</string>
     <string name="settings_frame_interpolation_dsp">DSP (HVX)</string>

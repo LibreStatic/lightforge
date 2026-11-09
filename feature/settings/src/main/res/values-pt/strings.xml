@@ -41,6 +41,10 @@
     <string name="settings_video_scrubbing_legacy">Barra de busca clássica</string>
     <string name="settings_video_scrubbing_filmstrip">Tira de quadros</string>
     <string name="settings_frame_interpolation">Interpolação de quadros</string>
+    <string name="settings_preferred_audio_language">Idioma de áudio preferido</string>
+    <string name="settings_preferred_subtitle_language">Idioma de legendas preferido</string>
+    <string name="settings_language_automatic">Automático</string>
+    <string name="settings_language_off">Desativadas</string>
     <string name="settings_frame_interpolation_automatic">Automático</string>
     <string name="settings_frame_interpolation_gpu">GPU</string>
     <string name="settings_frame_interpolation_dsp">DSP (HVX)</string>

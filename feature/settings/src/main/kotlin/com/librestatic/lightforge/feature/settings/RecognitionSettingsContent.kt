@@ -86,6 +86,7 @@ import com.librestatic.lightforge.core.preferences.MinGridColumns
 import com.librestatic.lightforge.core.preferences.DismissibleWarning
 import com.librestatic.lightforge.core.preferences.StartScreen
 import com.librestatic.lightforge.core.preferences.GallerySettings
+import com.librestatic.lightforge.core.preferences.TrackLanguages
 import com.librestatic.lightforge.core.preferences.FolderSelectionMode
 import com.librestatic.lightforge.core.preferences.FolderSelectionPolicy
 import com.librestatic.lightforge.core.preferences.FolderSelectionTarget
@@ -1232,6 +1233,12 @@ private fun SettingsSingleChoiceDialog(
 }
 
 
+/** Language name in the app's language, or [noneRes] when no language is set. */
+@Composable
+private fun trackLanguageLabel(tag: String, noneRes: Int): String =
+    if (tag.isEmpty()) stringResource(noneRes)
+    else TrackLanguages.displayName(tag, androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault())
+
 @Composable
 private fun PlaybackSection(
     settings: GallerySettings,
@@ -1240,6 +1247,8 @@ private fun PlaybackSection(
 ) {
     var scrubbingModeDialogVisible by rememberSaveable { mutableStateOf(false) }
     var interpolationDialogVisible by rememberSaveable { mutableStateOf(false) }
+    // 0 = closed, 1 = preferred audio language, 2 = preferred subtitle language.
+    var languageDialog by rememberSaveable { mutableStateOf(0) }
     // A stored Dsp choice is kept but shown as Automatic where the DSP is not available.
     val effectiveEngine = settings.playback.frameInterpolationEngine
         .takeUnless { it == FrameInterpolationEngine.Dsp && !dspAvailable }
@@ -1261,6 +1270,18 @@ private fun PlaybackSection(
             value = stringResource(effectiveEngine.labelRes()),
             modifier = Modifier.testTag("frame_interpolation_row"),
             onClick = { interpolationDialogVisible = true },
+        )
+        SettingsValueRow(
+            label = stringResource(R.string.settings_preferred_audio_language),
+            value = trackLanguageLabel(settings.playback.preferredAudioLanguage, R.string.settings_language_automatic),
+            modifier = Modifier.testTag("preferred_audio_language_row"),
+            onClick = { languageDialog = 1 },
+        )
+        SettingsValueRow(
+            label = stringResource(R.string.settings_preferred_subtitle_language),
+            value = trackLanguageLabel(settings.playback.preferredSubtitleLanguage, R.string.settings_language_off),
+            modifier = Modifier.testTag("preferred_subtitle_language_row"),
+            onClick = { languageDialog = 2 },
         )
         SettingsSwitchRow(stringResource(R.string.settings_autoplay_videos), settings.playback.autoplayVideos) {
             onSettingsChange { current -> current.copy(playback = current.playback.copy(autoplayVideos = it)) }
@@ -1287,6 +1308,47 @@ private fun PlaybackSection(
         ) {
             onSettingsChange { current -> current.copy(slideshow = current.slideshow.copy(mirrorToSharedView = it)) }
         }
+    }
+    if (languageDialog != 0) {
+        val forAudio = languageDialog == 1
+        val current = if (forAudio) settings.playback.preferredAudioLanguage else settings.playback.preferredSubtitleLanguage
+        val choices = listOf(TrackLanguages.None) + (TrackLanguages.Offered + current).filter { it.isNotEmpty() }.distinct()
+        AlertDialog(
+            modifier = Modifier.testTag("preferred_language_dialog"),
+            onDismissRequest = { languageDialog = 0 },
+            title = {
+                Text(stringResource(if (forAudio) R.string.settings_preferred_audio_language else R.string.settings_preferred_subtitle_language))
+            },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    choices.forEach { tag ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    onSettingsChange { settings ->
+                                        settings.copy(
+                                            playback = if (forAudio) settings.playback.copy(preferredAudioLanguage = tag)
+                                            else settings.playback.copy(preferredSubtitleLanguage = tag),
+                                        )
+                                    }
+                                    languageDialog = 0
+                                }
+                                .testTag("preferred_language_$tag"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = tag == current, onClick = null)
+                            Text(
+                                trackLanguageLabel(tag, if (forAudio) R.string.settings_language_automatic else R.string.settings_language_off),
+                                Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { languageDialog = 0 }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
     if (interpolationDialogVisible) AlertDialog(
         modifier = Modifier.testTag("frame_interpolation_dialog"),

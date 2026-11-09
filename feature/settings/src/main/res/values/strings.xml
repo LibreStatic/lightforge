@@ -47,6 +47,10 @@
     <string name="settings_video_scrubbing_legacy">Legacy seek bar</string>
     <string name="settings_video_scrubbing_filmstrip">Filmstrip</string>
     <string name="settings_frame_interpolation">Frame interpolation</string>
+    <string name="settings_preferred_audio_language">Preferred audio language</string>
+    <string name="settings_preferred_subtitle_language">Preferred subtitle language</string>
+    <string name="settings_language_automatic">Automatic</string>
+    <string name="settings_language_off">Off</string>
     <string name="settings_frame_interpolation_automatic">Automatic</string>
     <string name="settings_frame_interpolation_gpu">GPU</string>
     <string name="settings_frame_interpolation_dsp">DSP (HVX)</string>

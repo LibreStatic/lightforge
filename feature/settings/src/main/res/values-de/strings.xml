@@ -40,6 +40,10 @@
     <string name="settings_video_scrubbing_legacy">Klassische Fortschrittsleiste</string>
     <string name="settings_video_scrubbing_filmstrip">Filmstreifen</string>
     <string name="settings_frame_interpolation">Zwischenbildberechnung</string>
+    <string name="settings_preferred_audio_language">Bevorzugte Audiosprache</string>
+    <string name="settings_preferred_subtitle_language">Bevorzugte Untertitelsprache</string>
+    <string name="settings_language_automatic">Automatisch</string>
+    <string name="settings_language_off">Aus</string>
     <string name="settings_frame_interpolation_automatic">Automatisch</string>
     <string name="settings_frame_interpolation_gpu">GPU</string>
     <string name="settings_frame_interpolation_dsp">DSP (HVX)</string>
