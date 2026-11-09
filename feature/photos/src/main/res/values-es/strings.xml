@@ -51,6 +51,12 @@
     <string name="photos_filter_empty_action">Mostrar todo</string>
     <string name="timeline_select_group">Seleccionar todo de %1$s</string>
     <string name="timeline_deselect_group">Deseleccionar todo de %1$s</string>
+    <string name="timeline_day_today">Hoy</string>
+    <string name="timeline_day_yesterday">Ayer</string>
+    <string name="timeline_day_options">Opciones del día</string>
+    <string name="timeline_day_select">Seleccionar día</string>
+    <string name="timeline_day_share">Compartir día</string>
+    <string name="timeline_day_create_memory">Crear recuerdo del día</string>
     <string name="timeline_menu_select_all">Seleccionar todo</string>
     <plurals name="library_summary">
         <item quantity="one">%d elemento en este dispositivo</item>

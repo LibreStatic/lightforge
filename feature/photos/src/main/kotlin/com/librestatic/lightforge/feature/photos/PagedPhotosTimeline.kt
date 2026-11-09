@@ -66,7 +66,6 @@ import com.librestatic.lightforge.core.thumbnail.ThumbnailPrefetchCandidate
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -470,7 +469,7 @@ private fun TimelineDayHeader(
     val locale = LocalConfiguration.current.locales[0]
     val date = LocalDate.ofEpochDay(epochDay)
     val text = when (granularity) {
-        TimelineGrouping.Day -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+        TimelineGrouping.Day -> dayLabelText(date)
         TimelineGrouping.Month -> date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
         TimelineGrouping.Year -> date.year.toString()
     }
