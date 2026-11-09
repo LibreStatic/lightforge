@@ -281,3 +281,17 @@ data class TimelineKeyset(
     val mediaStoreId: Long,
     val volumeName: String,
 )
+
+/** Keyset for the trash list, ordered by soonest expiry first. [expiry] is [NO_TRASH_EXPIRY] when unknown. */
+data class TrashKeyset(
+    val expiry: Long,
+    val mediaStoreId: Long,
+    val volumeName: String,
+) {
+    companion object {
+        const val NO_TRASH_EXPIRY = Long.MAX_VALUE
+
+        fun of(item: MediaItemEntity) =
+            TrashKeyset(item.dateExpiresSeconds ?: NO_TRASH_EXPIRY, item.mediaStoreId, item.volumeName)
+    }
+}

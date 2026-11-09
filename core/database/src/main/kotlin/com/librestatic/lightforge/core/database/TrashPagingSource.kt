@@ -8,7 +8,7 @@ import kotlinx.coroutines.CancellationException
 class TrashPagingSource(
     private val database: GalleryDatabase,
     private val dao: LibraryDao = database.libraryDao(),
-) : PagingSource<TimelineKeyset, MediaItemEntity>() {
+) : PagingSource<TrashKeyset, MediaItemEntity>() {
     private val observer = object : InvalidationTracker.Observer("media_items") {
         override fun onInvalidated(tables: Set<String>) = invalidate()
     }
@@ -18,14 +18,14 @@ class TrashPagingSource(
         registerInvalidatedCallback { database.invalidationTracker.removeObserver(observer) }
     }
 
-    override fun getRefreshKey(state: PagingState<TimelineKeyset, MediaItemEntity>): TimelineKeyset? = null
+    override fun getRefreshKey(state: PagingState<TrashKeyset, MediaItemEntity>): TrashKeyset? = null
 
-    override suspend fun load(params: LoadParams<TimelineKeyset>): LoadResult<TimelineKeyset, MediaItemEntity> =
+    override suspend fun load(params: LoadParams<TrashKeyset>): LoadResult<TrashKeyset, MediaItemEntity> =
         try {
             val limit = params.loadSize.coerceIn(1, 500)
             val queried = params.key?.let { key ->
                 dao.trashPageAfter(
-                    key.timelineSortMillis, key.mediaStoreId, key.volumeName, limit + 1,
+                    key.expiry, key.mediaStoreId, key.volumeName, limit + 1,
                 )
             } ?: dao.firstTrashPage(limit + 1)
             val hasMore = queried.size > limit
@@ -34,7 +34,7 @@ class TrashPagingSource(
                 data = rows,
                 prevKey = null,
                 nextKey = rows.lastOrNull()?.takeIf { hasMore }?.let {
-                    TimelineKeyset(it.timelineSortMillis, it.mediaStoreId, it.volumeName)
+                    TrashKeyset.of(it)
                 },
             )
         } catch (cancelled: CancellationException) {
