@@ -51,6 +51,7 @@
     <string name="settings_start_muted">Iniciar vídeos sem som</string>
     <string name="settings_loop_videos">Repetir vídeos</string>
     <string name="settings_remember_video">Lembrar posição do vídeo</string>
+    <string name="settings_auto_pip">Picture-in-picture automático</string>
     <string name="settings_max_brightness">Usar brilho máximo</string>
     <string name="settings_gestures">Gestos do visualizador</string>
     <string name="settings_double_tap_zoom">Toque duplo para ampliar</string>

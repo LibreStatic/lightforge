@@ -51,6 +51,7 @@
     <string name="settings_start_muted">Avvia i video senza audio</string>
     <string name="settings_loop_videos">Ripeti i video</string>
     <string name="settings_remember_video">Ricorda la posizione del video</string>
+    <string name="settings_auto_pip">Picture-in-picture automatico</string>
     <string name="settings_max_brightness">Usa luminosità massima</string>
     <string name="settings_gestures">Gesti del visualizzatore</string>
     <string name="settings_double_tap_zoom">Doppio tocco per ingrandire</string>

@@ -50,6 +50,7 @@
     <string name="settings_start_muted">Videos stumm starten</string>
     <string name="settings_loop_videos">Videos wiederholen</string>
     <string name="settings_remember_video">Videoposition merken</string>
+    <string name="settings_auto_pip">Automatisch Bild-im-Bild</string>
     <string name="settings_max_brightness">Maximale Helligkeit verwenden</string>
     <string name="settings_gestures">Viewer-Gesten</string>
     <string name="settings_double_tap_zoom">Doppeltippen zum Zoomen</string>

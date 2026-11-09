@@ -1269,6 +1269,9 @@ private fun PlaybackSection(
         SettingsSwitchRow(stringResource(R.string.settings_remember_video), settings.playback.rememberVideoPosition) {
             onSettingsChange { current -> current.copy(playback = current.playback.copy(rememberVideoPosition = it)) }
         }
+        SettingsSwitchRow(stringResource(R.string.settings_auto_pip), settings.playback.autoPictureInPicture) {
+            onSettingsChange { current -> current.copy(playback = current.playback.copy(autoPictureInPicture = it)) }
+        }
         SettingsSwitchRow(stringResource(R.string.settings_max_brightness), settings.playback.maximumBrightness) {
             onSettingsChange { current -> current.copy(playback = current.playback.copy(maximumBrightness = it)) }
         }
