@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_rating_write_xmp">Écrire dans les fichiers (XMP)</string>
+    <string name="xmp_confirm_title">Écrire les tags et la note dans les fichiers ?</string>
+    <string name="xmp_confirm_body">Les tags, la note et la description enregistrés de %1$d fichiers JPEG seront intégrés à leurs métadonnées XMP. Les autres propriétés XMP sont conservées et les fichiers sont réécrits une fois que le système a demandé votre autorisation. Vous pourrez annuler juste après.</string>
+    <string name="xmp_confirm_skipped">%1$d fichiers ne sont pas au format JPEG et resteront inchangés.</string>
+    <string name="xmp_confirm_action">Écrire</string>
+    <string name="xmp_cancel">Annuler</string>
+    <string name="xmp_progress_title">Écriture dans les fichiers</string>
+    <string name="xmp_undo_progress_title">Restauration des fichiers</string>
+    <string name="xmp_progress">%1$d sur %2$d</string>
+    <string name="xmp_undo">Annuler</string>
+    <string name="xmp_result_written">Écrit dans %1$d fichiers</string>
+    <string name="xmp_result_restored">%1$d fichiers restaurés</string>
+    <string name="xmp_result_skipped">%1$d non pris en charge</string>
+    <string name="xmp_result_failed">%1$d en échec</string>
+    <string name="xmp_result_none">Rien n’a été écrit</string>
+</resources>

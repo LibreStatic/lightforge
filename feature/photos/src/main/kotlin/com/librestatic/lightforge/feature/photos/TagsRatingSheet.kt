@@ -53,10 +53,11 @@ fun TagsRatingSheet(
     onApply: (TagsRatingRequest) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onWriteToFiles: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
-        TagsRatingSheetContent(count, existingTags, suggestions, onApply, onDismiss)
+        TagsRatingSheetContent(count, existingTags, suggestions, onApply, onDismiss, onWriteToFiles = onWriteToFiles)
     }
 }
 
@@ -72,6 +73,8 @@ fun TagsRatingSheetContent(
     initialAdd: List<String> = emptyList(),
     initialRemove: Set<String> = emptySet(),
     initialRating: Int? = null,
+    /** Opens "write the stored tags and rating to the JPEG files (XMP)" for the same items. */
+    onWriteToFiles: (() -> Unit)? = null,
 ) {
     val add = remember { mutableStateListOf<String>().apply { addAll(initialAdd) } }
     val remove = remember { mutableStateListOf<String>().apply { addAll(initialRemove) } }
@@ -134,7 +137,13 @@ fun TagsRatingSheetContent(
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            onWriteToFiles?.let { write ->
+                TextButton(onClick = write, modifier = Modifier.weight(1f, fill = false).testTag("tags_rating_write_xmp")) {
+                    Text(stringResource(R.string.tags_rating_write_xmp))
+                }
+            }
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("tags_rating_cancel")) {
                 Text(stringResource(R.string.tags_rating_cancel))
             }

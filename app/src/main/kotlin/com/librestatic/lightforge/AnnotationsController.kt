@@ -43,6 +43,8 @@ internal class AnnotationsController(
     private val store: AnnotationsStore,
     private val selectionKeys: suspend () -> List<MediaKey>,
     private val onBatchApplied: () -> Unit = {},
+    /** Starts "write the stored values to the JPEG files (XMP)" for [keys]. */
+    private val onWriteToFiles: (List<MediaKey>) -> Unit = {},
 ) {
     private val mutableSheet = MutableStateFlow<AnnotationsSheetState?>(null)
     val sheet: StateFlow<AnnotationsSheetState?> = mutableSheet
@@ -72,6 +74,15 @@ internal class AnnotationsController(
     fun dismissSheet() {
         mutableSheet.value = null
     }
+
+    /** From the batch sheet: writes the stored values of the sheet's items to their files; the sheet closes. */
+    fun writeSheetToFiles() {
+        val keys = mutableSheet.value?.keys ?: return
+        mutableSheet.value = null
+        onWriteToFiles(keys)
+    }
+
+    fun writeToFile(key: MediaKey) = onWriteToFiles(listOf(key))
 
     /** Writes [request] to the items the sheet was opened for and offers an undo for what changed. */
     fun apply(request: TagsRatingRequest) {

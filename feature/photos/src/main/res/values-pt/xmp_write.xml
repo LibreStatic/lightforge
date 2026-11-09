@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_rating_write_xmp">Gravar nos arquivos (XMP)</string>
+    <string name="xmp_confirm_title">Gravar tags e avaliação nos arquivos?</string>
+    <string name="xmp_confirm_body">As tags, a avaliação e a descrição salvas de %1$d arquivos JPEG serão incorporadas aos metadados XMP. As outras propriedades XMP são mantidas e os arquivos são regravados depois que o sistema pedir sua permissão. Você pode desfazer logo em seguida.</string>
+    <string name="xmp_confirm_skipped">%1$d arquivos não são JPEG e serão mantidos como estão.</string>
+    <string name="xmp_confirm_action">Gravar</string>
+    <string name="xmp_cancel">Cancelar</string>
+    <string name="xmp_progress_title">Gravando nos arquivos</string>
+    <string name="xmp_undo_progress_title">Restaurando arquivos</string>
+    <string name="xmp_progress">%1$d de %2$d</string>
+    <string name="xmp_undo">Desfazer</string>
+    <string name="xmp_result_written">Gravado em %1$d arquivos</string>
+    <string name="xmp_result_restored">%1$d arquivos restaurados</string>
+    <string name="xmp_result_skipped">%1$d sem suporte</string>
+    <string name="xmp_result_failed">%1$d com falha</string>
+    <string name="xmp_result_none">Nada foi gravado</string>
+</resources>

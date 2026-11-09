@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_rating_write_xmp">Write to files (XMP)</string>
+    <string name="xmp_confirm_title">Write tags and rating to the files?</string>
+    <string name="xmp_confirm_body">The stored tags, rating and description of %1$d JPEG files will be embedded in their XMP metadata. Other XMP properties are kept, and the files are rewritten after the system asks for your permission. You can undo this right after.</string>
+    <string name="xmp_confirm_skipped">%1$d files are not JPEG and will be left as they are.</string>
+    <string name="xmp_confirm_action">Write</string>
+    <string name="xmp_cancel">Cancel</string>
+    <string name="xmp_progress_title">Writing to files</string>
+    <string name="xmp_undo_progress_title">Restoring files</string>
+    <string name="xmp_progress">%1$d of %2$d</string>
+    <string name="xmp_undo">Undo</string>
+    <string name="xmp_result_written">Written to %1$d files</string>
+    <string name="xmp_result_restored">Restored %1$d files</string>
+    <string name="xmp_result_skipped">%1$d not supported</string>
+    <string name="xmp_result_failed">%1$d failed</string>
+    <string name="xmp_result_none">Nothing was written</string>
+</resources>

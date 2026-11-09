@@ -89,7 +89,7 @@ internal class GeoEditController(
     private val persist: (GeoEditPending?) -> Unit,
     restored: GeoEditPending?,
     private val onBatchStarted: () -> Unit = {},
-) {
+) : WriteConsentOwner {
     private val mutablePicker = MutableStateFlow<GeoEditPickerState?>(null)
     val picker: StateFlow<GeoEditPickerState?> = mutablePicker
 
@@ -113,7 +113,7 @@ internal class GeoEditController(
     private var outcomeCounter = 0L
 
     /** True while a batch owns the next approved write consent. */
-    val handlesWrite: Boolean get() = pending != null
+    override val handlesWrite: Boolean get() = pending != null
 
     fun open(targets: List<MediaActionTarget>) {
         if (pending != null || targets.isEmpty()) return
@@ -235,7 +235,7 @@ internal class GeoEditController(
      * Writes the locations of the approved [targets]. Returns false when the batch ended early (cancelled) and
      * the caller must drop the rest of the consent flow.
      */
-    suspend fun onChunkApproved(targets: List<MediaActionTarget>): Boolean {
+    override suspend fun onChunkApproved(targets: List<MediaActionTarget>): Boolean {
         val current = pending ?: return true
         var batch: GeoEditBatch = loadBatch(current) ?: run {
             targets.forEach { failures[it.key] = GeoEditFailReason.IoError }
@@ -262,12 +262,12 @@ internal class GeoEditController(
     }
 
     /** Every consent chunk has been handled. */
-    suspend fun onActionComplete() {
+    override suspend fun onActionComplete() {
         if (pending != null) finish(cancelled = false)
     }
 
     /** The user declined a consent request; what was already written stays. */
-    suspend fun onConsentDenied() {
+    override suspend fun onConsentDenied() {
         if (pending != null) finish(cancelled = true)
     }
 

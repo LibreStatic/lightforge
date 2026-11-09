@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_rating_write_xmp">Escribir en los archivos (XMP)</string>
+    <string name="xmp_confirm_title">¿Escribir etiquetas y valoración en los archivos?</string>
+    <string name="xmp_confirm_body">Las etiquetas, la valoración y la descripción guardadas de %1$d archivos JPEG se incrustarán en sus metadatos XMP. Las demás propiedades XMP se conservan y los archivos se reescriben después de que el sistema pida tu permiso. Puedes deshacerlo justo después.</string>
+    <string name="xmp_confirm_skipped">%1$d archivos no son JPEG y se dejarán como están.</string>
+    <string name="xmp_confirm_action">Escribir</string>
+    <string name="xmp_cancel">Cancelar</string>
+    <string name="xmp_progress_title">Escribiendo en los archivos</string>
+    <string name="xmp_undo_progress_title">Restaurando archivos</string>
+    <string name="xmp_progress">%1$d de %2$d</string>
+    <string name="xmp_undo">Deshacer</string>
+    <string name="xmp_result_written">Escrito en %1$d archivos</string>
+    <string name="xmp_result_restored">%1$d archivos restaurados</string>
+    <string name="xmp_result_skipped">%1$d no compatibles</string>
+    <string name="xmp_result_failed">%1$d con error</string>
+    <string name="xmp_result_none">No se escribió nada</string>
+</resources>

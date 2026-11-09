@@ -31,6 +31,7 @@ internal fun AnnotationsHost(controller: AnnotationsController, snackbarHostStat
             suggestions = suggestions,
             onApply = controller::apply,
             onDismiss = controller::dismissSheet,
+            onWriteToFiles = controller::writeSheetToFiles,
         )
     }
     val shown = outcome ?: return
@@ -68,5 +69,6 @@ internal fun rememberDetailsAnnotations(controller: AnnotationsController, key: 
         onRemoveTag = { controller.removeTag(key, it) },
         onRating = { controller.setRating(key, it) },
         onDescription = { controller.setDescription(key, it) },
+        onWriteToFile = { controller.writeToFile(key) },
     )
 }

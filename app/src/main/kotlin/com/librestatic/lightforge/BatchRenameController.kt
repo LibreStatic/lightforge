@@ -138,7 +138,7 @@ internal class BatchRenameController(
     private val applyHint: suspend (MediaKey) -> Unit,
     /** The name the file has on the device right now, or null when it is gone. */
     private val currentName: suspend (MediaActionTarget) -> String?,
-) {
+) : WriteConsentOwner {
     private val mutableDraft = MutableStateFlow<BatchRenameDraft?>(null)
     val draft: StateFlow<BatchRenameDraft?> = mutableDraft.asStateFlow()
     private val mutableProgress = MutableStateFlow<BatchRenameProgress>(BatchRenameProgress.Idle)
@@ -157,7 +157,7 @@ internal class BatchRenameController(
     val advancedActive: Boolean get() = advanced() != null
 
     /** True while a scoped batch owns the next approved write consent. */
-    @Volatile var handlesWrite = false
+    @Volatile override var handlesWrite = false
         private set
 
     fun open(keys: List<MediaKey>) {
@@ -261,7 +261,7 @@ internal class BatchRenameController(
      * Renames only the entries the system approved. Returns false once the batch is over early (the
      * user cancelled), so the caller drops the rest of the consent flow.
      */
-    suspend fun onChunkApproved(approved: List<MediaActionTarget>): Boolean = runLock.withLock {
+    override suspend fun onChunkApproved(approved: List<MediaActionTarget>): Boolean = runLock.withLock {
         withContext(Dispatchers.IO) {
             if (!handlesWrite) return@withContext true
             val approvedKeys = approved.mapTo(HashSet()) { it.key }
@@ -274,12 +274,12 @@ internal class BatchRenameController(
     }
 
     /** Every consent chunk has been handled; what the system did not approve stays as it was. */
-    suspend fun onActionComplete() = runLock.withLock {
+    override suspend fun onActionComplete(): Unit = runLock.withLock {
         if (handlesWrite) withContext(Dispatchers.IO) { finish() }
     }
 
     /** The user declined a consent request; what was already renamed stays. */
-    suspend fun onConsentDenied() = onActionComplete()
+    override suspend fun onConsentDenied(): Unit = onActionComplete()
 
     /** True when the journal still holds entries nobody has settled (the app stopped mid-batch). */
     suspend fun hasPending(): Boolean = withContext(Dispatchers.IO) {

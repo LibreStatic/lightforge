@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +58,8 @@ class DetailsAnnotations(
     /** The new rating, 0 to clear. */
     val onRating: (Int) -> Unit,
     val onDescription: (String) -> Unit,
+    /** Embeds the stored values in the file's XMP (JPEG); null hides the action. */
+    val onWriteToFile: (() -> Unit)? = null,
 )
 
 /** Tags, rating and description card of the Details panel. */
@@ -79,6 +82,11 @@ internal fun AnnotationsSection(annotations: DetailsAnnotations) {
                 )
                 RatingRow(annotations.rating, annotations.onRating)
                 DescriptionField(annotations.description, annotations.onDescription)
+                annotations.onWriteToFile?.let { write ->
+                    TextButton(onClick = write, modifier = Modifier.testTag("details-write-xmp")) {
+                        Text(stringResource(R.string.annotations_write_xmp))
+                    }
+                }
             }
         }
     }

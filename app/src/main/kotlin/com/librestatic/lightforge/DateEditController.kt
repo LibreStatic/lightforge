@@ -77,7 +77,7 @@ internal class DateEditController(
     /** A file or index entry now carries [millis]; lets the open viewer show it before the sync does. */
     private val onApplied: (MediaKey, Long) -> Unit = { _, _ -> },
     private val onBatchStarted: () -> Unit = {},
-) {
+) : WriteConsentOwner {
     private val mutableSheet = MutableStateFlow<DateEditSheetState?>(null)
     val sheet: StateFlow<DateEditSheetState?> = mutableSheet
 
@@ -98,7 +98,7 @@ internal class DateEditController(
     private var outcomeCounter = 0L
 
     /** True while a batch owns the next approved write consent. */
-    val handlesWrite: Boolean get() = pending != null
+    override val handlesWrite: Boolean get() = pending != null
 
     fun open(targets: List<MediaActionTarget>) {
         if (pending != null || targets.isEmpty()) return
@@ -186,7 +186,7 @@ internal class DateEditController(
      * Writes the dates of the approved [targets]. Returns false when the batch ended early (cancelled) and
      * the caller must drop the rest of the consent flow.
      */
-    suspend fun onChunkApproved(targets: List<MediaActionTarget>): Boolean {
+    override suspend fun onChunkApproved(targets: List<MediaActionTarget>): Boolean {
         val current = pending ?: return true
         var batch: DateEditBatch = loadBatch(current) ?: run {
             targets.forEach { failures[it.key] = DateEditSkipReason.IoError }
@@ -213,12 +213,12 @@ internal class DateEditController(
     }
 
     /** Every consent chunk has been handled. */
-    suspend fun onActionComplete() {
+    override suspend fun onActionComplete() {
         if (pending != null) finish(cancelled = false)
     }
 
     /** The user declined a consent request; what was already written stays. */
-    suspend fun onConsentDenied() {
+    override suspend fun onConsentDenied() {
         if (pending != null) finish(cancelled = true)
     }
 
