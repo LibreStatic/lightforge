@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -216,17 +217,20 @@ internal fun LinkRow(icon: ImageVector, title: String, body: String, tag: String
 }
 
 @Composable
+internal fun AnalysisHero() = OnboardingHero(
+    icon = GalleryIcons.AutoAwesome,
+    shapeIndex = 3,
+    container = MaterialTheme.colorScheme.primaryContainer,
+    content = MaterialTheme.colorScheme.onPrimaryContainer,
+    height = 160,
+)
+
+@Composable
 internal fun AnalysisStep(
     selected: Set<OnboardingAnalysisOption>,
     onChange: (Set<OnboardingAnalysisOption>) -> Unit,
 ) {
-    OnboardingHero(
-        icon = GalleryIcons.AutoAwesome,
-        shapeIndex = 3,
-        container = MaterialTheme.colorScheme.primaryContainer,
-        content = MaterialTheme.colorScheme.onPrimaryContainer,
-        height = 160,
-    )
+    AnalysisHero()
     OnboardingHeadline(
         stringResource(R.string.onboarding_analysis_title),
         stringResource(R.string.onboarding_analysis_body),
@@ -387,8 +391,15 @@ private fun FeatureItemList(items: List<FeatureItem>) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FeatureSample(page: Int, reducedMotion: Boolean) {
+    val short = LocalOnboardingShortWindow.current
     Surface(
-        modifier = Modifier.fillMaxWidth().height(if (LocalOnboardingShortWindow.current) 140.dp else 220.dp),
+        modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth().height(
+            when {
+                LocalOnboardingHeroPane.current -> if (short) 160.dp else 320.dp
+                short -> 140.dp
+                else -> 220.dp
+            },
+        ),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
