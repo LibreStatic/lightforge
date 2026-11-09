@@ -66,4 +66,13 @@
         <item quantity="one">%d save needs your attention</item>
         <item quantity="other">%d saves need your attention</item>
     </plurals>
+    <string name="updates_group_today">Today</string>
+    <string name="updates_group_yesterday">Yesterday</string>
+    <string name="updates_group_this_week">This week</string>
+    <string name="updates_group_earlier">Earlier</string>
+    <string name="updates_action_archive">View archive</string>
+    <string name="updates_action_trash">Open trash</string>
+    <string name="updates_action_photos">View photos</string>
+    <string name="updates_action_review">Review</string>
+    <string name="updates_action_settings">Open settings</string>
 </resources>

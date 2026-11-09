@@ -66,4 +66,13 @@
         <item quantity="one">%d Speichervorgang braucht deine Aufmerksamkeit</item>
         <item quantity="other">%d Speichervorgänge brauchen deine Aufmerksamkeit</item>
     </plurals>
+    <string name="updates_group_today">Heute</string>
+    <string name="updates_group_yesterday">Gestern</string>
+    <string name="updates_group_this_week">Diese Woche</string>
+    <string name="updates_group_earlier">Früher</string>
+    <string name="updates_action_archive">Archiv ansehen</string>
+    <string name="updates_action_trash">Papierkorb öffnen</string>
+    <string name="updates_action_photos">Fotos ansehen</string>
+    <string name="updates_action_review">Prüfen</string>
+    <string name="updates_action_settings">Einstellungen öffnen</string>
 </resources>

@@ -75,4 +75,13 @@
         <item quantity="one">%d salvataggio richiede la tua attenzione</item>
         <item quantity="other">%d salvataggi richiedono la tua attenzione</item>
     </plurals>
+    <string name="updates_group_today">Oggi</string>
+    <string name="updates_group_yesterday">Ieri</string>
+    <string name="updates_group_this_week">Questa settimana</string>
+    <string name="updates_group_earlier">Prima</string>
+    <string name="updates_action_archive">Vedi archivio</string>
+    <string name="updates_action_trash">Apri cestino</string>
+    <string name="updates_action_photos">Vedi foto</string>
+    <string name="updates_action_review">Rivedi</string>
+    <string name="updates_action_settings">Apri impostazioni</string>
 </resources>

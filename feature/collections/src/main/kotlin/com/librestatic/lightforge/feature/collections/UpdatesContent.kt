@@ -32,6 +32,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -60,7 +63,9 @@ fun UpdatesContent(
     showTitle: Boolean = false,
     interruptedSaves: Int = 0,
     onOpenInterruptedSaves: () -> Unit = {},
+    onEventAction: (UpdatesAction) -> Unit = {},
 ) {
+    val groups = remember(events) { groupActivityEvents(events) }
     val interrupted: (@Composable () -> Unit)? = if (interruptedSaves > 0) {
         { InterruptedSavesCard(interruptedSaves, onOpenInterruptedSaves) }
     } else null
@@ -75,9 +80,9 @@ fun UpdatesContent(
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (galleryWindowClass(maxWidth) != GalleryWindowClass.Compact) {
-            UpdatesTwoPane(events, showTitle, title, interrupted)
+            UpdatesTwoPane(events, groups, showTitle, title, interrupted, onEventAction)
         } else {
-            UpdatesSinglePane(events, showTitle, title, interrupted)
+            UpdatesSinglePane(events, groups, showTitle, title, interrupted, onEventAction)
         }
     }
 }
@@ -85,9 +90,11 @@ fun UpdatesContent(
 @Composable
 private fun UpdatesTwoPane(
     events: List<GalleryActivityEvent>,
+    groups: List<Pair<UpdatesGroup, List<GalleryActivityEvent>>>,
     showTitle: Boolean,
     title: @Composable () -> Unit,
     interrupted: (@Composable () -> Unit)?,
+    onEventAction: (UpdatesAction) -> Unit,
 ) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = GallerySpacing.Xl),
@@ -132,7 +139,7 @@ private fun UpdatesTwoPane(
                 contentPadding = PaddingValues(vertical = GallerySpacing.Xl),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(events, key = GalleryActivityEvent::id) { event -> ActivityCard(event) }
+                activityGroupItems(groups, onEventAction)
             }
         }
     }
@@ -141,9 +148,11 @@ private fun UpdatesTwoPane(
 @Composable
 private fun UpdatesSinglePane(
     events: List<GalleryActivityEvent>,
+    groups: List<Pair<UpdatesGroup, List<GalleryActivityEvent>>>,
     showTitle: Boolean,
     title: @Composable () -> Unit,
     interrupted: (@Composable () -> Unit)?,
+    onEventAction: (UpdatesAction) -> Unit,
 ) {
     val modifier = Modifier
     if (events.isEmpty()) {
@@ -192,7 +201,7 @@ private fun UpdatesSinglePane(
             Text(stringResource(R.string.updates_local_body), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
         }
-        items(events, key = GalleryActivityEvent::id) { event -> ActivityCard(event) }
+        activityGroupItems(groups, onEventAction)
     }
 }
 
@@ -221,8 +230,43 @@ private fun InterruptedSavesCard(count: Int, onClick: () -> Unit) {
     }
 }
 
+/** A header per non-empty day group, then its events; keys are unique across headers and rows. */
+private fun LazyListScope.activityGroupItems(
+    groups: List<Pair<UpdatesGroup, List<GalleryActivityEvent>>>,
+    onEventAction: (UpdatesAction) -> Unit,
+) {
+    groups.forEach { (group, events) ->
+        item(key = "group-${group.name}", contentType = "group-header") {
+            Text(
+                stringResource(groupTitle(group)),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = GallerySpacing.Sm).semantics { heading() },
+            )
+        }
+        items(events, key = GalleryActivityEvent::id, contentType = { "event" }) { event ->
+            ActivityCard(event, onEventAction)
+        }
+    }
+}
+
+private fun groupTitle(group: UpdatesGroup): Int = when (group) {
+    UpdatesGroup.Today -> R.string.updates_group_today
+    UpdatesGroup.Yesterday -> R.string.updates_group_yesterday
+    UpdatesGroup.ThisWeek -> R.string.updates_group_this_week
+    UpdatesGroup.Earlier -> R.string.updates_group_earlier
+}
+
+private fun actionLabel(action: UpdatesAction): Int = when (action) {
+    UpdatesAction.OpenArchive -> R.string.updates_action_archive
+    UpdatesAction.OpenTrash -> R.string.updates_action_trash
+    UpdatesAction.OpenPhotos -> R.string.updates_action_photos
+    UpdatesAction.OpenCleanup -> R.string.updates_action_review
+    UpdatesAction.OpenSettings -> R.string.updates_action_settings
+}
+
 @Composable
-private fun ActivityCard(event: GalleryActivityEvent) {
+private fun ActivityCard(event: GalleryActivityEvent, onAction: (UpdatesAction) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
@@ -237,6 +281,10 @@ private fun ActivityCard(event: GalleryActivityEvent) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            val action = updatesActionFor(event.type)
+            TextButton(onClick = { onAction(action) }, modifier = Modifier.testTag("updates-action-${action.name}")) {
+                Text(stringResource(actionLabel(action)), textAlign = TextAlign.End)
             }
         }
     }

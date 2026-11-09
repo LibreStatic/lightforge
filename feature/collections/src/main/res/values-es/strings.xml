@@ -75,4 +75,13 @@
         <item quantity="one">%d guardado necesita tu atención</item>
         <item quantity="other">%d guardados necesitan tu atención</item>
     </plurals>
+    <string name="updates_group_today">Hoy</string>
+    <string name="updates_group_yesterday">Ayer</string>
+    <string name="updates_group_this_week">Esta semana</string>
+    <string name="updates_group_earlier">Antes</string>
+    <string name="updates_action_archive">Ver archivo</string>
+    <string name="updates_action_trash">Abrir papelera</string>
+    <string name="updates_action_photos">Ver fotos</string>
+    <string name="updates_action_review">Revisar</string>
+    <string name="updates_action_settings">Abrir ajustes</string>
 </resources>
