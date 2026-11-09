@@ -65,6 +65,9 @@ interface PrivateMediaDao {
     @Query("DELETE FROM private_media WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("UPDATE private_media SET addedAtMillis = :addedAtMillis WHERE id = :id")
+    suspend fun updateAddedAt(id: Long, addedAtMillis: Long): Int
+
     @Query("DELETE FROM private_media")
     suspend fun deleteAll()
 

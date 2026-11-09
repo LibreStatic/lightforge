@@ -441,6 +441,22 @@ class PrivateAlbumRepository private constructor(
             }
         }
 
+    /**
+     * Moves an item inside the album (its order is by this date; there is no capture date here).
+     * Returns the previous value so the change can be undone, or null when the item does not exist.
+     */
+    suspend fun setAddedAtMillis(mediaId: Long, addedAtMillis: Long): Long? {
+        require(addedAtMillis > 0L) { "The date must be valid" }
+        if (session != null) return session.withDatabase(write = true) { worker(it).setAddedAtMillis(mediaId, addedAtMillis) }
+        return withContext(ioDispatcher) {
+            database.withTransaction {
+                val previous = database.privateMediaDao().getById(mediaId)?.addedAtMillis
+                if (previous != null) database.privateMediaDao().updateAddedAt(mediaId, addedAtMillis)
+                previous
+            }
+        }
+    }
+
     suspend fun getMetadata(mediaId: Long): PrivateMediaEntity? {
         if (session != null) return session.withDatabase { worker(it).getMetadata(mediaId) }
         return withContext(ioDispatcher) { database.privateMediaDao().getById(mediaId) }

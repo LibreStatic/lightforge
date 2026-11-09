@@ -63,6 +63,20 @@ class PrivateAlbumRepositoryDeviceTest {
     }
 
     @Test
+    fun setAddedAtMillisMovesTheItemAndReturnsThePreviousValue() = runBlocking {
+        val media = createPng()
+        val repository = PrivateAlbumRepository(context, database)
+        val id = requireNotNull(repository.importFromMedia(media, aesKey()).mediaId)
+        val original = requireNotNull(repository.getMetadata(id)).addedAtMillis
+
+        assertEquals(original, repository.setAddedAtMillis(id, 1_600_000_000_000L))
+        assertEquals(1_600_000_000_000L, repository.getMetadata(id)?.addedAtMillis)
+        assertEquals(1_600_000_000_000L, repository.setAddedAtMillis(id, original))
+        assertEquals(null, repository.setAddedAtMillis(id + 1000, 1_600_000_000_000L))
+        repository.delete(id)
+    }
+
+    @Test
     fun failedDatabaseCommitRemovesPartialContainer() = runBlocking {
         val media = createPng()
         val repository = PrivateAlbumRepository(context, database)
