@@ -6,6 +6,7 @@ import com.librestatic.lightforge.core.model.QrWifiSecurity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.ZoneId
 import java.util.Locale
@@ -128,5 +129,20 @@ class QrPresentationTest {
         assertEquals(1_798_142_400_000L, event.start!!.epochMillis(ZoneId.of("Asia/Tokyo")))
         val floating = parse("BEGIN:VEVENT\nDTSTART:20261224T200000\nEND:VEVENT") as QrPayload.CalendarEvent
         assertEquals(1_798_110_000_000L, floating.start!!.epochMillis(ZoneId.of("Asia/Tokyo")))
+    }
+
+    @Test
+    fun aPhotoScannedWithoutCodesIsNotScannedAgain() = runBlocking {
+        var scans = 0
+        val result = resolveQrCodes(emptyList()) { scans++; listOf(QrViewerCode(parse("hello"), 0f, 0f, 1f, 1f)) }
+        assertTrue(result.isEmpty())
+        assertEquals(0, scans)
+    }
+
+    @Test
+    fun anUnscannedPhotoIsScannedOnDemandAndStoredRowsAreUsedAsIs() = runBlocking {
+        val code = QrViewerCode(parse("hello"), 0f, 0f, 1f, 1f)
+        assertEquals(listOf(code), resolveQrCodes(null) { listOf(code) })
+        assertEquals(listOf(code), resolveQrCodes(listOf(code)) { error("must not scan") })
     }
 }

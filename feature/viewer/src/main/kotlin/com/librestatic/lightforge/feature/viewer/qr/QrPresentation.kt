@@ -23,12 +23,19 @@ data class QrViewerCode(
 
 /** Where the viewer gets the codes of the photo it shows, provided by the app. */
 interface ViewerQrSource {
-    /** Codes the background index already holds for [key]; empty when none were stored. */
-    fun persisted(key: MediaKey): Flow<List<QrViewerCode>>
+    /**
+     * Codes the background index holds for [key]: a list (possibly empty) once the photo was scanned in
+     * its current version, null while it has not been, so the viewer scans it on demand.
+     */
+    fun persisted(key: MediaKey): Flow<List<QrViewerCode>?>
 
     /** Scans a screen-resolution bitmap on demand. In memory only: the result is never persisted. */
     suspend fun scan(bitmap: Bitmap): List<QrViewerCode>
 }
+
+/** Stored rows win once the index scanned the photo, even with no codes; only an unscanned photo is scanned here. */
+internal suspend fun resolveQrCodes(stored: List<QrViewerCode>?, scan: suspend () -> List<QrViewerCode>): List<QrViewerCode> =
+    stored ?: scan()
 
 internal enum class QrKind { Link, Wifi, Contact, Phone, Email, Event, Place, Text }
 

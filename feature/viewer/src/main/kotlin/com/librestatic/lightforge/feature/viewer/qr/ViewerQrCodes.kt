@@ -33,22 +33,18 @@ internal fun rememberViewerQrCodes(
     var codes by remember(media.viewerId, drawable, source) { mutableStateOf(emptyList<QrViewerCode>()) }
     LaunchedEffect(media.viewerId, drawable, source) {
         if (source == null || ready == null || ready.isAnimated || media.kind != MediaKind.Image) return@LaunchedEffect
-        media.mediaKey?.let { key ->
-            val stored = try {
+        val stored = media.mediaKey?.let { key ->
+            try {
                 source.persisted(key).first()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                emptyList()
-            }
-            if (stored.isNotEmpty()) {
-                codes = stored
-                return@LaunchedEffect
+                null
             }
         }
-        delay(QrScanSettleMillis)
+        if (stored == null) delay(QrScanSettleMillis)
         codes = try {
-            source.scan(recognitionBitmap(ready.drawable))
+            resolveQrCodes(stored) { source.scan(recognitionBitmap(ready.drawable)) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

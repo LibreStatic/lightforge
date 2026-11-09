@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 /** What a driver preview feeds the viewer: the codes, and a photo with a stand-in QR square at each. */
 internal class QrPreviewScene(private val codes: List<QrViewerCode>) {
     val source = object : ViewerQrSource {
-        override fun persisted(key: MediaKey): Flow<List<QrViewerCode>> = flowOf(codes)
+        override fun persisted(key: MediaKey): Flow<List<QrViewerCode>?> = flowOf(codes)
         override suspend fun scan(bitmap: Bitmap): List<QrViewerCode> = emptyList()
     }
 

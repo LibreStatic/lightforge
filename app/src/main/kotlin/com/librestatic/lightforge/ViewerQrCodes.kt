@@ -11,16 +11,17 @@ import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.database.MediaQrCodeEntity
 import com.librestatic.lightforge.core.ml.InteractiveQrScanner
 import com.librestatic.lightforge.core.ml.LocalAnalysisFeature
+import com.librestatic.lightforge.core.ml.QrMlEngine
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.QrPayloadParser
 import com.librestatic.lightforge.feature.viewer.qr.QrViewerCode
 import com.librestatic.lightforge.feature.viewer.qr.ViewerQrSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 
 /**
  * Codes for the viewer's chip row: stored rows when the background index has them, an on-demand scan
@@ -35,9 +36,15 @@ internal fun rememberViewerQrSource(viewModel: GalleryViewModel): ViewerQrSource
     DisposableEffect(scanner) { onDispose { scanner.close() } }
     return remember(scanner, enabled) {
         if (!enabled) null else object : ViewerQrSource {
-            override fun persisted(key: MediaKey): Flow<List<QrViewerCode>> = flow {
-                emitAll(GalleryDatabaseFactory.open(context).libraryDao().observeQrCodes(key.volumeName, key.mediaStoreId))
-            }.map { rows -> rows.map(MediaQrCodeEntity::toViewerCode) }.flowOn(Dispatchers.IO)
+            override fun persisted(key: MediaKey): Flow<List<QrViewerCode>?> = flow {
+                val dao = GalleryDatabaseFactory.open(context).libraryDao()
+                emitAll(
+                    combine(
+                        dao.observeQrScanned(key.volumeName, key.mediaStoreId, QrMlEngine.ModelVersion),
+                        dao.observeQrCodes(key.volumeName, key.mediaStoreId),
+                    ) { scanned, rows -> if (scanned) rows.map(MediaQrCodeEntity::toViewerCode) else null },
+                )
+            }.flowOn(Dispatchers.IO)
 
             override suspend fun scan(bitmap: Bitmap): List<QrViewerCode> = scanner.scan(bitmap).map { raw ->
                 QrViewerCode(QrPayloadParser.parse(raw.content, raw.format), raw.left, raw.top, raw.right, raw.bottom)

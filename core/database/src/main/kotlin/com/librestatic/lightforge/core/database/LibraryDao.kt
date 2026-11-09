@@ -319,6 +319,17 @@ interface LibraryDao {
     @Query("SELECT * FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId ORDER BY codeIndex")
     fun observeQrCodes(volumeName: String, mediaStoreId: Long): Flow<List<MediaQrCodeEntity>>
 
+    /**
+     * True once the background scan has covered the item's current generation with [modelVersion], so an
+     * empty [observeQrCodes] means "no codes" rather than "not scanned yet".
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM media_qr_runs r JOIN media_items m ON m.volumeName=r.volumeName AND " +
+            "m.mediaStoreId=r.mediaStoreId AND m.generationModified=r.generationModified " +
+            "WHERE r.volumeName=:volumeName AND r.mediaStoreId=:mediaStoreId AND r.modelVersion=:modelVersion)",
+    )
+    fun observeQrScanned(volumeName: String, mediaStoreId: Long, modelVersion: String): Flow<Boolean>
+
     @Query("SELECT * FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId ORDER BY codeIndex")
     suspend fun qrCodes(volumeName: String, mediaStoreId: Long): List<MediaQrCodeEntity>
 
