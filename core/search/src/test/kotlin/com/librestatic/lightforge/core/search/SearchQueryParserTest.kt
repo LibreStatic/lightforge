@@ -156,6 +156,38 @@ class SearchQueryParserTest {
         assertFalse(isLibraryOnlyTypeQuery(parser.parse("in:Pictures/Trip")))
         assertFalse(isLibraryOnlyTypeQuery(parser.parse("beach")))
     }
+
+    @Test fun `tag filters are repeatable normalized and may be quoted`() {
+        val parsed = parser.parse("tag:Vacaciones tag:\"New York\" tag:Árbol sunset")
+
+        assertEquals(listOf("vacaciones", "new york", "arbol"), parsed.tags)
+        assertEquals(listOf("sunset"), parsed.normalizedTerms)
+        assertFalse(parsed.isEmpty)
+    }
+
+    @Test fun `rating operators map to inclusive ranges`() {
+        fun range(query: String) = parser.parse(query).let { it.ratingMin to it.ratingMax }
+
+        assertEquals(4 to 5, range("rating:>=4"))
+        assertEquals(5 to 5, range("rating:>4"))
+        assertEquals(0 to 3, range("rating:<=3"))
+        assertEquals(0 to 2, range("rating:<3"))
+        assertEquals(3 to 3, range("rating:=3"))
+        assertEquals(2 to 2, range("rating:2"))
+        assertEquals(0 to 0, range("rating:0"))
+    }
+
+    @Test fun `rating tokens intersect and invalid ones are ignored`() {
+        assertEquals(2 to 4, parser.parse("rating:>=2 rating:<=4").let { it.ratingMin to it.ratingMax })
+        assertNull(parser.parse("rating:abc").ratingMin)
+        assertNull(parser.parse("rating:9").ratingMax)
+    }
+
+    @Test fun `annotation only queries are answered by the library`() {
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("tag:trip rating:>=4")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("rating:5 in:Pictures/Trip")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("tag:trip beach")))
+    }
 }
 
 class SearchQueryParserNaturalDateTest {

@@ -30,12 +30,19 @@ data class ParsedSearchQuery(
     val selfieOnly: Boolean = false,
     /** `has:qr` / `type:qr`: only media with at least one stored QR code or barcode. */
     val hasQr: Boolean = false,
+    /** `tag:x` (repeatable, `tag:"two words"`): normalized user tags, all of which an item must carry. */
+    val tags: List<String> = emptyList(),
+    /** `rating:>=4`: inclusive star range an item's rating (0 when unrated) must fall in; null when unfiltered. */
+    val ratingMin: Int? = null,
+    val ratingMax: Int? = null,
     /** The natural-language date expression ("last week", "summer 2023") that set the date range, if any. */
     val dateChip: DateChip? = null,
 ) {
+    val hasAnnotationFilter: Boolean get() = tags.isNotEmpty() || ratingMin != null || ratingMax != null
+
     val isEmpty: Boolean get() = normalizedTerms.isEmpty() && kind == null && !favoriteOnly &&
         personIds.isEmpty() && fromMillisInclusive == null && toMillisExclusive == null && folderPath == null &&
-        !rawOnly && !selfieOnly && !hasQr
+        !rawOnly && !selfieOnly && !hasQr && !hasAnnotationFilter
 }
 
 /**
@@ -71,7 +78,7 @@ fun removeDateExpression(rawQuery: String, chip: DateChip): String {
  * Any free text, kind, favorite, person or date filter keeps the index in charge.
  */
 fun isLibraryOnlyTypeQuery(parsed: ParsedSearchQuery): Boolean =
-    (parsed.rawOnly || parsed.selfieOnly || parsed.hasQr) && parsed.normalizedTerms.isEmpty() && parsed.kind == null &&
+    (parsed.rawOnly || parsed.selfieOnly || parsed.hasQr || parsed.hasAnnotationFilter) && parsed.normalizedTerms.isEmpty() && parsed.kind == null &&
         !parsed.favoriteOnly && parsed.personIds.isEmpty() &&
         parsed.fromMillisInclusive == null && parsed.toMillisExclusive == null
 
@@ -129,6 +136,9 @@ class SearchQueryParser(
         var rawOnly = false
         var selfieOnly = false
         var hasQr = false
+        val tags = linkedSetOf<String>()
+        var ratingMin: Int? = null
+        var ratingMax: Int? = null
         val people = linkedSetOf<String>()
         val terms = mutableListOf<String>()
         val freeText = mutableListOf<FreeTextToken>()
@@ -153,6 +163,13 @@ class SearchQueryParser(
                 "has", "tiene", "avec", "com", "hat", "ha" ->
                     if (value == "qr") hasQr = true else terms += token
                 "in", "en", "dans", "em" -> parseFolder(rawValue.replace(SpacePlaceholder, ' '))?.let { folder = it }
+                "tag", "etiqueta", "etiquette", "etichetta", "marca" ->
+                    normalizeTag(rawValue.replace(SpacePlaceholder, ' ')).takeIf(String::isNotEmpty)?.let(tags::add)
+                "rating", "estrellas", "stars", "etoiles", "estrelas", "sterne", "stelle" ->
+                    parseRating(rawValue)?.let { (low, high) ->
+                        ratingMin = maxOf(ratingMin ?: 0, low)
+                        ratingMax = minOf(ratingMax ?: MaxRating, high)
+                    }
                 "persona", "person" -> rawValue.lowercase(Locale.ROOT).validOpaqueId()?.let(people::add)
                 "fecha", "date" -> parseDateRange(value)?.let { (start, end) -> from = start; to = end }
                 "desde", "from" -> parseDateStart(value)?.let { from = it }
@@ -191,6 +208,9 @@ class SearchQueryParser(
             rawOnly = rawOnly,
             selfieOnly = selfieOnly,
             hasQr = hasQr,
+            tags = tags.toList(),
+            ratingMin = ratingMin,
+            ratingMax = ratingMax,
             dateChip = dateChip,
         )
     }
@@ -215,6 +235,25 @@ class SearchQueryParser(
             return DateChip(match.fromDate, match.toDateInclusive, match.label, used.joinToString(" ") { it.raw })
         }
         return null
+    }
+
+
+    /** Same key a stored tag gets: diacritic-free, lower-case, single spaces. */
+    private fun normalizeTag(value: String): String = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).replace(Whitespace, " ").trim()
+
+    /** `>=4`, `>4`, `<=2`, `<2`, `=3` or a bare `3` as an inclusive 0..5 range; null when unparsable. */
+    private fun parseRating(value: String): Pair<Int, Int>? {
+        val match = RatingValue.matchEntire(value.trim()) ?: return null
+        val stars = match.groupValues[2].toInt()
+        if (stars > MaxRating) return null
+        return when (match.groupValues[1]) {
+            ">=" -> stars to MaxRating
+            ">" -> (stars + 1) to MaxRating
+            "<=" -> 0 to stars
+            "<" -> 0 to (stars - 1)
+            else -> stars to stars
+        }
     }
 
     private fun parseFolder(value: String): String? =
@@ -262,7 +301,9 @@ class SearchQueryParser(
 
     private companion object {
         val Whitespace = Regex("\\s+")
-        val QuotedFolder = Regex("(?i)\\b(in|en|dans|em):\\\"([^\\\"]+)\\\"")
+        val QuotedFolder = Regex("(?i)(?<![\\p{L}\\p{N}])(in|en|dans|em|tag|etiqueta|etiquette|étiquette|etichetta|marca):\\\"([^\\\"]+)\\\"")
+        val RatingValue = Regex("(>=|<=|>|<|=)?(\\d{1,2})")
+        const val MaxRating = 5
         const val SpacePlaceholder = '\u0001'
         val OpaqueId = Regex("[a-z0-9_-]{1,100}")
     }
