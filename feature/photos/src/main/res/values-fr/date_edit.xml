@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="date_edit_title">Modifier la date et l’heure</string>
+    <string name="date_edit_tab_shift">Décaler</string>
+    <string name="date_edit_tab_set">Définir la date</string>
+    <string name="date_edit_days">Jours</string>
+    <string name="date_edit_hours">Heures</string>
+    <string name="date_edit_minutes">Minutes</string>
+    <string name="date_edit_inc">Augmenter %1$s</string>
+    <string name="date_edit_dec">Diminuer %1$s</string>
+    <string name="date_edit_hint">p. ex. -5 heures quand l’appareil était réglé sur le mauvais fuseau horaire</string>
+    <string name="date_edit_date">Date</string>
+    <string name="date_edit_time">Heure</string>
+    <string name="date_edit_keep">Conserver l’ordre des photos</string>
+    <string name="date_edit_keep_s">La première reçoit cette date, les autres gardent leurs écarts</string>
+    <string name="date_edit_preview">Aperçu</string>
+    <string name="date_edit_not_changed">Inchangé</string>
+    <string name="date_edit_invalid">Cette date n’est pas valide</string>
+    <string name="date_edit_cancel">Annuler</string>
+    <string name="date_edit_apply">Appliquer</string>
+    <string name="date_edit_n_idx">Ne change que dans Lightforge</string>
+    <string name="date_edit_n_priv">Modifie l’ordre dans l’album privé</string>
+    <string name="date_edit_arrow">%1$s à %2$s</string>
+    <plurals name="date_edit_title_items">
+        <item quantity="one">Modifier la date et l’heure de %d élément</item>
+        <item quantity="other">Modifier la date et l’heure de %d éléments</item>
+    </plurals>
+    <plurals name="date_edit_more">
+        <item quantity="one">et %d de plus</item>
+        <item quantity="other">et %d de plus</item>
+    </plurals>
+    <plurals name="date_edit_summary_index_only">
+        <item quantity="one">%d vidéo ne change que dans Lightforge</item>
+        <item quantity="other">%d vidéos ne changent que dans Lightforge</item>
+    </plurals>
+    <plurals name="date_edit_summary_skipped">
+        <item quantity="one">%d fichier ne peut pas stocker de date et sera ignoré</item>
+        <item quantity="other">%d fichiers ne peuvent pas stocker de date et seront ignorés</item>
+    </plurals>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="date_edit_title">Modifica data e ora</string>
+    <string name="date_edit_tab_shift">Sposta</string>
+    <string name="date_edit_tab_set">Imposta data</string>
+    <string name="date_edit_days">Giorni</string>
+    <string name="date_edit_hours">Ore</string>
+    <string name="date_edit_minutes">Minuti</string>
+    <string name="date_edit_inc">Aumenta %1$s</string>
+    <string name="date_edit_dec">Diminuisci %1$s</string>
+    <string name="date_edit_hint">ad es. -5 ore quando la fotocamera aveva il fuso orario sbagliato</string>
+    <string name="date_edit_date">Data</string>
+    <string name="date_edit_time">Ora</string>
+    <string name="date_edit_keep">Mantieni l’ordine delle foto</string>
+    <string name="date_edit_keep_s">La prima riceve questa data, le altre mantengono le distanze</string>
+    <string name="date_edit_preview">Anteprima</string>
+    <string name="date_edit_not_changed">Non modificato</string>
+    <string name="date_edit_invalid">Questa data non è valida</string>
+    <string name="date_edit_cancel">Annulla</string>
+    <string name="date_edit_apply">Applica</string>
+    <string name="date_edit_n_idx">Cambia solo dentro Lightforge</string>
+    <string name="date_edit_n_priv">Cambia l’ordine nell’album privato</string>
+    <string name="date_edit_arrow">%1$s a %2$s</string>
+    <plurals name="date_edit_title_items">
+        <item quantity="one">Modifica data e ora di %d elemento</item>
+        <item quantity="other">Modifica data e ora di %d elementi</item>
+    </plurals>
+    <plurals name="date_edit_more">
+        <item quantity="one">e altri %d</item>
+        <item quantity="other">e altri %d</item>
+    </plurals>
+    <plurals name="date_edit_summary_index_only">
+        <item quantity="one">%d video cambia solo dentro Lightforge</item>
+        <item quantity="other">%d video cambiano solo dentro Lightforge</item>
+    </plurals>
+    <plurals name="date_edit_summary_skipped">
+        <item quantity="one">%d file non può memorizzare una data e verrà saltato</item>
+        <item quantity="other">%d file non possono memorizzare una data e verranno saltati</item>
+    </plurals>
+</resources>

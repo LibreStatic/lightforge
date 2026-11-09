@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="date_edit_title">Edit date and time</string>
+    <string name="date_edit_tab_shift">Shift</string>
+    <string name="date_edit_tab_set">Set date</string>
+    <string name="date_edit_days">Days</string>
+    <string name="date_edit_hours">Hours</string>
+    <string name="date_edit_minutes">Minutes</string>
+    <string name="date_edit_inc">Increase %1$s</string>
+    <string name="date_edit_dec">Decrease %1$s</string>
+    <string name="date_edit_hint">e.g. -5 hours when the camera was set to the wrong time zone</string>
+    <string name="date_edit_date">Date</string>
+    <string name="date_edit_time">Time</string>
+    <string name="date_edit_keep">Keep the order of the photos</string>
+    <string name="date_edit_keep_s">The first one gets this date, the others keep their gaps</string>
+    <string name="date_edit_preview">Preview</string>
+    <string name="date_edit_not_changed">Not changed</string>
+    <string name="date_edit_invalid">That date is not valid</string>
+    <string name="date_edit_cancel">Cancel</string>
+    <string name="date_edit_apply">Apply</string>
+    <string name="date_edit_n_idx">Only changed inside Lightforge</string>
+    <string name="date_edit_n_priv">Changes the order in the private album</string>
+    <string name="date_edit_arrow">%1$s to %2$s</string>
+    <plurals name="date_edit_title_items">
+        <item quantity="one">Edit date and time of %d item</item>
+        <item quantity="other">Edit date and time of %d items</item>
+    </plurals>
+    <plurals name="date_edit_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+    <plurals name="date_edit_summary_index_only">
+        <item quantity="one">%d video changes only inside Lightforge</item>
+        <item quantity="other">%d videos change only inside Lightforge</item>
+    </plurals>
+    <plurals name="date_edit_summary_skipped">
+        <item quantity="one">%d file cannot store a date and will be skipped</item>
+        <item quantity="other">%d files cannot store a date and will be skipped</item>
+    </plurals>
+</resources>

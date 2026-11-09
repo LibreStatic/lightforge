@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="date_edit_title">Editar fecha y hora</string>
+    <string name="date_edit_tab_shift">Desplazar</string>
+    <string name="date_edit_tab_set">Fijar fecha</string>
+    <string name="date_edit_days">Días</string>
+    <string name="date_edit_hours">Horas</string>
+    <string name="date_edit_minutes">Minutos</string>
+    <string name="date_edit_inc">Aumentar %1$s</string>
+    <string name="date_edit_dec">Disminuir %1$s</string>
+    <string name="date_edit_hint">p. ej. -5 horas cuando la cámara tenía la zona horaria equivocada</string>
+    <string name="date_edit_date">Fecha</string>
+    <string name="date_edit_time">Hora</string>
+    <string name="date_edit_keep">Mantener el orden de las fotos</string>
+    <string name="date_edit_keep_s">La primera recibe esta fecha y las demás conservan sus diferencias</string>
+    <string name="date_edit_preview">Vista previa</string>
+    <string name="date_edit_not_changed">Sin cambios</string>
+    <string name="date_edit_invalid">Esa fecha no es válida</string>
+    <string name="date_edit_cancel">Cancelar</string>
+    <string name="date_edit_apply">Aplicar</string>
+    <string name="date_edit_n_idx">Solo cambia dentro de Lightforge</string>
+    <string name="date_edit_n_priv">Cambia el orden en el álbum privado</string>
+    <string name="date_edit_arrow">%1$s a %2$s</string>
+    <plurals name="date_edit_title_items">
+        <item quantity="one">Editar fecha y hora de %d elemento</item>
+        <item quantity="other">Editar fecha y hora de %d elementos</item>
+    </plurals>
+    <plurals name="date_edit_more">
+        <item quantity="one">y %d más</item>
+        <item quantity="other">y %d más</item>
+    </plurals>
+    <plurals name="date_edit_summary_index_only">
+        <item quantity="one">%d video cambia solo dentro de Lightforge</item>
+        <item quantity="other">%d videos cambian solo dentro de Lightforge</item>
+    </plurals>
+    <plurals name="date_edit_summary_skipped">
+        <item quantity="one">%d archivo no puede guardar una fecha y se omitirá</item>
+        <item quantity="other">%d archivos no pueden guardar una fecha y se omitirán</item>
+    </plurals>
+</resources>

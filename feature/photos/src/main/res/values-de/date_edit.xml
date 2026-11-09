@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="date_edit_title">Datum und Uhrzeit bearbeiten</string>
+    <string name="date_edit_tab_shift">Verschieben</string>
+    <string name="date_edit_tab_set">Datum festlegen</string>
+    <string name="date_edit_days">Tage</string>
+    <string name="date_edit_hours">Stunden</string>
+    <string name="date_edit_minutes">Minuten</string>
+    <string name="date_edit_inc">%1$s erhöhen</string>
+    <string name="date_edit_dec">%1$s verringern</string>
+    <string name="date_edit_hint">z. B. -5 Stunden, wenn die Kamera auf die falsche Zeitzone eingestellt war</string>
+    <string name="date_edit_date">Datum</string>
+    <string name="date_edit_time">Uhrzeit</string>
+    <string name="date_edit_keep">Reihenfolge der Fotos beibehalten</string>
+    <string name="date_edit_keep_s">Das erste erhält dieses Datum, die anderen behalten ihre Abstände</string>
+    <string name="date_edit_preview">Vorschau</string>
+    <string name="date_edit_not_changed">Unverändert</string>
+    <string name="date_edit_invalid">Dieses Datum ist ungültig</string>
+    <string name="date_edit_cancel">Abbrechen</string>
+    <string name="date_edit_apply">Übernehmen</string>
+    <string name="date_edit_n_idx">Ändert sich nur in Lightforge</string>
+    <string name="date_edit_n_priv">Ändert die Reihenfolge im privaten Album</string>
+    <string name="date_edit_arrow">%1$s zu %2$s</string>
+    <plurals name="date_edit_title_items">
+        <item quantity="one">Datum und Uhrzeit von %d Element bearbeiten</item>
+        <item quantity="other">Datum und Uhrzeit von %d Elementen bearbeiten</item>
+    </plurals>
+    <plurals name="date_edit_more">
+        <item quantity="one">und %d weiteres</item>
+        <item quantity="other">und %d weitere</item>
+    </plurals>
+    <plurals name="date_edit_summary_index_only">
+        <item quantity="one">%d Video ändert sich nur in Lightforge</item>
+        <item quantity="other">%d Videos ändern sich nur in Lightforge</item>
+    </plurals>
+    <plurals name="date_edit_summary_skipped">
+        <item quantity="one">%d Datei kann kein Datum speichern und wird übersprungen</item>
+        <item quantity="other">%d Dateien können kein Datum speichern und werden übersprungen</item>
+    </plurals>
+</resources>
