@@ -28,7 +28,8 @@ import java.time.ZoneId
  * near the JVM size limit.
  */
 @Composable
-internal fun DateEditHost(controller: DateEditController, snackbarHostState: SnackbarHostState) {
+internal fun DateEditHost(controller: DateEditController, snackbarHostState: SnackbarHostState, locationAccessGate: LocationAccessGate) {
+    LocationAccessLauncher(locationAccessGate)
     val sheet by controller.sheet.collectAsState()
     val progress by controller.progress.collectAsState()
     val outcome by controller.outcome.collectAsState()

@@ -7475,14 +7475,30 @@ class GalleryViewModel @Inject constructor(
             if (id != 0L) clearSelection()
         }
     }
+    /** Asks for ACCESS_MEDIA_LOCATION (once) before a file-rewriting edit; shown by [LocationAccessLauncher]. */
+    internal val locationAccessGate = LocationAccessGate {
+        getApplication<Application>().checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Opens the date sheet for [targets] (selection bar and viewer). */
+    fun openDateEdit(targets: List<MediaActionTarget>) {
+        locationAccessGate.run { dateEdit.open(targets) }
+    }
+
+    /** Opens the location picker for [targets] (selection bar and viewer). */
+    fun openGeoEdit(targets: List<MediaActionTarget>) {
+        locationAccessGate.run { if (!dateEdit.handlesWrite && !batchRename.handlesWrite) geoEdit.open(targets) }
+    }
+
     /** Opens the date sheet for the whole selection. */
     fun editSelectionDates() {
-        viewModelScope.launch { dateEdit.open(selectionActionTargets()) }
+        viewModelScope.launch { openDateEdit(selectionActionTargets()) }
     }
 
     /** Opens the location picker for the whole selection. */
     fun editSelectionLocations() {
-        viewModelScope.launch { if (!dateEdit.handlesWrite && !batchRename.handlesWrite) geoEdit.open(selectionActionTargets()) }
+        viewModelScope.launch { openGeoEdit(selectionActionTargets()) }
     }
 
 

@@ -1565,7 +1565,7 @@ internal fun ProductionGalleryApp(
     }
     TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
     BatchRenameRoute(viewModel, snackbarHostState)
-    DateEditHost(viewModel.dateEdit, snackbarHostState)
+    DateEditHost(viewModel.dateEdit, snackbarHostState, viewModel.locationAccessGate)
     GeoEditHost(viewModel.geoEdit, viewModel.offlinePlacesController, snackbarHostState)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
@@ -4951,8 +4951,8 @@ private fun ViewerRoute(
                 runCatching { ScopedMediaOperations.printImage(context, target, media.displayName ?: "Lightforge") }
                     .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_SHORT).show() }
             }),
-            onRepairDate = if (trashContext) null else ({ viewModel.dateEdit.open(listOf(target)) }),
-            onEditLocation = if (trashContext) null else ({ viewModel.geoEdit.open(listOf(target)) }),
+            onRepairDate = if (trashContext) null else ({ viewModel.openDateEdit(listOf(target)) }),
+            onEditLocation = if (trashContext) null else ({ viewModel.openGeoEdit(listOf(target)) }),
             onShareSanitized = onShareSanitized.takeUnless { trashContext },
             onTrash = {
                 runViewerDestructive {
