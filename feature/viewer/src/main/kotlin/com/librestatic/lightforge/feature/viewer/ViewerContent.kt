@@ -121,6 +121,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryMotionEdge
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
 import com.librestatic.lightforge.feature.viewer.shared.VideoPlaybackSpeedControl
+import com.librestatic.lightforge.feature.viewer.shared.VideoTrackPickerControl
 import com.librestatic.lightforge.feature.viewer.shared.VideoSubtitleOverlay
 import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
 import java.text.DateFormat
@@ -245,6 +246,8 @@ fun ViewerContent(
     /** Saved speed from settings; applied to the video controller whenever it changes. */
     playbackSpeed: Float = 1f,
     onPlaybackSpeedChange: (Float) -> Unit = {},
+    /** Opens the file picker for a subtitle file; null hides the "Add subtitle file" row. */
+    onAddSubtitleFile: (() -> Unit)? = null,
     videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
     textRecognizer: ViewerTextRecognizer? = null,
     /** Finds QR codes and barcodes in the photo for the chip row; null leaves the feature off. */
@@ -1115,6 +1118,12 @@ fun ViewerContent(
                                 state = videoState,
                                 onInteraction = { chromeInteractionGeneration++ },
                                 onPlaybackSpeedChange = onPlaybackSpeedChange,
+                            )
+                            VideoTrackPickerControl(
+                                controller = videoController,
+                                state = videoState,
+                                onInteraction = { chromeInteractionGeneration++ },
+                                onAddSubtitleFile = onAddSubtitleFile,
                             )
                             if (onSaveFrame != null && !videoIsPlaying && videoState is VideoViewerState.Ready) {
                                 val saveFrameLabel = stringResource(R.string.viewer_save_frame)
@@ -2083,16 +2092,19 @@ private fun VideoSurface(
                     .semantics { contentDescription = description },
             )
         }
-        if (state is VideoViewerState.Ready) {
-            val cues by controller.cues.collectAsState()
-            VideoSubtitleOverlay(cues, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
-        }
         AnimatedVisibility(
             visible = state !is VideoViewerState.Failure &&
                 (state as? VideoViewerState.Ready)?.firstFrameRendered != true,
             enter = EnterTransition.None,
             exit = fadeOut(tween(220)),
         ) { poster() }
+        if (state is VideoViewerState.Ready) {
+            val cues by controller.cues.collectAsState()
+            // Sized like the picture, so the lines sit on the video rather than under the player bar.
+            Box(resolvedAspectRatio?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize()) {
+                VideoSubtitleOverlay(cues, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+            }
+        }
         when (state) {
             is VideoViewerState.Ready -> Unit
             is VideoViewerState.Failure -> Text(

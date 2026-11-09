@@ -53,6 +53,13 @@
     <string name="viewer_playback_speed">Vitesse de lecture</string>
     <string name="viewer_playback_speed_normal">Normale</string>
     <string name="viewer_playback_speed_description">Vitesse de lecture, %1$s</string>
+    <string name="viewer_tracks">Audio et sous-titres</string>
+    <string name="viewer_tracks_audio">Audio</string>
+    <string name="viewer_tracks_subtitles">Sous-titres</string>
+    <string name="viewer_tracks_subtitles_off">Désactivés</string>
+    <string name="viewer_tracks_add_file">Ajouter un fichier de sous-titres…</string>
+    <string name="viewer_track_numbered">Piste %1$d</string>
+    <string name="viewer_track_forced">Forcés</string>
     <string name="viewer_enter_pip">Image dans l\'image</string>
     <string name="slideshow_menu">Diaporama</string>
     <string name="slideshow_options_title">Diaporama</string>

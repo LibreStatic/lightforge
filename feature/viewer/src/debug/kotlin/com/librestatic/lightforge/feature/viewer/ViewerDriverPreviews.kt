@@ -11,6 +11,7 @@ import android.view.SurfaceView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -166,6 +167,40 @@ fun PlaybackSpeedSheetPreview() = ViewerPreviewFrame(selected = 12, detailsOpen 
     com.librestatic.lightforge.feature.viewer.shared.PlaybackSpeedSheet(current = 1.5f, onSelect = {}, onDismiss = {})
 }
 
+/** The audio and subtitle sheet over a video with three audio tracks and three subtitle tracks; Spanish subtitles are on. */
+@Preview
+@Composable
+fun TrackPickerSheetPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false, withTracks = true) {
+    var tracks by remember {
+        mutableStateOf(
+            VideoTracks(
+                audio = listOf(
+                    TrackOption("a0", TrackKind.Audio, 0, 0, "en", null, channelCount = 6, selected = true),
+                    TrackOption("a1", TrackKind.Audio, 1, 0, "es", null, channelCount = 2),
+                    TrackOption("a2", TrackKind.Audio, 2, 0, "ja", "Commentary", channelCount = 2),
+                ),
+                text = listOf(
+                    TrackOption("t0", TrackKind.Text, 3, 0, "en", null),
+                    TrackOption("t1", TrackKind.Text, 4, 0, "es", null, selected = true),
+                    TrackOption("t2", TrackKind.Text, 5, 0, null, null, forced = true),
+                ),
+            ),
+        )
+    }
+    com.librestatic.lightforge.feature.viewer.shared.TrackPickerSheet(
+        tracks = tracks,
+        onSelectAudio = { picked -> tracks = tracks.copy(audio = tracks.audio.map { it.copy(selected = it.id == picked.id) }) },
+        onSelectSubtitle = { picked -> tracks = tracks.copy(text = tracks.text.map { it.copy(selected = it.id == picked?.id) }) },
+        onAddSubtitleFile = {},
+        onDismiss = {},
+    )
+}
+
+/** The player bar with the tracks button and an English subtitle line drawn on the picture. */
+@Preview
+@Composable
+fun VideoSubtitlesPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false, withTracks = true)
+
 /** The 2x badge of a fast-forward hold. */
 @Preview
 @Composable
@@ -235,13 +270,32 @@ internal fun fakePhoto(width: Int, height: Int, seed: Long): Bitmap {
 
 /** Paused at 4 s of a 13 s clip; play/pause only flips the reported state. */
 @androidx.annotation.OptIn(UnstableApi::class)
-private class PreviewVideoEngine : VideoEngine {
+private class PreviewVideoEngine(private val withTracks: Boolean = false) : VideoEngine {
     override var listener: VideoEngine.Listener? = null
     private var playing = false
+    private var audioIndex = 0
+    private var textIndex: Int? = if (withTracks) 0 else null
+    private val audioLanguages = listOf("en", "es", "ja")
+    private val textLanguages = listOf("en", "es", "pt-BR")
+
+    private fun publishTracks() {
+        val audio = audioLanguages.mapIndexed { i, language ->
+            TrackOption("a$i", TrackKind.Audio, i, 0, language, if (i == 2) "Commentary" else null, channelCount = if (i == 0) 6 else 2, selected = i == audioIndex)
+        }
+        val text = textLanguages.mapIndexed { i, language ->
+            TrackOption("t$i", TrackKind.Text, 10 + i, 0, language, null, selected = i == textIndex)
+        }
+        listener?.onTracksChanged(VideoTracks(audio, text))
+        val line = textIndex?.let { listOf("This is the subtitle line.", "Esta es la línea de subtítulos.", "Esta é a linha de legenda.")[it] }
+        listener?.onCues(line?.let { listOf(androidx.media3.common.text.Cue.Builder().setText(it).build()) }.orEmpty())
+    }
+    override fun selectAudioTrack(option: TrackOption) { audioIndex = option.groupIndex; publishTracks() }
+    override fun selectTextTrack(option: TrackOption?) { textIndex = option?.let { it.groupIndex - 10 }; publishTracks() }
     override fun setMedia(uri: Uri) = Unit
     override fun prepare() {
         listener?.onReady(13_400, false)
         listener?.onVideoAspectRatioChanged(16f / 9f)
+        if (withTracks) publishTracks()
     }
     override fun play() { playing = true; listener?.onPlayingChanged(true, 13_400) }
     override fun pause() { playing = false; listener?.onPlayingChanged(false, 13_400) }
@@ -266,6 +320,7 @@ internal fun ViewerPreviewFrame(
     inPip: Boolean = false,
     /** Shows a decoded photo instead of the thumbnail and feeds its QR codes to the chip row. */
     qr: QrPreviewScene? = null,
+    withTracks: Boolean = false,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) = LightforgeTheme {
     val items = previewItems
@@ -282,7 +337,7 @@ internal fun ViewerPreviewFrame(
     }
     val video = remember(current.viewerId) {
         if (current.kind != MediaKind.Video) null
-        else VideoViewerController(PreviewVideoEngine()).also { it.select(Uri.parse("content://preview/${current.viewerId}")) }
+        else VideoViewerController(PreviewVideoEngine(withTracks)).also { it.select(Uri.parse("content://preview/${current.viewerId}")) }
     }
     DisposableEffect(video) { onDispose { video?.close() } }
     val photo = remember(current.viewerId) {

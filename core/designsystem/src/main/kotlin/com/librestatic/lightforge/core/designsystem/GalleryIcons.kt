@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Brightness5
 import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -157,6 +158,7 @@ val GalleryIconHeart: ImageVector get() = Icons.Rounded.Favorite
 val GalleryIconVideo: ImageVector get() = Icons.Rounded.Videocam
 val GalleryIconTrash: ImageVector get() = Icons.Rounded.Delete
 val GalleryIconCamera: ImageVector get() = Icons.Rounded.PhotoCamera
+val GalleryIconSubtitles: ImageVector get() = Icons.Rounded.Subtitles
 val GalleryIconMic: ImageVector get() = Icons.Rounded.Mic
 val GalleryIconClose: ImageVector get() = Icons.Rounded.Close
 val GalleryIconCheck: ImageVector get() = Icons.Rounded.Check
@@ -411,6 +413,7 @@ object GalleryIcons {
     val Warning get() = GalleryIconWarning
     val Image get() = GalleryIconImage
     val Camera get() = GalleryIconCamera
+    val Subtitles get() = GalleryIconSubtitles
     val BrokenImage get() = GalleryIconBrokenImage
     val Play get() = GalleryIconPlay
     val Pause get() = GalleryIconPause

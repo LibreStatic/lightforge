@@ -53,6 +53,13 @@
     <string name="viewer_playback_speed">Velocidade de reprodução</string>
     <string name="viewer_playback_speed_normal">Normal</string>
     <string name="viewer_playback_speed_description">Velocidade de reprodução, %1$s</string>
+    <string name="viewer_tracks">Áudio e legendas</string>
+    <string name="viewer_tracks_audio">Áudio</string>
+    <string name="viewer_tracks_subtitles">Legendas</string>
+    <string name="viewer_tracks_subtitles_off">Desativadas</string>
+    <string name="viewer_tracks_add_file">Adicionar arquivo de legendas…</string>
+    <string name="viewer_track_numbered">Faixa %1$d</string>
+    <string name="viewer_track_forced">Forçadas</string>
     <string name="viewer_enter_pip">Picture-in-picture</string>
     <string name="slideshow_menu">Apresentação de slides</string>
     <string name="slideshow_options_title">Apresentação de slides</string>

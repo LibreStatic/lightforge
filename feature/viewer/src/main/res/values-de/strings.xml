@@ -51,6 +51,13 @@
     <string name="viewer_playback_speed">Wiedergabegeschwindigkeit</string>
     <string name="viewer_playback_speed_normal">Normal</string>
     <string name="viewer_playback_speed_description">Wiedergabegeschwindigkeit, %1$s</string>
+    <string name="viewer_tracks">Audio und Untertitel</string>
+    <string name="viewer_tracks_audio">Audio</string>
+    <string name="viewer_tracks_subtitles">Untertitel</string>
+    <string name="viewer_tracks_subtitles_off">Aus</string>
+    <string name="viewer_tracks_add_file">Untertiteldatei hinzufügen…</string>
+    <string name="viewer_track_numbered">Spur %1$d</string>
+    <string name="viewer_track_forced">Erzwungen</string>
     <string name="viewer_enter_pip">Bild-im-Bild</string>
     <string name="slideshow_menu">Diashow</string>
     <string name="slideshow_options_title">Diashow</string>
