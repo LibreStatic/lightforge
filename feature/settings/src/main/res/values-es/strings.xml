@@ -176,6 +176,8 @@
     <string name="portable_preferences_field_hidden_collections">Colecciones ocultas</string>
     <string name="local_analysis_cleanup">Análisis para liberar espacio</string>
     <string name="local_analysis_cleanup_summary">Encuentra duplicados exactos y fotos borrosas en este dispositivo, mientras carga o con Lightforge Studio abierto y batería suficiente. No se borra nada sin tu confirmación.</string>
+    <string name="local_analysis_qr">Códigos QR</string>
+    <string name="local_analysis_qr_summary">Encuentra códigos QR y códigos de barras en las fotos de este dispositivo y muestra chips con enlaces en el visor. No se abre ni se descarga nada automáticamente.</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Predeterminado del sistema</string>
     <string name="settings_card_sorting">Orden y agrupación</string>

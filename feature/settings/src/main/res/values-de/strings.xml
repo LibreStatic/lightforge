@@ -175,6 +175,8 @@
     <string name="portable_preferences_field_hidden_collections">Ausgeblendete Sammlungen</string>
     <string name="local_analysis_cleanup">Analyse zum Freigeben von Speicher</string>
     <string name="local_analysis_cleanup_summary">Findet exakte Duplikate und unscharfe Fotos auf diesem Gerät, beim Laden oder wenn Lightforge Studio mit genug Akku geöffnet ist. Nichts wird ohne deine Bestätigung gelöscht.</string>
+    <string name="local_analysis_qr">QR-Codes</string>
+    <string name="local_analysis_qr_summary">Findet QR-Codes und Barcodes in Fotos auf diesem Gerät und zeigt Link-Chips im Viewer an. Nichts wird automatisch geöffnet oder abgerufen.</string>
     <string name="settings_language">Sprache</string>
     <string name="settings_language_system">Systemstandard</string>
     <string name="settings_card_sorting">Sortierung und Gruppierung</string>

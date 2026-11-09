@@ -174,6 +174,8 @@
     <string name="portable_preferences_field_hidden_collections">Hidden collections</string>
     <string name="local_analysis_cleanup">Free up space analysis</string>
     <string name="local_analysis_cleanup_summary">Finds exact duplicates and blurry photos on this device, while charging or while Lightforge Studio is open with enough battery. Nothing is deleted without your confirmation.</string>
+    <string name="local_analysis_qr">QR codes</string>
+    <string name="local_analysis_qr_summary">Finds QR codes and barcodes in photos on this device and shows link chips in the viewer. Nothing is opened or fetched automatically.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_en" translatable="false">English</string>

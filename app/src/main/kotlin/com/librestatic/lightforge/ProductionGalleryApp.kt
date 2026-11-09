@@ -2587,6 +2587,7 @@ internal fun ProductionGalleryApp(
                         onContentAnalysisEnabledChange = viewModel::setContentAnalysisEnabled,
                         cleanupAnalysisEnabled = cleanupAnalysisEnabled,
                         onCleanupAnalysisEnabledChange = viewModel::setCleanupAnalysisEnabled,
+                        qrCodeSwitch = rememberQrCodeSwitch(viewModel),
                         semanticModels = SemanticModelSettingsUiState(
                             enabled = semanticModels.enabled,
                             automaticSelection = semanticModels.selectionMode == com.librestatic.lightforge.feature.semanticsearch.SemanticSelectionMode.Automatic,

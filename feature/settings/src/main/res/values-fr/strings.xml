@@ -176,6 +176,8 @@
     <string name="portable_preferences_field_hidden_collections">Collections masquées</string>
     <string name="local_analysis_cleanup">Analyse pour libérer de l’espace</string>
     <string name="local_analysis_cleanup_summary">Trouve les doublons exacts et les photos floues sur cet appareil, pendant la charge ou quand Lightforge Studio est ouvert avec assez de batterie. Rien n’est supprimé sans votre confirmation.</string>
+    <string name="local_analysis_qr">Codes QR</string>
+    <string name="local_analysis_qr_summary">Trouve les codes QR et les codes-barres dans les photos de cet appareil et affiche des pastilles de liens dans la visionneuse. Rien n’est ouvert ni téléchargé automatiquement.</string>
     <string name="settings_language">Langue</string>
     <string name="settings_language_system">Langue du système</string>
     <string name="settings_card_sorting">Tri et regroupement</string>

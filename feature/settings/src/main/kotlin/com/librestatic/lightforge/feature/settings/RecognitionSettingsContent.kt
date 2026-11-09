@@ -185,6 +185,9 @@ data class SemanticModelSettingsUiState(
 /** Nested settings destinations. [Root] lists categories; every other value is a detail page. */
 private enum class SettingsPage { Root, Library, LibraryFolders, Playback, Gestures, Thumbnails, Appearance, Operations, Security, Backup, AiAnalysis, Warnings, StorageAccess }
 
+/** The QR codes analysis switch and its state; the row is omitted where the host passes none. */
+data class QrCodeSwitch(val enabled: Boolean, val onChange: (Boolean) -> Unit)
+
 @Composable
 fun RecognitionSettingsContent(
     state: FaceAnalysisUiState,
@@ -223,6 +226,7 @@ fun RecognitionSettingsContent(
     onContentAnalysisEnabledChange: (Boolean) -> Unit = {},
     cleanupAnalysisEnabled: Boolean = false,
     onCleanupAnalysisEnabledChange: (Boolean) -> Unit = {},
+    qrCodeSwitch: QrCodeSwitch? = null,
     semanticModels: SemanticModelSettingsUiState = SemanticModelSettingsUiState(),
     onSemanticEnabledChange: (Boolean) -> Unit = {},
     onSemanticDownload: (String) -> Unit = {},
@@ -358,6 +362,7 @@ fun RecognitionSettingsContent(
                     onContentAnalysisEnabledChange = onContentAnalysisEnabledChange,
                     cleanupAnalysisEnabled = cleanupAnalysisEnabled,
                     onCleanupAnalysisEnabledChange = onCleanupAnalysisEnabledChange,
+                    qrCodeSwitch = qrCodeSwitch,
                     semanticModels = semanticModels,
                     onSemanticEnabledChange = onSemanticEnabledChange,
                     onSemanticDownload = onSemanticDownload,
@@ -2023,6 +2028,7 @@ private fun AiAnalysisSection(
     onContentAnalysisEnabledChange: (Boolean) -> Unit,
     cleanupAnalysisEnabled: Boolean,
     onCleanupAnalysisEnabledChange: (Boolean) -> Unit,
+    qrCodeSwitch: QrCodeSwitch?,
     semanticModels: SemanticModelSettingsUiState,
     onSemanticEnabledChange: (Boolean) -> Unit,
     onSemanticDownload: (String) -> Unit,
@@ -2129,6 +2135,15 @@ private fun AiAnalysisSection(
                 onCheckedChange = onCleanupAnalysisEnabledChange,
             )
             Text(stringResource(R.string.local_analysis_cleanup_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+            qrCodeSwitch?.let { qr ->
+                SettingsSwitchRow(
+                    stringResource(R.string.local_analysis_qr),
+                    qr.enabled,
+                    modifier = childModifier.testTag("qr_analysis_switch"),
+                    onCheckedChange = qr.onChange,
+                )
+                Text(stringResource(R.string.local_analysis_qr_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+            }
             SettingsSwitchRow(
                 petCollectionsLabel,
                 petCollectionsEnabled,

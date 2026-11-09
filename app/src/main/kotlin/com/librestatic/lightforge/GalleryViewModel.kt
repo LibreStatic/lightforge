@@ -2544,8 +2544,10 @@ class GalleryViewModel @Inject constructor(
         it.withFeature(LocalAnalysisFeature.Cleanup, enabled)
     }
 
-    fun setQrCodeAnalysisEnabled(enabled: Boolean) = updateLocalAnalysisSwitches {
-        it.withFeature(LocalAnalysisFeature.QrCodes, enabled)
+    fun setQrCodeAnalysisEnabled(enabled: Boolean) {
+        updateLocalAnalysisSwitches { it.withFeature(LocalAnalysisFeature.QrCodes, enabled) }
+        // Switching the feature off removes what it stored; the master switch only pauses and keeps it.
+        if (!enabled) viewModelScope.launch { qrAnalysisTasks.forEach { mlScheduler.deleteDerivedData(it) } }
     }
 
     /**
