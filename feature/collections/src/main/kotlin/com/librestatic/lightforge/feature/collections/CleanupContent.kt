@@ -281,7 +281,7 @@ fun CleanupContent(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.cleanup_trash_body))
                     // Show exactly which copies go, so the confirmation names the group it acts on.
-                    if (pending is CleanupTrashRequest.Copies) ThumbnailRow(pending.copies, thumbnailLoader, keep = null, onOpen = null)
+                    if (pending is CleanupTrashRequest.Copies) ThumbnailRow(pending.copies, thumbnailLoader, onOpen = null)
                 }
             },
             confirmButton = {
@@ -322,7 +322,7 @@ private fun LazyListScope.section(
     item(key = "$key-items") {
         if (items.isEmpty()) GalleryInlineEmpty(stringResource(R.string.cleanup_empty))
         else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThumbnailRow(items, loader, keep = null, onOpen = onOpen)
+            ThumbnailRow(items, loader, onOpen = onOpen)
             OutlinedButton(onClick = onTrash, enabled = count > 0, modifier = Modifier.testTag("cleanup-trash-$key")) {
                 Text(
                     pluralStringResource(
@@ -341,7 +341,6 @@ private fun LazyListScope.section(
 private fun ThumbnailRow(
     items: List<MediaKey>,
     loader: ThumbnailLoader?,
-    keep: MediaKey?,
     onOpen: ((MediaKey) -> Unit)?,
 ) {
     val openLabel = stringResource(R.string.cleanup_open_item)
@@ -355,18 +354,6 @@ private fun ThumbnailRow(
                     ),
             ) {
                 PersonThumbnail(key, loader, Modifier.fillMaxSize())
-                if (key == keep) Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(4.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.cleanup_keep),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
             }
         }
     }
