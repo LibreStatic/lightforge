@@ -1566,6 +1566,7 @@ internal fun ProductionGalleryApp(
     TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
     BatchRenameRoute(viewModel, snackbarHostState)
     DateEditHost(viewModel.dateEdit, snackbarHostState)
+    GeoEditHost(viewModel.geoEdit, viewModel.offlinePlacesController, snackbarHostState)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
     val exportFallbackMessage = stringResource(R.string.video_export_complete_fallback)
@@ -3009,6 +3010,7 @@ internal fun ProductionGalleryApp(
                             onArchive = { viewModel.setSelectionArchived(true) },
                             onEditDate = viewModel::editSelectionDates,
                             onBatchRename = { viewModel.openBatchRename() },
+                            onEditLocation = viewModel::editSelectionLocations,
                             onShare = {
                                 if (gallerySettings.operations.shareWithoutLocationByDefault) {
                                     viewModel.sanitizedSelectionShare()
@@ -4325,6 +4327,7 @@ private fun SelectionActions(
     onArchive: () -> Unit,
     onEditDate: () -> Unit,
     onBatchRename: () -> Unit = {},
+    onEditLocation: () -> Unit,
     onShare: () -> Unit,
     onClear: () -> Unit,
     onDocuments: () -> Unit,
@@ -4428,6 +4431,10 @@ private fun SelectionActions(
                     com.librestatic.lightforge.core.designsystem.GalleryMenuIcons.EditDate, onEditDate, count > 0, false, "selection-edit-date",
                 ),
                 action(stringResource(R.string.batch_rename_menu), GalleryIcons.Rename, onBatchRename, count > 0, false, "selection-batch-rename"),
+                action(
+                    stringResource(com.librestatic.lightforge.feature.photos.R.string.geo_edit_title),
+                    com.librestatic.lightforge.core.designsystem.GalleryMenuIcons.EditLocation, onEditLocation, count > 0, false, "selection-edit-location",
+                ),
                 action(stringResource(R.string.archive_move), GalleryIcons.Archive, onArchive, true, false, null),
                 action(stringResource(R.string.selection_select_all), GalleryIcons.Check, onSelectAll, true, false, null),
                 action(stringResource(R.string.selection_delete), GalleryIcons.Trash, onDelete, true, false, null),
@@ -4945,6 +4952,7 @@ private fun ViewerRoute(
                     .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_SHORT).show() }
             }),
             onRepairDate = if (trashContext) null else ({ viewModel.dateEdit.open(listOf(target)) }),
+            onEditLocation = if (trashContext) null else ({ viewModel.geoEdit.open(listOf(target)) }),
             onShareSanitized = onShareSanitized.takeUnless { trashContext },
             onTrash = {
                 runViewerDestructive {

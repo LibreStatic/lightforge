@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geo_edit_title">Editar ubicación</string>
+    <string name="geo_edit_progress_title">Editando ubicaciones</string>
+    <string name="geo_edit_undo_progress_title">Restaurando ubicaciones</string>
+    <string name="geo_edit_progress">%1$d de %2$d</string>
+    <string name="geo_edit_undo">Deshacer</string>
+    <string name="geo_edit_cancel">Cancelar</string>
+    <string name="geo_edit_confirm_set_title">Establecer ubicación</string>
+    <string name="geo_edit_confirm_remove_title">Quitar ubicación</string>
+    <string name="geo_edit_apply">Establecer ubicación</string>
+    <string name="geo_edit_remove">Quitar</string>
+    <string name="geo_edit_back">Atrás</string>
+    <string name="geo_edit_privacy">La ubicación se guarda dentro del archivo. Al compartir, se quita por defecto.</string>
+    <string name="geo_edit_result_changed">Ubicación establecida: %d</string>
+    <string name="geo_edit_result_restored">Restaurados: %d</string>
+    <string name="geo_edit_result_removed">Ubicación quitada: %d</string>
+    <string name="geo_edit_result_index_only">Solo en Lightforge: %d</string>
+    <string name="geo_edit_result_unsupported">Omitidos, formato no compatible: %d</string>
+    <string name="geo_edit_result_read_only">Omitidos, solo lectura: %d</string>
+    <string name="geo_edit_result_io_error">Omitidos, no se pudo escribir: %d</string>
+    <string name="geo_edit_result_not_changed">Sin cambios: %d</string>
+    <string name="geo_edit_result_none">No se cambió ninguna ubicación</string>
+    <plurals name="geo_edit_confirm_items">
+        <item quantity="one">%d elemento seleccionado</item>
+        <item quantity="many">%d elementos seleccionados</item>
+        <item quantity="other">%d elementos seleccionados</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_overwrite">
+        <item quantity="one">%d elemento ya tiene una ubicación que se reemplazará.</item>
+        <item quantity="many">%d elementos ya tienen una ubicación que se reemplazará.</item>
+        <item quantity="other">%d elementos ya tienen una ubicación que se reemplazará.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_removed">
+        <item quantity="one">Se quitará la ubicación de %d elemento.</item>
+        <item quantity="many">Se quitará la ubicación de %d elementos.</item>
+        <item quantity="other">Se quitará la ubicación de %d elementos.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_nothing_to_remove">
+        <item quantity="one">%d elemento no tiene ubicación y queda como está.</item>
+        <item quantity="many">%d elementos no tienen ubicación y quedan como están.</item>
+        <item quantity="other">%d elementos no tienen ubicación y quedan como están.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_index_only">
+        <item quantity="one">%d video se guardará solo en Lightforge; el archivo no cambia.</item>
+        <item quantity="many">%d videos se guardarán solo en Lightforge; los archivos no cambian.</item>
+        <item quantity="other">%d videos se guardarán solo en Lightforge; los archivos no cambian.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_unsupported">
+        <item quantity="one">%d elemento no puede guardar una ubicación y se omitirá.</item>
+        <item quantity="many">%d elementos no pueden guardar una ubicación y se omitirán.</item>
+        <item quantity="other">%d elementos no pueden guardar una ubicación y se omitirán.</item>
+    </plurals>
+</resources>

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.EditLocationAlt
 import androidx.compose.material.icons.outlined.Error
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FastForward
@@ -137,6 +138,7 @@ object GalleryMenuIcons {
     val MoveUp: ImageVector get() = Icons.Outlined.ArrowUpward
     val MoveDown: ImageVector get() = Icons.Outlined.ArrowDownward
     val EditDate: ImageVector get() = Icons.Outlined.EditCalendar
+    val EditLocation: ImageVector get() = Icons.Outlined.EditLocationAlt
 
     // Photos sort options.
     val SortNewest: ImageVector get() = Icons.Outlined.ArrowDownward

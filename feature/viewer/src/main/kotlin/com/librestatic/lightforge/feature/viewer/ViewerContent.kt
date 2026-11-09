@@ -226,6 +226,7 @@ fun ViewerContent(
     onSetAs: (() -> Unit)?,
     onPrint: (() -> Unit)?,
     onRepairDate: (() -> Unit)?,
+    onEditLocation: (() -> Unit)? = null,
     onTrash: (() -> Unit)?,
     onSelectMedia: (ViewerMedia) -> Unit,
     onArchive: (() -> Unit)? = null,
@@ -1062,7 +1063,7 @@ fun ViewerContent(
                             onClick = { menuExpanded = false; action() },
                             icon = GalleryMenuIcons.FaceToFace,
                         ) }
-                        if (onRename != null || onCopy != null || onMove != null || onSetAs != null || onOpenWith != null || onRepairDate != null) {
+                        if (onRename != null || onCopy != null || onMove != null || onSetAs != null || onOpenWith != null || onRepairDate != null || onEditLocation != null) {
                             GalleryMenuDivider()
                         }
                         onRename?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_rename), onClick = { menuExpanded = false; action() }, icon = GalleryIcons.Rename) }
@@ -1071,6 +1072,7 @@ fun ViewerContent(
                         onSetAs?.takeIf { media.kind == MediaKind.Image }?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_set_as), onClick = { menuExpanded = false; action() }, icon = GalleryMenuIcons.SetAsWallpaper) }
                         onOpenWith?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_open_with), onClick = { menuExpanded = false; action() }, icon = GalleryIcons.OpenInNew) }
                         onRepairDate?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_repair_date), onClick = { menuExpanded = false; action() }, icon = GalleryMenuIcons.EditDate) }
+                        onEditLocation?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_edit_location), onClick = { menuExpanded = false; action() }, icon = GalleryMenuIcons.EditLocation) }
                         if (onMoveToPrivate != null || (onArchive != null && archiveActionLabel != null)) GalleryMenuDivider()
                         onMoveToPrivate?.let { action -> GalleryMenuItem(
                             text = stringResource(R.string.viewer_move_to_private),

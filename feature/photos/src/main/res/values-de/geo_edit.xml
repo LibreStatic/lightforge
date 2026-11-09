@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geo_edit_title">Standort bearbeiten</string>
+    <string name="geo_edit_progress_title">Standorte werden bearbeitet</string>
+    <string name="geo_edit_undo_progress_title">Standorte werden wiederhergestellt</string>
+    <string name="geo_edit_progress">%1$d von %2$d</string>
+    <string name="geo_edit_undo">Rückgängig</string>
+    <string name="geo_edit_cancel">Abbrechen</string>
+    <string name="geo_edit_confirm_set_title">Standort festlegen</string>
+    <string name="geo_edit_confirm_remove_title">Standort entfernen</string>
+    <string name="geo_edit_apply">Standort festlegen</string>
+    <string name="geo_edit_remove">Entfernen</string>
+    <string name="geo_edit_back">Zurück</string>
+    <string name="geo_edit_privacy">Der Standort wird in der Datei gespeichert. Beim Teilen wird er standardmäßig weiterhin entfernt.</string>
+    <string name="geo_edit_result_changed">Standort festgelegt: %d</string>
+    <string name="geo_edit_result_restored">Wiederhergestellt: %d</string>
+    <string name="geo_edit_result_removed">Standort entfernt: %d</string>
+    <string name="geo_edit_result_index_only">Nur in Lightforge: %d</string>
+    <string name="geo_edit_result_unsupported">Übersprungen, Format nicht unterstützt: %d</string>
+    <string name="geo_edit_result_read_only">Übersprungen, schreibgeschützt: %d</string>
+    <string name="geo_edit_result_io_error">Übersprungen, Schreiben nicht möglich: %d</string>
+    <string name="geo_edit_result_not_changed">Nicht geändert: %d</string>
+    <string name="geo_edit_result_none">Es wurden keine Standorte geändert</string>
+    <plurals name="geo_edit_confirm_items">
+        <item quantity="one">%d Element ausgewählt</item>
+        <item quantity="other">%d Elemente ausgewählt</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_overwrite">
+        <item quantity="one">%d Element hat bereits einen Standort, der ersetzt wird.</item>
+        <item quantity="other">%d Elemente haben bereits einen Standort, der ersetzt wird.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_removed">
+        <item quantity="one">Der Standort von %d Element wird entfernt.</item>
+        <item quantity="other">Der Standort von %d Elementen wird entfernt.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_nothing_to_remove">
+        <item quantity="one">%d Element hat keinen Standort und bleibt unverändert.</item>
+        <item quantity="other">%d Elemente haben keinen Standort und bleiben unverändert.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_index_only">
+        <item quantity="one">%d Video wird nur in Lightforge gespeichert; die Datei bleibt unverändert.</item>
+        <item quantity="other">%d Videos werden nur in Lightforge gespeichert; die Dateien bleiben unverändert.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_unsupported">
+        <item quantity="one">%d Element kann keinen Standort speichern und wird übersprungen.</item>
+        <item quantity="other">%d Elemente können keinen Standort speichern und werden übersprungen.</item>
+    </plurals>
+</resources>

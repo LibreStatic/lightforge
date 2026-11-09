@@ -7351,32 +7351,58 @@ class GalleryViewModel @Inject constructor(
         onBatchStarted = ::clearSelection,
     ).also { it.discardIfOrphaned(consentActive = mutableSystemAction.value != null) }
 
-    /** Opens the date sheet for the whole selection, including select-all selections that span the query. */
-    fun editSelectionDates() {
-        viewModelScope.launch {
-            val selected = mutableSelection.value
-            val targets = when (selected) {
-                is SelectionSpec.Explicit -> selected.keys.mapNotNull(explicitTargets::get)
-                is SelectionSpec.QueryAll -> {
-                    val source = runtime.value?.selectionTargets
-                    val all = ArrayList<MediaActionTarget>()
-                    var after: MediaKey? = null
-                    while (source != null) {
-                        val page = source.page(selected.querySnapshot, after, 500)
-                        if (page.isEmpty()) break
-                        after = page.last().key
-                        page.filterNotTo(all) { it.key in selected.exclusions }
-                    }
-                    all
+    /** Batch "Edit location" (selection bar and viewer); the logic and state live in [GeoEditController]. */
+    internal val geoEdit = GeoEditController(
+        scope = viewModelScope,
+        store = RoomGeoEditStore(
+            database = { runtime.value?.database },
+            synchronizer = { runtime.value?.synchronizer },
+            recentPlaces = RecentPlacesPreferences(getApplication<Application>().getSharedPreferences("geo_edit", android.content.Context.MODE_PRIVATE)),
+            locationAllowed = { access.value.unredactedLocation },
+            resolve = { lat, lon ->
+                momentTitleGazetteer.reverseGeocode(lat, lon)?.let { found ->
+                    com.librestatic.lightforge.core.search.ResolvedPlace(found.city.name, found.city.country, found.city.lat, found.city.lon, found.distanceKm)
                 }
+            },
+        ),
+        files = ResolverGeoEditFiles(getApplication<Application>().contentResolver, getApplication<Application>().cacheDir),
+        journal = FileGeoEditJournal(
+            com.librestatic.lightforge.core.mediastore.GeoEditJournal(java.io.File(getApplication<Application>().filesDir, "geo-edit")),
+        ),
+        consent = object : GeoEditConsent {
+            override fun requestWrite(targets: List<MediaActionTarget>) = beginTargetsAction(targets, MediaAction.Write)
+            override fun abandon() = abandonSystemAction()
+        },
+        clock = System::currentTimeMillis,
+        newId = { java.util.UUID.randomUUID().toString() },
+        persist = { savedStateHandle[GeoEditStateKey] = it },
+        restored = savedStateHandle[GeoEditStateKey],
+        onBatchStarted = ::clearSelection,
+    ).also { it.discardIfOrphaned(consentActive = mutableSystemAction.value != null) }
+
+    /** The whole selection, including select-all selections that span the query. */
+    private suspend fun selectionActionTargets(): List<MediaActionTarget> {
+        val selected = mutableSelection.value
+        return when (selected) {
+            is SelectionSpec.Explicit -> selected.keys.mapNotNull(explicitTargets::get)
+            is SelectionSpec.QueryAll -> {
+                val source = runtime.value?.selectionTargets
+                val all = ArrayList<MediaActionTarget>()
+                var after: MediaKey? = null
+                while (source != null) {
+                    val page = source.page(selected.querySnapshot, after, 500)
+                    if (page.isEmpty()) break
+                    after = page.last().key
+                    page.filterNotTo(all) { it.key in selected.exclusions }
+                }
+                all
             }
-            dateEdit.open(targets)
         }
     }
 
-    private fun dateEditOwnsWrite() = dateEdit.handlesWrite && !batchRename.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+    private fun dateEditOwnsWrite() = dateEdit.handlesWrite && !batchRename.handlesWrite && !geoEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
 
-    private fun batchRenameOwnsWrite() = batchRename.handlesWrite && !dateEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
+    private fun batchRenameOwnsWrite() = batchRename.handlesWrite && !dateEdit.handlesWrite && !geoEdit.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
 
     /** Batch rename with a pattern (selection bar and viewer); the logic and state live in [BatchRenameController]. */
     internal val batchRename = BatchRenameController(
@@ -7417,7 +7443,7 @@ class GalleryViewModel @Inject constructor(
         // A batch the app stopped in the middle of is offered for restore or undo once the library is up.
         viewModelScope.launch {
             runtime.filterNotNull().first()
-            if (dateEdit.handlesWrite || pendingWriteMutation != null || pendingPathMove != null) return@launch
+            if (dateEdit.handlesWrite || geoEdit.handlesWrite || pendingWriteMutation != null || pendingPathMove != null) return@launch
             // A consent restored after process death belongs to that dead batch: nothing would apply it.
             if (mutableSystemAction.value != null && batchRename.hasPending()) abandonSystemAction()
             batchRename.checkInterrupted()
@@ -7440,7 +7466,7 @@ class GalleryViewModel @Inject constructor(
     private fun runBatchRename(begin: suspend () -> Long?) {
         viewModelScope.launch {
             // One write flow at a time: another batch, a path move or a system request owns the consent.
-            if (dateEdit.handlesWrite || batchRename.handlesWrite || pendingWriteMutation != null ||
+            if (dateEdit.handlesWrite || geoEdit.handlesWrite || batchRename.handlesWrite || pendingWriteMutation != null ||
                 pendingPathMove != null || mutableSystemAction.value != null
             ) return@launch
             val id = begin() ?: return@launch
@@ -7449,6 +7475,18 @@ class GalleryViewModel @Inject constructor(
             if (id != 0L) clearSelection()
         }
     }
+    /** Opens the date sheet for the whole selection. */
+    fun editSelectionDates() {
+        viewModelScope.launch { dateEdit.open(selectionActionTargets()) }
+    }
+
+    /** Opens the location picker for the whole selection. */
+    fun editSelectionLocations() {
+        viewModelScope.launch { if (!dateEdit.handlesWrite && !batchRename.handlesWrite) geoEdit.open(selectionActionTargets()) }
+    }
+
+
+    private fun geoEditOwnsWrite() = geoEdit.handlesWrite && !dateEdit.handlesWrite && !batchRename.handlesWrite && pendingWriteMutation == null && pendingPathMove == null
 
     /** Drops the system consent flow (and the cursors that would stage its next chunks). */
     private fun abandonSystemAction() {
@@ -8092,6 +8130,10 @@ class GalleryViewModel @Inject constructor(
                 // A batch rename: rename what the system approved; a denial or a cancel ends the batch.
                 val keepGoing = if (approved) batchRename.onChunkApproved(approvedTargets) else { batchRename.onConsentDenied(); false }
                 if (!keepGoing) { abandonSystemAction(); return@launch }
+            } else if (approvedAction == MediaAction.Write && geoEditOwnsWrite()) {
+                // A batch location edit: same rules as the date edit above.
+                val keepGoing = if (approved) geoEdit.onChunkApproved(approvedTargets) else { geoEdit.onConsentDenied(); false }
+                if (!keepGoing) { abandonSystemAction(); return@launch }
             } else if (approved && approvedAction == MediaAction.Write) {
                 if (pendingPathMove != null) applyPathMove(approvedTargets) else applyPendingWriteMutation(approvedTargets.singleOrNull())
             }
@@ -8113,9 +8155,13 @@ class GalleryViewModel @Inject constructor(
                 if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && batchRenameOwnsWrite()) {
                     batchRename.onActionComplete()
                 }
+                if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null && geoEditOwnsWrite()) {
+                    geoEdit.onActionComplete()
+                }
             } else if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) {
                 if (approvedAction == MediaAction.Write && dateEditOwnsWrite()) dateEdit.onActionComplete()
                 if (approvedAction == MediaAction.Write && batchRenameOwnsWrite()) batchRename.onActionComplete()
+                if (approvedAction == MediaAction.Write && geoEditOwnsWrite()) geoEdit.onActionComplete()
                 if (approvedAction == MediaAction.Write) finishPathMove()
                 trashUndo.onActionFinished()
                 val completedProgress = snapshot.progress
@@ -8943,6 +8989,7 @@ class GalleryViewModel @Inject constructor(
         const val FavoriteImportStateKey = "favorite_import_state"
         const val WriteMutationStateKey = "pending_write_mutation"
         const val DateEditStateKey = "pending_date_edit"
+        const val GeoEditStateKey = "pending_geo_edit"
         const val PathMoveStateKey = "pending_path_move"
         const val ViewerWindowRadius = 80
         const val ViewerWindowRefreshThreshold = 12

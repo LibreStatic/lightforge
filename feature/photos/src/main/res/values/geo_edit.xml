@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geo_edit_title">Edit location</string>
+    <string name="geo_edit_progress_title">Editing locations</string>
+    <string name="geo_edit_undo_progress_title">Restoring locations</string>
+    <string name="geo_edit_progress">%1$d of %2$d</string>
+    <string name="geo_edit_undo">Undo</string>
+    <string name="geo_edit_cancel">Cancel</string>
+    <string name="geo_edit_confirm_set_title">Set location</string>
+    <string name="geo_edit_confirm_remove_title">Remove location</string>
+    <string name="geo_edit_apply">Set location</string>
+    <string name="geo_edit_remove">Remove</string>
+    <string name="geo_edit_back">Back</string>
+    <string name="geo_edit_privacy">The location is saved inside the file. Sharing still removes it by default.</string>
+    <string name="geo_edit_result_changed">Location set: %d</string>
+    <string name="geo_edit_result_restored">Restored: %d</string>
+    <string name="geo_edit_result_removed">Location removed: %d</string>
+    <string name="geo_edit_result_index_only">Only in Lightforge: %d</string>
+    <string name="geo_edit_result_unsupported">Skipped, unsupported format: %d</string>
+    <string name="geo_edit_result_read_only">Skipped, read-only: %d</string>
+    <string name="geo_edit_result_io_error">Skipped, could not be written: %d</string>
+    <string name="geo_edit_result_not_changed">Not changed: %d</string>
+    <string name="geo_edit_result_none">No locations were changed</string>
+    <plurals name="geo_edit_confirm_items">
+        <item quantity="one">%d item selected</item>
+        <item quantity="other">%d items selected</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_overwrite">
+        <item quantity="one">%d item already has a location that will be replaced.</item>
+        <item quantity="other">%d items already have a location that will be replaced.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_removed">
+        <item quantity="one">The location of %d item will be removed.</item>
+        <item quantity="other">The location of %d items will be removed.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_nothing_to_remove">
+        <item quantity="one">%d item has no location and stays as it is.</item>
+        <item quantity="other">%d items have no location and stay as they are.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_index_only">
+        <item quantity="one">%d video will be saved in Lightforge only; the file is not changed.</item>
+        <item quantity="other">%d videos will be saved in Lightforge only; the files are not changed.</item>
+    </plurals>
+    <plurals name="geo_edit_confirm_unsupported">
+        <item quantity="one">%d item cannot store a location and will be skipped.</item>
+        <item quantity="other">%d items cannot store a location and will be skipped.</item>
+    </plurals>
+</resources>
