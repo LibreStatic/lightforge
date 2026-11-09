@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pip_action_rewind">Reculer de 10 secondes</string>
+    <string name="pip_action_play">Lecture</string>
+    <string name="pip_action_pause">Pause</string>
+    <string name="pip_action_forward">Avancer de 10 secondes</string>
+</resources>
