@@ -1615,6 +1615,7 @@ internal fun ProductionGalleryApp(
                         onOpenDeviceFolders = { route = SurfaceRoute.DeviceFolders },
                         onCreate = { showCreateMenu = true },
                         onOpenUpdates = { route = SurfaceRoute.Updates },
+                        hasInterruptedSaves = interruptedSaves > 0,
                         // The rail already has Create, Updates (with export progress) and Settings.
                         showNavigationActions = adaptiveInfo.navigationType != GalleryNavigationType.Rail,
                         activeExportCount = activeVideoExports.size,
