@@ -2276,7 +2276,7 @@ class GalleryViewModel @Inject constructor(
                 val cursor = if (libraryDao != null && isLibraryOnlyTypeQuery(parsed)) {
                     com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
                         libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
-                        qrOnly = parsed.hasQr,
+                        qrOnly = parsed.hasQr, annotation = com.librestatic.lightforge.core.data.annotationFilterOf(parsed),
                     )
                 } else repository.search(parsed, 100, scope)
                 if (!isCurrentSearch(generation, raw)) {
@@ -2284,7 +2284,16 @@ class GalleryViewModel @Inject constructor(
                     return@launch
                 }
                 searchCursor = cursor
-                val page = cursor.nextPage()
+                val indexPage = cursor.nextPage()
+                // Free text also matches the user's tags and descriptions, which the index does not hold.
+                val page = if (libraryDao != null && parsed.normalizedTerms.isNotEmpty()) {
+                    val own = com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
+                        libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
+                        qrOnly = parsed.hasQr, annotation = com.librestatic.lightforge.core.data.annotationTextFilterOf(parsed),
+                    ).nextPage().hits
+                    val seen = indexPage.hits.mapTo(HashSet()) { it.key }
+                    indexPage.copy(hits = indexPage.hits + own.filter { it.key !in seen })
+                } else indexPage
                 // Filter-only queries such as "favorites" have no text to embed; semantic hits
                 // would add unrelated photos to an exact filter.
                 var semanticUnavailable = false
@@ -2367,6 +2376,14 @@ class GalleryViewModel @Inject constructor(
             if (parsed.rawOnly) add(libraryIdFilter { db, volume, ids -> db.rawMediaIds(volume, ids) })
             if (parsed.selfieOnly) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsInSelfieFolders(volume, ids) })
             if (parsed.hasQr) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsWithQr(volume, ids) })
+            if (parsed.tags.isNotEmpty()) {
+                add(libraryIdFilter { db, volume, ids -> db.annotationDao().idsWithAllTags(volume, ids, parsed.tags, parsed.tags.size) })
+            }
+            if (parsed.ratingMin != null || parsed.ratingMax != null) {
+                add(libraryIdFilter { db, volume, ids ->
+                    db.annotationDao().idsWithRating(volume, ids, parsed.ratingMin ?: 0, parsed.ratingMax ?: 5)
+                })
+            }
         }
         if (filters.isEmpty()) return null
         return { hits -> filters.fold(hits) { remaining, filter -> if (remaining.isEmpty()) remaining else filter(remaining) } }
@@ -7645,7 +7662,7 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    /** Gives the copy at [toPath] the favourite, virtual albums and archive entry of the original [from]. */
+    /** Gives the copy at [toPath] the favourite, virtual albums, archive entry, tags and annotation of the original [from]. */
     private suspend fun carryTransferState(from: MediaKey, toVolume: String, toPath: String) = withContext(Dispatchers.IO) {
         val active = runtime.value ?: return@withContext
         val resolver = getApplication<Application>().contentResolver
@@ -7668,6 +7685,7 @@ class GalleryViewModel @Inject constructor(
         if (dao.observeArchived(from.volumeName, from.mediaStoreId).first()) {
             dao.upsertArchived(ArchivedMediaEntity(toVolume, newId, now))
         }
+        active.database.annotationDao().copyAnnotations(from, newKey)
     }
 
     private val folderPickerPrefs = application.getSharedPreferences("folder_picker", Context.MODE_PRIVATE)

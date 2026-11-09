@@ -12,6 +12,43 @@ import com.librestatic.lightforge.core.search.SearchRankingDebug
 import com.librestatic.lightforge.core.search.SearchResultCursor
 
 private const val VideoMediaType = 3
+private const val ImageMediaType = 1
+
+/**
+ * The user-annotation part of a library search: `tag:` and `rating:` filters and, when [textTerms] is set, the
+ * items whose tags or description contain every free-text term (the AppSearch index knows nothing of them).
+ * [mediaType], [favoriteOnly] and the date bounds repeat the parsed filters so such a text-only query respects them.
+ */
+data class LibraryAnnotationFilter(
+    val tags: List<String> = emptyList(),
+    val ratingMin: Int? = null,
+    val ratingMax: Int? = null,
+    val textTerms: List<String> = emptyList(),
+    val mediaType: Int? = null,
+    val favoriteOnly: Boolean = false,
+    val fromMillisInclusive: Long? = null,
+    val toMillisExclusive: Long? = null,
+) {
+    companion object {
+        val None = LibraryAnnotationFilter()
+    }
+}
+
+/** The tag and rating filters of [parsed] only; the index judges everything else of the query. */
+fun annotationFilterOf(parsed: com.librestatic.lightforge.core.search.ParsedSearchQuery) =
+    LibraryAnnotationFilter(tags = parsed.tags, ratingMin = parsed.ratingMin, ratingMax = parsed.ratingMax)
+
+/** Every filter of [parsed] plus its free-text terms, matched against tags and descriptions. */
+fun annotationTextFilterOf(parsed: com.librestatic.lightforge.core.search.ParsedSearchQuery) =
+    annotationFilterOf(parsed).copy(
+        textTerms = parsed.normalizedTerms,
+        mediaType = parsed.kind?.let { if (it == MediaKind.Video) VideoMediaType else ImageMediaType },
+        favoriteOnly = parsed.favoriteOnly,
+        fromMillisInclusive = parsed.fromMillisInclusive,
+        toMillisExclusive = parsed.toMillisExclusive,
+    )
+
+private fun likeContains(term: String) = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 /**
  * The SQL of a library-only `type:raw` / `type:selfie` / `has:qr` search: the same predicates as the chip
@@ -25,6 +62,7 @@ internal fun libraryTypeQuery(
     after: MediaItemEntity?,
     limit: Int,
     qrOnly: Boolean = false,
+    annotation: LibraryAnnotationFilter = LibraryAnnotationFilter.None,
 ): SimpleSQLiteQuery {
     val args = mutableListOf<Any?>()
     val sql = buildString {
@@ -37,6 +75,29 @@ internal fun libraryTypeQuery(
         if (qrOnly) {
             append("AND EXISTS (SELECT 1 FROM media_qr_codes q WHERE q.volumeName=m.volumeName AND q.mediaStoreId=m.mediaStoreId) ")
         }
+        annotation.tags.forEach { tag ->
+            append("AND EXISTS (SELECT 1 FROM media_tags t WHERE t.volumeName=m.volumeName AND t.mediaStoreId=m.mediaStoreId AND t.tag=?) ")
+            args += tag
+        }
+        if (annotation.ratingMin != null || annotation.ratingMax != null) {
+            append("AND COALESCE((SELECT a.rating FROM media_annotations a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId),0) BETWEEN ? AND ? ")
+            args += annotation.ratingMin ?: 0
+            args += annotation.ratingMax ?: 5
+        }
+        annotation.textTerms.forEach { term ->
+            val pattern = likeContains(term)
+            append("AND (EXISTS (SELECT 1 FROM media_tags t WHERE t.volumeName=m.volumeName AND t.mediaStoreId=m.mediaStoreId AND t.tag LIKE ? ESCAPE '\\') ")
+            append("OR EXISTS (SELECT 1 FROM media_annotations a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId AND a.searchText LIKE ? ESCAPE '\\')) ")
+            args += pattern
+            args += pattern
+        }
+        if (annotation.mediaType != null) {
+            append("AND m.mediaType=? ")
+            args += annotation.mediaType
+        }
+        if (annotation.favoriteOnly) append("AND m.isFavorite=1 ")
+        annotation.fromMillisInclusive?.let { append("AND m.timelineSortMillis>=? "); args += it }
+        annotation.toMillisExclusive?.let { append("AND m.timelineSortMillis<? "); args += it }
         if (folderLikePattern != null) {
             append("AND COALESCE(m.relativePath,'') LIKE ? ESCAPE '\\' ")
             args += folderLikePattern
@@ -79,13 +140,14 @@ class LibraryTypeSearchCursor(
     private val folderLikePattern: String?,
     private val pageSize: Int = 100,
     private val qrOnly: Boolean = false,
+    private val annotation: LibraryAnnotationFilter = LibraryAnnotationFilter.None,
 ) : SearchResultCursor {
     private var last: MediaItemEntity? = null
     private var done = false
 
     override suspend fun nextPage(): MediaSearchPage {
         if (done) return MediaSearchPage(emptyList(), true)
-        val rows = dao.rawSelectionPage(libraryTypeQuery(rawOnly, selfieOnly, folderLikePattern, last, pageSize, qrOnly))
+        val rows = dao.rawSelectionPage(libraryTypeQuery(rawOnly, selfieOnly, folderLikePattern, last, pageSize, qrOnly, annotation))
         last = rows.lastOrNull() ?: last
         done = rows.size < pageSize
         val reasons = buildList {

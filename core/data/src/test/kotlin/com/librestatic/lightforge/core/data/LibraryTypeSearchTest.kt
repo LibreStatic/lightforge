@@ -32,4 +32,27 @@ class LibraryTypeSearchTest {
         assertEquals(1, query.argCount)
         assertFalse(sql(raw = true, selfie = false).sql.contains("media_qr_codes"))
     }
+
+    @Test fun `tag and rating filters bind one argument per tag and the star range`() {
+        val query = libraryTypeQuery(
+            false, false, null, null, 100,
+            annotation = LibraryAnnotationFilter(tags = listOf("trip", "new york"), ratingMin = 4, ratingMax = 5),
+        )
+        assertEquals(2, Regex("t\\.tag=\\?").findAll(query.sql).count())
+        assertTrue(query.sql.contains("COALESCE((SELECT a.rating FROM media_annotations a"))
+        assertTrue(query.sql.contains("BETWEEN ? AND ?"))
+        assertEquals(4, query.argCount)
+        assertFalse(sql(raw = true, selfie = false).sql.contains("media_tags"))
+    }
+
+    @Test fun `free text terms match tags or the normalized description and keep the other filters`() {
+        val query = libraryTypeQuery(
+            false, false, null, null, 100,
+            annotation = LibraryAnnotationFilter(textTerms = listOf("beach", "100%"), mediaType = 3, favoriteOnly = true),
+        )
+        assertEquals(2, Regex("t\\.tag LIKE \\?").findAll(query.sql).count())
+        assertEquals(2, Regex("a\\.searchText LIKE \\?").findAll(query.sql).count())
+        assertTrue(query.sql.contains("m.mediaType=?") && query.sql.contains("m.isFavorite=1"))
+        assertEquals(5, query.argCount)
+    }
 }
