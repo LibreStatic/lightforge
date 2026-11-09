@@ -74,4 +74,15 @@
     <string name="smart_kind_raw">RAW</string>
     <string name="smart_kind_screenshot">Screenshots</string>
     <string name="smart_kind_selfie">Selfies</string>
+    <string name="smart_empty_body">A smart album fills itself from a rule and stays up to date, entirely on this device. Start from an example:</string>
+    <string name="smart_template_screenshots">Screenshots from this month</string>
+    <string name="smart_template_screenshots_summary">Screenshots taken this month</string>
+    <string name="smart_template_videos">Videos over 1 minute</string>
+    <string name="smart_template_videos_summary">Videos longer than one minute</string>
+    <string name="smart_template_raw">RAW photos</string>
+    <string name="smart_template_raw_summary">Every RAW photo</string>
+    <string name="smart_template_person">Photos of %1$s</string>
+    <string name="smart_template_person_summary">Photos of this person</string>
+    <string name="smart_template_favorites">Favorite photos</string>
+    <string name="smart_template_favorites_summary">Photos you marked as favorites</string>
 </resources>

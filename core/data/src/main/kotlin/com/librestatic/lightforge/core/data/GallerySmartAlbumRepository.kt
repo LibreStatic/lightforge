@@ -34,6 +34,9 @@ class GallerySmartAlbumRepository(
             )
             .flow
 
+    /** First named, visible person in the picker order; null when none. */
+    suspend fun topPerson(): SmartAlbumPersonOption? = dao.topPerson()
+
     fun topics() =
         Pager(
                 PagingConfig(40, initialLoadSize = 60, enablePlaceholders = false, maxSize = 200),

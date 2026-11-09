@@ -74,4 +74,15 @@
     <string name="smart_kind_raw">RAW</string>
     <string name="smart_kind_screenshot">Capturas de tela</string>
     <string name="smart_kind_selfie">Selfies</string>
+    <string name="smart_empty_body">Um álbum inteligente se preenche sozinho a partir de uma regra e fica sempre atualizado, totalmente neste dispositivo. Comece por um exemplo:</string>
+    <string name="smart_template_screenshots">Capturas de tela deste mês</string>
+    <string name="smart_template_screenshots_summary">Capturas de tela feitas neste mês</string>
+    <string name="smart_template_videos">Vídeos com mais de 1 minuto</string>
+    <string name="smart_template_videos_summary">Vídeos com mais de um minuto</string>
+    <string name="smart_template_raw">Fotos RAW</string>
+    <string name="smart_template_raw_summary">Todas as fotos RAW</string>
+    <string name="smart_template_person">Fotos de %1$s</string>
+    <string name="smart_template_person_summary">Fotos desta pessoa</string>
+    <string name="smart_template_favorites">Fotos favoritas</string>
+    <string name="smart_template_favorites_summary">Fotos que você marcou como favoritas</string>
 </resources>

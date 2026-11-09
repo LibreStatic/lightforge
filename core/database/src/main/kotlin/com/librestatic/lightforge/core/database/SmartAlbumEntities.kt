@@ -141,6 +141,11 @@ interface SmartAlbumDao {
     fun people(): PagingSource<Int, SmartAlbumPersonOption>
 
     @Query(
+        "SELECT clusterId, algorithmVersion, displayName FROM person_clusters WHERE isHidden=0 AND displayName IS NOT NULL AND TRIM(displayName)<>'' ORDER BY displayName,clusterId LIMIT 1"
+    )
+    suspend fun topPerson(): SmartAlbumPersonOption?
+
+    @Query(
         "SELECT clusterId, algorithmVersion, displayName FROM person_clusters WHERE clusterId=:id AND algorithmVersion=:version AND isHidden=0"
     )
     suspend fun person(id: String, version: String): SmartAlbumPersonOption?

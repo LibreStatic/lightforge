@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +30,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.librestatic.lightforge.core.data.*
 import com.librestatic.lightforge.core.database.*
+import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorRow
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
@@ -311,6 +314,14 @@ fun SmartAlbumsContent(
                                 selectedId = it
                                 page = SmartPage.Detail
                             },
+                            busy = busy,
+                            onTemplate = { template, name ->
+                                mutate {
+                                    selectedId =
+                                        repository.create(name, template.rule, emptyList())
+                                    page = SmartPage.Detail
+                                }
+                            },
                         )
                     SmartPage.Editor ->
                         SmartEditor(
@@ -538,8 +549,14 @@ private fun SmartHome(
     repository: GallerySmartAlbumRepository,
     modifier: Modifier,
     onOpen: (String) -> Unit,
+    busy: Boolean,
+    onTemplate: (SmartAlbumTemplate, String) -> Unit,
 ) {
     val albums = remember(repository) { repository.albums() }.collectAsLazyPagingItems()
+    if (albums.itemCount == 0 && albums.loadState.refresh is LoadState.NotLoading) {
+        SmartEmptyHome(repository, modifier, busy, onTemplate)
+        return
+    }
     LazyColumn(
         modifier.testTag("smart-list"),
         contentPadding = PaddingValues(16.dp),
@@ -560,6 +577,77 @@ private fun SmartHome(
                         Text(
                             stringResource(R.string.smart_live),
                             style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartEmptyHome(
+    repository: GallerySmartAlbumRepository,
+    modifier: Modifier,
+    busy: Boolean,
+    onTemplate: (SmartAlbumTemplate, String) -> Unit,
+) {
+    val topPerson by
+        produceState<SmartAlbumPersonOption?>(null, repository) {
+            value =
+                try {
+                    repository.topPerson()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+        }
+    val templates = remember(topPerson) { smartAlbumTemplates(topPerson) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        modifier.verticalScroll(rememberScrollState()).testTag("smart-empty"),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            GalleryEmptyState(
+                title = stringResource(R.string.smart_title),
+                body = stringResource(R.string.smart_empty_body),
+                icon = GalleryIcons.Collections,
+                hero = true,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                templates.forEach { template ->
+                    val name =
+                        template.nameArg?.let { context.getString(template.nameRes, it) }
+                            ?: context.getString(template.nameRes)
+                    OutlinedCard(
+                        onClick = { onTemplate(template, name) },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().testTag("smart-template-${template.id}"),
+                    ) {
+                        ListItem(
+                            leadingContent = {
+                                Icon(
+                                    when (template.icon) {
+                                        SmartTemplateIcon.Screenshots -> GalleryIcons.Photo
+                                        SmartTemplateIcon.Videos -> GalleryIcons.Video
+                                        SmartTemplateIcon.Raw -> GalleryIcons.Photo
+                                        SmartTemplateIcon.Person -> GalleryIcons.Search
+                                        SmartTemplateIcon.Favorites -> GalleryIcons.Heart
+                                    },
+                                    contentDescription = null,
+                                )
+                            },
+                            headlineContent = { Text(name) },
+                            supportingContent = {
+                                Text(stringResource(template.summaryRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
                         )
                     }
                 }
