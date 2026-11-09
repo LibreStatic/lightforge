@@ -58,6 +58,42 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
         )
     }
 
+    /**
+     * Every item of [query] in source order, found by walking windows outward from [anchor] (which
+     * is part of the result). Stops after [maxItems] items so a huge library stays bounded.
+     */
+    suspend fun all(
+        query: MediaQuery,
+        anchor: TimelineMedia,
+        maxItems: Int = DefaultMaxAll,
+    ): List<TimelineMedia> {
+        val first = window(query, anchor, MaxRadius)
+        val after = ArrayList<TimelineMedia>()
+        val before = ArrayDeque<TimelineMedia>()
+        val anchorIndex = first.items.indexOfFirst { it.key == anchor.key }.coerceAtLeast(0)
+        after += first.items.drop(anchorIndex)
+        before.addAll(first.items.take(anchorIndex))
+        var hasNext = first.hasNext
+        var hasPrevious = first.hasPrevious
+        while (hasNext && after.size + before.size < maxItems) {
+            val cursor = after.last()
+            val next = window(query, cursor, MaxRadius)
+            val fresh = next.items.dropWhile { it.key != cursor.key }.drop(1)
+            if (fresh.isEmpty()) break
+            after += fresh
+            hasNext = next.hasNext
+        }
+        while (hasPrevious && after.size + before.size < maxItems) {
+            val cursor = before.firstOrNull() ?: after.first()
+            val previous = window(query, cursor, MaxRadius)
+            val fresh = previous.items.takeWhile { it.key != cursor.key }
+            if (fresh.isEmpty()) break
+            before.addAll(0, fresh)
+            hasPrevious = previous.hasPrevious
+        }
+        return (before + after).distinctBy { it.key }
+    }
+
     private suspend fun page(
         query: MediaQuery,
         anchor: TimelineMedia,
@@ -191,5 +227,6 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
     companion object {
         const val DefaultRadius = 80
         const val MaxRadius = 200
+        const val DefaultMaxAll = 5_000
     }
 }

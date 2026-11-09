@@ -5,6 +5,7 @@ import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.mediastore.MediaActionTarget
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.selection.MediaQuery
 
 class RoomSelectionTargetSource(database: GalleryDatabase) {
@@ -19,6 +20,10 @@ class RoomSelectionTargetSource(database: GalleryDatabase) {
             )
         }
     }
+
+    /** One item of [query], used as the starting point to walk the whole result in source order. */
+    suspend fun firstMedia(query: MediaQuery): TimelineMedia? =
+        dao.rawSelectionPage(build(query, null, 1)).firstOrNull()?.toTimelineMedia()
 
     suspend fun count(query: MediaQuery): Long = dao.rawSelectionCount(build(query, null, null))
 
