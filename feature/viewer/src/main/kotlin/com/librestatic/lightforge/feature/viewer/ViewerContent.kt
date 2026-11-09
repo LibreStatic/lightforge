@@ -60,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -120,6 +121,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryMotionEdge
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
 import com.librestatic.lightforge.feature.viewer.shared.VideoPlaybackSpeedControl
+import com.librestatic.lightforge.feature.viewer.shared.VideoSubtitleOverlay
 import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
 import java.text.DateFormat
 import java.util.Date
@@ -2080,6 +2082,10 @@ private fun VideoSurface(
                     )
                     .semantics { contentDescription = description },
             )
+        }
+        if (state is VideoViewerState.Ready) {
+            val cues by controller.cues.collectAsState()
+            VideoSubtitleOverlay(cues, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
         AnimatedVisibility(
             visible = state !is VideoViewerState.Failure &&
