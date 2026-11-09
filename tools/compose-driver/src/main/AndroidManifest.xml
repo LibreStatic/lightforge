@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Like the app: without this Robolectric ignores the ldrtl qualifier and RTL shots stay LTR. -->
+    <application android:supportsRtl="true" />
+</manifest>
