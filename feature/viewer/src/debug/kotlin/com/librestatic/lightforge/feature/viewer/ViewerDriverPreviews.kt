@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -150,10 +151,15 @@ fun ViewerSlowMotionPlayingPreview() = ViewerPreviewFrame(selected = 12, details
     )
 }
 
-/** The video chrome with the picture-in-picture button beside the speed chip. */
+/** The paused video chrome: thumbnail strip with its labelled More toggle, speed chip, save frame and mute. */
 @Preview
 @Composable
 fun ViewerVideoPipButtonPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false)
+
+/** The playing video chrome: the thumbnail strip and the save-frame camera are hidden. */
+@Preview
+@Composable
+fun ViewerVideoPlayingBarPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false, playing = true)
 
 /** The viewer while the activity is in picture-in-picture: bare video, no chrome. */
 @Preview
@@ -164,7 +170,7 @@ fun ViewerVideoInPipPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = 
 @Preview
 @Composable
 fun PlaybackSpeedSheetPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false) {
-    com.librestatic.lightforge.feature.viewer.shared.PlaybackSpeedSheet(current = 1.5f, onSelect = {}, onDismiss = {})
+    com.librestatic.lightforge.feature.viewer.shared.PlaybackSpeedSheet(current = 1.5f, onSelect = {}, onDismiss = {}, onEnterPip = {})
 }
 
 /** The audio and subtitle sheet over a video with three audio tracks and three subtitle tracks; Spanish subtitles are on. */
@@ -321,6 +327,8 @@ internal fun ViewerPreviewFrame(
     /** Shows a decoded photo instead of the thumbnail and feeds its QR codes to the chip row. */
     qr: QrPreviewScene? = null,
     withTracks: Boolean = false,
+    /** Starts the fake video playing, so the chrome shows its playing layout. */
+    playing: Boolean = false,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) = LightforgeTheme {
     val items = previewItems
@@ -340,6 +348,7 @@ internal fun ViewerPreviewFrame(
         else VideoViewerController(PreviewVideoEngine(withTracks)).also { it.select(Uri.parse("content://preview/${current.viewerId}")) }
     }
     DisposableEffect(video) { onDispose { video?.close() } }
+    LaunchedEffect(video, playing) { if (playing) video?.play() }
     val photo = remember(current.viewerId) {
         val bitmap = fakePhoto(1200, 900, current.mediaKey?.mediaStoreId ?: 0)
         if (qr == null) PhotoLoadState.Thumbnail(bitmap)
