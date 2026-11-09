@@ -51,4 +51,5 @@
     <string name="viewer_playback_speed">Playback speed</string>
     <string name="viewer_playback_speed_normal">Normal</string>
     <string name="viewer_playback_speed_description">Playback speed, %1$s</string>
+    <string name="viewer_enter_pip">Picture-in-picture</string>
 </resources>

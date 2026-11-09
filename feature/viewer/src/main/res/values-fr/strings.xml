@@ -53,4 +53,5 @@
     <string name="viewer_playback_speed">Vitesse de lecture</string>
     <string name="viewer_playback_speed_normal">Normale</string>
     <string name="viewer_playback_speed_description">Vitesse de lecture, %1$s</string>
+    <string name="viewer_enter_pip">Image dans l\'image</string>
 </resources>
