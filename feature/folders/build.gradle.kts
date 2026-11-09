@@ -23,6 +23,7 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":core:mediastore"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:thumbnail"))
     implementation(libs.androidx.core.ktx)

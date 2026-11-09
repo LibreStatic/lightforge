@@ -188,4 +188,24 @@
     <string name="folders_file_filter_all">Photos and videos</string>
     <string name="folders_file_filter_images">Photos only</string>
     <string name="folders_file_filter_videos">Videos only</string>
+    <string name="batch_rename_title">Rename files</string>
+    <string name="batch_rename_pattern_label">Name pattern</string>
+    <string name="batch_rename_hint">Tokens: {date}, {time}, {n:3} sequence, {name} original name, {album}. The extension is kept.</string>
+    <string name="batch_rename_error_unclosedbrace">The pattern has a { without a closing }.</string>
+    <string name="batch_rename_error_unmatchedclosingbrace">The pattern has a } without an opening {.</string>
+    <string name="batch_rename_error_unknowntoken">Unknown token. Use date, time, n, name or album.</string>
+    <string name="batch_rename_error_baddateformat">Invalid date or time format.</string>
+    <string name="batch_rename_error_badsequence">Invalid sequence. Use {n} or {n:3}.</string>
+    <string name="batch_rename_status_suffix">Number added</string>
+    <string name="batch_rename_status_invalid">Invalid name</string>
+    <string name="batch_rename_status_unchanged">Unchanged</string>
+    <string name="batch_rename_sidecars_renamed">Sidecar files (such as .xmp) are renamed with their photos.</string>
+    <string name="batch_rename_sidecars_untouched">Sidecar files (such as .xmp) are left untouched.</string>
+    <string name="batch_rename_progress">Renaming %1$d of %2$d</string>
+    <string name="batch_rename_cancel">Cancel</string>
+    <string name="batch_rename_preview">Preview</string>
+    <plurals name="batch_rename_apply">
+        <item quantity="one">Rename %1$d file</item>
+        <item quantity="other">Rename %1$d files</item>
+    </plurals>
 </resources>

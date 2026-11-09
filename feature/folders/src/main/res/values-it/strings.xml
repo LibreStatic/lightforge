@@ -199,4 +199,25 @@
     <string name="folders_file_filter_all">Foto e video</string>
     <string name="folders_file_filter_images">Solo foto</string>
     <string name="folders_file_filter_videos">Solo video</string>
+    <string name="batch_rename_title">Rinomina file</string>
+    <string name="batch_rename_pattern_label">Modello del nome</string>
+    <string name="batch_rename_hint">Variabili: {date}, {time}, {n:3} sequenza, {name} nome originale, {album}. L\'estensione viene mantenuta.</string>
+    <string name="batch_rename_error_unclosedbrace">Il modello ha una { senza la } di chiusura.</string>
+    <string name="batch_rename_error_unmatchedclosingbrace">Il modello ha una } senza la { di apertura.</string>
+    <string name="batch_rename_error_unknowntoken">Variabile sconosciuta. Usa date, time, n, name o album.</string>
+    <string name="batch_rename_error_baddateformat">Formato di data o ora non valido.</string>
+    <string name="batch_rename_error_badsequence">Sequenza non valida. Usa {n} o {n:3}.</string>
+    <string name="batch_rename_status_suffix">Numero aggiunto</string>
+    <string name="batch_rename_status_invalid">Nome non valido</string>
+    <string name="batch_rename_status_unchanged">Invariato</string>
+    <string name="batch_rename_sidecars_renamed">I file accessori (come .xmp) vengono rinominati insieme alle foto.</string>
+    <string name="batch_rename_sidecars_untouched">I file accessori (come .xmp) non vengono modificati.</string>
+    <string name="batch_rename_progress">Rinomina di %1$d su %2$d</string>
+    <string name="batch_rename_cancel">Annulla</string>
+    <string name="batch_rename_preview">Anteprima</string>
+    <plurals name="batch_rename_apply">
+        <item quantity="one">Rinomina %1$d file</item>
+        <item quantity="many">Rinomina %1$d file</item>
+        <item quantity="other">Rinomina %1$d file</item>
+    </plurals>
 </resources>

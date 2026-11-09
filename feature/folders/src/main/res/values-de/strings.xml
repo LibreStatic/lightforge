@@ -187,4 +187,24 @@
     <string name="folders_file_filter_all">Fotos und Videos</string>
     <string name="folders_file_filter_images">Nur Fotos</string>
     <string name="folders_file_filter_videos">Nur Videos</string>
+    <string name="batch_rename_title">Dateien umbenennen</string>
+    <string name="batch_rename_pattern_label">Namensmuster</string>
+    <string name="batch_rename_hint">Platzhalter: {date}, {time}, {n:3} Nummerierung, {name} Originalname, {album}. Die Dateiendung bleibt erhalten.</string>
+    <string name="batch_rename_error_unclosedbrace">Das Muster enthält ein { ohne schließendes }.</string>
+    <string name="batch_rename_error_unmatchedclosingbrace">Das Muster enthält ein } ohne öffnendes {.</string>
+    <string name="batch_rename_error_unknowntoken">Unbekannter Platzhalter. Verwende date, time, n, name oder album.</string>
+    <string name="batch_rename_error_baddateformat">Ungültiges Datums- oder Zeitformat.</string>
+    <string name="batch_rename_error_badsequence">Ungültige Nummerierung. Verwende {n} oder {n:3}.</string>
+    <string name="batch_rename_status_suffix">Nummer hinzugefügt</string>
+    <string name="batch_rename_status_invalid">Ungültiger Name</string>
+    <string name="batch_rename_status_unchanged">Unverändert</string>
+    <string name="batch_rename_sidecars_renamed">Begleitdateien (wie .xmp) werden zusammen mit ihren Fotos umbenannt.</string>
+    <string name="batch_rename_sidecars_untouched">Begleitdateien (wie .xmp) bleiben unverändert.</string>
+    <string name="batch_rename_progress">%1$d von %2$d wird umbenannt</string>
+    <string name="batch_rename_cancel">Abbrechen</string>
+    <string name="batch_rename_preview">Vorschau</string>
+    <plurals name="batch_rename_apply">
+        <item quantity="one">%1$d Datei umbenennen</item>
+        <item quantity="other">%1$d Dateien umbenennen</item>
+    </plurals>
 </resources>
