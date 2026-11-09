@@ -200,7 +200,7 @@ fun LibraryPhotosRoute(
                     activeExportCount = activeExportCount,
                     activeExportProgress = activeExportProgress,
                     contentDescription = activeExportDescription
-                        ?: stringResource(R.string.photos_updates),
+                        ?: stringResource(if (hasInterruptedSaves) R.string.photos_updates_attention else R.string.photos_updates),
                 )
                 PhotosOverflowMenu(
                     onOpenSettings = onOpenSettings,
