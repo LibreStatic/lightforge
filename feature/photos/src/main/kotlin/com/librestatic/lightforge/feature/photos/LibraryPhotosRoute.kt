@@ -149,6 +149,9 @@ fun LibraryPhotosRoute(
     // The route's own width, not the window's: a rail or a side panel narrows it.
     BoxWithConstraints(modifier.fillMaxSize()) {
     val wideToolbar = maxWidth >= 600.dp
+    // A library that cannot be read or indexed dots the bell, next to the status card.
+    val needsAttention = hasInterruptedSaves || engineState == LibraryUiState.Error ||
+        engineState == LibraryUiState.PermissionRequired
     val gridEdge = com.librestatic.lightforge.core.designsystem.AdaptiveMediaGridDefaults.edgePadding(maxWidth)
     val page = GalleryColorRoles.current.page
     androidx.compose.runtime.CompositionLocalProvider(
@@ -196,11 +199,11 @@ fun LibraryPhotosRoute(
                 // Create lives in the navigation, so the header keeps only Updates and an overflow.
                 UpdatesAction(
                     onClick = if (activeExportCount > 0) onOpenExportQueue else onOpenUpdates,
-                    attention = hasInterruptedSaves,
+                    attention = needsAttention,
                     activeExportCount = activeExportCount,
                     activeExportProgress = activeExportProgress,
                     contentDescription = activeExportDescription
-                        ?: stringResource(if (hasInterruptedSaves) R.string.photos_updates_attention else R.string.photos_updates),
+                        ?: stringResource(if (needsAttention) R.string.photos_updates_attention else R.string.photos_updates),
                 )
                 PhotosOverflowMenu(
                     onOpenSettings = onOpenSettings,
@@ -360,6 +363,7 @@ private fun UpdatesAction(
     activeExportCount: Int,
     activeExportProgress: Float?,
     contentDescription: String,
+    /** Dots the bell when something needs a look; a running export's count badge takes precedence. */
     attention: Boolean = false,
 ) {
     androidx.compose.foundation.layout.Box(
@@ -391,7 +395,8 @@ private fun UpdatesAction(
             Badge(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = (-10).dp, y = 10.dp),
+                    .offset(x = (-10).dp, y = 10.dp)
+                    .testTag("updates_attention_dot"),
             )
         }
     }
