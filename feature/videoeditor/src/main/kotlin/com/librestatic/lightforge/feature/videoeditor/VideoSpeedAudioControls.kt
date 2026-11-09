@@ -178,7 +178,9 @@ internal fun SpeedControls(
                                     colors = editorFilterChipColors(),
                                     selected = segment.id == state.selectedSlowMotionSegmentId,
                                     onClick = { onSelect(segment.id) },
-                                    label = { Text("${index + 1}: ${formatMillis(segment.startMillis)}–${formatMillis(segment.endMillis)}") },
+                                    // The label is isolated left-to-right (U+2066/U+2069) so RTL locales keep start before end;
+                                    // U+2060 keeps the dash with its times when a large font wraps the chip.
+                                    label = { Text("\u2066${index + 1}: ${formatMillis(segment.startMillis)}\u2060–\u2060${formatMillis(segment.endMillis)}\u2069") },
                                     modifier = EditorChipModifier,
                                 )
                             }
