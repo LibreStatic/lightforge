@@ -1,6 +1,5 @@
 package com.librestatic.lightforge.feature.folders
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -25,8 +24,7 @@ import com.librestatic.lightforge.core.model.folders.FolderStats
 import com.librestatic.lightforge.core.model.folders.FolderTree
 import com.librestatic.lightforge.core.model.folders.NaturalNameOrder
 import com.librestatic.lightforge.core.model.folders.buildFolderForest
-import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
-import com.librestatic.lightforge.core.thumbnail.ThumbnailSource
+import com.librestatic.lightforge.core.thumbnail.fakeThumbnailLoader
 
 // Debug-only, zero-argument entry points for tools/compose-driver. They run the real
 // buildFolderExplorerUiState over a fake folder tree and feed it to the real FolderExplorerContent;
@@ -194,7 +192,7 @@ fun FolderExplorerExcludedPreview() = Frame(
 @Composable
 fun FolderCoverDialogPreview() {
     LightforgeTheme {
-        val loader = remember { ThumbnailLoader(FakeThumbnails, maxCacheBytes = 16L * 1024 * 1024, threadCount = 1) }
+        val loader = remember { fakeThumbnailLoader() }
         val items = remember { flowOf(PagingData.from((1..18).map(::previewMedia))) }.collectAsLazyPagingItems()
         FolderCoverDialog(
             folderName = "Camera",
@@ -229,7 +227,7 @@ private fun SelectionFrame(advanced: Boolean, fileCount: Long, ticked: Set<Strin
         Surface(Modifier.fillMaxSize()) {
             var location by remember { mutableStateOf(FolderLocation("external_primary", "DCIM/")) }
             var folders by remember { mutableStateOf(ticked) }
-            val loader = remember { ThumbnailLoader(FakeThumbnails, maxCacheBytes = 16L * 1024 * 1024, threadCount = 1) }
+            val loader = remember { fakeThumbnailLoader() }
             FolderExplorerContent(
                 state = buildFolderExplorerUiState(advancedTree, location, spaces),
                 thumbnails = loader,
@@ -282,7 +280,7 @@ private fun PickerFrame(
 ) {
     LightforgeTheme {
         var location by remember { mutableStateOf(start) }
-        val loader = remember { ThumbnailLoader(FakeThumbnails, maxCacheBytes = 16L * 1024 * 1024, threadCount = 1) }
+        val loader = remember { fakeThumbnailLoader() }
         FolderPickerContent(
             purpose = purpose,
             sourceFolders = listOfNotNull(source),
@@ -320,7 +318,7 @@ private fun Frame(
             val paged = pagedFlow.collectAsLazyPagingItems()
             var location by remember { mutableStateOf(start) }
             var expanded by remember { mutableStateOf(treeAncestorKeys(start)) }
-            val loader = remember { ThumbnailLoader(FakeThumbnails, maxCacheBytes = 16L * 1024 * 1024, threadCount = 1) }
+            val loader = remember { fakeThumbnailLoader() }
             FolderExplorerContent(
                 state = state ?: buildFolderExplorerUiState(
                     tree, location, spaces, hiddenItems = hiddenItems, isRecordedHide = { it.relativePath in recordedHides },
@@ -449,9 +447,3 @@ private val hiddenMixTree = mergeAdvancedOverlay(
     ),
 )
 private val twoVolumes = tree(*primaryRows, Row("1234-ABCD", "DCIM/Camera/", 7, 310, 400))
-
-private val FakeThumbnails = ThumbnailSource { request, _ ->
-    val hues = intArrayOf(0xFF7A8F6B.toInt(), 0xFF8C6E5A.toInt(), 0xFF5D7A99.toInt(), 0xFFA38B5C.toInt(), 0xFF6F5F8C.toInt())
-    Bitmap.createBitmap(request.widthPx.coerceAtMost(256), request.heightPx.coerceAtMost(256), Bitmap.Config.ARGB_8888)
-        .apply { eraseColor(hues[(request.mediaKey.mediaStoreId % hues.size).toInt()]) }
-}

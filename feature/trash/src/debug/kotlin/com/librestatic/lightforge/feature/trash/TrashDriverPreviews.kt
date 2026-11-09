@@ -1,6 +1,5 @@
 package com.librestatic.lightforge.feature.trash
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -12,8 +11,7 @@ import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
-import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
-import com.librestatic.lightforge.core.thumbnail.ThumbnailSource
+import com.librestatic.lightforge.core.thumbnail.fakeThumbnailLoader
 import kotlinx.coroutines.flow.flowOf
 
 // Debug-only, zero-argument entry points for tools/compose-driver. Each one feeds fake trashed
@@ -36,7 +34,7 @@ private fun TrashFrame(media: List<TimelineMedia>) {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
             val items = remember(media) { flowOf(PagingData.from(media)) }.collectAsLazyPagingItems()
-            val loader = remember { ThumbnailLoader(FakeThumbnails, maxCacheBytes = 16L * 1024 * 1024, threadCount = 1) }
+            val loader = remember { fakeThumbnailLoader() }
             TrashContent(
                 items = items,
                 totalCount = media.size.toLong(),
@@ -71,9 +69,3 @@ private fun trashed(index: Int): TimelineMedia {
     )
 }
 
-// Fake photo content (not UI color): a different tint per item so tiles are distinguishable.
-private val FakeThumbnails = ThumbnailSource { request, _ ->
-    val hues = intArrayOf(0xFF7A8F6B.toInt(), 0xFF8C6E5A.toInt(), 0xFF5D7A99.toInt(), 0xFFA38B5C.toInt(), 0xFF6F5F8C.toInt())
-    Bitmap.createBitmap(request.widthPx.coerceAtMost(256), request.heightPx.coerceAtMost(256), Bitmap.Config.ARGB_8888)
-        .apply { eraseColor(hues[(request.mediaKey.mediaStoreId % hues.size).toInt()]) }
-}
