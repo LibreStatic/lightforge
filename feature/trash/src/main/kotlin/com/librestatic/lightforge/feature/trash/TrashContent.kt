@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -111,7 +113,14 @@ fun TrashContent(
                 ),
             ) {
                 item(key = "trash-info", span = { GridItemSpan(maxLineSpan) }) {
-                    TrashInfoBanner(Modifier.padding(vertical = GallerySpacing.Md))
+                    // A sparse grid has fewer columns than fit, so the notice is laid out at the
+                    // full grid width instead of the width of one large tile.
+                    TrashInfoBanner(
+                        Modifier
+                            .wrapContentWidth(Alignment.Start, unbounded = true)
+                            .width(maxWidth - layout.startPadding * 2)
+                            .padding(vertical = GallerySpacing.Md),
+                    )
                 }
                 items(
                     count = items.itemCount,
