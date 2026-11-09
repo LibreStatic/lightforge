@@ -277,17 +277,17 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
                 }
             }
             else fullItem {
-                PetActionRow(R.string.pet_download, R.string.pet_download_summary, !working, "pet-download") { error = false; scope.launch { PetModelDownloadWorker.enqueue(context) } }
+                PetActionRow(R.string.pet_download, R.string.pet_download_summary, !working, "pet-download", R.string.pet_reason_busy) { error = false; scope.launch { PetModelDownloadWorker.enqueue(context) } }
             }
-            fullItem { PetActionRow(R.string.pet_import, R.string.pet_import_summary, !working, "pet-import") { picker.launch(arrayOf("application/zip", "application/octet-stream")) } }
+            fullItem { PetActionRow(R.string.pet_import, R.string.pet_import_summary, !working, "pet-import", R.string.pet_reason_busy) { picker.launch(arrayOf("application/zip", "application/octet-stream")) } }
         } else fullItem { Text(stringResource(R.string.pet_model_ready), Modifier.testTag("pet-model-ready")) }
         if (!summary.enabled) fullItem {
-            PetActionRow(R.string.pet_enable, R.string.pet_enable_summary, installed && !working, "pet-enable") { val revision = summary.revision; run { cancellation ->
+            PetActionRow(R.string.pet_enable, R.string.pet_enable_summary, installed && !working, "pet-enable", if (!installed) R.string.pet_reason_models_missing else R.string.pet_reason_busy) { val revision = summary.revision; run { cancellation ->
                 withContext(Dispatchers.IO) { store.openEngine(cancellation).use { } }
                 check(repository.setAnalysisEnabled(revision, true, PetModelCatalog.Fingerprint))
             } }
         } else {
-            fullItem { PetActionRow(R.string.pet_analyze, R.string.pet_analyze_summary, !working && installed && !analysis.running, "pet-analyze") { error = false; PetIdentityAnalysisRunner.start(context) } }
+            fullItem { PetActionRow(R.string.pet_analyze, R.string.pet_analyze_summary, !working && installed && !analysis.running, "pet-analyze", when { !installed -> R.string.pet_reason_models_missing; analysis.running -> R.string.pet_reason_analysis_running; else -> R.string.pet_reason_busy }) { error = false; PetIdentityAnalysisRunner.start(context) } }
             fullItem {
                 val sections = listOf(
                     Triple("groups", R.string.pet_groups, "pet-groups"),
@@ -377,12 +377,15 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
 private fun LazyGridScope.fullItem(content: @Composable LazyGridItemScope.() -> Unit) = item(span = { GridItemSpan(maxLineSpan) }, content = content)
 
 @Composable
-private fun PetActionRow(label: Int, summary: Int, enabled: Boolean, tag: String, onClick: () -> Unit) {
+private fun PetActionRow(label: Int, summary: Int, enabled: Boolean, tag: String, disabledReason: Int? = null, onClick: () -> Unit) {
     ListItem(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).testTag(tag),
-        supportingContent = { Text(stringResource(summary)) },
+        supportingContent = {
+            if (!enabled && disabledReason != null) Text(stringResource(disabledReason), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("$tag-reason"))
+            else Text(stringResource(summary))
+        },
     ) { Text(stringResource(label)) }
 }
 

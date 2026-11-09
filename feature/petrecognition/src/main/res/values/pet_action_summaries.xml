@@ -4,4 +4,7 @@
     <string name="pet_import_summary">Load a model package you already verified, without downloading</string>
     <string name="pet_enable_summary">Turn on pet recognition using the installed models</string>
     <string name="pet_analyze_summary">Find cats and dogs in the photos on this device</string>
+    <string name="pet_reason_models_missing">Download the models first</string>
+    <string name="pet_reason_analysis_running">Analysis is already running</string>
+    <string name="pet_reason_busy">Wait for the current task to finish</string>
 </resources>
