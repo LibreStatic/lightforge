@@ -1740,7 +1740,18 @@ internal fun ProductionGalleryApp(
                     }
                     RootTab.Search -> {
                         val archivedKeys by viewModel.archivedMediaKeys.collectAsState()
+                        val searchHistory = rememberSearchHistory(gallerySettings, viewModel::updateGallerySettings)
                         SearchContent(
+                            recentSearches = searchHistory.items,
+                            onRecentSearch = { recent ->
+                                viewModel.setSearchQuery(recent)
+                                searchHistory.record(recent)
+                                viewModel.search(recent)
+                            },
+                            onRemoveRecent = searchHistory::remove,
+                            onClearRecents = searchHistory::clear,
+                            saveHistory = searchHistory.saving,
+                            onToggleSaveHistory = searchHistory::toggleSaving,
                             query = search.query,
                             hits = search.hits,
                             loading = search.loading,
@@ -1764,7 +1775,10 @@ internal fun ProductionGalleryApp(
                             },
                             onOpenPlaces = ::openOfflinePlaces,
                             onQueryChange = viewModel::setSearchQuery,
-                            onSearch = { viewModel.search() },
+                            onSearch = {
+                                searchHistory.record(search.query)
+                                viewModel.search()
+                            },
                             onVoiceSearch = {
                                 runCatching {
                                     voiceSearchLauncher.launch(
@@ -1786,7 +1800,10 @@ internal fun ProductionGalleryApp(
                             },
                             onPresetSearch = { preset ->
                                 if (SearchVocabulary.resolve(preset) == SearchConcept.Document) route = SurfaceRoute.Documents
-                                else viewModel.search(preset)
+                                else {
+                                    searchHistory.record(preset)
+                                    viewModel.search(preset)
+                                }
                             },
                             onLoadMore = viewModel::loadMoreSearch,
                             onHit = { hit ->
