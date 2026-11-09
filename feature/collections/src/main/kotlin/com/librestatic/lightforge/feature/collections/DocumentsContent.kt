@@ -476,7 +476,7 @@ fun DocumentsContent(
  * [header] (the filter controls on compact windows) scrolls away as the grid's first full-width item.
  */
 @Composable
-private fun DocumentsGrid(
+internal fun DocumentsGrid(
     rows: LazyPagingItems<DocumentRow>,
     thumbnailLoader: ThumbnailLoader?,
     selection: List<String>,
