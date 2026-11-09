@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -163,6 +164,10 @@ fun LibraryPhotosRoute(
         !(thumbnailLoader == null || engineState == LibraryUiState.Starting ||
             entries.loadState.refresh is LoadState.Loading && entries.itemCount == 0) &&
         entries.itemCount > 0
+    val showFilterBar = onFilterToggle != null && thumbnailLoader != null &&
+        presentationState != LibraryUiState.PermissionRequired &&
+        presentationState != LibraryUiState.Error &&
+        presentationState != LibraryUiState.Starting
     // Like Google Photos the header lives at the top of the timeline and scrolls away with it; it
     // is not brought back by scrolling up, only by reaching the top again.
     CollapsingHeaderLayout(
@@ -271,28 +276,29 @@ fun LibraryPhotosRoute(
                     modifier = Modifier.padding(horizontal = GallerySpacing.Lg, vertical = GallerySpacing.Sm))
             }
         }
-        val showFilterBar = onFilterToggle != null && thumbnailLoader != null &&
-            presentationState != LibraryUiState.PermissionRequired &&
-            presentationState != LibraryUiState.Error &&
-            presentationState != LibraryUiState.Starting
-        if (showFilterBar) {
-            PhotosFilterBar(
-                filters = filters,
-                onFilterToggle = requireNotNull(onFilterToggle),
-                sort = sort,
-                onSortChange = onSortChange,
-                totalCount = scrubberIndex?.total,
-                wide = wideToolbar,
-                // Wide windows line the row up with the grid's edge (the shell gutter).
-                modifier = Modifier.padding(
-                    start = if (wideToolbar) gridEdge else GallerySpacing.Lg,
-                    end = if (wideToolbar) gridEdge else GallerySpacing.Xs,
-                    bottom = GallerySpacing.Xs,
-                ),
-            )
-        }
         }
         },
+        sticky = if (showFilterBar) {
+            {
+                // Opaque, so rows scrolling underneath never show through the chips.
+                PhotosFilterBar(
+                    filters = filters,
+                    onFilterToggle = requireNotNull(onFilterToggle),
+                    sort = sort,
+                    onSortChange = onSortChange,
+                    totalCount = scrubberIndex?.total,
+                    wide = wideToolbar,
+                    // Wide windows line the row up with the grid's edge (the shell gutter).
+                    modifier = Modifier.fillMaxWidth().background(page.container).padding(
+                        start = if (wideToolbar) gridEdge else GallerySpacing.Lg,
+                        end = if (wideToolbar) gridEdge else GallerySpacing.Xs,
+                        bottom = GallerySpacing.Xs,
+                    ),
+                )
+            }
+        } else null,
+        stickyActive = showsGrid,
+        stickyScrollPx = { gridState.headerScrollPx() },
         content = { headerHeight ->
         val fill = Modifier.fillMaxSize().padding(top = headerHeight)
         when {
@@ -578,9 +584,11 @@ internal fun LazyGridState.headerScrollPx(): Int {
 }
 
 /**
- * Lays [content] out under [header]: the header is measured first so [content] knows its height
- * (as a top padding) on the very first frame, and is then drawn above the content and translated
- * by [headerOffsetPx] without recomposing or relaying out anything per scroll frame.
+ * Lays [content] out under [header] and an optional [sticky] row: both are measured first so [content]
+ * knows their height (as a top padding) on the very first frame, and are then drawn above the content.
+ * The header is translated by [headerOffsetPx] without recomposing or relaying out anything per scroll
+ * frame. The sticky row sits just under the header and follows it away, then stays at the top: it hides
+ * while the timeline scrolls down and returns on the first scroll up (see [stickyChipsY]).
  */
 @Composable
 private fun CollapsingHeaderLayout(
@@ -588,15 +596,43 @@ private fun CollapsingHeaderLayout(
     header: @Composable () -> Unit,
     content: @Composable (headerHeight: androidx.compose.ui.unit.Dp) -> Unit,
     modifier: Modifier = Modifier,
+    sticky: (@Composable () -> Unit)? = null,
+    /** False while there is no timeline to scroll (the row then just stays under the header). */
+    stickyActive: Boolean = false,
+    stickyScrollPx: () -> Int = { 0 },
 ) {
-    androidx.compose.ui.layout.SubcomposeLayout(modifier.clipToBounds()) { constraints ->
-        val headerPlaceables = subcompose("header", header)
-            .map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+    val hideOffset = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val stickyHeight = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val connection = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                hideOffset.floatValue = stickyChipsOffset(hideOffset.floatValue, available.y, stickyHeight.intValue.toFloat())
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    androidx.compose.ui.layout.SubcomposeLayout(
+        modifier.clipToBounds().then(if (sticky != null) Modifier.nestedScroll(connection) else Modifier),
+    ) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val headerPlaceables = subcompose("header", header).map { it.measure(loose) }
         val headerHeight = headerPlaceables.maxOfOrNull { it.height } ?: 0
-        val contentPlaceables = subcompose("content") { content(headerHeight.toDp()) }
+        val stickyPlaceables = sticky?.let { subcompose("sticky", it).map { p -> p.measure(loose) } }.orEmpty()
+        val stickyPx = stickyPlaceables.maxOfOrNull { it.height } ?: 0
+        stickyHeight.intValue = stickyPx
+        val contentPlaceables = subcompose("content") { content((headerHeight + stickyPx).toDp()) }
             .map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             contentPlaceables.forEach { it.placeRelative(0, 0) }
+            stickyPlaceables.forEach {
+                it.placeRelativeWithLayer(0, headerHeight, zIndex = 1f) {
+                    val scroll = if (stickyActive) stickyScrollPx().toFloat() else 0f
+                    translationY = stickyChipsY(headerHeight.toFloat(), scroll, hideOffset.floatValue) - headerHeight
+                }
+            }
             headerPlaceables.forEach {
                 it.placeRelativeWithLayer(0, 0, zIndex = 1f) { translationY = headerOffsetPx(headerHeight) }
             }
