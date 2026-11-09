@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="collections_detail_placeholder_title">Sélectionnez un album</string>
+    <string name="collections_detail_placeholder_hint">Choisissez un album ou un dossier dans la liste pour voir ici ses photos et vidéos.</string>
+</resources>

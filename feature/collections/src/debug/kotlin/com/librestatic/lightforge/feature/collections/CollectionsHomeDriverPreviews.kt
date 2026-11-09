@@ -99,7 +99,7 @@ fun AllAlbumsPreview() {
 }
 
 @Composable
-private fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true) {
+internal fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true) {
     val physical = remember { flowOf(PagingData.from(physicalAlbums(folders), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     val virtual = remember { flowOf(PagingData.from(virtualAlbums(albums), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     LightforgeTheme {
