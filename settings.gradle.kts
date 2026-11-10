@@ -24,6 +24,7 @@ include(
     ":core:remotestorage",
     ":feature:remotebackup",
     ":feature:scheduledbackup",
+    ":feature:importer",
     ":feature:ownsync",
     ":core:common",
     ":core:model",
