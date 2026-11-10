@@ -31,7 +31,7 @@ data class SphericalVideoInfo(
  * Detects 360 degree equirectangular MP4/MOV videos from their metadata without decoding anything. It hops
  * over the top-level boxes (so a `moov` at the end of the file costs one read), reads the `moov` and any
  * `uuid` box (the XMP packet) of at most [MaximumBoxBytes], and looks for
- *  - the Spherical Video V2 `sv3d` box with an `equi` projection (and its `st3d` stereo mode), or
+ *  - the Spherical Video V2 `sv3d` box (found by walking the sample entry boxes, never by byte search) with an `equi` projection (and its `st3d` stereo mode), or
  *  - the V1 XMP `GSpherical:Spherical = true` (equirectangular unless it says otherwise).
  *
  * Cubemap and mesh projections are not supported and report null, so no chip is offered for them.
@@ -60,25 +60,50 @@ object SphericalVideoProbe {
             if (size < headerSize) return null
             if ((type == "moov" || type == "uuid") && size - headerSize <= MaximumBoxBytes) {
                 val body = source.read(offset + headerSize, (size - headerSize).toInt())
-                parseBody(body)?.let { return it }
+                (if (type == "moov") parseMoov(body) else parseXmp(body))?.let { return it }
             }
             offset += size
         }
         return null
     }
 
-    /** Looks for the spherical markers in the bytes of a `moov` or `uuid` box. */
-    internal fun parseBody(body: ByteArray): SphericalVideoInfo? = parseSv3d(body) ?: parseXmp(body)
+    /** The sample-entry fixed header of a visual sample entry (ISO 14496-12 VisualSampleEntry), after the box header. */
+    private const val VisualSampleEntryHeader = 78
+    private const val MaximumDepthEntries = 16
 
-    private fun parseSv3d(body: ByteArray): SphericalVideoInfo? {
-        if (indexOf(body, "sv3d") < 0) return null
-        val equi = indexOf(body, "equi")
+    /** Walks `moov > trak > mdia > minf > stbl > stsd > sample entry > sv3d / st3d`, plus the XMP in `uuid` boxes. */
+    internal fun parseMoov(body: ByteArray): SphericalVideoInfo? {
+        for (trak in children(body, 0, body.size, "trak")) {
+            val mdia = child(body, trak, "mdia") ?: continue
+            val minf = child(body, mdia, "minf") ?: continue
+            val stbl = child(body, minf, "stbl") ?: continue
+            val stsd = child(body, stbl, "stsd") ?: continue
+            // stsd: full box header (4) and the entry count (4), then the sample entries.
+            if (stsd.last - stsd.first < 8) continue
+            for (entry in boxes(body, stsd.first + 8, stsd.last, MaximumDepthEntries)) {
+                val childrenStart = entry.first + VisualSampleEntryHeader
+                if (childrenStart > entry.last) continue
+                var sv3d: IntRange? = null
+                var st3d: IntRange? = null
+                for ((type, range) in boxesWithType(body, childrenStart, entry.last)) {
+                    if (type == "sv3d") sv3d = range else if (type == "st3d") st3d = range
+                }
+                if (sv3d != null) parseSv3d(body, sv3d, st3d)?.let { return it }
+            }
+            for (uuid in children(body, trak.first, trak.last, "uuid")) parseXmp(body.copyOfRange(uuid.first, uuid.last))?.let { return it }
+        }
+        for (uuid in children(body, 0, body.size, "uuid")) parseXmp(body.copyOfRange(uuid.first, uuid.last))?.let { return it }
+        return null
+    }
+
+    private fun parseSv3d(body: ByteArray, sv3d: IntRange, st3d: IntRange?): SphericalVideoInfo? {
+        val proj = child(body, sv3d, "proj") ?: return null
         // Only an equirectangular projection is rendered; cubemap (cbmp) and mesh (mshp) are not.
-        if (equi < 4) return null
+        val equi = child(body, proj, "equi") ?: return null
         // equi: full box (4 bytes) then four 0.32 fixed-point crop bounds: top, bottom, left, right.
-        val bounds = equi + 4 + 4
+        val bounds = equi.first + 4
         var coverage = SphereCoverage.Full
-        if (bounds + 16 <= body.size) {
+        if (bounds + 16 <= equi.last) {
             val top = u32(body, bounds) / FixedOne
             val bottom = u32(body, bounds + 4) / FixedOne
             val left = u32(body, bounds + 8) / FixedOne
@@ -89,10 +114,9 @@ object SphericalVideoProbe {
                 coverage = SphereCoverage(left.toFloat(), top.toFloat(), width.toFloat(), height.toFloat())
             }
         }
-        val st3d = indexOf(body, "st3d")
-        val stereo = if (st3d >= 0 && st3d + 9 <= body.size) {
-            // st3d: full box (4 bytes) then stereo_mode: 0 mono, 1 top-bottom, 2 left-right.
-            when (body[st3d + 8].toInt()) {
+        // st3d: full box (4 bytes) then stereo_mode: 0 mono, 1 top-bottom, 2 left-right.
+        val stereo = if (st3d != null && st3d.first + 5 <= st3d.last) {
+            when (body[st3d.first + 4].toInt()) {
                 1 -> StereoLayout.TopBottom
                 2 -> StereoLayout.LeftRight
                 else -> StereoLayout.Mono
@@ -102,6 +126,29 @@ object SphericalVideoProbe {
         }
         return SphericalVideoInfo(stereo, coverage)
     }
+
+    /** Payload range (start until end, exclusive as `first..last`) of each box in `[from, to)`. Stops at the first malformed box. */
+    private fun boxesWithType(body: ByteArray, from: Int, to: Int): List<Pair<String, IntRange>> {
+        val result = ArrayList<Pair<String, IntRange>>()
+        var at = from
+        while (at + 8 <= to && result.size < 256) {
+            val size = u32(body, at)
+            if (size < 8 || at + size > to) break
+            result += String(body, at + 4, 4, Charsets.ISO_8859_1) to (at + 8..at + size.toInt())
+            at += size.toInt()
+        }
+        return result
+    }
+
+    private fun boxes(body: ByteArray, from: Int, to: Int, limit: Int): List<IntRange> =
+        boxesWithType(body, from, to).take(limit).map { it.second }
+
+    private fun children(body: ByteArray, from: Int, to: Int, type: String): List<IntRange> =
+        boxesWithType(body, from, to).filter { it.first == type }.map { it.second }
+
+    private fun children(body: ByteArray, parent: IntRange, type: String) = children(body, parent.first, parent.last, type)
+
+    private fun child(body: ByteArray, parent: IntRange, type: String): IntRange? = children(body, parent, type).firstOrNull()
 
     private fun parseXmp(body: ByteArray): SphericalVideoInfo? {
         if (indexOf(body, "GSpherical:") < 0) return null
