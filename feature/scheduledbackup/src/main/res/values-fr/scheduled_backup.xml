@@ -20,13 +20,9 @@
     <string name="sb_charging">Seulement pendant la charge</string>
     <string name="sb_battery">Pas si la batterie est faible</string>
     <string name="sb_now">Sauvegarder maintenant</string>
-    <string name="sb_now_needs_server">Choisissez d\'abord un serveur pour sauvegarder.</string>
     <string name="sb_stop">Annuler la sauvegarde</string>
     <string name="sb_status_never">Aucune sauvegarde pour l\'instant</string>
     <string name="sb_status_last">Dernière sauvegarde : %1$s</string>
-    <string name="sb_status_copied">%1$d éléments copiés</string>
-    <string name="sb_status_failed_items">%1$d en échec</string>
-    <string name="sb_status_pending">%1$d à réessayer</string>
     <string name="sb_status_next">Prochaine sauvegarde : %1$s</string>
     <string name="sb_status_running">Sauvegarde de %1$d sur %2$d</string>
     <string name="sb_status_failed">La dernière tentative a échoué, nouvelle tentative prévue</string>

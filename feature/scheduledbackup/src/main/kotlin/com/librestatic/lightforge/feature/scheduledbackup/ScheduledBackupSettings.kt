@@ -39,7 +39,6 @@ private enum class Dialog {
 @Composable
 fun ScheduledBackupSettings(
     schedule: BackupSchedule,
-    status: BackupStatus,
     profiles: List<RemoteProfile>,
     albums: List<AlbumOption>,
     onScheduleChange: (BackupSchedule) -> Unit,

@@ -20,13 +20,9 @@
     <string name="sb_charging">Somente durante o carregamento</string>
     <string name="sb_battery">Não com bateria fraca</string>
     <string name="sb_now">Fazer backup agora</string>
-    <string name="sb_now_needs_server">Escolha primeiro um servidor para fazer backup.</string>
     <string name="sb_stop">Cancelar backup</string>
     <string name="sb_status_never">Ainda não há backup</string>
     <string name="sb_status_last">Último backup: %1$s</string>
-    <string name="sb_status_copied">%1$d itens copiados</string>
-    <string name="sb_status_failed_items">%1$d com falha</string>
-    <string name="sb_status_pending">%1$d para tentar de novo</string>
     <string name="sb_status_next">Próximo backup: %1$s</string>
     <string name="sb_status_running">Copiando %1$d de %2$d</string>
     <string name="sb_status_failed">A última tentativa falhou, será repetida</string>

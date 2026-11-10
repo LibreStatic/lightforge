@@ -20,13 +20,9 @@
     <string name="sb_charging">Solo mientras se carga</string>
     <string name="sb_battery">No con batería baja</string>
     <string name="sb_now">Copiar ahora</string>
-    <string name="sb_now_needs_server">Elige primero un servidor para copiar.</string>
     <string name="sb_stop">Cancelar copia</string>
     <string name="sb_status_never">Aún no hay copias</string>
     <string name="sb_status_last">Última copia: %1$s</string>
-    <string name="sb_status_copied">%1$d elementos copiados</string>
-    <string name="sb_status_failed_items">%1$d con error</string>
-    <string name="sb_status_pending">%1$d por reintentar</string>
     <string name="sb_status_next">Próxima copia: %1$s</string>
     <string name="sb_status_running">Copiando %1$d de %2$d</string>
     <string name="sb_status_failed">El último intento falló, se reintentará</string>

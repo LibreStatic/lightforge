@@ -20,13 +20,9 @@
     <string name="sb_charging">Only while charging</string>
     <string name="sb_battery">Not when battery is low</string>
     <string name="sb_now">Back up now</string>
-    <string name="sb_now_needs_server">Choose a server first to back up.</string>
     <string name="sb_stop">Cancel backup</string>
     <string name="sb_status_never">No backup yet</string>
     <string name="sb_status_last">Last backup: %1$s</string>
-    <string name="sb_status_copied">%1$d items copied</string>
-    <string name="sb_status_failed_items">%1$d failed</string>
-    <string name="sb_status_pending">%1$d to retry</string>
     <string name="sb_status_next">Next backup: %1$s</string>
     <string name="sb_status_running">Backing up %1$d of %2$d</string>
     <string name="sb_status_failed">Last attempt failed, will retry</string>

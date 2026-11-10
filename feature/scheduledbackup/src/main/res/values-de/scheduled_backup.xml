@@ -20,13 +20,9 @@
     <string name="sb_charging">Nur beim Laden</string>
     <string name="sb_battery">Nicht bei niedrigem Akkustand</string>
     <string name="sb_now">Jetzt sichern</string>
-    <string name="sb_now_needs_server">Wähle zuerst einen Server zum Sichern.</string>
     <string name="sb_stop">Sicherung abbrechen</string>
     <string name="sb_status_never">Noch keine Sicherung</string>
     <string name="sb_status_last">Letzte Sicherung: %1$s</string>
-    <string name="sb_status_copied">%1$d Elemente kopiert</string>
-    <string name="sb_status_failed_items">%1$d fehlgeschlagen</string>
-    <string name="sb_status_pending">%1$d zu wiederholen</string>
     <string name="sb_status_next">Nächste Sicherung: %1$s</string>
     <string name="sb_status_running">Sicherung von %1$d von %2$d</string>
     <string name="sb_status_failed">Der letzte Versuch ist fehlgeschlagen, wird wiederholt</string>
