@@ -85,7 +85,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             MediaAnnotationEntity::class,
             PortableLocationOverrideEntity::class,
         ],
-    version = 41,
+    version = 42,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
@@ -707,6 +707,14 @@ object GalleryDatabaseFactory {
         }
     }
 
+    val Migration41To42 = object : Migration(41, 42) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `photo_stacks` ADD COLUMN `origin` TEXT NOT NULL DEFAULT 'user'")
+            db.execSQL("ALTER TABLE `photo_stacks` ADD COLUMN `burstKey` TEXT")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_photo_stacks_burstKey` ON `photo_stacks` (`burstKey`)")
+        }
+    }
+
     val Migration38To39 = object : Migration(38, 39) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `media_qr_runs` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `generationModified` INTEGER NOT NULL, `modelVersion` TEXT NOT NULL, `completedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`))")
@@ -884,6 +892,7 @@ object GalleryDatabaseFactory {
                 Migration38To39,
                 Migration39To40,
                 Migration40To41,
+                Migration41To42,
             )
             .build()
 }

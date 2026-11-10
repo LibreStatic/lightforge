@@ -4,7 +4,7 @@ import androidx.paging.PagingSource
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "photo_stacks")
+@Entity(tableName = "photo_stacks", indices = [Index(value = ["burstKey"])])
 data class PhotoStackEntity(
     @PrimaryKey val stackId: String,
     val title: String?,
@@ -13,6 +13,24 @@ data class PhotoStackEntity(
     val revision: String,
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
+    /** [PhotoStackOriginUser] for stacks the user made or edited, [PhotoStackOriginBurst] while an untouched camera burst. */
+    @ColumnInfo(defaultValue = "'user'") val origin: String = PhotoStackOriginUser,
+    /** Detector key of the burst this stack was created from; kept after the user takes the stack over. */
+    val burstKey: String? = null,
+)
+
+const val PhotoStackOriginUser = "user"
+const val PhotoStackOriginBurst = "burst"
+
+/** A media row that might belong to a camera burst, with its current stack state. */
+data class BurstCandidateRow(
+    val volumeName: String,
+    val mediaStoreId: Long,
+    val displayName: String?,
+    val relativePath: String?,
+    val dateTakenMillis: Long?,
+    val stackId: String?,
+    val excluded: Boolean,
 )
 
 @Entity(
@@ -139,6 +157,30 @@ interface PhotoStackDao {
 
     @Query("SELECT * FROM photo_stacks WHERE stackId=:id")
     fun observe(id: String): Flow<PhotoStackEntity?>
+
+    /** Cheap name prefilter (no file access): Pixel/Motorola/Xiaomi `BURST` names and Samsung `YYYYMMDD_HHMMSS_nnn`. */
+    @Query(
+        """SELECT m.volumeName,m.mediaStoreId,m.displayName,m.relativePath,m.dateTakenMillis,
+        (SELECT p.stackId FROM photo_stack_members p WHERE p.volumeName=m.volumeName AND p.mediaStoreId=m.mediaStoreId) AS stackId,
+        EXISTS(SELECT 1 FROM photo_stack_exclusions x WHERE x.volumeName=m.volumeName AND x.mediaStoreId=m.mediaStoreId) AS excluded
+        FROM media_items m
+        WHERE m.isAccessible=1 AND m.isTrashed=0 AND m.mediaType=1 AND (m.displayName LIKE '%burst%'
+            OR m.displayName GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9].*')
+        ORDER BY m.volumeName,m.relativePath,m.displayName,m.mediaStoreId"""
+    )
+    suspend fun burstCandidates(): List<BurstCandidateRow>
+
+    @Query("SELECT * FROM photo_stacks WHERE burstKey=:key ORDER BY origin='burst' DESC LIMIT 1")
+    suspend fun burstStack(key: String): PhotoStackEntity?
+
+    @Query("SELECT COALESCE(MAX(ordinal),-1) FROM photo_stack_members WHERE stackId=:id")
+    suspend fun maxOrdinal(id: String): Int
+
+    @Query("SELECT COUNT(*) FROM photo_stack_members WHERE stackId=:id")
+    suspend fun memberCount(id: String): Int
+
+    /** Members go with it (cascade); deliberately leaves photo_stack_exclusions alone. */
+    @Query("DELETE FROM photo_stacks WHERE origin='burst'") suspend fun dissolveBursts()
 
     @Query("SELECT * FROM photo_stacks WHERE stackId=:id")
     suspend fun get(id: String): PhotoStackEntity?
