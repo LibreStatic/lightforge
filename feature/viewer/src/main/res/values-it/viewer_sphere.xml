@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_sphere_chip">360°</string>
+    <string name="viewer_sphere_close">Chiudi la vista a 360°</string>
+    <string name="viewer_sphere_reset">Reimposta la vista</string>
+    <string name="viewer_sphere_gyro">Controllo con il movimento</string>
+    <string name="viewer_sphere_gyro_hint">Muovi il telefono per guardarti intorno</string>
+    <string name="viewer_sphere_loading">Caricamento della foto a 360°…</string>
+    <string name="viewer_sphere_error">Impossibile aprire questa foto a 360°.</string>
+    <string name="viewer_sphere_description">Visualizzatore di foto a 360°</string>
+</resources>

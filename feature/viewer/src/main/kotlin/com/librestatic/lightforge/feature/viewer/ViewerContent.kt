@@ -183,6 +183,10 @@ import com.librestatic.lightforge.feature.viewer.qr.QrViewerCode
 import com.librestatic.lightforge.feature.viewer.qr.ViewerChipRow
 import com.librestatic.lightforge.feature.viewer.qr.ViewerQrSource
 import com.librestatic.lightforge.feature.viewer.qr.rememberViewerQrCodes
+import com.librestatic.lightforge.feature.viewer.sphere.SphereChip
+import com.librestatic.lightforge.feature.viewer.sphere.ViewerSphereHost
+import com.librestatic.lightforge.feature.viewer.sphere.ViewerSphereSource
+import com.librestatic.lightforge.feature.viewer.sphere.rememberViewerSphere
 import com.librestatic.lightforge.feature.viewer.text.TextChip
 import com.librestatic.lightforge.feature.viewer.text.TextDetectedSheet
 import com.librestatic.lightforge.feature.viewer.text.ViewerTextSource
@@ -261,6 +265,8 @@ fun ViewerContent(
     qrSource: ViewerQrSource? = null,
     /** Finds the text of the photo for the chip row; null leaves the Text chip off. */
     textSource: ViewerTextSource? = null,
+    /** Reaches the photo's bytes and the motion-control preference for the 360 degree view; null leaves it off. */
+    sphereSource: ViewerSphereSource? = null,
     /** Why this photo matched the search it was opened from (its OCR text); null shows nothing. */
     searchMatch: ViewerSearchMatch? = null,
     /** Opens Search with the given words from the Text sheet; null hides that action. */
@@ -309,6 +315,7 @@ fun ViewerContent(
     var selectedQr by remember(media.viewerId) { mutableStateOf<QrViewerCode?>(null) }
     val detectedText = rememberViewerDetectedText(media, photoState, textSource, textRecognizer)
     var textSheetOpen by remember(media.viewerId) { mutableStateOf(false) }
+    val sphere = rememberViewerSphere(media, photoState, sphereSource)
     var seekAccumulation by remember(media.viewerId) { mutableStateOf<SeekAccumulation?>(null) }
     var playPausePulse by remember(media.viewerId) { mutableStateOf<PlayPausePulse?>(null) }
     LaunchedEffect(seekAccumulation) {
@@ -1157,7 +1164,8 @@ fun ViewerContent(
                     ViewerSearchMatchChip(searchMatch, onDismiss = { searchMatchDismissed = true })
                 }
                 // Chips for what the photo holds sit just above the strip and actions; they step aside while zoomed.
-                ViewerChipRow(visible = (qrCodes.isNotEmpty() || detectedText != null) && !contentZoomed && !textSelectionActive) {
+                ViewerChipRow(visible = (qrCodes.isNotEmpty() || detectedText != null || sphere.available) && !contentZoomed && !textSelectionActive) {
+                    if (sphere.available) SphereChip(onClick = { sphere.open = true })
                     detectedText?.let { TextChip(onClick = { textSheetOpen = true }) }
                     qrCodes.forEach { code -> QrChip(code, onClick = { selectedQr = code }) }
                 }
@@ -1265,6 +1273,7 @@ fun ViewerContent(
             }
         }
         selectedQr?.let { code -> QrCodeSheet(code, onDismiss = { selectedQr = null }) }
+        ViewerSphereHost(sphere)
         detectedText?.takeIf { textSheetOpen }?.let { text ->
             TextDetectedSheet(text, onDismiss = { textSheetOpen = false }, onSearch = onSearchText)
         }

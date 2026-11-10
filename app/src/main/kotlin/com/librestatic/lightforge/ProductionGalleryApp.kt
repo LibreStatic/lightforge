@@ -4622,6 +4622,7 @@ private fun ExternalViewer(
         slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
         textRecognizer = rememberViewerTextRecognizer(),
         qrSource = rememberViewerQrSource(viewModel),
+        sphereSource = rememberViewerSphereSource(viewModel),
         modifier = Modifier.fillMaxSize(),
     )
     val cropped = virtualCrop
@@ -5007,6 +5008,7 @@ private fun ViewerRoute(
             textRecognizer = rememberViewerTextRecognizer(),
             qrSource = rememberViewerQrSource(viewModel),
             textSource = rememberViewerTextSource(viewModel),
+            sphereSource = rememberViewerSphereSource(viewModel),
             onSearchText = onSearchText,
             searchMatch = rememberViewerSearchMatch(viewModel, media.key),
             detailsState = viewerDetailsState,
