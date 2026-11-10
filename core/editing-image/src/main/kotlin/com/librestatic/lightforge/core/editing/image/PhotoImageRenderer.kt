@@ -14,6 +14,7 @@ import com.librestatic.lightforge.core.editing.image.grade.PhotoGrader
 import com.librestatic.lightforge.core.editing.image.grade.PhotoLocalBase
 import com.librestatic.lightforge.core.editing.image.grade.PhotoLut
 import com.librestatic.lightforge.core.editing.image.grade.PhotoLutBaker
+import com.librestatic.lightforge.core.model.DrawLayer
 import com.librestatic.lightforge.core.model.EditOperation
 import com.librestatic.lightforge.core.model.EditRecipe
 import kotlinx.coroutines.CancellationException
@@ -73,6 +74,8 @@ class PhotoImageRenderer(
     private val grader: PhotoGrader = CpuPhotoGrader(),
     /** Resolves a look id to its LUT; null means the look is missing and is skipped. */
     private val lookResolver: (String) -> PhotoLut? = PhotoLutBaker::bake,
+    /** Loads the pictures behind Draw image layers; defaults to decoding the layer's uri through [resolver]. */
+    private val drawImageLoader: DrawBitmapLoader = ContentResolverDrawBitmapLoader(resolver),
 ) {
     init { require(maxExportPixels >= 1_000_000L) }
 
@@ -87,7 +90,8 @@ class PhotoImageRenderer(
             val sample = sampleForDimension(sourceBounds.width, sourceBounds.height, maxDimension)
             val decoded = decode(uri, sample)
                 ?: throw IOException("Unable to decode image preview")
-            applyRecipe(decoded, upright(uri, recipe).operations)
+            val orientation = orientationFor(uri)
+            applyRecipe(decoded, orientation + recipe.operations, orientation = orientation)
         }
 
     /**
@@ -110,6 +114,18 @@ class PhotoImageRenderer(
     suspend fun renderGeometry(source: Bitmap, recipe: EditRecipe): Bitmap = withContext(ioDispatcher) {
         applyGeometry(source, recipe.operations)
     }
+
+    /**
+     * Paints the Draw layers of [recipe] (if any) onto the geometry-applied, graded [frame], which was rendered from an
+     * upright source of [sourceWidth] x [sourceHeight] pixels, and returns the result. Reuses [frame] when it is mutable.
+     * For the geometry/grade split used by live previews; [renderDecoded] and [export] do this themselves.
+     */
+    suspend fun renderDraw(frame: Bitmap, sourceWidth: Int, sourceHeight: Int, recipe: EditRecipe): Bitmap =
+        withContext(ioDispatcher) {
+            val layers = drawLayersOf(recipe.operations)
+            if (layers.isEmpty()) return@withContext frame
+            drawLayers(frame, layers, DrawGeometry.forOperations(sourceWidth, sourceHeight, recipe.operations))
+        }
 
     /** The grade parameters [recipe] resolves to, including [PhotoGradeParams.missingLookId]. */
     fun gradeParams(operations: List<EditOperation>): PhotoGradeParams =
@@ -154,7 +170,8 @@ class PhotoImageRenderer(
                     mimeType = sourceBounds.mimeType,
                 )
             }
-            val uprightRecipe = upright(uri, recipe)
+            val orientation = orientationFor(uri)
+            val uprightRecipe = if (orientation.isEmpty()) recipe else recipe.copy(operations = orientation + recipe.operations)
             val gradeParams = PhotoGradeParams.from(uprightRecipe.operations, lookResolver)
             val sourcePixels = sourceBounds.width.toLong() * sourceBounds.height.toLong()
             if (sourcePixels > maxExportPixels) {
@@ -169,6 +186,8 @@ class PhotoImageRenderer(
                     onProgress = onProgress,
                     grader = grader,
                     gradeParams = gradeParams,
+                    orientationOperations = orientation.size,
+                    drawImageLoader = drawImageLoader,
                 )
                 if (preserveMetadata) {
                     PhotoExifMetadata.copy(resolver, uri, tiled.file, tiled.width, tiled.height)
@@ -199,7 +218,7 @@ class PhotoImageRenderer(
                     kind = PhotoExportFailureKind.DecodeFailed,
                 )
             val rendered = try {
-                applyRecipe(decoded, uprightRecipe.operations, gradeParams)
+                applyRecipe(decoded, uprightRecipe.operations, gradeParams, orientation)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
@@ -248,11 +267,9 @@ class PhotoImageRenderer(
         }
     }
 
-    /** Prefixes the EXIF orientation fix so every recipe operation sees the upright image. */
-    private fun upright(uri: Uri, recipe: EditRecipe): EditRecipe {
-        val orientation = orientationOperations(PhotoExifMetadata.readOrientation(resolver, uri))
-        return if (orientation.isEmpty()) recipe else recipe.copy(operations = orientation + recipe.operations)
-    }
+    /** The EXIF orientation fix, prefixed to the recipe so every operation sees the upright image. */
+    private fun orientationFor(uri: Uri): List<EditOperation> =
+        orientationOperations(PhotoExifMetadata.readOrientation(resolver, uri))
 
     private fun decodeBounds(uri: Uri): ImageBounds {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -293,12 +310,34 @@ class PhotoImageRenderer(
         check(total > 0) { "Source image is empty" }
     }
 
-    /** Geometry in recipe order, then the colour grade of the whole final frame. */
+    /**
+     * Geometry in recipe order, then the colour grade of the whole final frame, then the Draw layers. The first
+     * [orientation].size [operations] are the EXIF fix-up; Draw layers are anchored to the frame after it.
+     */
     private fun applyRecipe(
         source: Bitmap,
         operations: List<EditOperation>,
         params: PhotoGradeParams = PhotoGradeParams.from(operations, lookResolver),
-    ): Bitmap = gradeFrame(applyGeometry(source, operations), params, recycleInput = true)
+        orientation: List<EditOperation> = emptyList(),
+    ): Bitmap {
+        val layers = drawLayersOf(operations)
+        val geometry = if (layers.isEmpty()) null else DrawGeometry.forOrientedSource(
+            source.width, source.height, orientation, operations.drop(orientation.size),
+        )
+        val graded = gradeFrame(applyGeometry(source, operations), params, recycleInput = true)
+        return if (geometry == null) graded else drawLayers(graded, layers, geometry)
+    }
+
+    private fun drawLayersOf(operations: List<EditOperation>): List<DrawLayer> =
+        operations.filterIsInstance<EditOperation.Draw>().lastOrNull()?.layers.orEmpty()
+
+    private fun drawLayers(frame: Bitmap, layers: List<DrawLayer>, geometry: DrawGeometry): Bitmap {
+        val target = if (frame.isMutable) frame else frame.copy(Bitmap.Config.ARGB_8888, true)
+            ?: throw IOException("Unable to allocate the draw layer")
+        DrawLayerRasterizer.draw(target, layers, geometry, imageLoader = drawImageLoader)
+        if (target !== frame && !frame.isRecycled) frame.recycle()
+        return target
+    }
 
     private fun gradeFrame(
         frame: Bitmap,
@@ -324,7 +363,8 @@ class PhotoImageRenderer(
                 is EditOperation.Perspective -> perspective(current, operation)
                 // Colour operations are applied once, after all geometry, by the grader.
                 is EditOperation.Tone, is EditOperation.Filter, is EditOperation.RawDevelop,
-                is EditOperation.Adjust, is EditOperation.ColorMix, is EditOperation.Look -> current
+                is EditOperation.Adjust, is EditOperation.ColorMix, is EditOperation.Look,
+                is EditOperation.Draw -> current
             }
             if (next !== current && !current.isRecycled) current.recycle()
             current = next

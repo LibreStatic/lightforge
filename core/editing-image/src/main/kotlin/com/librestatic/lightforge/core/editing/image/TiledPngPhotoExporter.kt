@@ -14,6 +14,7 @@ import android.net.Uri
 import com.librestatic.lightforge.core.editing.image.grade.PhotoGradeParams
 import com.librestatic.lightforge.core.editing.image.grade.PhotoGrader
 import com.librestatic.lightforge.core.editing.image.grade.PhotoLocalBase
+import com.librestatic.lightforge.core.model.DrawLayer
 import com.librestatic.lightforge.core.model.EditOperation
 import com.librestatic.lightforge.core.model.EditRecipe
 import kotlinx.coroutines.ensureActive
@@ -52,8 +53,17 @@ internal class TiledPngPhotoExporter(
         onProgress: suspend (Long) -> Unit,
         grader: PhotoGrader,
         gradeParams: PhotoGradeParams,
+        /** How many leading [recipe] operations are the EXIF fix-up; Draw layers are anchored after them. */
+        orientationOperations: Int = 0,
+        drawImageLoader: DrawBitmapLoader? = null,
     ): TiledPngExportResult {
         val plan = TiledTransformPlan(sourceWidth, sourceHeight, recipe.operations)
+        val layers = recipe.operations.filterIsInstance<EditOperation.Draw>().lastOrNull()?.layers.orEmpty()
+        val drawGeometry = if (layers.isEmpty()) null else DrawGeometry.forOrientedSource(
+            sourceWidth, sourceHeight,
+            recipe.operations.take(orientationOperations), recipe.operations.drop(orientationOperations),
+        )
+        val drawMargin = if (drawGeometry == null) 0 else DrawLayerRasterizer.requiredMargin(layers, drawGeometry)
         // The local base covers the whole output frame, so it is built once from a small decode.
         val base = if (gradeParams.needsLocalBase) buildLocalBase(uri, plan) else null
         destination.parentFile?.mkdirs()
@@ -73,21 +83,39 @@ internal class TiledPngPhotoExporter(
                             coroutineContext.ensureActive()
                             val tileWidth = min(tileSize, plan.outputWidth - tileLeft)
                             val outputRect = Rect(tileLeft, tileRowTop, tileLeft + tileWidth, tileRowTop + tileHeight)
-                            val sourceRect = plan.sourceRectFor(outputRect)
+                            val tileLayers = drawGeometry?.let {
+                                DrawLayerRasterizer.layersIntersecting(layers, it, outputRect.inflated(drawMargin, plan))
+                            }.orEmpty()
+                            // Redaction samples neighbouring pixels, so such a tile renders with a margin and is cropped back.
+                            val workRect = if (tileLayers.any { it is DrawLayer.Redact }) outputRect.inflated(drawMargin, plan) else outputRect
+                            val sourceRect = plan.sourceRectFor(workRect)
                             val decoded = decoder.decodeRegion(sourceRect, BitmapFactory.Options().apply {
                                 inPreferredConfig = Bitmap.Config.ARGB_8888
                                 inScaled = false
                             }) ?: throw IOException("Unable to decode source tile $sourceRect")
-                            val geometry = plan.renderTile(decoded, sourceRect, outputRect)
+                            val geometry = plan.renderTile(decoded, sourceRect, workRect)
                             if (!decoded.isRecycled) decoded.recycle()
-                            renderedTiles += if (gradeParams.isIdentity) {
+                            var rendered = if (gradeParams.isIdentity) {
                                 geometry
                             } else {
                                 grader.grade(
                                     geometry, gradeParams, base,
-                                    outputRect.left, outputRect.top, plan.outputWidth, plan.outputHeight,
+                                    workRect.left, workRect.top, plan.outputWidth, plan.outputHeight,
                                 ).also { if (!geometry.isRecycled) geometry.recycle() }
                             }
+                            if (drawGeometry != null && tileLayers.isNotEmpty()) {
+                                if (!rendered.isMutable) rendered = rendered.copy(Bitmap.Config.ARGB_8888, true)
+                                DrawLayerRasterizer.draw(rendered, tileLayers, drawGeometry, workRect, drawImageLoader)
+                            }
+                            if (workRect != outputRect) {
+                                val cropped = Bitmap.createBitmap(
+                                    rendered, outputRect.left - workRect.left, outputRect.top - workRect.top,
+                                    outputRect.width(), outputRect.height(),
+                                )
+                                if (cropped !== rendered && !rendered.isRecycled) rendered.recycle()
+                                rendered = cropped
+                            }
+                            renderedTiles += rendered
                             tileLeft += tileWidth
                         }
 
@@ -111,6 +139,11 @@ internal class TiledPngPhotoExporter(
         check(destination.isFile && destination.length() > 0) { "Tiled PNG export is empty" }
         return TiledPngExportResult(plan.outputWidth, plan.outputHeight, destination)
     }
+
+    private fun Rect.inflated(margin: Int, plan: TiledTransformPlan) = Rect(
+        max(0, left - margin), max(0, top - margin),
+        min(plan.outputWidth, right + margin), min(plan.outputHeight, bottom + margin),
+    )
 
     /** Decodes the full frame at about [BaseDecodeSide] px, runs the plan's geometry on it and builds the base. */
     private fun buildLocalBase(uri: Uri, plan: TiledTransformPlan): PhotoLocalBase {
@@ -144,7 +177,7 @@ internal data class TiledPngExportResult(
     val file: File,
 )
 
-private class TiledTransformPlan(
+internal class TiledTransformPlan(
     val sourceWidth: Int,
     val sourceHeight: Int,
     operations: List<EditOperation>,
@@ -155,6 +188,9 @@ private class TiledTransformPlan(
         private set
 
     private val sourceToOutput = Matrix()
+
+    /** A copy of the source pixel -> output pixel matrix; the same one every exported tile is drawn with. */
+    val sourceToOutputMatrix: Matrix get() = Matrix(sourceToOutput)
     private var hasPerspective = false
 
     init {
@@ -244,7 +280,8 @@ private class TiledTransformPlan(
                 }
 
                 is EditOperation.Tone, is EditOperation.Filter, is EditOperation.RawDevelop,
-                is EditOperation.Adjust, is EditOperation.ColorMix, is EditOperation.Look -> Unit
+                is EditOperation.Adjust, is EditOperation.ColorMix, is EditOperation.Look,
+                is EditOperation.Draw -> Unit
             }
         }
     }
