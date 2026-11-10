@@ -50,4 +50,21 @@
     <string name="cleanup_copy_in_folder">Copy in %1$s, tap to keep this copy</string>
     <string name="cleanup_folder_unknown">Unknown folder</string>
     <string name="cleanup_open_copy">Open this copy</string>
+    <string name="cleanup_storage_title">Storage used by your library</string>
+    <string name="cleanup_storage_device">%1$s used of %2$s on this device</string>
+    <string name="cleanup_storage_photos">Photos</string>
+    <string name="cleanup_storage_videos">Videos</string>
+    <string name="cleanup_storage_screenshots">Screenshots</string>
+    <string name="cleanup_storage_raw">RAW</string>
+    <string name="cleanup_storage_documents">Documents</string>
+    <string name="cleanup_storage_trash">Trash</string>
+    <string name="cleanup_storage_percent">%1$d%%</string>
+    <string name="cleanup_storage_percent_under_one" formatted="false">&lt;1%</string>
+    <string name="cleanup_storage_bar_description">Library storage by type: %1$s</string>
+    <string name="cleanup_storage_folders">Biggest folders</string>
+    <string name="cleanup_storage_open_folder">Open folder</string>
+    <plurals name="cleanup_storage_folder_summary">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
 </resources>

@@ -83,6 +83,7 @@ data class CleanupUiState(
     val blurry: List<MediaKey> = emptyList(),
     val blurryCount: Long = 0,
     val blurryBytes: Long = 0,
+    val storage: StorageBreakdownUi = StorageBreakdownUi(),
 )
 
 /** Sections that move every listed item to the trash in one select-all action. */
@@ -121,6 +122,7 @@ fun CleanupContent(
     onTrashDuplicateCopies: (groupId: String) -> Unit,
     onTrashSection: (CleanupSection) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFolder: (StorageFolderUi) -> Unit = {},
 ) {
     val context = LocalContext.current
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
@@ -171,6 +173,9 @@ fun CleanupContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { GalleryProgressSlot(state.loading) }
+            if (state.storage.segments.isNotEmpty()) item(key = "storage") {
+                StorageUsageCard(state.storage, ::size, onOpenFolder)
+            }
             if (!state.analysisEnabled) item {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
