@@ -295,7 +295,6 @@ fun PhotoEditorContent(
         selectedTool = defaultTool
     }
     BackHandler(enabled = cropDraft != null, onBack = ::backFromCropDraft)
-    val experimentalPanel = selectedTool.isExperimentalTool()
     MediaEditorScaffold(
         // Ctrl+Z / Ctrl+Shift+Z walk the history and Esc leaves the crop draft or the editor.
         modifier = modifier.mediaEditorShortcuts { command ->
@@ -353,21 +352,14 @@ fun PhotoEditorContent(
                 // An erase or cut-out in flight owns the photo: the panel waits for it.
                 inspectorModifier.blockInputWhile(state.isExperimentalProcessing),
                 sideBySide = layout.isSideBySide,
-                // Eraser and cut-out panels hold prose (fallback notice + hint) that a 0.42 weight
-                // squeezed into a sliver; let them wrap up to a cap so the text reads in full (Z-05).
-                wrapPanel = experimentalPanel && !layout.isSideBySide,
             )
         },
         stackedMediaWeight = 1f,
-        // The crop panel stacks Rotate/Flip, aspect chips, the Straighten slider and Reset/Cancel/Apply;
-        // the default share clipped the slider and left Apply half hidden. The other tools list sliders
-        // and suggestion cards that a smaller share cut down to a single visible row.
-        stackedInspectorWeight = when {
-            experimentalPanel -> null
-            selectedTool == PhotoEditorTool.Crop || selectedTool == PhotoEditorTool.Adjust || selectedTool == PhotoEditorTool.Filters -> 1.5f
-            else -> 0.8f
-        },
-        stackedInspectorMaxFraction = 0.5f,
+        // One share for every tab, so the photo keeps its size while people move between tools. It is
+        // the share the tallest panels need: the crop panel stacks Rotate/Flip, aspect chips, the
+        // Straighten slider and Reset/Cancel/Apply, and the eraser and cut-out panels hold prose that
+        // a smaller share squeezed into a sliver (Z-05). Shorter panels leave the rest empty.
+        stackedInspectorWeight = StackedInspectorWeight,
     )
     if (searchOpen) {
         val entries = remember(state.isRaw, onOpenWith != null) { photoToolEntries(state.isRaw, onOpenWith != null) }
@@ -577,7 +569,6 @@ private fun PhotoTools(
     experimental: ExperimentalToolActions,
     modifier: Modifier,
     sideBySide: Boolean,
-    wrapPanel: Boolean = false,
 ) {
     val tabs = photoEditorTabs(state.isRaw, canOpenWith = actions.onOpenWith != null)
     val selectedTab = selectedTool.tab()
@@ -597,7 +588,7 @@ private fun PhotoTools(
         }
         Column(
             Modifier
-                .weight(1f, fill = !wrapPanel)
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = GallerySpacing.Lg),
             verticalArrangement = Arrangement.spacedBy(GallerySpacing.Md),
@@ -948,5 +939,5 @@ private fun RawExportControls(selected: RawOutputFormat, onSelected: (RawOutputF
     )
 }
 
-private fun PhotoEditorTool.isExperimentalTool(): Boolean =
-    this == PhotoEditorTool.ObjectEraser || this == PhotoEditorTool.SubjectClip
+/** Share of a stacked body the tool panel takes, against a preview weight of 1. */
+private const val StackedInspectorWeight = 1.5f
