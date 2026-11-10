@@ -2002,6 +2002,12 @@ private fun SecuritySection(
             supporting = stringResource(R.string.settings_save_search_history_supporting),
             modifier = Modifier.testTag("settings-save-search-history"),
         ) { on -> onSettingsChange { current -> current.copy(security = current.security.copy(saveSearchHistory = on)) } }
+        SettingsSwitchRow(
+            label = stringResource(R.string.settings_private_album_shortcut),
+            checked = settings.security.privateAlbumShortcut,
+            supporting = stringResource(R.string.settings_private_album_shortcut_supporting),
+            modifier = Modifier.testTag("settings-private-album-shortcut"),
+        ) { on -> onSettingsChange { current -> current.copy(security = current.security.copy(privateAlbumShortcut = on)) } }
         SettingsValueRow(stringResource(R.string.settings_relock_timeout), stringResource(R.string.settings_minutes, settings.security.relockTimeoutMinutes)) {
             val next = when (settings.security.relockTimeoutMinutes) { 0 -> 1; 1 -> 5; 5 -> 15; else -> 0 }
             onSettingsChange { current -> current.copy(security = current.security.copy(relockTimeoutMinutes = next)) }

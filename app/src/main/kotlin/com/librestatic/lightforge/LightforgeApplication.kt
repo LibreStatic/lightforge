@@ -23,6 +23,7 @@ class LightforgeApplication : Application() {
         DetectedContentRuntime.install(this)
         DocumentAutoArchiveWorker.install(this)
         ScheduledBackupInstaller.install(this)
+        PrivateAlbumShortcut.install(this)
         com.librestatic.lightforge.feature.petrecognition.PetIdentityRuntime.install { context ->
             GalleryPetIdentityRepository(com.librestatic.lightforge.core.database.GalleryDatabaseFactory.open(context), context.contentResolver)
         }

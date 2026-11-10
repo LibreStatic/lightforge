@@ -369,4 +369,6 @@
     <string name="settings_viewer_hdr_photos_summary">Realza las luces de las fotos Ultra HDR en pantallas compatibles con HDR</string>
     <string name="settings_slideshow_hdr_photos">Mostrar fotos HDR en las presentaciones</string>
     <string name="settings_slideshow_hdr_photos_summary">Usar el mapa de ganancia de las fotos Ultra HDR durante las presentaciones</string>
+    <string name="settings_private_album_shortcut">Acceso directo al álbum privado</string>
+    <string name="settings_private_album_shortcut_supporting">Añade un acceso directo que abre el álbum privado. Sigue pidiendo desbloqueo. Su nombre revela que el álbum existe, por eso está desactivado por defecto.</string>
 </resources>

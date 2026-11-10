@@ -362,6 +362,8 @@ data class SecuritySettings(
     val protectHiddenItems: Boolean = false,
     /** Keeps recent searches on this device; turning it off clears them (they are never exported). */
     val saveSearchHistory: Boolean = true,
+    /** Offers a launcher shortcut to the private album; off by default because its label reveals the album exists. */
+    val privateAlbumShortcut: Boolean = false,
 )
 
 data class AnalysisSettings(

@@ -362,4 +362,6 @@
     <string name="settings_viewer_hdr_photos_summary">Hebt Lichter von Ultra-HDR-Fotos auf HDR-fähigen Displays an</string>
     <string name="settings_slideshow_hdr_photos">HDR-Fotos in Diashows anzeigen</string>
     <string name="settings_slideshow_hdr_photos_summary">Gain Map von Ultra-HDR-Fotos während Diashows verwenden</string>
+    <string name="settings_private_album_shortcut">Verknüpfung zum privaten Album</string>
+    <string name="settings_private_album_shortcut_supporting">Fügt eine Verknüpfung hinzu, die das private Album öffnet. Das Entsperren wird weiterhin verlangt. Der Name verrät, dass das Album existiert, deshalb ist sie standardmäßig aus.</string>
 </resources>

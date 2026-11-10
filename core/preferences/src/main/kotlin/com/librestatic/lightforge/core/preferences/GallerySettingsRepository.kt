@@ -459,6 +459,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         relockTimeoutMinutes = p[Keys.RelockTimeout] ?: 1,
                         protectHiddenItems = p[Keys.ProtectHiddenItems] ?: false,
                         saveSearchHistory = p[Keys.SaveSearchHistory] ?: true,
+                        privateAlbumShortcut = p[Keys.PrivateAlbumShortcut] ?: false,
                     ),
                 analysis =
                     AnalysisSettings(
@@ -565,6 +566,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.RelockTimeout] = s.security.relockTimeoutMinutes
         p[Keys.ProtectHiddenItems] = s.security.protectHiddenItems
         p[Keys.SaveSearchHistory] = s.security.saveSearchHistory
+        p[Keys.PrivateAlbumShortcut] = s.security.privateAlbumShortcut
         p[Keys.FullAnalysisMinimumBattery] = s.analysis.fullAnalysisMinimumBatteryPercent
         p[Keys.ModelDownloadsOnMobileData] = s.analysis.modelDownloadsOnMobileData
         p[Keys.ShowLibraryStatus] = s.analysis.showLibraryStatus
@@ -690,6 +692,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("relockTimeoutMinutes", security.relockTimeoutMinutes)
                     put("protectHiddenItems", security.protectHiddenItems)
                     put("saveSearchHistory", security.saveSearchHistory)
+                    put("privateAlbumShortcut", security.privateAlbumShortcut)
                 },
             )
             put(
@@ -870,6 +873,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     s.optInt("relockTimeoutMinutes", 1),
                     s.optBoolean("protectHiddenItems", false),
                     s.bool("saveSearchHistory", true),
+                    s.bool("privateAlbumShortcut", false),
                 ),
             analysis =
                 AnalysisSettings(
@@ -970,6 +974,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val ScannedFolders = stringSetPreferencesKey("operations.scanned_folders")
         val ProtectHiddenItems = booleanPreferencesKey("security.protect_hidden_items")
         val SaveSearchHistory = booleanPreferencesKey("security.save_search_history")
+        val PrivateAlbumShortcut = booleanPreferencesKey("security.private_album_shortcut")
         val AppLock = booleanPreferencesKey("security.app_lock")
         val DestructiveLock = booleanPreferencesKey("security.destructive_lock")
         val RelockTimeout = intPreferencesKey("security.relock_timeout")

@@ -264,4 +264,17 @@ class AdvancedStorageSettingsTest {
         repo.importJson(exported)
         assertFalse(repo.settings.first().security.saveSearchHistory)
     }
+
+    @Test
+    fun `private album shortcut defaults off and round trips through storage and export`() = test { repo ->
+        assertFalse(repo.settings.first().security.privateAlbumShortcut)
+        repo.update { it.copy(security = it.security.copy(privateAlbumShortcut = true)) }
+        assertTrue(repo.settings.first().security.privateAlbumShortcut)
+        val exported = repo.exportJson()
+        assertTrue(exported.getJSONObject("security").getBoolean("privateAlbumShortcut"))
+        repo.reset()
+        assertFalse(repo.settings.first().security.privateAlbumShortcut)
+        repo.importJson(exported)
+        assertTrue(repo.settings.first().security.privateAlbumShortcut)
+    }
 }

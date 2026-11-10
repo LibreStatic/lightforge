@@ -369,4 +369,6 @@
     <string name="settings_viewer_hdr_photos_summary">Accentue les hautes lumières des photos Ultra HDR sur les écrans compatibles HDR</string>
     <string name="settings_slideshow_hdr_photos">Afficher les photos HDR dans les diaporamas</string>
     <string name="settings_slideshow_hdr_photos_summary">Utiliser la carte de gain des photos Ultra HDR pendant les diaporamas</string>
+    <string name="settings_private_album_shortcut">Raccourci vers l’album privé</string>
+    <string name="settings_private_album_shortcut_supporting">Ajoute un raccourci qui ouvre l’album privé. Le déverrouillage reste demandé. Son nom révèle l’existence de l’album, il est donc désactivé par défaut.</string>
 </resources>
