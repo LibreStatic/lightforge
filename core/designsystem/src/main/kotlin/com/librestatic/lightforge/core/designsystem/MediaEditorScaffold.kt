@@ -58,6 +58,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -77,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.max
@@ -417,8 +420,9 @@ fun GalleryFoldInfo.toLocal(originX: Dp, originY: Dp, width: Dp, height: Dp): Ga
  *   preview and the controls for the portrait arrangements; the caller owns the value. The handle
  *   needs [resizeDescription] too, and the value is clamped by [mediaEditorSplitRange].
  * @param inspectorHiddenExtent how much of the controls does not fit under the portrait split (they
- *   scroll). A tap on the handle then gives the controls that much more room, and a change of
- *   [splitHintKey] while something is hidden bounces the split once to show it can be moved.
+ *   scroll). A tap on the handle then gives the controls that much more room and the next tap goes
+ *   back, and a change of [splitHintKey] while something is hidden bounces the handle once to show
+ *   it can be moved.
  * @param bottomBar the tool bar; drawn full width under the timeline, and only in
  *   [MediaEditorArrangement.Beside] (otherwise the inspector owns it).
  */
@@ -640,10 +644,9 @@ fun MediaEditorScaffold(
                                     }
                                     val mediaSize = Modifier.onSizeChanged { measuredMediaPx = it.height.toFloat() }
                                     val scope = rememberCoroutineScope()
-                                    // The hint moves the split without touching the stored share: it holds
-                                    // the share it started from and adds a short, sprung offset.
+                                    // The hint moves the handle alone, over its neighbours: the preview and
+                                    // the controls stay where they are.
                                     val hintOffset = remember { Animatable(0f) }
-                                    var hintBase by remember { mutableStateOf<Float?>(null) }
                                     val hintFrom by rememberUpdatedState(current)
                                     val hintFloor by rememberUpdatedState(range.start)
                                     val hintResizable by rememberUpdatedState(resizable)
@@ -657,28 +660,35 @@ fun MediaEditorScaffold(
                                         val room = hintResizable * (hintFrom - hintFloor)
                                         val travel = minOf(tokens.SplitHintTravel, inspectorHiddenExtent(), room)
                                         if (travel < 1.dp) return@LaunchedEffect
-                                        try {
-                                            hintOffset.snapTo(0f)
-                                            hintBase = hintFrom
-                                            hintOffset.animateTo(-travel.value, tween(tokens.SplitHintOutMillis))
-                                            hintOffset.animateTo(
-                                                0f,
-                                                spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow),
-                                            )
-                                        } finally {
-                                            hintBase = null
+                                        hintOffset.snapTo(0f)
+                                        hintOffset.animateTo(-travel.value, tween(tokens.SplitHintOutMillis))
+                                        hintOffset.animateTo(
+                                            0f,
+                                            spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow),
+                                        )
+                                    }
+                                    // A tap that made room remembers the share it left, so the next tap goes
+                                    // back; dragging or stepping the split forgets it.
+                                    var tapRestore by remember(arrangementInUse) { mutableStateOf<Float?>(null) }
+                                    var tapMove by remember { mutableStateOf<Job?>(null) }
+                                    fun moveSplitTo(target: Float) {
+                                        tapMove?.cancel()
+                                        tapMove = scope.launch {
+                                            animate(
+                                                current,
+                                                target,
+                                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                            ) { value, _ -> onArrangementMediaFractionChange!!(value) }
                                         }
                                     }
-                                    val heldFraction = hintBase ?: stored
                                     // One call site, so the preview keeps its state when the split stops
                                     // following the weights.
                                     media(
                                         Modifier
                                             .fillMaxWidth()
                                             .then(
-                                                if (heldFraction != null) {
-                                                    val offset = if (hintBase != null) hintOffset.value.dp else 0.dp
-                                                    Modifier.height((resizable * heldFraction + offset).coerceAtLeast(0.dp))
+                                                if (stored != null) {
+                                                    Modifier.height(resizable * stored)
                                                 } else {
                                                     Modifier.weight(mediaWeight)
                                                 },
@@ -691,28 +701,37 @@ fun MediaEditorScaffold(
                                         orientation = Orientation.Vertical,
                                         progress = if (span > 0f) (current - range.start) / span else 0f,
                                         onDragDelta = { deltaPx ->
+                                            tapMove?.cancel()
+                                            tapRestore = null
                                             onArrangementMediaFractionChange!!(
                                                 (current + with(density) { deltaPx.toDp() } / resizable).coerceIn(range),
                                             )
                                         },
                                         onProgressChange = { progress ->
+                                            tapMove?.cancel()
+                                            tapRestore = null
                                             onArrangementMediaFractionChange!!(range.start + progress * span)
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(tokens.ResizeHandleThickness)
+                                            .zIndex(1f)
+                                            .graphicsLayer { translationY = hintOffset.value.dp.toPx() }
                                             .testTag("media-editor-split-handle"),
-                                        tapLabel = stringResource(R.string.media_editor_show_all_controls),
+                                        tapLabel = stringResource(
+                                            if (tapRestore != null) R.string.media_editor_restore_split else R.string.media_editor_show_all_controls,
+                                        ),
                                         onTap = {
-                                            // Just enough for what is hidden; with nothing hidden a tap is a no-op.
-                                            val target = (current - inspectorHiddenExtent() / resizable).coerceIn(range)
-                                            if (target < current) {
-                                                scope.launch {
-                                                    animate(
-                                                        current,
-                                                        target,
-                                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                                    ) { value, _ -> onArrangementMediaFractionChange!!(value) }
+                                            val restore = tapRestore
+                                            if (restore != null) {
+                                                tapRestore = null
+                                                moveSplitTo(restore.coerceIn(range))
+                                            } else {
+                                                // Just enough for what is hidden; with nothing hidden a tap is a no-op.
+                                                val target = (current - inspectorHiddenExtent() / resizable).coerceIn(range)
+                                                if (target < current) {
+                                                    tapRestore = current
+                                                    moveSplitTo(target)
                                                 }
                                             }
                                         },

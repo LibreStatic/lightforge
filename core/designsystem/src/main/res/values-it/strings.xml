@@ -30,4 +30,5 @@
     <string name="media_editor_fit_preview">Adatta anteprima</string>
     <string name="media_editor_resize_panels">Ridimensiona i pannelli di anteprima e modifica</string>
     <string name="media_editor_show_all_controls">Mostra tutti i controlli</string>
+    <string name="media_editor_restore_split">Ripristina la dimensione precedente</string>
 </resources>

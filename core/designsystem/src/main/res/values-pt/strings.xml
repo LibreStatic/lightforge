@@ -30,4 +30,5 @@
     <string name="media_editor_fit_preview">Ajustar pré-visualização</string>
     <string name="media_editor_resize_panels">Redimensionar os painéis de pré-visualização e edição</string>
     <string name="media_editor_show_all_controls">Mostrar todos os controlos</string>
+    <string name="media_editor_restore_split">Repor o tamanho anterior</string>
 </resources>
