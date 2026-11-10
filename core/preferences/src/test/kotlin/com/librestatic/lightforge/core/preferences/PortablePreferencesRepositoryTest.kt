@@ -269,6 +269,16 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun backgroundAudioDefaultsOffAndRoundTrips() = test { repo, _ ->
+        assertEquals(false, repo.settings.first().playback.backgroundAudio)
+        repo.update { it.copy(playback = it.playback.copy(backgroundAudio = true)) }
+        assertEquals(true, repo.settings.first().playback.backgroundAudio)
+        assertEquals(true, repo.exportJson().getJSONObject("playback").getBoolean("backgroundAudio"))
+        repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("backgroundAudio", false)))
+        assertEquals(false, repo.settings.first().playback.backgroundAudio)
+    }
+
+    @Test
     fun hdrPhotoFlagsDefaultAndRoundTrip() = test { repo, _ ->
         val defaults = repo.settings.first()
         assertEquals(true, defaults.playback.viewerHdrPhotos)

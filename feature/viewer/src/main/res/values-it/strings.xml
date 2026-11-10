@@ -145,4 +145,7 @@
     <string name="viewer_ab_loop_b_earlier">Sposta B 0,1 s prima</string>
     <string name="viewer_ab_loop_b_later">Sposta B 0,1 s dopo</string>
     <string name="viewer_ab_loop_active_description">Ripetizione A–B attiva, apre le opzioni di riproduzione</string>
+    <string name="background_audio_channel_name">Audio in background</string>
+    <string name="background_audio_channel_description">Mostrata mentre un video continua a riprodurre l\'audio dopo aver lasciato l\'app</string>
+    <string name="background_audio_close">Chiudi</string>
 </resources>

@@ -143,4 +143,7 @@
     <string name="viewer_ab_loop_b_earlier">B 0,1 s früher setzen</string>
     <string name="viewer_ab_loop_b_later">B 0,1 s später setzen</string>
     <string name="viewer_ab_loop_active_description">A–B-Wiederholung aktiv, öffnet die Wiedergabeoptionen</string>
+    <string name="background_audio_channel_name">Hintergrundaudio</string>
+    <string name="background_audio_channel_description">Wird angezeigt, solange ein Video nach dem Verlassen der App weiter Ton wiedergibt</string>
+    <string name="background_audio_close">Schließen</string>
 </resources>

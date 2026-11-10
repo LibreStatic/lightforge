@@ -56,6 +56,8 @@
     <string name="settings_loop_videos">Repetir vídeos</string>
     <string name="settings_remember_video">Lembrar posição do vídeo</string>
     <string name="settings_auto_pip">Picture-in-picture automático</string>
+    <string name="settings_background_audio">Continuar a reproduzir áudio em segundo plano</string>
+    <string name="settings_background_audio_summary">Mantém o som de um vídeo, com uma notificação, ao sair do app ou apagar o ecrã. Não é usado em picture-in-picture.</string>
     <string name="settings_max_brightness">Usar brilho máximo</string>
     <string name="settings_gestures">Gestos do visualizador</string>
     <string name="settings_double_tap_zoom">Toque duplo para ampliar</string>
@@ -339,6 +341,7 @@
     <string name="settings_summary_autoplay">Reprodução automática</string>
     <string name="settings_summary_muted">Sem som</string>
     <string name="settings_summary_loop">Repetir</string>
+    <string name="settings_summary_background_audio">Áudio em segundo plano</string>
     <string name="settings_summary_remembers_position">Lembra a posição</string>
     <string name="settings_summary_max_brightness">Brilho máximo</string>
     <string name="settings_summary_swipe_close">Deslizar para fechar</string>

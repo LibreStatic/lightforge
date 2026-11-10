@@ -33,6 +33,7 @@ dependencies {
     implementation(project(":core:frame-interpolation"))
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.media3.session)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.core)

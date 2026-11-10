@@ -4921,6 +4921,7 @@ private fun ViewerRoute(
         ViewerContent(
             media = media,
             mediaItems = mediaItems,
+            backgroundAudio = gallerySettings.playback.backgroundAudio,
             photoState = photoState,
             adjacentPhotoStates = adjacentPhotoStates,
             videoController = videoController,

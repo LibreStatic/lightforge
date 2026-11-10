@@ -145,4 +145,7 @@
     <string name="viewer_ab_loop_b_earlier">Mover B 0,1 s mais cedo</string>
     <string name="viewer_ab_loop_b_later">Mover B 0,1 s mais tarde</string>
     <string name="viewer_ab_loop_active_description">Repetição A–B ativa, abre as opções de reprodução</string>
+    <string name="background_audio_channel_name">Áudio em segundo plano</string>
+    <string name="background_audio_channel_description">Mostrada enquanto um vídeo continua a reproduzir o áudio depois de sair do app</string>
+    <string name="background_audio_close">Fechar</string>
 </resources>

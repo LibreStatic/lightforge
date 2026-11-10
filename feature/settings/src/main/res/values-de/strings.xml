@@ -55,6 +55,8 @@
     <string name="settings_loop_videos">Videos wiederholen</string>
     <string name="settings_remember_video">Videoposition merken</string>
     <string name="settings_auto_pip">Automatisch Bild-im-Bild</string>
+    <string name="settings_background_audio">Audio im Hintergrund weiterspielen</string>
+    <string name="settings_background_audio_summary">Spielt den Ton eines Videos mit einer Benachrichtigung weiter, wenn Sie die App verlassen oder den Bildschirm ausschalten. Nicht im Bild-im-Bild-Modus.</string>
     <string name="settings_max_brightness">Maximale Helligkeit verwenden</string>
     <string name="settings_gestures">Viewer-Gesten</string>
     <string name="settings_double_tap_zoom">Doppeltippen zum Zoomen</string>
@@ -332,6 +334,7 @@
     <string name="settings_summary_autoplay">Automatische Wiedergabe</string>
     <string name="settings_summary_muted">Stumm</string>
     <string name="settings_summary_loop">Wiederholen</string>
+    <string name="settings_summary_background_audio">Hintergrundaudio</string>
     <string name="settings_summary_remembers_position">Merkt sich die Position</string>
     <string name="settings_summary_max_brightness">Maximale Helligkeit</string>
     <string name="settings_summary_swipe_close">Zum Schließen wischen</string>

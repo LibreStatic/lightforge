@@ -143,4 +143,7 @@
     <string name="viewer_ab_loop_b_earlier">Move B 0.1 s earlier</string>
     <string name="viewer_ab_loop_b_later">Move B 0.1 s later</string>
     <string name="viewer_ab_loop_active_description">A–B loop active, opens playback options</string>
+    <string name="background_audio_channel_name">Background audio</string>
+    <string name="background_audio_channel_description">Shown while a video keeps playing its audio after you leave the app</string>
+    <string name="background_audio_close">Close</string>
 </resources>

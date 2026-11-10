@@ -145,4 +145,7 @@
     <string name="viewer_ab_loop_b_earlier">Déplacer B de 0,1 s plus tôt</string>
     <string name="viewer_ab_loop_b_later">Déplacer B de 0,1 s plus tard</string>
     <string name="viewer_ab_loop_active_description">Boucle A–B active, ouvre les options de lecture</string>
+    <string name="background_audio_channel_name">Audio en arrière-plan</string>
+    <string name="background_audio_channel_description">Affichée tant qu\'une vidéo continue de jouer son audio après avoir quitté l\'app</string>
+    <string name="background_audio_close">Fermer</string>
 </resources>

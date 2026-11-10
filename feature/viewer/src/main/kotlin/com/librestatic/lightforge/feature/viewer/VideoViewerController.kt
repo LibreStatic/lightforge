@@ -10,7 +10,9 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.MainThread
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Effect
 import androidx.media3.common.PlaybackException
@@ -101,6 +103,14 @@ internal interface VideoEngine {
     fun detachMirrorOutput(key: Any) = Unit
     fun setVolume(volume: Float)
     fun setPlaybackSpeed(speed: Float) = Unit
+    /**
+     * Detaches the picture and decodes audio only, tags the current item with [title] and
+     * [artwork] for the media notification, and returns the single player so a media session can
+     * wrap it. Null when the engine cannot hand its player over.
+     */
+    fun enterBackgroundAudio(title: String?, artwork: ByteArray?): Player? = null
+    /** Undoes [enterBackgroundAudio]: video decoding and the on-screen surface come back. */
+    fun exitBackgroundAudio() = Unit
 
     /** Plays [option], an audio track of the current [VideoViewerState.Ready.tracks]. */
     fun selectAudioTrack(option: TrackOption) = Unit
@@ -469,6 +479,35 @@ class VideoViewerController internal constructor(
         val maximum = playbackDurationMillis.takeIf { it > 0 } ?: Long.MAX_VALUE
         engine.seekTo((engine.currentPositionMillis() + deltaMillis).coerceIn(0L, maximum))
     }
+    /** True while the player belongs to the background media session (see [BackgroundAudio]). */
+    val isBackgroundAudio: Boolean get() = backgroundAudio
+    private var backgroundAudio = false
+
+    /** The video is playing, so a background session would have something to keep going. */
+    internal val isPlayingNow: Boolean get() = !released && playbackReady && playbackIsPlaying
+
+    /** The poster the viewer shows while loading; reused as the notification artwork. */
+    internal val posterBitmap: Bitmap? get() = activePoster
+
+    /** Hands the player to a media session; returns it, or null when it cannot be handed over. */
+    @MainThread
+    internal fun beginBackgroundAudio(title: String?, artwork: ByteArray?): Player? {
+        if (released || backgroundAudio) return null
+        endScrubbing()
+        val player = engine.enterBackgroundAudio(title, artwork) ?: return null
+        backgroundAudio = true
+        return player
+    }
+
+    /** Takes the player back from the media session: the picture returns, playback state is kept. */
+    @MainThread
+    internal fun endBackgroundAudio() {
+        if (!backgroundAudio) return
+        backgroundAudio = false
+        BackgroundAudio.release(this)
+        if (!released) engine.exitBackgroundAudio()
+    }
+
     @MainThread
     fun onBackground() {
         endScrubbing()
@@ -544,6 +583,10 @@ class VideoViewerController internal constructor(
     override fun close() {
         if (released) return
         endScrubbing()
+        if (backgroundAudio) {
+            backgroundAudio = false
+            BackgroundAudio.release(this)
+        }
         released = true
         activeUri = null
         activePoster = null
@@ -580,6 +623,11 @@ class VideoViewerController internal constructor(
         )
     }
 }
+
+private val MovieAudioAttributes: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(C.USAGE_MEDIA)
+    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+    .build()
 
 /** A rendered-frame time further than this from the playback position is treated as stale. */
 private const val FrameSnapToleranceMillis = 250L
@@ -630,7 +678,12 @@ private class Media3VideoEngine(
         LegacyRenderersFactory(context)
             .setMediaCodecSelector(decoderSelector)
             .setEnableDecoderFallback(true),
-    ).setMediaSourceFactory(LegacyMediaSourceFactory.create(context)).build().also(::configure)
+    ).setMediaSourceFactory(LegacyMediaSourceFactory.create(context))
+        // Audio focus is only taken while the background session owns the player, so a muted or
+        // autoplaying clip in the viewer never interrupts the user's music.
+        .setAudioAttributes(MovieAudioAttributes, false)
+        .setHandleAudioBecomingNoisy(true)
+        .build().also(::configure)
 
     override fun rebuild(pipeline: VideoPipeline): Boolean {
         val previous = player
@@ -943,6 +996,31 @@ private class Media3VideoEngine(
     override fun setPlaybackSpeed(speed: Float) {
         this.speed = speed
         player.setPlaybackSpeed(speed)
+    }
+    override fun enterBackgroundAudio(title: String?, artwork: ByteArray?): Player? {
+        val current = player
+        // The picture is gone while backgrounded: free the surface and stop decoding video.
+        current.setAudioAttributes(MovieAudioAttributes, true)
+        current.clearVideoSurface()
+        current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            .build()
+        val item = current.currentMediaItem
+        if (item != null) {
+            val metadata = item.mediaMetadata.buildUpon().setTitle(title).apply {
+                if (artwork != null) setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            }.build()
+            // Metadata-only change: ExoPlayer keeps playing without re-preparing.
+            current.replaceMediaItem(current.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
+        }
+        return current
+    }
+    override fun exitBackgroundAudio() {
+        player.setAudioAttributes(MovieAudioAttributes, false)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+            .build()
+        showOnPlayer()
     }
     override fun setRepeatEnabled(enabled: Boolean) {
         repeat = enabled

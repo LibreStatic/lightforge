@@ -285,6 +285,8 @@ fun ViewerContent(
     viewerHdrPhotos: Boolean = true,
     /** Enters picture-in-picture from the video chrome; defaults to the host's [LocalViewerPip]. */
     onEnterPip: (() -> Unit)? = null,
+    /** Keep a playing video's audio going (media notification) after the app is left; off for private media. */
+    backgroundAudio: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var textSelectionActive by remember(media.viewerId) { mutableStateOf(false) }
@@ -428,18 +430,33 @@ fun ViewerContent(
         }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentBackgroundAudio by rememberUpdatedState(backgroundAudio)
+    val currentInPip by rememberUpdatedState(inPip)
     DisposableEffect(lifecycleOwner, videoController, media.viewerId) {
         val lifecycle = lifecycleOwner.lifecycle
         val observer = LifecycleEventObserver { _, event ->
+            val controller = videoController
+            if (event == Lifecycle.Event.ON_START && controller?.isBackgroundAudio == true) {
+                // Back in the app: the viewer takes its player and picture back from the session.
+                BackgroundAudio.takeBack(controller)
+            }
             if (event == Lifecycle.Event.ON_STOP) {
-                videoController?.onBackground()
+                val handOver = controller != null && shouldHandOverToBackgroundAudio(
+                    settingEnabled = currentBackgroundAudio,
+                    isVideo = media.kind == MediaKind.Video,
+                    isPlaying = controller.isPlayingNow,
+                    inPip = currentInPip,
+                    isPrivate = false,
+                ) && BackgroundAudio.handOver(context, controller, media.displayName)
+                if (!handOver) controller?.onBackground()
                 videoScrubbing = false
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            videoController?.onBackground()
+            // A background session keeps the player; the owner's close() ends it.
+            if (videoController?.isBackgroundAudio != true) videoController?.onBackground()
         }
     }
     var videoBounds by remember(media.viewerId) { mutableStateOf<PipRect?>(null) }

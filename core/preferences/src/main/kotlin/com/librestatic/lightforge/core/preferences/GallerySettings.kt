@@ -161,6 +161,8 @@ data class PlaybackSettings(
     val videoPlaybackSpeed: Float = 1f,
     /** Enter picture-in-picture automatically when leaving the app while a video plays. */
     val autoPictureInPicture: Boolean = true,
+    /** Keep a playing video's audio going (with a media notification) after leaving the app or turning the screen off. */
+    val backgroundAudio: Boolean = false,
     /** Audio language picked last (or set in Settings); [TrackLanguages.None] keeps the file's default track. */
     val preferredAudioLanguage: String = TrackLanguages.None,
     /** Subtitle language picked last (or set in Settings); [TrackLanguages.None] keeps subtitles off. */
