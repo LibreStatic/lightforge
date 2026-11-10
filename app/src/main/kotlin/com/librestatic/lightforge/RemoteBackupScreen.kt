@@ -28,7 +28,9 @@ internal fun RemoteBackupScreen(
     onBack: () -> Unit,
     onOpenLocalTask: (String) -> Unit,
 ) {
-    OwnStorageNetworkGate(onBack) { RemoteBackupContent(controller,onBack,onOpenLocalTask) }
+    OwnStorageNetworkGate(onBack) {
+        RemoteBackupContent(controller,onBack,onOpenLocalTask) { ScheduledBackupRoute(controller) }
+    }
 }
 
 @Composable

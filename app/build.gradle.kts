@@ -234,6 +234,7 @@ dependencies {
     implementation(project(":feature:search"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:remotebackup"))
+    implementation(project(":feature:scheduledbackup"))
     implementation(project(":feature:ownsync"))
     implementation(project(":feature:localsharing"))
     implementation(project(":core:remotestorage"))

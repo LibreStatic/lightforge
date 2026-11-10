@@ -90,5 +90,8 @@
         <receiver
             android:name=".VideoExportCancelReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".ScheduledBackupCancelReceiver"
+            android:exported="false" />
     </application>
 </manifest>
