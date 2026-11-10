@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.librestatic.lightforge.core.database.AlbumFolderMemberEntity
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.normalizeAnnotationText
 import com.librestatic.lightforge.core.database.normalizeMediaTag
@@ -355,10 +356,47 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                 }
             }.filterNotNull()
             val annotations = exportAnnotations(sql, bindingsByKey)
+            val exportedAlbumIds = albums.map { it.entityId }.toSet()
+            val folderMembers =
+                readRows(sql, "SELECT * FROM album_folder_members ORDER BY folderId, kind, volumeName, albumRef") { c ->
+                    arrayOf<Any?>(c.long("folderId"), c.text("kind"), c.text("volumeName"), c.long("albumRef"))
+                }.groupBy { it[0] as Long }
+            val albumFolders =
+                readRows(sql, "SELECT * FROM album_folders ORDER BY folderId") { c ->
+                    val id = c.long("folderId")
+                    val members = folderMembers[id].orEmpty()
+                    PortableAlbumFolder(
+                        id.toString(),
+                        c.nullLong("parentFolderId")?.toString(),
+                        c.text("name"),
+                        c.long("createdAtMillis"),
+                        c.long("updatedAtMillis"),
+                        members
+                            .filter { it[1] == AlbumFolderMemberEntity.Virtual }
+                            .map { (it[3] as Long).toString() }
+                            .filter { it in exportedAlbumIds },
+                        members
+                            .filter { it[1] == AlbumFolderMemberEntity.Physical }
+                            .map {
+                                val volume = it[2] as String
+                                val bucket = it[3] as Long
+                                PortableDeviceAlbumRef(
+                                    volume,
+                                    bucket,
+                                    readRows(
+                                            sql,
+                                            "SELECT bucketDisplayName FROM media_items WHERE volumeName=? AND bucketId=? AND bucketDisplayName IS NOT NULL LIMIT 1",
+                                            arrayOf<Any>(volume, bucket),
+                                        ) { n -> n.text("bucketDisplayName") }
+                                        .firstOrNull(),
+                                )
+                            },
+                    )
+                }
             val count =
                 readRows(sql, "SELECT COUNT(*) AS n FROM media_items") { it.long("n") }.single()
             PortableOrganizationSnapshot(
-                    schemaVersion = if (annotations.isNotEmpty()) 5 else if (albums.any { it.coverSourceId != null }) 4 else if (memories.any { it.includeSpecialMedia }) 3 else 2,
+                    schemaVersion = if (albumFolders.isNotEmpty()) 6 else if (annotations.isNotEmpty()) 5 else if (albums.any { it.coverSourceId != null }) 4 else if (memories.any { it.includeSpecialMedia }) 3 else 2,
                     snapshotId = UUID.randomUUID().toString(),
                     originNamespace = UUID.randomUUID().toString(),
                     createdAtMillis = now(),
@@ -376,6 +414,7 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                     preferencesJsonForReview = preferencesJson,
                     photoRecipes = photoRecipes,
                     annotations = annotations,
+                    albumFolders = albumFolders,
                 )
                 .validate()
         }
@@ -506,6 +545,7 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                     )
                 }
             }
+            importAlbumFolders(sql, snapshot, resultIds)
             snapshot.memories.forEach { a ->
                 val target = fresh("memory", a.entityId)
                 resultIds["memory:${a.entityId}"] = target
@@ -749,11 +789,77 @@ ORDER BY m.volumeName,m.mediaStoreId""",
             )
         }
 
+    /**
+     * Folders are created parents first. Restored folders keep their own tree and are never merged into
+     * existing ones; a name that collides with a sibling gets a numeric suffix, like AlbumFolderRepository.
+     */
+    private fun importAlbumFolders(
+        sql: SupportSQLiteDatabase,
+        snapshot: PortableOrganizationSnapshot,
+        resultIds: MutableMap<String, String>,
+    ) {
+        if (snapshot.albumFolders.isEmpty()) return
+        val byParent = snapshot.albumFolders.groupBy { it.parentEntityId }
+        val created = mutableMapOf<String, Long>()
+        val taken = mutableMapOf<Long?, MutableSet<String>>()
+        fun takenIn(parent: Long?) =
+            taken.getOrPut(parent) {
+                rows(
+                        sql,
+                        if (parent == null) "SELECT normalizedName FROM album_folders WHERE parentFolderId IS NULL"
+                        else "SELECT normalizedName FROM album_folders WHERE parentFolderId=$parent",
+                    ) { it.text("normalizedName") }
+                    .toMutableSet()
+            }
+        fun visit(parentEntity: String?) {
+            byParent[parentEntity].orEmpty().forEach { f ->
+                val parent = parentEntity?.let { created.getValue(it) }
+                val siblings = takenIn(parent)
+                val name = AlbumFolderRules.uniqueName(AlbumFolderRules.displayName(f.name), siblings)
+                val normalized = AlbumFolderRules.normalized(name)
+                siblings.add(normalized)
+                val target =
+                    insert(
+                        sql,
+                        Table.AlbumFolders,
+                        "parentFolderId" to parent,
+                        "name" to name,
+                        "normalizedName" to normalized,
+                        "createdAtMillis" to f.createdAtMillis,
+                        "updatedAtMillis" to f.updatedAtMillis,
+                    )
+                created[f.entityId] = target
+                resultIds["albumFolder:${f.entityId}"] = target.toString()
+                f.virtualAlbumEntityIds.forEach { album ->
+                    insert(
+                        sql,
+                        Table.AlbumFolderMembers,
+                        "kind" to AlbumFolderMemberEntity.Virtual,
+                        "volumeName" to "",
+                        "albumRef" to resultIds.getValue("album:$album").toLong(),
+                        "folderId" to target,
+                    )
+                }
+                f.deviceAlbums.forEach { device ->
+                    // Replace, never abort: another folder may already hold this device album.
+                    sql.execSQL(
+                        "INSERT OR REPLACE INTO album_folder_members (kind,volumeName,albumRef,folderId) VALUES (?,?,?,?)",
+                        arrayOf<Any>(AlbumFolderMemberEntity.Physical, device.volumeName, device.bucketId, target),
+                    )
+                }
+                visit(f.entityId)
+            }
+        }
+        visit(null)
+    }
+
     private enum class Table(val sqlName: String) {
         Annotations("media_annotations"),
         Tags("media_tags"),
         PhotoRecipes("edit_recipes"),
         PhotoOperations("edit_operations"),
+        AlbumFolders("album_folders"),
+        AlbumFolderMembers("album_folder_members"),
         Albums("virtual_albums"),
         AlbumMembers("virtual_album_media"),
         Memories("moments"),

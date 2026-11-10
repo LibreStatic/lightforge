@@ -76,6 +76,20 @@ data class PortableMemory(
     val includeSpecialMedia: Boolean = false,
 )
 
+/** A device album (MediaStore bucket) placed in a folder; [nameHint] is informational only. */
+data class PortableDeviceAlbumRef(val volumeName: String, val bucketId: Long, val nameHint: String?)
+
+/** A folder grouping albums. [parentEntityId] null means top level; folders form a forest. */
+data class PortableAlbumFolder(
+    val entityId: String,
+    val parentEntityId: String?,
+    val name: String,
+    val createdAtMillis: Long,
+    val updatedAtMillis: Long,
+    val virtualAlbumEntityIds: List<String>,
+    val deviceAlbums: List<PortableDeviceAlbumRef>,
+)
+
 data class PortableSmartExclusion(val sourceId: String, val excludedAtMillis: Long)
 
 data class PortableSmartAlbum(
@@ -191,6 +205,7 @@ data class PortableOrganizationSnapshot(
     val preferencesJsonForReview: String? = null,
     val photoRecipes: List<PortablePhotoRecipe> = emptyList(),
     val annotations: List<PortableMediaAnnotation> = emptyList(),
+    val albumFolders: List<PortableAlbumFolder> = emptyList(),
 ) {
     fun totals() =
         PortableOrganizationTotals(
@@ -203,7 +218,8 @@ data class PortableOrganizationSnapshot(
                 decisions.size +
                 memoryDates.size +
                 memoryPeople.size +
-                photoRecipes.size,
+                photoRecipes.size +
+                albumFolders.size,
             albums.sumOf { it.members.size.toLong() + if (it.coverSourceId == null) 0 else 1 } +
                 memories.sumOf {
                     it.members.size.toLong() + if (it.coverSourceId == null) 0 else 1
@@ -211,14 +227,19 @@ data class PortableOrganizationSnapshot(
                 smartAlbums.sumOf { it.exclusions.size.toLong() } +
                 stacks.sumOf { it.members.size.toLong() + if (it.coverSourceId == null) 0 else 1 } +
                 memoryPeople.sumOf { it.knownSourceIds.size.toLong() } +
-                photoRecipes.sumOf { it.operations.size.toLong() },
+                photoRecipes.sumOf { it.operations.size.toLong() } +
+                albumFolders.sumOf {
+                    it.virtualAlbumEntityIds.size.toLong() + it.deviceAlbums.size +
+                        if (it.parentEntityId == null) 0 else 1
+                },
             people.size,
             (if (autoArchiveReview == null) 0 else 1) +
                 if (preferencesJsonForReview == null) 0 else 1,
         )
 
     fun validate(): PortableOrganizationSnapshot = apply {
-        require(schemaVersion in 1..5)
+        require(schemaVersion in 1..6)
+        require(schemaVersion >= 6 || albumFolders.isEmpty())
         require(schemaVersion >= 5 || annotations.isEmpty())
         require(schemaVersion >= 4 || albums.all { it.coverSourceId == null })
         require(schemaVersion >= 2 || photoRecipes.isEmpty())
@@ -295,6 +316,7 @@ data class PortableOrganizationSnapshot(
                 require(it.members.any { member -> member.sourceId == cover })
             }
         }
+        validateAlbumFolders()
         unique(memories.map { it.entityId })
         memories.forEach {
             require(it.entityId.isNotBlank())
@@ -395,7 +417,48 @@ data class PortableOrganizationSnapshot(
         )
     }
 
+    private fun validateAlbumFolders() {
+        require(albumFolders.size <= MaximumAlbumFolders)
+        unique(albumFolders.map { it.entityId })
+        val byId = albumFolders.associateBy { it.entityId }
+        val albumIds = albums.map { it.entityId }.toSet()
+        val placedVirtual = mutableSetOf<String>()
+        val placedDevice = mutableSetOf<Pair<String, Long>>()
+        albumFolders.forEach { f ->
+            require(f.entityId.isNotBlank())
+            text(f.entityId)
+            require(f.name.isNotBlank() && f.name.length <= MaximumAlbumFolderNameLength)
+            text(f.name)
+            require(f.parentEntityId == null || f.parentEntityId in byId) { "Missing folder parent" }
+            f.virtualAlbumEntityIds.forEach {
+                require(it in albumIds) { "Folder references a missing album" }
+                require(placedVirtual.add(it)) { "Album placed in more than one folder" }
+            }
+            f.deviceAlbums.forEach {
+                text(it.volumeName)
+                text(it.nameHint)
+                require(placedDevice.add(it.volumeName to it.bucketId)) {
+                    "Album placed in more than one folder"
+                }
+            }
+        }
+        // Depth (top level = 1) doubles as the cycle check: a cycle never reaches a root.
+        albumFolders.forEach { f ->
+            var depth = 1
+            var current = f
+            while (current.parentEntityId != null) {
+                depth++
+                require(depth <= MaximumAlbumFolderDepth) { "Folders nested too deeply or cyclic" }
+                current = byId.getValue(current.parentEntityId!!)
+            }
+        }
+    }
+
     companion object {
+        const val MaximumAlbumFolders = 1_000
+        const val MaximumAlbumFolderNameLength = 200
+        /** Mirrors AlbumFolderRules.MAX_FOLDER_DEPTH in core:data. */
+        const val MaximumAlbumFolderDepth = 8
         const val MaximumSources = 10_000
         const val MaximumEntities = 10_000
         const val MaximumRelationships = 100_000L

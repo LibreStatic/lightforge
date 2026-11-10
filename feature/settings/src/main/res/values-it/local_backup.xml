@@ -59,6 +59,7 @@
     <string name="local_backup_kind_memories">Ricordi</string>
     <string name="local_backup_kind_stacks">Pile</string>
     <string name="local_backup_kind_smart">Album intelligenti</string>
+    <string name="local_backup_kind_album_folders">Cartelle di album</string>
     <string name="local_backup_kind_documents">Documenti</string>
     <string name="local_backup_kind_archived">File archiviati</string>
     <string name="local_backup_kind_dates">Regole delle date</string>

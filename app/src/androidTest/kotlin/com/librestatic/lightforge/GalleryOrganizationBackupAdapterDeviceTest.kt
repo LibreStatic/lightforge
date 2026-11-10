@@ -166,6 +166,13 @@ class GalleryOrganizationBackupAdapterDeviceTest {
                 .addVirtualAlbumMedia(
                     keys.map { VirtualAlbumMediaEntity(album, it.volumeName, it.mediaStoreId, 1) }
                 )
+            val folder =
+                db.libraryDao().insertAlbumFolder(
+                    AlbumFolderEntity(0, null, "Folder $label", "folder $label".lowercase(), 1, 2)
+                )
+            db.libraryDao().upsertAlbumFolderMembers(
+                listOf(AlbumFolderMemberEntity(AlbumFolderMemberEntity.Virtual, "", album, folder))
+            )
             val originalRows = keys.map { db.libraryDao().media(it.volumeName, it.mediaStoreId)!! }
             val originalRecipes = keys.mapIndexed { index, key ->
                 EditRecipe.forSource(key, originalRows[index].generationModified).copy(
@@ -229,6 +236,7 @@ class GalleryOrganizationBackupAdapterDeviceTest {
             assertEquals(2, review.sourceCount)
             assertTrue(review.canRestore)
             assertEquals(2, review.counts.single { it.kind == LocalBackupOrganizationKind.PhotoEdits }.count)
+            assertEquals(1, review.counts.single { it.kind == LocalBackupOrganizationKind.AlbumFolders }.count)
             session =
                 adapter.beginRestore(
                     sidecar.bytes,
@@ -245,6 +253,10 @@ class GalleryOrganizationBackupAdapterDeviceTest {
                     it.getInt(0)
                 },
             )
+            assertEquals(2, db.libraryDao().childAlbumFolders(null).size)
+            val restoredFolder = db.libraryDao().childAlbumFolders(null).single { it.folderId != folder }
+            assertEquals("Folder $label (2)", restoredFolder.name)
+            assertEquals(1, db.libraryDao().albumFolderMemberCount(restoredFolder.folderId))
             val restoredMoment =
                 db.openHelper.readableDatabase
                     .query(

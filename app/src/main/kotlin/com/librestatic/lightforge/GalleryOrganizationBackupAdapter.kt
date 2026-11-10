@@ -117,6 +117,7 @@ class GalleryOrganizationBackupAdapter(
                         count(LocalBackupOrganizationKind.Memories, snapshot.memories.size),
                         count(LocalBackupOrganizationKind.Stacks, snapshot.stacks.size),
                         count(LocalBackupOrganizationKind.SmartAlbums, snapshot.smartAlbums.size),
+                        count(LocalBackupOrganizationKind.AlbumFolders, snapshot.albumFolders.size),
                         count(
                             LocalBackupOrganizationKind.Documents,
                             snapshot.decisions.count { it.documentCategory != null },

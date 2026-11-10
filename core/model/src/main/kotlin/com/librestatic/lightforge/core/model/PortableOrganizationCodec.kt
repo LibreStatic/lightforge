@@ -55,6 +55,7 @@ object PortableOrganizationCodec {
             }
             if (snapshot.schemaVersion >= 2) list(snapshot.photoRecipes, ::PortablePhotoRecipe)
             if (snapshot.schemaVersion >= 5) list(snapshot.annotations, ::PortableMediaAnnotation)
+            if (snapshot.schemaVersion >= 6) list(snapshot.albumFolders, ::PortableAlbumFolder)
         }
         return bytes.toByteArray()
     }
@@ -67,7 +68,7 @@ object PortableOrganizationCodec {
         require(header.contentEquals(magic))
         return Reader(input).run {
             val version = i()
-            require(version in 1..5)
+            require(version in 1..6)
             val snapshot =
                 PortableOrganizationSnapshot(
                     version,
@@ -90,6 +91,7 @@ object PortableOrganizationCodec {
                         list(::PortablePhotoRecipe, PortableOrganizationSnapshot.MaximumSources)
                     else emptyList(),
                     if (version >= 5) annotations() else emptyList(),
+                    if (version >= 6) albumFolders() else emptyList(),
                 )
             require(input.read() == -1) { "Trailing organization bytes" }
             snapshot.validate()
@@ -273,6 +275,20 @@ object PortableOrganizationCodec {
             }
         }
 
+        fun PortableAlbumFolder(v: PortableAlbumFolder) {
+            s(v.entityId)
+            ns(v.parentEntityId)
+            s(v.name)
+            l(v.createdAtMillis)
+            l(v.updatedAtMillis)
+            list(v.virtualAlbumEntityIds) { s(it) }
+            list(v.deviceAlbums) {
+                s(it.volumeName)
+                l(it.bucketId)
+                ns(it.nameHint)
+            }
+        }
+
         fun PortableAutoArchiveReview(v: PortableAutoArchiveReview) {
             b(v.enabled)
             s(v.category)
@@ -446,6 +462,31 @@ object PortableOrganizationCodec {
                     },
                 )
             }
+        }
+
+        /** Own bounds, like annotations: folders must not eat the shared item budget. */
+        fun albumFolders(): List<PortableAlbumFolder> {
+            val n = i()
+            require(n in 0..PortableOrganizationSnapshot.MaximumAlbumFolders)
+            return List(n) {
+                com.librestatic.lightforge.core.model.PortableAlbumFolder(
+                    s(),
+                    ns(),
+                    s(),
+                    l(),
+                    l(),
+                    boundedList { s() },
+                    boundedList {
+                        PortableDeviceAlbumRef(s(), l(), ns())
+                    },
+                )
+            }
+        }
+
+        private fun <T> boundedList(read: () -> T): List<T> {
+            val n = i()
+            require(n in 0..PortableOrganizationSnapshot.MaximumEntities && n <= input.available())
+            return List(n) { read() }
         }
 
         fun PortableAutoArchiveReview(): PortableAutoArchiveReview =

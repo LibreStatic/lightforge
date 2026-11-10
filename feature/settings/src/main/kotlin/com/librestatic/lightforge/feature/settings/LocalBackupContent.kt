@@ -704,6 +704,7 @@ private fun organizationKindLabel(kind: LocalBackupOrganizationKind): String =
             LocalBackupOrganizationKind.Memories -> R.string.local_backup_kind_memories
             LocalBackupOrganizationKind.Stacks -> R.string.local_backup_kind_stacks
             LocalBackupOrganizationKind.SmartAlbums -> R.string.local_backup_kind_smart
+            LocalBackupOrganizationKind.AlbumFolders -> R.string.local_backup_kind_album_folders
             LocalBackupOrganizationKind.Documents -> R.string.local_backup_kind_documents
             LocalBackupOrganizationKind.Archived -> R.string.local_backup_kind_archived
             LocalBackupOrganizationKind.DateRules -> R.string.local_backup_kind_dates

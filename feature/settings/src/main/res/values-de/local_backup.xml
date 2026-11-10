@@ -56,6 +56,7 @@
     <string name="local_backup_kind_memories">Erinnerungen</string>
     <string name="local_backup_kind_stacks">Stapel</string>
     <string name="local_backup_kind_smart">Intelligente Alben</string>
+    <string name="local_backup_kind_album_folders">Albumordner</string>
     <string name="local_backup_kind_documents">Dokumente</string>
     <string name="local_backup_kind_archived">Archivierte Dateien</string>
     <string name="local_backup_kind_dates">Datumsregeln</string>

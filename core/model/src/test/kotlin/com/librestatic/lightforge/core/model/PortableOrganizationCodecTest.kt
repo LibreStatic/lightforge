@@ -52,6 +52,51 @@ class PortableOrganizationCodecTest {
         assertTrue(runCatching { annotated.copy(annotations = listOf(annotated.annotations[0].copy(tags = tooMany))).validate() }.isFailure)
     }
 
+    private fun folder(id: String, parent: String? = null, albums: List<String> = emptyList(), devices: List<PortableDeviceAlbumRef> = emptyList()) =
+        PortableAlbumFolder(id, parent, "Folder $id", 1, 2, albums, devices)
+
+    private fun invalid(s: PortableOrganizationSnapshot) = assertTrue(runCatching { s.validate() }.isFailure)
+
+    @Test fun albumFoldersV6RoundTripAndOlderVersionsDecodeWithoutThem() {
+        val base = fixture()
+        val album = base.albums.single().entityId
+        val withFolders = base.copy(
+            schemaVersion = 6,
+            albumFolders = listOf(
+                folder("1", null, listOf(album), listOf(PortableDeviceAlbumRef("external_primary", 42, "Camera"))),
+                folder("2", "1", devices = listOf(PortableDeviceAlbumRef("external_primary", 43, null))),
+            ),
+        )
+        assertEquals(withFolders, PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(withFolders)))
+        assertEquals(2, withFolders.totals().entities - base.totals().entities)
+        for (version in 1..5) {
+            val old = base.copy(schemaVersion = version)
+            val decoded = PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(old))
+            assertEquals(old, decoded)
+            assertTrue(decoded.albumFolders.isEmpty())
+            invalid(withFolders.copy(schemaVersion = version))
+        }
+        assertTrue(runCatching { PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(base.copy(schemaVersion = 6)).also { it[11] = 7 }) }.isFailure)
+    }
+
+    @Test fun albumFolderValidationRejectsCyclesDepthDuplicatesAndDanglingReferences() {
+        val base = fixture().copy(schemaVersion = 6)
+        val album = base.albums.single().entityId
+        val dev = PortableDeviceAlbumRef("external_primary", 1, null)
+        base.copy(albumFolders = listOf(folder("1"), folder("2", "1"))).validate()
+        invalid(base.copy(albumFolders = listOf(folder("1"), folder("1"))))
+        invalid(base.copy(albumFolders = listOf(folder("1", "missing"))))
+        invalid(base.copy(albumFolders = listOf(folder("1", "2"), folder("2", "1"))))
+        invalid(base.copy(albumFolders = listOf(folder("1", "1"))))
+        val chain = { n: Int -> (1..n).map { folder("$it", if (it == 1) null else "${it - 1}") } }
+        base.copy(albumFolders = chain(PortableOrganizationSnapshot.MaximumAlbumFolderDepth)).validate()
+        invalid(base.copy(albumFolders = chain(PortableOrganizationSnapshot.MaximumAlbumFolderDepth + 1)))
+        invalid(base.copy(albumFolders = listOf(folder("1", albums = listOf("nope")))))
+        invalid(base.copy(albumFolders = listOf(folder("1", albums = listOf(album)), folder("2", albums = listOf(album)))))
+        invalid(base.copy(albumFolders = listOf(folder("1", devices = listOf(dev)), folder("2", devices = listOf(dev)))))
+        invalid(base.copy(albumFolders = listOf(folder("1").copy(name = " "))))
+    }
+
     private fun id() = UUID.randomUUID().toString()
 
     private fun fixture(): PortableOrganizationSnapshot {

@@ -446,6 +446,57 @@ class PortableOrganizationRepositoryDeviceTest {
     }
 
     @Test
+    fun albumFoldersExportAsV6AndRestoreParentsFirstWithDedupedNames() = fixture { db ->
+        val dao = db.libraryDao()
+        assertEquals(2, snapshot(db).schemaVersion)
+        val albumId = dao.virtualAlbumIdsOf(volume, 1).first()
+        val root = dao.insertAlbumFolder(AlbumFolderEntity(0, null, "Trips", "trips", 1, 2))
+        val child = dao.insertAlbumFolder(AlbumFolderEntity(0, root, "Sub", "sub", 3, 4))
+        dao.upsertAlbumFolderMembers(
+            listOf(
+                AlbumFolderMemberEntity(AlbumFolderMemberEntity.Virtual, "", albumId, root),
+                AlbumFolderMemberEntity(AlbumFolderMemberEntity.Physical, volume, 77, child),
+            )
+        )
+        val exported = snapshot(db)
+        assertEquals(6, exported.schemaVersion)
+        assertEquals(2, exported.albumFolders.size)
+        val exportedRoot = exported.albumFolders.single { it.parentEntityId == null }
+        assertEquals(listOf(albumId.toString()), exportedRoot.virtualAlbumEntityIds)
+        assertEquals(
+            listOf(volume to 77L),
+            exported.albumFolders.single { it.parentEntityId != null }.deviceAlbums.map { it.volumeName to it.bucketId },
+        )
+        val decoded = PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(exported))
+        assertEquals(exported, decoded)
+        val ns = UUID.randomUUID()
+        val result =
+            PortableOrganizationRepository(db)
+                .importSnapshot(decoded, targets(db, decoded, ns), options(decoded), ns)
+        val newRoot = result.createdIds.getValue("albumFolder:${exportedRoot.entityId}").toLong()
+        assertNotEquals(root, newRoot)
+        assertEquals("Trips (2)", dao.albumFolder(newRoot)!!.name)
+        val newChild = dao.childAlbumFolders(newRoot).single()
+        assertEquals("Sub", newChild.name)
+        val restoredAlbum = result.createdIds.getValue("album:$albumId").toLong()
+        assertEquals(
+            newRoot,
+            dao.albumFolderMemberOf(AlbumFolderMemberEntity.Virtual, "", restoredAlbum)!!.folderId,
+        )
+        // The original folders stay untouched.
+        assertEquals(root, dao.albumFolderMemberOf(AlbumFolderMemberEntity.Virtual, "", albumId)!!.folderId)
+    }
+
+    @Test
+    fun snapshotsWithoutFoldersImportNoFolders() = fixture { db ->
+        val s = snapshot(db)
+        assertTrue(s.albumFolders.isEmpty())
+        val ns = UUID.randomUUID()
+        PortableOrganizationRepository(db).importSnapshot(s, targets(db, s, ns), options(s), ns)
+        assertTrue(db.libraryDao().childAlbumFolders(null).isEmpty())
+    }
+
+    @Test
     fun outerReceiptTransactionFailureRollsBackEveryOrganizationWrite() = fixture { db ->
         val s = snapshot(db)
         val ns = UUID.randomUUID()

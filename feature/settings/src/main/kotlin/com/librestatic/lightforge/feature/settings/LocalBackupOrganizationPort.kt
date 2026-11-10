@@ -14,6 +14,7 @@ enum class LocalBackupOrganizationKind {
     Memories,
     Stacks,
     SmartAlbums,
+    AlbumFolders,
     Documents,
     Archived,
     DateRules,
