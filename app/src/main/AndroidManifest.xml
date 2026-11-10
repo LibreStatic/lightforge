@@ -85,9 +85,11 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <!-- Invisible trampoline for USB_DEVICE_ATTACHED; it only offers to import when the user turned that on. -->
+        <!-- Invisible trampoline for USB_DEVICE_ATTACHED. Disabled until the user turns the offer on
+             (ImportAttachOffer), so the system does not list the app for cameras before that. -->
         <activity
             android:name=".ImportAttachActivity"
+            android:enabled="false"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
