@@ -330,6 +330,7 @@ fun RemoteBackupContent(
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() },
                     )
+                    Spacer(Modifier.height(8.dp))
                     // The primary button below already starts the picker while nothing is chosen.
                     if (sources.isNotEmpty())
                         ListItem(
@@ -407,6 +408,7 @@ fun RemoteBackupContent(
                     stringResource(R.string.remote_history),
                     style = MaterialTheme.typography.titleLarge,
                 )
+                Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.remote_resume_hint))
                 if (tasks.isEmpty()) GalleryInlineEmpty(stringResource(R.string.remote_history_empty))
             }
