@@ -68,11 +68,18 @@ private class FakeRemote {
     }
 }
 
-private class FakeSource(val items: List<BackupCandidate>, val data: MutableMap<Long, ByteArray>) :
-    BackupMediaSource {
+private class FakeSource(
+    val items: List<BackupCandidate>,
+    val data: MutableMap<Long, ByteArray>,
+    /** True while the location permission is missing: the source can only give the redacted copy. */
+    val stripped: () -> Boolean = { false },
+) : BackupMediaSource {
     override suspend fun candidates() = items
-    override fun open(candidate: BackupCandidate): InputStream =
-        ByteArrayInputStream(data[candidate.mediaStoreId] ?: throw FileNotFoundException())
+    override fun open(candidate: BackupCandidate): OpenedBackupMedia =
+        OpenedBackupMedia(
+            ByteArrayInputStream(data[candidate.mediaStoreId] ?: throw FileNotFoundException()),
+            stripped(),
+        )
 }
 
 private class MemLedgers : UploadLedgerStore {
@@ -114,11 +121,13 @@ class ScheduledBackupEngineTest {
 
     private fun bytesFor(id: Long) = ByteArray(100_000) { (it + id).toByte() }
 
+    private var granted = false
+
     private fun engine(items: List<BackupCandidate>, data: MutableMap<Long, ByteArray>? = null): ScheduledBackupEngine {
         val d = data ?: items.associate { it.mediaStoreId to bytesFor(it.mediaStoreId) }.toMutableMap()
         return ScheduledBackupEngine(
-            remote.factory, vault, { listOf(profile) }, FakeSource(items, d), ledgers, status,
-            { network }, { 1000L },
+            remote.factory, vault, { listOf(profile) }, FakeSource(items, d) { !granted }, ledgers, status,
+            { network }, { 1000L }, { granted },
         )
     }
 
@@ -238,5 +247,49 @@ class ScheduledBackupEngineTest {
         assertEquals(0, s.pending)
         assertNotNull(s.progressTotal)
         assertEquals(null, s.attention)
+    }
+
+    @Test fun strippedUploadIsRecordedAndNotRepeatedWhileNotGranted() {
+        val c = cand(1)
+        val e = engine(listOf(c))
+        run(e)
+        assertTrue(ledgers.load(profile.id)[c.ledgerKey()]!!.locationStripped)
+        assertEquals(1, ledgers.load(profile.id).strippedCount)
+        assertEquals(EngineOutcome.Success(0, 0, 0), run(e))
+        assertEquals(1, remote.published.size)
+    }
+
+    @Test fun grantedUploadIsNotStripped() {
+        granted = true
+        val c = cand(1)
+        run(engine(listOf(c)))
+        assertEquals(false, ledgers.load(profile.id)[c.ledgerKey()]!!.locationStripped)
+        assertEquals(remoteName(c), remote.published.single().second)
+    }
+
+    @Test fun reuploadsUnderLflNameAfterGrantAndKeepsOldFile() {
+        val c = cand(1)
+        run(engine(listOf(c)))
+        val old = remoteName(c)
+        granted = true
+        assertEquals(EngineOutcome.Success(1, 0, 100_000), run(engine(listOf(c))))
+        val entry = ledgers.load(profile.id)[c.ledgerKey()]!!
+        assertEquals(remoteName(c, withLocation = true), entry.remoteName)
+        assertTrue(entry.remoteName.startsWith("LFL-"))
+        assertEquals(false, entry.locationStripped)
+        assertEquals(0, ledgers.load(profile.id).strippedCount)
+        assertTrue(old in remote.files)
+        assertTrue(entry.remoteName in remote.files)
+        // Done now: nothing more to upload.
+        assertEquals(EngineOutcome.Success(0, 0, 0), run(engine(listOf(c))))
+    }
+
+    @Test fun lflNameSizeSkipStillWorks() {
+        val c = cand(1, size = 100_000)
+        run(engine(listOf(c)))
+        remote.files[remoteName(c, withLocation = true)] = bytesFor(1)
+        granted = true
+        assertEquals(EngineOutcome.Success(0, 0, 0), run(engine(listOf(c))))
+        assertEquals(false, ledgers.load(profile.id)[c.ledgerKey()]!!.locationStripped)
     }
 }

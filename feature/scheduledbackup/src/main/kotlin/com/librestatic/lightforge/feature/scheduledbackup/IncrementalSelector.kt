@@ -21,7 +21,8 @@ fun BackupCandidate.ledgerKey(): String =
 /**
  * Items never re-upload unless their generation changed (the ledger key includes it). The first run
  * has an empty ledger, so [BackupScopeKind.NewSinceLast] uploads everything then; [lastSuccessAt] is
- * accepted for callers but the ledger is the source of truth.
+ * accepted for callers but the ledger is the source of truth. An entry uploaded without its location
+ * counts as not done once [locationGranted] is true, so the original is uploaded again.
  */
 @Suppress("UNUSED_PARAMETER")
 fun select(
@@ -29,6 +30,7 @@ fun select(
     scope: BackupScope,
     ledger: UploadLedger,
     lastSuccessAt: Long?,
+    locationGranted: Boolean = false,
 ): List<BackupCandidate> =
     candidates
         .asSequence()
@@ -37,14 +39,21 @@ fun select(
             scope.kind != BackupScopeKind.Albums ||
                 (it.bucketId != null && it.bucketId in scope.albumIds)
         }
-        .filter { it.ledgerKey() !in ledger }
+        .filter {
+            val entry = ledger[it.ledgerKey()]
+            entry == null || (locationGranted && entry.locationStripped)
+        }
         .sortedWith(compareBy({ it.mediaStoreId }, { it.generationModified }))
         .toList()
 
 private const val MAX_NAME = 240
 
-fun remoteName(candidate: BackupCandidate): String {
-    val prefix = "LF-${candidate.mediaStoreId}-${candidate.generationModified}-"
+/**
+ * [withLocation] names the re-upload of an item first sent without its location: the stripped file
+ * keeps its "LF-" name (remote files are never replaced or deleted), this one gets "LFL-".
+ */
+fun remoteName(candidate: BackupCandidate, withLocation: Boolean = false): String {
+    val prefix = "${if (withLocation) "LFL" else "LF"}-${candidate.mediaStoreId}-${candidate.generationModified}-"
     val raw = candidate.displayName.orEmpty()
     val dot = raw.lastIndexOf('.')
     val rawExt = if (dot > 0 && dot < raw.length - 1) raw.substring(dot) else ""

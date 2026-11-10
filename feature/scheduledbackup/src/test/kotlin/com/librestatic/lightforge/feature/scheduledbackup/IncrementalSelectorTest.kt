@@ -72,4 +72,21 @@ class IncrementalSelectorTest {
         assertTrue(emoji.length <= 240)
         RemoteNames.requireChild(emoji)
     }
+
+    @Test
+    fun stripped_entries_reselected_only_when_location_granted() {
+        val ledger = none.plus("1:1", LedgerEntry("LF-1-1-a.jpg", 1, 1, locationStripped = true))
+            .plus("2:1", LedgerEntry("LF-2-1-a.jpg", 1, 1))
+        val scope = BackupScope(BackupScopeKind.All)
+        val items = listOf(c(1), c(2))
+        assertEquals(emptyList<Long>(), select(items, scope, ledger, null, locationGranted = false).map { it.mediaStoreId })
+        assertEquals(listOf(1L), select(items, scope, ledger, null, locationGranted = true).map { it.mediaStoreId })
+    }
+
+    @Test
+    fun location_name_is_distinct() {
+        val n = remoteName(c(1), withLocation = true)
+        assertTrue(n.startsWith("LFL-1-1-"))
+        assertTrue(n != remoteName(c(1)))
+    }
 }

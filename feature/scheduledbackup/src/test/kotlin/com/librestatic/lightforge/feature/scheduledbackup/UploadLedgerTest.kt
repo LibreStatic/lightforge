@@ -65,4 +65,34 @@ class UploadLedgerTest {
         assertEquals(0, l.size)
         assertTrue(l.wasCorrupt)
     }
+
+    @Test
+    fun v2_round_trips_stripped_flag_and_counts() {
+        val l = UploadLedger().plus("1:2", e.copy(locationStripped = true)).plus("3:4", e)
+        val back = UploadLedger.parse(l.serialize())
+        assertEquals(l, back)
+        assertTrue(back["1:2"]!!.locationStripped)
+        assertFalse(back["3:4"]!!.locationStripped)
+        assertEquals(1, back.strippedCount)
+        assertTrue(l.serialize().startsWith("lf-ledger-v2\n"))
+    }
+
+    @Test
+    fun v1_parses_as_not_stripped() {
+        val l = UploadLedger.parse("lf-ledger-v1\n1%3A2\tLF-1-2-a.jpg\t10\t99\n")
+        assertFalse(l.wasCorrupt)
+        assertEquals(LedgerEntry("LF-1-2-a.jpg", 10, 99, false), l["1:2"])
+    }
+
+    @Test
+    fun bad_v2_rows_are_corrupt() {
+        for (bad in listOf(
+            "lf-ledger-v2\na\tb\t1\t2",
+            "lf-ledger-v2\na\tb\t1\t2\t7",
+            "lf-ledger-v2\na\tb\t1\t2\t1\t1",
+            "lf-ledger-v1\na\tb\t1\t2\t1",
+        )) {
+            assertTrue(bad, UploadLedger.parse(bad).wasCorrupt)
+        }
+    }
 }

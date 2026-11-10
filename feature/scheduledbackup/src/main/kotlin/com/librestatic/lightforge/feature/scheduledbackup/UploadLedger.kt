@@ -4,7 +4,16 @@ import java.io.File
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-data class LedgerEntry(val remoteName: String, val size: Long, val uploadedAt: Long)
+/**
+ * [locationStripped] is true when the file was uploaded from the redacted copy (no GPS) because
+ * ACCESS_MEDIA_LOCATION was missing, so it can be uploaded again once the permission is granted.
+ */
+data class LedgerEntry(
+    val remoteName: String,
+    val size: Long,
+    val uploadedAt: Long,
+    val locationStripped: Boolean = false,
+)
 
 /**
  * Immutable record of what was uploaded, keyed by "mediaStoreId:generationModified". [wasCorrupt] is
@@ -18,6 +27,10 @@ class UploadLedger(
     val size: Int
         get() = entries.size
 
+    /** Entries uploaded without their location. */
+    val strippedCount: Int
+        get() = entries.values.count { it.locationStripped }
+
     operator fun contains(key: String): Boolean = key in entries
 
     operator fun get(key: String): LedgerEntry? = entries[key]
@@ -28,7 +41,8 @@ class UploadLedger(
         append(HEADER).append('\n')
         for ((key, e) in entries.toSortedMap()) {
             append(enc(key)).append('\t').append(enc(e.remoteName)).append('\t')
-            append(e.size).append('\t').append(e.uploadedAt).append('\n')
+            append(e.size).append('\t').append(e.uploadedAt).append('\t')
+            append(if (e.locationStripped) '1' else '0').append('\n')
         }
     }
 
@@ -37,7 +51,8 @@ class UploadLedger(
     override fun hashCode(): Int = entries.hashCode()
 
     companion object {
-        private const val HEADER = "lf-ledger-v1"
+        private const val HEADER = "lf-ledger-v2"
+        private const val HEADER_V1 = "lf-ledger-v1"
 
         fun ledgerKey(mediaStoreId: Long, generationModified: Long): String =
             "$mediaStoreId:$generationModified"
@@ -47,13 +62,24 @@ class UploadLedger(
             if (text.isNullOrEmpty()) return UploadLedger()
             return try {
                 val lines = text.lines().filter { it.isNotEmpty() }
-                if (lines.firstOrNull() != HEADER) return UploadLedger(wasCorrupt = true)
+                val columns =
+                    when (lines.firstOrNull()) {
+                        HEADER -> 5
+                        HEADER_V1 -> 4
+                        else -> return UploadLedger(wasCorrupt = true)
+                    }
                 val map = LinkedHashMap<String, LedgerEntry>()
                 for (line in lines.drop(1)) {
                     val parts = line.split('\t')
-                    if (parts.size != 4) return UploadLedger(wasCorrupt = true)
+                    if (parts.size != columns) return UploadLedger(wasCorrupt = true)
+                    val stripped =
+                        when (parts.getOrNull(4)) {
+                            null, "0" -> false
+                            "1" -> true
+                            else -> return UploadLedger(wasCorrupt = true)
+                        }
                     map[dec(parts[0])] =
-                        LedgerEntry(dec(parts[1]), parts[2].toLong(), parts[3].toLong())
+                        LedgerEntry(dec(parts[1]), parts[2].toLong(), parts[3].toLong(), stripped)
                 }
                 UploadLedger(map)
             } catch (_: Exception) {

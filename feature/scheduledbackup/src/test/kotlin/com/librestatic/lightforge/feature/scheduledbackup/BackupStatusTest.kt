@@ -87,4 +87,10 @@ class BackupStatusTest {
         assertEquals(RetryDecision.GiveUpUntilNextWindow, retryDecision(9, t))
         assertEquals(RetryDecision.StopNeedsAttention, retryDecision(0, attention(BackupAttentionReason.Network)))
     }
+
+    @Test
+    fun interrupted_state_round_trips_with_pending() {
+        val st = BackupStatus(state = BackupRunState.Interrupted, pending = 12, progressDone = 3, progressTotal = 15)
+        assertEquals(st, parseStatus(serializeStatus(st)))
+    }
 }

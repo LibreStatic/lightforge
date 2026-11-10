@@ -16,11 +16,14 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+/** [locationStripped] is true when the bytes come from the redacted copy, without GPS. */
+class OpenedBackupMedia(val stream: InputStream, val locationStripped: Boolean = false)
+
 interface BackupMediaSource {
     suspend fun candidates(): List<BackupCandidate>
 
-    /** Original bytes, untouched. */
-    fun open(candidate: BackupCandidate): InputStream
+    /** Original bytes, untouched when the location permission allows it. */
+    fun open(candidate: BackupCandidate): OpenedBackupMedia
 }
 
 sealed interface EngineOutcome {
@@ -46,6 +49,7 @@ class ScheduledBackupEngine(
     private val status: BackupStatusStore,
     private val networkAllowed: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val locationGranted: () -> Boolean = { false },
 ) {
     @Volatile private var cancelRequested = false
     @Volatile private var cancellation: RemoteCancellation? = null
@@ -90,7 +94,13 @@ class ScheduledBackupEngine(
                 val ledger0 = ledgers.load(profile.id)
                 var ledger = ledger0
                 val todo =
-                    select(source.candidates(), schedule.scope, ledger, status.status.value.lastSuccessAt)
+                    select(
+                        source.candidates(),
+                        schedule.scope,
+                        ledger,
+                        status.status.value.lastSuccessAt,
+                        locationGranted(),
+                    )
                 val total = todo.size
                 status.update {
                     it.copy(
@@ -107,16 +117,30 @@ class ScheduledBackupEngine(
                     for ((index, c) in todo.withIndex()) {
                         currentCoroutineContext().ensureActive()
                         token.check()
-                        val name = remoteName(c)
+                        val previous = ledger[c.ledgerKey()]
+                        val withLocation = previous != null && previous.locationStripped
+                        val name = remoteName(c, withLocation)
                         onProgress(index, total, name)
                         try {
-                            val uploaded = uploadOne(conn, c, name, token)
-                            if (uploaded >= 0) {
+                            val result = uploadOne(conn, c, name, token, withLocation)
+                            if (result.bytes >= 0) {
                                 copied++
-                                bytes += uploaded
+                                bytes += result.bytes
                             }
                             ledger =
-                                ledger.plus(c.ledgerKey(), LedgerEntry(name, c.sizeBytes.coerceAtLeast(0), clock()))
+                                ledger.plus(
+                                    c.ledgerKey(),
+                                    if (result.keepPrevious && previous != null) {
+                                        previous
+                                    } else {
+                                        LedgerEntry(
+                                            name,
+                                            c.sizeBytes.coerceAtLeast(0),
+                                            clock(),
+                                            result.locationStripped,
+                                        )
+                                    },
+                                )
                             ledgers.save(profile.id, ledger)
                         } catch (e: CancellationException) {
                             throw e
@@ -252,18 +276,28 @@ class ScheduledBackupEngine(
 
     private class SourceUnavailable : Exception()
 
-    /** Returns bytes copied, or -1 when the destination already held the same size. */
+    /**
+     * [bytes] is the count copied, or -1 when nothing was sent. [keepPrevious] leaves the existing
+     * ledger entry alone: a re-upload for the location found the source still stripped.
+     */
+    private class UploadResult(
+        val bytes: Long,
+        val locationStripped: Boolean = false,
+        val keepPrevious: Boolean = false,
+    )
+
     private suspend fun uploadOne(
         conn: RemoteConnection,
         c: BackupCandidate,
         name: String,
         token: RemoteCancellation,
-    ): Long {
+        withLocation: Boolean,
+    ): UploadResult {
         val existing = conn.stat(name)
         if (existing != null && existing.regularFile && c.sizeBytes > 0 && existing.size == c.sizeBytes) {
-            return -1
+            return UploadResult(-1)
         }
-        val input =
+        val opened =
             try {
                 source.open(c)
             } catch (e: FileNotFoundException) {
@@ -271,6 +305,12 @@ class ScheduledBackupEngine(
             } catch (e: SecurityException) {
                 throw SourceUnavailable()
             }
+        if (withLocation && opened.locationStripped) {
+            // Still no location: a second stripped copy under another name would add nothing.
+            opened.stream.close()
+            return UploadResult(-1, locationStripped = true, keepPrevious = true)
+        }
+        val input = opened.stream
         val staging = ".lightforge-bk-${UUID.randomUUID()}.partial"
         val digest = MessageDigest.getInstance("SHA-256")
         var count = 0L
@@ -291,6 +331,6 @@ class ScheduledBackupEngine(
         }
         val hex = digest.digest().joinToString("") { "%02x".format(it) }
         conn.publishNoReplace(staging, name, RemoteDigest(count, hex))
-        return count
+        return UploadResult(count, opened.locationStripped)
     }
 }
