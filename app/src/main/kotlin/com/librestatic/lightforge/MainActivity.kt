@@ -171,7 +171,7 @@ class MainActivity : FragmentActivity() {
                             label = "root-screen",
                         ) { screen ->
                             when (screen) {
-                                RootScreen.Gallery -> ProductionGalleryApp(galleryViewModel, permissionCoordinator)
+                                RootScreen.Gallery -> MediaDragOutScope(galleryViewModel) { ProductionGalleryApp(galleryViewModel, permissionCoordinator) }
                                 RootScreen.Onboarding ->
                                     OnboardingHost(galleryViewModel, permissionCoordinator, splashHandoff.value)
                                 RootScreen.Pending -> Unit

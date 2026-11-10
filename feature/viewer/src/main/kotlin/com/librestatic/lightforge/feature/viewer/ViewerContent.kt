@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -128,6 +129,7 @@ import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.model.ViewerMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
@@ -911,17 +913,34 @@ fun ViewerContent(
                             onZoomedChange = { contentZoomed = it },
                         )
                     } else {
-                        PhotoSurface(
-                            state = photoState,
-                            settings = gestureSettings,
-                            zoomTapPosition = zoomTapPosition,
-                            zoomTapGeneration = zoomTapGeneration,
-                            onZoomedChange = { contentZoomed = it },
-                            textRecognizer = textRecognizer,
-                            onTextSelectionActiveChange = { textSelectionActive = it },
-                            onZoomChanged = onPhotoZoomChanged,
-                            qrOutline = selectedQr,
-                        )
+                        // A mouse or stylus drags the photo out to another app while it is not zoomed; touch keeps swipe and zoom.
+                        val dragMedia = media as? TimelineMedia
+                        Box(
+                            Modifier.fillMaxSize().let { base ->
+                                val key = media.mediaKey
+                                if (key == null) base else base.mediaDragOut(
+                                    key = key,
+                                    kind = media.kind,
+                                    selected = false,
+                                    thumbnail = (photoState as? PhotoLoadState.Thumbnail)?.bitmap,
+                                    enabled = !contentZoomed && !textSelectionActive &&
+                                        dragMedia?.isTrashed != true && dragMedia?.isHiddenOverlay != true,
+                                    touchAllowed = false,
+                                )
+                            },
+                        ) {
+                            PhotoSurface(
+                                state = photoState,
+                                settings = gestureSettings,
+                                zoomTapPosition = zoomTapPosition,
+                                zoomTapGeneration = zoomTapGeneration,
+                                onZoomedChange = { contentZoomed = it },
+                                textRecognizer = textRecognizer,
+                                onTextSelectionActiveChange = { textSelectionActive = it },
+                                onZoomChanged = onPhotoZoomChanged,
+                                qrOutline = selectedQr,
+                            )
+                        }
                     }
                 } else {
                     val adjacentPhoto = pageMedia.mediaKey?.let(adjacentPhotoStates::get)

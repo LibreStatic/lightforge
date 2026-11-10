@@ -41,6 +41,7 @@ import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
 import com.librestatic.lightforge.core.designsystem.GalleryShapes
 import androidx.compose.ui.draw.clip
 import com.librestatic.lightforge.core.designsystem.lazyGridDragSelection
+import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import com.librestatic.lightforge.core.designsystem.galleryGridItemAnimation
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
@@ -124,6 +125,12 @@ fun MediaCollectionGrid(
                                 if (!selectionMode) onSelectionModeChange(true)
                                 onSelectionChange(media, !isSelected(media))
                             },
+                        ).mediaDragOut(
+                            key = media.key,
+                            kind = media.kind,
+                            selected = isSelected(media),
+                            thumbnail = bitmap,
+                            enabled = !media.isTrashed && !media.isHiddenOverlay,
                         ),
                     ) {
                         bitmap?.let {

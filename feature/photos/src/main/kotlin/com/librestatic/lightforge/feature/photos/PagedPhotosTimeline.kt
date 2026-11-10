@@ -106,6 +106,7 @@ import com.librestatic.lightforge.core.designsystem.MediaSelectionAffordance
 import com.librestatic.lightforge.core.designsystem.MediaTileContextMenu
 import com.librestatic.lightforge.core.designsystem.mediaGridLayout
 import com.librestatic.lightforge.core.designsystem.mediaTileDate
+import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import com.librestatic.lightforge.core.designsystem.mediaTileInput
 import com.librestatic.lightforge.core.designsystem.mediaTileSemantics
 import com.librestatic.lightforge.core.designsystem.rememberMediaTileMenuState
@@ -722,6 +723,13 @@ private fun TimelineThumbnail(
             onSecondaryClick = { position ->
                 menu.open(with(density) { DpOffset(position.x.toDp(), position.y.toDp() - sizePx.toDp()) })
             },
+        )
+        .mediaDragOut(
+            key = entry.value.key,
+            kind = entry.value.kind,
+            selected = selected,
+            thumbnail = loaded,
+            enabled = !entry.value.isTrashed && !entry.value.isHiddenOverlay,
         )
     Box(cellModifier) {
         if (loaded == null) {

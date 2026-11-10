@@ -4064,6 +4064,17 @@ class GalleryViewModel @Inject constructor(
         mutableVirtualCropPrompt.value = null
     }
 
+    /**
+     * What a drag out of the tile of [key] carries: the whole selection when the tile is selected (bounded like
+     * a share), otherwise just that item. Null when the selection is over the share limit.
+     */
+    internal suspend fun dragOutTargets(key: MediaKey, kind: MediaKind, selected: Boolean): List<MediaActionTarget>? {
+        val own = MediaActionTarget(key, kind)
+        if (!selected) return listOf(own)
+        val targets = selectionShareTargets() ?: return null
+        return if (targets.any { it.key == key }) targets else listOf(own)
+    }
+
     /** Explicit keys, or a select-all query resolved page by page; null when empty or over the share limit. */
     private suspend fun selectionShareTargets(): List<MediaActionTarget>? {
         val targets = when (val selected = mutableSelection.value) {

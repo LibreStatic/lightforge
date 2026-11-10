@@ -106,6 +106,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryStateContent
 import com.librestatic.lightforge.core.designsystem.MediaTileBadges
 import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
 import com.librestatic.lightforge.core.designsystem.mediaStoreImageUri
+import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import com.librestatic.lightforge.core.designsystem.mediaTileDescription
 import com.librestatic.lightforge.core.designsystem.videoDurationDescription
 import com.librestatic.lightforge.core.model.AlbumSummary
@@ -616,7 +617,7 @@ private fun FolderLevelGrid(
                         if (filesAsList) {
                             MediaRow(item, thumbnails, selection.selecting, tileSelected, longClick, click)
                         } else {
-                            MediaTile(item, thumbnails, selection.selecting, tileSelected, longClick, click)
+                            MediaTile(item, thumbnails, selection.selecting, tileSelected, longClick, click, dragOut = onDrop == null)
                         }
                     }
                 }
@@ -1417,6 +1418,7 @@ private fun MediaTile(
     selected: Boolean,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
+    dragOut: Boolean = false,
 ) {
     val request = ThumbnailRequest(media.key, media.generationModified, TileThumbnailPx, TileThumbnailPx)
     val bitmap by produceState(loader?.cached(request), request, loader) {
@@ -1442,7 +1444,9 @@ private fun MediaTile(
                 this.onLongClick(selectLabel) { onLongClick(); true }
             }
             .testTag("folder-media-${media.key.volumeName}-${media.key.mediaStoreId}")
-            .combinedClickable(onLongClickLabel = selectLabel, onLongClick = onLongClick, onClick = onClick),
+            .combinedClickable(onLongClickLabel = selectLabel, onLongClick = onLongClick, onClick = onClick)
+            // Mouse or stylus only: the explorer's own selection is not the library selection, so a tile carries itself.
+            .mediaDragOut(media.key, media.kind, selected = false, thumbnail = bitmap, enabled = dragOut && !media.isTrashed && !media.isHiddenOverlay, touchAllowed = false),
     ) {
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         if (!isVideo) {

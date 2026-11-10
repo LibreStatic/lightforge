@@ -71,6 +71,7 @@ import com.librestatic.lightforge.core.designsystem.RetainGridThumbnailViewport
 import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
 import com.librestatic.lightforge.core.designsystem.galleryGridItemAnimation
 import com.librestatic.lightforge.core.designsystem.lazyGridDragSelection
+import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import com.librestatic.lightforge.core.designsystem.videoDurationDescription
 import com.librestatic.lightforge.core.model.AlbumAvailability
 import com.librestatic.lightforge.core.model.AlbumSummary
@@ -517,6 +518,13 @@ private fun AlbumCell(
         }
         .testTag("album-media-${media.key.volumeName}-${media.key.mediaStoreId}")
         .clickable(enabled = enabled, onClick = onClick)
+        .mediaDragOut(
+            key = media.key,
+            kind = media.kind,
+            selected = selected,
+            thumbnail = bitmap,
+            enabled = enabled && !media.isTrashed && !media.isHiddenOverlay,
+        )
     Box(modifier) {
         bitmap?.let {
             Image(
