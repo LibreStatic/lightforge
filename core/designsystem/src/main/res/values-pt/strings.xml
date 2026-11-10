@@ -22,4 +22,11 @@
     <string name="gallery_load_error_body">Algo correu mal ao carregar. Verifique se os arquivos estão disponíveis e tente novamente.</string>
     <string name="gallery_load_error_more">Não foi possível carregar mais itens.</string>
     <string name="gallery_retry">Tentar novamente</string>
+    <string name="media_editor_change_layout">Alterar disposição</string>
+    <string name="media_editor_layout_stacked">Empilhado</string>
+    <string name="media_editor_layout_stacked_tall">Empilhado, pré-visualização maior</string>
+    <string name="media_editor_layout_beside">Lado a lado</string>
+    <string name="media_editor_fill_preview">Preencher pré-visualização</string>
+    <string name="media_editor_fit_preview">Ajustar pré-visualização</string>
+    <string name="media_editor_resize_panels">Redimensionar os painéis de pré-visualização e edição</string>
 </resources>

@@ -22,4 +22,11 @@
     <string name="gallery_load_error_body">Une erreur s\'est produite pendant le chargement. Vérifiez que les fichiers sont disponibles et réessayez.</string>
     <string name="gallery_load_error_more">Impossible de charger plus d\'éléments.</string>
     <string name="gallery_retry">Réessayer</string>
+    <string name="media_editor_change_layout">Changer la disposition</string>
+    <string name="media_editor_layout_stacked">Empilé</string>
+    <string name="media_editor_layout_stacked_tall">Empilé, aperçu plus grand</string>
+    <string name="media_editor_layout_beside">Côte à côte</string>
+    <string name="media_editor_fill_preview">Remplir l’aperçu</string>
+    <string name="media_editor_fit_preview">Ajuster l’aperçu</string>
+    <string name="media_editor_resize_panels">Redimensionner les panneaux d’aperçu et de montage</string>
 </resources>

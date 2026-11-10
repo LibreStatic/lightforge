@@ -265,10 +265,4 @@
     <string name="video_editor_output_codec_set">Codec: %1$s, chosen in Output settings.</string>
     <string name="video_editor_dismiss_message">Dismiss message</string>
     <string name="video_editor_save_frame">Save frame</string>
-    <string name="video_editor_change_layout">Change layout</string>
-    <string name="video_editor_layout_stacked">Stacked</string>
-    <string name="video_editor_layout_stacked_tall">Stacked, larger video</string>
-    <string name="video_editor_layout_beside">Side by side</string>
-    <string name="video_editor_fill_preview">Fill preview</string>
-    <string name="video_editor_fit_preview">Fit preview</string>
 </resources>

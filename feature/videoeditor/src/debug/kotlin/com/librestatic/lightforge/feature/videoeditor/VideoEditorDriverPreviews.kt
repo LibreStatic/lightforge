@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.InMemoryMediaEditorLayoutStore
 import com.librestatic.lightforge.core.editing.video.SlowMotionSegment
 import com.librestatic.lightforge.core.editing.video.VideoAspectMode
 import com.librestatic.lightforge.core.editing.video.VideoAspectOverride
@@ -259,7 +260,7 @@ private fun LayoutChoiceEditor(sessionId: String, width: Int, height: Int) {
             WideState.copy(outputSource = CctvSource.copy(width = width, height = height, frameRate = 30f, nominalFrameRate = 30f)),
         )
     }
-    val layoutStore = remember { InMemoryVideoEditorLayoutStore() }
+    val layoutStore = remember { InMemoryMediaEditorLayoutStore() }
     VideoEditorContent(
         sessionId = sessionId,
         state = state,

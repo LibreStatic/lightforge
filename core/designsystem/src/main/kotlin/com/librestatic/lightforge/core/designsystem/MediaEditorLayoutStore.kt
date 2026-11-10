@@ -1,15 +1,14 @@
-package com.librestatic.lightforge.feature.videoeditor
+package com.librestatic.lightforge.core.designsystem
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.librestatic.lightforge.core.designsystem.MediaEditorArrangement
 
 /**
- * What the editor remembers of the preview layout, per media shape bucket (see `mediaAspectBucket`):
+ * What a media editor remembers of the preview layout, per media shape bucket (see `mediaAspectBucket`):
  * the arrangement the person last picked and whether the preview fills its pane. Null means they
- * never chose, so the editor uses its default for that video.
+ * never chose, so the editor uses its default for that media.
  */
-interface VideoEditorLayoutStore {
+interface MediaEditorLayoutStore {
     fun arrangement(bucket: String): MediaEditorArrangement?
 
     fun fill(bucket: String): Boolean?
@@ -24,10 +23,10 @@ interface VideoEditorLayoutStore {
     fun saveMediaFraction(bucket: String, arrangement: MediaEditorArrangement, fraction: Float)
 }
 
-/** Keeps the choices in a small SharedPreferences file, like the other per-editor panel prefs. */
-class VideoEditorLayoutPrefs(context: Context) : VideoEditorLayoutStore {
+/** Keeps the choices in the small SharedPreferences file [fileName], one per editor. */
+class MediaEditorLayoutPrefs(context: Context, fileName: String) : MediaEditorLayoutStore {
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(fileName, Context.MODE_PRIVATE)
 
     override fun arrangement(bucket: String): MediaEditorArrangement? =
         prefs.getString(arrangementKey(bucket), null)
@@ -58,18 +57,14 @@ class VideoEditorLayoutPrefs(context: Context) : VideoEditorLayoutStore {
     private fun arrangementKey(bucket: String) = "arrangement_$bucket"
 
     private fun fillKey(bucket: String) = "fill_$bucket"
-
-    private companion object {
-        const val FILE = "video_editor_layout"
-    }
 }
 
 /** A store that forgets everything with the process: for previews and tests. */
-class InMemoryVideoEditorLayoutStore(
+class InMemoryMediaEditorLayoutStore(
     private val arrangements: MutableMap<String, MediaEditorArrangement> = mutableMapOf(),
     private val fills: MutableMap<String, Boolean> = mutableMapOf(),
     private val mediaFractions: MutableMap<Pair<String, MediaEditorArrangement>, Float> = mutableMapOf(),
-) : VideoEditorLayoutStore {
+) : MediaEditorLayoutStore {
     override fun arrangement(bucket: String): MediaEditorArrangement? = arrangements[bucket]
 
     override fun fill(bucket: String): Boolean? = fills[bucket]

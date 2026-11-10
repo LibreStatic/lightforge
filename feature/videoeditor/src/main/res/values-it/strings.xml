@@ -254,10 +254,4 @@
     <string name="video_editor_output_codec_set">Codec: %1$s, scelto nelle impostazioni di uscita.</string>
     <string name="video_editor_dismiss_message">Chiudi messaggio</string>
     <string name="video_editor_save_frame">Salva fotogramma</string>
-    <string name="video_editor_change_layout">Cambia disposizione</string>
-    <string name="video_editor_layout_stacked">In colonna</string>
-    <string name="video_editor_layout_stacked_tall">In colonna, video più grande</string>
-    <string name="video_editor_layout_beside">Affiancati</string>
-    <string name="video_editor_fill_preview">Riempi anteprima</string>
-    <string name="video_editor_fit_preview">Adatta anteprima</string>
 </resources>

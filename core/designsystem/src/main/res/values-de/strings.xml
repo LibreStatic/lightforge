@@ -21,4 +21,11 @@
     <string name="gallery_load_error_body">Beim Laden ist etwas schiefgelaufen. Prüfe, ob die Dateien verfügbar sind, und versuche es erneut.</string>
     <string name="gallery_load_error_more">Weitere Einträge konnten nicht geladen werden.</string>
     <string name="gallery_retry">Erneut versuchen</string>
+    <string name="media_editor_change_layout">Layout ändern</string>
+    <string name="media_editor_layout_stacked">Gestapelt</string>
+    <string name="media_editor_layout_stacked_tall">Gestapelt, größere Vorschau</string>
+    <string name="media_editor_layout_beside">Nebeneinander</string>
+    <string name="media_editor_fill_preview">Vorschau füllen</string>
+    <string name="media_editor_fit_preview">Vorschau einpassen</string>
+    <string name="media_editor_resize_panels">Vorschau- und Bearbeitungsbereich skalieren</string>
 </resources>

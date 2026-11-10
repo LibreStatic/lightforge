@@ -22,4 +22,11 @@
     <string name="gallery_load_error_body">Qualcosa è andato storto durante il caricamento. Verifica che i file siano disponibili e riprova.</string>
     <string name="gallery_load_error_more">Impossibile caricare altri elementi.</string>
     <string name="gallery_retry">Riprova</string>
+    <string name="media_editor_change_layout">Cambia disposizione</string>
+    <string name="media_editor_layout_stacked">In colonna</string>
+    <string name="media_editor_layout_stacked_tall">In colonna, anteprima più grande</string>
+    <string name="media_editor_layout_beside">Affiancati</string>
+    <string name="media_editor_fill_preview">Riempi anteprima</string>
+    <string name="media_editor_fit_preview">Adatta anteprima</string>
+    <string name="media_editor_resize_panels">Ridimensiona i pannelli di anteprima e modifica</string>
 </resources>

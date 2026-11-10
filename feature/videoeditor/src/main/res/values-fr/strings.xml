@@ -254,10 +254,4 @@
     <string name="video_editor_output_codec_set">Codec : %1$s, choisi dans les réglages de sortie.</string>
     <string name="video_editor_dismiss_message">Fermer le message</string>
     <string name="video_editor_save_frame">Enregistrer l\'image</string>
-    <string name="video_editor_change_layout">Changer la disposition</string>
-    <string name="video_editor_layout_stacked">Empilé</string>
-    <string name="video_editor_layout_stacked_tall">Empilé, vidéo plus grande</string>
-    <string name="video_editor_layout_beside">Côte à côte</string>
-    <string name="video_editor_fill_preview">Remplir l’aperçu</string>
-    <string name="video_editor_fit_preview">Ajuster l’aperçu</string>
 </resources>
