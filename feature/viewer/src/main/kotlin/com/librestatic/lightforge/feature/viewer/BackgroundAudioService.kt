@@ -85,6 +85,11 @@ class BackgroundAudioService : MediaSessionService() {
 
     private inner class SessionCallback : MediaSession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            // The service is exported for the Media3 intent filter, but only the system (media
+            // notification, media buttons) and this app may control the viewer's player.
+            if (!controller.isTrusted && controller.packageName != packageName) {
+                return MediaSession.ConnectionResult.reject()
+            }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionCommand(COMMAND_CLOSE, Bundle.EMPTY))
                 .build()

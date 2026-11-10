@@ -4,6 +4,9 @@ import android.net.Uri
 import android.view.SurfaceView
 import androidx.media3.common.Effect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoViewerControllerTest {
@@ -147,6 +150,37 @@ class VideoViewerControllerTest {
         assertEquals(listOf(false), engine.repeatEnabled)
         engine.listener?.onReady(10_000L, true)
         assertEquals(AbLoop(1_000, 3_000), controller.abLoop())
+    }
+
+    @Test
+    fun recoveryWhileHandedOverEndsTheBackgroundSessionAndStaysPaused() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        engine.listener?.onReady(10_000L, true)
+        assertNotNull(controller.beginBackgroundAudio("clip", null))
+        assertTrue(controller.isBackgroundAudio)
+
+        engine.listener?.onFailure(4001, false)
+
+        assertFalse(controller.isBackgroundAudio)
+        assertEquals(1, engine.exitedBackground)
+        assertEquals(1, engine.rebuilds)
+        assertEquals(0, engine.plays)
+    }
+
+    @Test
+    fun failureWhileHandedOverEndsTheBackgroundSession() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        engine.listener?.onReady(10_000L, true)
+        controller.beginBackgroundAudio("clip", null)
+
+        // Not a recoverable error: the failure is shown and the session is gone.
+        engine.listener?.onFailure(1, false)
+
+        assertFalse(controller.isBackgroundAudio)
+        assertEquals(1, engine.exitedBackground)
+        assertTrue(controller.state.value is VideoViewerState.Failure)
     }
 
     @Test
@@ -507,8 +541,16 @@ private class FakeVideoEngine : VideoEngine {
     var effectCalls = 0
     override fun setMedia(uri: Uri) = Unit
     override fun prepare() = Unit
-    override fun play() = Unit
+    var plays = 0
+    override fun play() { plays++ }
     override fun pause() = Unit
+    var exitedBackground = 0
+    override fun enterBackgroundAudio(title: String?, artwork: ByteArray?): androidx.media3.common.Player? =
+        java.lang.reflect.Proxy.newProxyInstance(
+            androidx.media3.common.Player::class.java.classLoader,
+            arrayOf(androidx.media3.common.Player::class.java),
+        ) { _, _, _ -> null } as androidx.media3.common.Player
+    override fun exitBackgroundAudio() { exitedBackground++ }
     override fun setScrubbingModeEnabled(enabled: Boolean) { scrubbingModeChanges += enabled }
     override fun seekTo(positionMillis: Long) {
         lastSeek = positionMillis

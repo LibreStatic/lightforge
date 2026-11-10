@@ -224,6 +224,13 @@ class VideoViewerController internal constructor(
             }
             override fun onFailure(errorCode: Int, unsupported: Boolean) {
                 val uri = activeUri ?: return
+                if (backgroundAudio) {
+                    // A recovery rebuilds the player, which the media session still wraps; end the
+                    // hand-over (the service stops) and stay paused instead.
+                    engine.pause()
+                    playbackIsPlaying = false
+                    endBackgroundAudio()
+                }
                 if (recover(uri, errorCode)) return
                 mutableState.value = VideoViewerState.Failure(uri, unsupported, errorCode)
             }
