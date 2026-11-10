@@ -8,12 +8,16 @@ import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.os.Build
+import android.Manifest
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.remotestorage.AndroidRemoteCredentialVault
@@ -22,11 +26,13 @@ import com.librestatic.lightforge.feature.remotebackup.RemoteBackupProfiles
 import com.librestatic.lightforge.feature.scheduledbackup.BackupAttentionReason
 import com.librestatic.lightforge.feature.scheduledbackup.BackupCandidate
 import com.librestatic.lightforge.feature.scheduledbackup.BackupMediaSource
+import com.librestatic.lightforge.feature.scheduledbackup.BackupRunState
 import com.librestatic.lightforge.feature.scheduledbackup.EngineOutcome
 import com.librestatic.lightforge.feature.scheduledbackup.FileUploadLedgerStore
+import com.librestatic.lightforge.feature.scheduledbackup.OpenedBackupMedia
 import com.librestatic.lightforge.feature.scheduledbackup.ScheduledBackupEngine
 import java.io.File
-import java.io.InputStream
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -68,8 +74,14 @@ class GalleryScheduledBackupWorker(context: Context, parameters: WorkerParameter
                 FileUploadLedgerStore(File(dir, "ledgers").apply { mkdirs() }),
                 status,
                 { ownStorageNetworkAllowed(context) },
+                locationGranted = {
+                    context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED
+                },
             )
         active = created
+        userCancelled = false
+        context.getSystemService(NotificationManager::class.java).cancel(PausedId)
         runCatching { setForeground(foreground(0, 0)) }
         val outcome = coroutineScope {
             // WorkManager stops a worker by cancelling this coroutine: cancellation, constraints no
@@ -91,6 +103,9 @@ class GalleryScheduledBackupWorker(context: Context, parameters: WorkerParameter
                         runCatching { setForegroundAsync(foreground(done, total)) }
                     }
                 }
+            } catch (e: CancellationException) {
+                markInterruptedIfSystemStop(status)
+                throw e
             } finally {
                 watcher.cancel()
             }
@@ -106,8 +121,41 @@ class GalleryScheduledBackupWorker(context: Context, parameters: WorkerParameter
                 notifyAttention(outcome.reason)
                 Result.success()
             }
-            is EngineOutcome.Cancelled -> Result.success()
+            is EngineOutcome.Cancelled -> {
+                markInterruptedIfSystemStop(status)
+                Result.success()
+            }
         }
+    }
+
+    /**
+     * A stop that was not the user's Cancel (that goes through [cancelRunning]): the system's
+     * foreground-service time limit, constraints no longer met. Keeps how many items are left so the
+     * app can offer to continue; the periodic schedule goes on from the ledger by itself.
+     */
+    private fun markInterruptedIfSystemStop(status: com.librestatic.lightforge.feature.scheduledbackup.BackupStatusStore) {
+        if (!isStopped || userCancelled) return
+        status.update {
+            it.copy(
+                state = BackupRunState.Interrupted,
+                attention = null,
+                pending = (it.progressTotal - it.progressDone).coerceAtLeast(0),
+            )
+        }
+        val left = status.status.value.pending
+        val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stopReason else WorkInfo.STOP_REASON_UNKNOWN
+        val text =
+            when (interruptionKind(reason, left)) {
+                InterruptionKind.Timeout ->
+                    applicationContext.getString(BackupR.string.sb_notif_paused_timeout, left)
+                InterruptionKind.Generic ->
+                    applicationContext.getString(BackupR.string.sb_notif_paused, left)
+                InterruptionKind.NothingLeft ->
+                    applicationContext.getString(BackupR.string.sb_notif_paused_generic)
+            }
+        applicationContext
+            .getSystemService(NotificationManager::class.java)
+            .notify(PausedId, simple(applicationContext.getString(BackupR.string.sb_notif_title), text))
     }
 
     private fun channel(): String {
@@ -163,6 +211,7 @@ class GalleryScheduledBackupWorker(context: Context, parameters: WorkerParameter
     private fun notifyDone(copied: Int, failed: Int) {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.cancel(AttentionId)
+        manager.cancel(PausedId)
         if (copied == 0 && failed == 0) return
         val text =
             if (failed == 0) applicationContext.getString(BackupR.string.sb_notif_done, copied)
@@ -208,11 +257,14 @@ class GalleryScheduledBackupWorker(context: Context, parameters: WorkerParameter
         private const val ForegroundId = 0x50000001
         private const val DoneId = 0x50000002
         private const val AttentionId = 0x50000003
+        private const val PausedId = 0x50000004
         private val runLock = Mutex()
         @Volatile private var active: ScheduledBackupEngine? = null
+        @Volatile private var userCancelled = false
 
         /** Stops the running backup, if any, without ending the periodic schedule. */
         fun cancelRunning() {
+            userCancelled = true
             active?.cancel()
         }
     }
@@ -244,7 +296,7 @@ internal class RoomBackupMediaSource(
             )
         }
 
-    override fun open(candidate: BackupCandidate): InputStream {
+    override fun open(candidate: BackupCandidate): OpenedBackupMedia {
         val base =
             when (candidate.mediaType) {
                 MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri(candidate.volumeName)
@@ -252,20 +304,39 @@ internal class RoomBackupMediaSource(
                 else -> MediaStore.Files.getContentUri(candidate.volumeName)
             }
         val uri = ContentUris.withAppendedId(base, candidate.mediaStoreId)
-        val original: Uri =
+        val original: Uri? =
             try {
                 MediaStore.setRequireOriginal(uri)
             } catch (_: UnsupportedOperationException) {
-                uri
+                null
             } catch (_: SecurityException) {
-                uri
+                null
             }
-        return try {
-            context.contentResolver.openInputStream(original)
-        } catch (_: UnsupportedOperationException) {
-            context.contentResolver.openInputStream(uri)
-        } catch (_: SecurityException) {
-            context.contentResolver.openInputStream(uri)
-        } ?: throw java.io.FileNotFoundException()
+        if (original != null) {
+            try {
+                context.contentResolver.openInputStream(original)?.let { return OpenedBackupMedia(it, false) }
+            } catch (_: UnsupportedOperationException) {
+                // Fall through to the redacted copy.
+            } catch (_: SecurityException) {
+                // ACCESS_MEDIA_LOCATION missing: the original with GPS cannot be read.
+            }
+        }
+        val plain = context.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException()
+        return OpenedBackupMedia(plain, true)
     }
 }
+
+internal enum class InterruptionKind {
+    /** Android 15 dataSync foreground-service time limit. */
+    Timeout,
+    Generic,
+    NothingLeft,
+}
+
+/** Maps WorkManager's stop reason (API 31+, else STOP_REASON_UNKNOWN) and the items left to a notification text. */
+internal fun interruptionKind(stopReason: Int, left: Int): InterruptionKind =
+    when {
+        left <= 0 -> InterruptionKind.NothingLeft
+        stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT -> InterruptionKind.Timeout
+        else -> InterruptionKind.Generic
+    }
