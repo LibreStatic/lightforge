@@ -278,16 +278,23 @@ fun ViewerContent(
     onPhotoZoomChanged: ((SharedZoom) -> Unit)? = null,
     /** True while the activity is in picture-in-picture; defaults to the host's [LocalViewerPip] state. */
     isInPip: Boolean = false,
+    /** Show Ultra HDR photos with their gain map (HDR window mode on capable screens). */
+    viewerHdrPhotos: Boolean = true,
     /** Enters picture-in-picture from the video chrome; defaults to the host's [LocalViewerPip]. */
     onEnterPip: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    // Held for the whole viewer route (photos and videos share the pager), not per page.
-    WideColorGamutWindowEffect(enabled = true)
     var textSelectionActive by remember(media.viewerId) { mutableStateOf(false) }
     val pipHost = LocalViewerPip.current
     val hostInPip = pipHost?.isInPip?.collectAsStateWithLifecycle()?.value == true
     val inPip = isInPip || hostInPip
+    // Held for the whole viewer route (photos and videos share the pager). `media` and `photoState`
+    // follow the settled page, so preloaded neighbours never switch the window to HDR.
+    ViewerColorModeEffect(
+        photoHdr = if (media.kind == MediaKind.Image) (photoState as? PhotoLoadState.Ready)?.hdr else null,
+        hdrEnabled = viewerHdrPhotos,
+        inPip = inPip,
+    )
     var chromeShown by rememberSaveable(media.viewerId) { mutableStateOf(true) }
     // Picture-in-picture shows the bare video; the chrome comes back when the window expands.
     val chromeVisible = chromeShown && !inPip

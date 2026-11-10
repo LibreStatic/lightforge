@@ -5004,6 +5004,7 @@ private fun ViewerRoute(
             onCancelSlowMotionSave = viewModel::cancelQuickSlowMotionSave,
             slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
             gestureSettings = gallerySettings.gestures,
+            viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
             onMuteToggle = { muted -> onSessionVideoMutedChange(muted) },
             playbackSpeed = gallerySettings.playback.videoPlaybackSpeed,
             onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },

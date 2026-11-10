@@ -26,6 +26,8 @@ sealed interface PhotoLoadState {
         val supportsDeepZoom: Boolean,
         val deepZoomUnavailableReason: DeepZoomUnavailableReason?,
         val thumbnailTransition: PhotoPreviewTransition = PhotoPreviewTransition.Crossfade,
+        /** Gain map of an Ultra HDR photo, read from the decoded bitmap; null for SDR. */
+        val hdr: HdrInfo? = drawable.hdrInfoOrNull(),
     ) : PhotoLoadState
     data class Error(val reason: PhotoFailure) : PhotoLoadState
 }
