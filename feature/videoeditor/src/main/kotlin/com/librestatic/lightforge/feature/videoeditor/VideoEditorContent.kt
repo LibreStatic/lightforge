@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.videoeditor
 import com.librestatic.lightforge.core.annotation.AnnotationShape
 import com.librestatic.lightforge.core.annotation.AnnotationAppearance
 import com.librestatic.lightforge.core.annotation.AnnotationPoint
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import android.net.Uri
@@ -364,6 +365,9 @@ fun VideoEditorContent(
     var chosenArrangement by remember(layoutPrefs, aspectBucket) { mutableStateOf(layoutPrefs.arrangement(aspectBucket)) }
     var fillPreview by remember(layoutPrefs, aspectBucket) { mutableStateOf(layoutPrefs.fill(aspectBucket) ?: false) }
     val arrangement = chosenArrangement ?: preferredMediaEditorArrangement(sourceAspect)
+    var mediaFraction by remember(layoutPrefs, aspectBucket, arrangement) {
+        mutableStateOf(layoutPrefs.mediaFraction(aspectBucket, arrangement))
+    }
     val musicController = remember(sessionId, state.selectedMusicUri) {
         state.selectedMusicUri?.let { uri ->
             VideoViewerController(context, initialLooping = true).also {
@@ -657,6 +661,11 @@ fun VideoEditorContent(
         stackedInspectorWeight = 1f,
         mediaAspect = sourceAspect,
         arrangement = arrangement,
+        arrangementMediaFraction = mediaFraction,
+        onArrangementMediaFractionChange = {
+            mediaFraction = it
+            layoutPrefs.saveMediaFraction(aspectBucket, arrangement, it)
+        },
         bottomBar = { barModifier ->
             VideoEditorToolBar(
                 selected = VideoEditorTool.fromIndex(selectedTab),
@@ -1023,7 +1032,11 @@ private fun VideoPreview(
                 val sourceFrameAspect = if (cropActive) {
                     state.copy(geometry = VideoGeometry()).editedSourceAspect()
                 } else null
+                // The edited frame's own aspect comes first: with effects on, the player can report
+                // the size of the surface it draws into, which pins the surface to the whole stage
+                // and leaves nothing for "fill" to expand. Plain playback shows the unedited frame.
                 val videoAspectRatio = sourceFrameAspect
+                    ?: state.editedSourceAspect()?.takeIf { !plainPlayback && it > 0f }
                     ?: (viewerState as? VideoViewerState.Ready)?.aspectRatio
                 val containerAspectRatio = stageWidth.value / stageHeight.value.coerceAtLeast(1f)
                 // A forced output aspect reshapes the frame; crop editing keeps the untouched one.
@@ -1091,7 +1104,21 @@ private fun VideoPreview(
                     }
                 } else {
                     AndroidView(
-                        factory = { context -> SurfaceView(context).also(controller::attachSurface) },
+                        factory = { context ->
+                            SurfaceView(context).also { view ->
+                                controller.attachSurface(view)
+                                // The effects graph only draws when a frame arrives, and the system
+                                // keeps a resized surface at its old bounds until a buffer of the new
+                                // size is queued. Redraw the paused frame so a layout change shows.
+                                view.holder.addCallback(object : SurfaceHolder.Callback {
+                                    override fun surfaceCreated(holder: SurfaceHolder) = Unit
+                                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                                        view.post { controller.refreshVideoFrame() }
+                                    }
+                                    override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+                                })
+                            }
+                        },
                         modifier = surfaceModifier
                             .onSizeChanged { contentSize = it }
                             .semantics { contentDescription = description },

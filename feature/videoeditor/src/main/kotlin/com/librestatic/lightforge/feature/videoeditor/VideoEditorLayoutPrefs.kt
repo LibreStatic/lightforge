@@ -17,6 +17,11 @@ interface VideoEditorLayoutStore {
     fun saveArrangement(bucket: String, arrangement: MediaEditorArrangement)
 
     fun saveFill(bucket: String, fill: Boolean)
+
+    /** The preview's share of the split in [arrangement], or null when the person never dragged it. */
+    fun mediaFraction(bucket: String, arrangement: MediaEditorArrangement): Float?
+
+    fun saveMediaFraction(bucket: String, arrangement: MediaEditorArrangement, fraction: Float)
 }
 
 /** Keeps the choices in a small SharedPreferences file, like the other per-editor panel prefs. */
@@ -39,6 +44,17 @@ class VideoEditorLayoutPrefs(context: Context) : VideoEditorLayoutStore {
         prefs.edit().putBoolean(fillKey(bucket), fill).apply()
     }
 
+    override fun mediaFraction(bucket: String, arrangement: MediaEditorArrangement): Float? {
+        val key = splitKey(bucket, arrangement)
+        return prefs.takeIf { it.contains(key) }?.getFloat(key, Float.NaN)?.takeIf(Float::isFinite)
+    }
+
+    override fun saveMediaFraction(bucket: String, arrangement: MediaEditorArrangement, fraction: Float) {
+        prefs.edit().putFloat(splitKey(bucket, arrangement), fraction).apply()
+    }
+
+    private fun splitKey(bucket: String, arrangement: MediaEditorArrangement) = "split_${arrangement.name}_$bucket"
+
     private fun arrangementKey(bucket: String) = "arrangement_$bucket"
 
     private fun fillKey(bucket: String) = "fill_$bucket"
@@ -52,6 +68,7 @@ class VideoEditorLayoutPrefs(context: Context) : VideoEditorLayoutStore {
 class InMemoryVideoEditorLayoutStore(
     private val arrangements: MutableMap<String, MediaEditorArrangement> = mutableMapOf(),
     private val fills: MutableMap<String, Boolean> = mutableMapOf(),
+    private val mediaFractions: MutableMap<Pair<String, MediaEditorArrangement>, Float> = mutableMapOf(),
 ) : VideoEditorLayoutStore {
     override fun arrangement(bucket: String): MediaEditorArrangement? = arrangements[bucket]
 
@@ -63,5 +80,12 @@ class InMemoryVideoEditorLayoutStore(
 
     override fun saveFill(bucket: String, fill: Boolean) {
         fills[bucket] = fill
+    }
+
+    override fun mediaFraction(bucket: String, arrangement: MediaEditorArrangement): Float? =
+        mediaFractions[bucket to arrangement]?.takeIf(Float::isFinite)
+
+    override fun saveMediaFraction(bucket: String, arrangement: MediaEditorArrangement, fraction: Float) {
+        mediaFractions[bucket to arrangement] = fraction
     }
 }
