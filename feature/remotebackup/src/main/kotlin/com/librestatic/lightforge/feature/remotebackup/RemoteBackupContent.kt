@@ -46,6 +46,8 @@ fun RemoteBackupContent(
     controller: RemoteBackupController,
     onBack: () -> Unit,
     onOpenLocalTask: (String) -> Unit = {},
+    /** Optional section shown after the servers and tasks, in the same scroll. */
+    extraContent: @Composable () -> Unit = {},
 ) {
     val profiles by controller.profiles.collectAsState()
     val tasks by controller.tasks.collectAsState()
@@ -520,6 +522,7 @@ fun RemoteBackupContent(
                     }
                 }
             }
+            item { extraContent() }
         }
         }
         }

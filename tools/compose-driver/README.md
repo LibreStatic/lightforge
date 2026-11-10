@@ -87,6 +87,7 @@ Current previews: `PhotoEditorPreview`, `PhotoEditorLoadingPreview`, `EraserMode
 `SettingsDismissedWarningsPreview`, `SettingsAiAnalysisPreview`, `SettingsGesturesPreview` (`feature/settings`), `PetIdentityPreview`,
 `PetIdentityEmptyPreview`, `PetIdentityNoModelsPreview`, `PetIdentityManyGroupsPreview` (`feature/petrecognition`),
 `RemoteBackupPreview` (`feature/remotebackup`),
+`ScheduledBackupSchedulePreview`, `ScheduledBackupRunningPreview` (`feature/scheduledbackup`),
 `CollectionsHomePreview`, `CollectionsHomeSparsePreview`, `UpdatesPreview`, `UpdatesEmptyPreview` (`feature/collections`),
 `SearchInitialPreview`, `SearchResultsPreview`, `SearchNoResultsPreview`, `SearchLoadingPreview`, `SearchErrorPreview`,
 `SearchPartialIndexPreview` (`feature/search`), `PlacesPreview`, `PlacesNoPacksPreview`, `PlacesDownloadingPreview`,
