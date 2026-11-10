@@ -88,7 +88,7 @@ fun PhotoDrawPreview() = DrawEditorAt(PhotoDrawTool.Pen, demoLayers())
 @Composable
 fun PhotoDrawRedactPreview() = DrawEditorAt(PhotoDrawTool.PixelateRegion, demoLayers())
 
-/** Draw tab, emoji tool: the sticker grid. */
+/** Draw tab, emoji tool: the way into the full picker and the row of recent and common stickers. */
 @Preview
 @Composable
 fun PhotoDrawEmojiPreview() = DrawEditorAt(PhotoDrawTool.Emoji, demoLayers())

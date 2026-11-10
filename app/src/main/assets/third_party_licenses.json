@@ -654,7 +654,15 @@
       "licenseName": "Apache License 2.0",
       "licenseTextAsset": "licenses/Apache-2.0.txt",
       "name": "emoji2",
-      "version": "1.4.0"
+      "version": "1.7.0"
+    },
+    {
+      "group": "androidx.emoji2",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "emoji2-emojipicker",
+      "version": "1.7.0"
     },
     {
       "group": "androidx.emoji2",
@@ -662,7 +670,7 @@
       "licenseName": "Apache License 2.0",
       "licenseTextAsset": "licenses/Apache-2.0.txt",
       "name": "emoji2-views-helper",
-      "version": "1.4.0"
+      "version": "1.7.0"
     },
     {
       "group": "androidx.exifinterface",

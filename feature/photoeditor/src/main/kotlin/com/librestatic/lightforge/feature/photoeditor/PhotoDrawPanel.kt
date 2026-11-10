@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -100,7 +97,7 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
                 }
             },
         )
-        PhotoDrawTool.Emoji -> DrawEmojiGrid { emoji ->
+        PhotoDrawTool.Emoji -> DrawEmojiStickers { emoji ->
             if (controller.frame != null) controller.add(stickerLayer(emoji, controller.center()))
         }
         else -> Unit
@@ -202,7 +199,7 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
 }
 
 @Composable
-private fun DrawActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, testTag: String, onClick: () -> Unit) {
+internal fun DrawActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, testTag: String, onClick: () -> Unit) {
     FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag(testTag)) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(label, Modifier.padding(start = GallerySpacing.Sm))
@@ -326,28 +323,6 @@ private fun DrawColorRow(selectedArgb: Int, onSelect: (Int) -> Unit) {
                         modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DrawEmojiGrid(onPick: (String) -> Unit) {
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(2),
-        horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
-        verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
-        modifier = Modifier.fillMaxWidth().height(104.dp).testTag("photo-draw-emoji-grid"),
-    ) {
-        items(PhotoDrawEmoji) { emoji ->
-            Surface(
-                onClick = { onPick(emoji) },
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
             }
         }
     }

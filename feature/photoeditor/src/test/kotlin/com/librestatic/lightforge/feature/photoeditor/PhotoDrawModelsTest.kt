@@ -325,4 +325,23 @@ class PhotoDrawModelsTest {
         assertEquals(0f, point.x, 0f)
         assertEquals(1f, point.y, 0f)
     }
+
+    @Test
+    fun aPickedEmojiMovesToTheFrontOfTheRecentsWithoutRepeating() {
+        assertEquals(listOf("🦊", "😀", "🔥"), recentEmojiAfterPick(listOf("😀", "🦊", "🔥"), "🦊"))
+        val full = List(MaxRecentEmoji) { "e$it" }
+        val after = recentEmojiAfterPick(full, "🦊")
+        assertEquals(MaxRecentEmoji, after.size)
+        assertEquals("🦊", after.first())
+        assertEquals("e${MaxRecentEmoji - 2}", after.last())
+    }
+
+    @Test
+    fun theShortlistPutsRecentsBeforeTheDefaultsAndShowsEachOnce() {
+        assertEquals(PhotoDrawEmoji, emojiShortlist(emptyList()))
+        val list = emojiShortlist(listOf("🦊", "🔥"))
+        assertEquals(listOf("🦊", "🔥"), list.take(2))
+        assertEquals(PhotoDrawEmoji.size + 1, list.size)
+        assertEquals(1, list.count { it == "🔥" })
+    }
 }

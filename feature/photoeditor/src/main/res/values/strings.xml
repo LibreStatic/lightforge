@@ -192,6 +192,7 @@
     <string name="photo_editor_draw_image">Image</string>
     <string name="photo_editor_draw_text">Text</string>
     <string name="photo_editor_draw_emoji">Emoji sticker</string>
+    <string name="photo_editor_draw_all_emoji">All emoji</string>
     <string name="photo_editor_draw_delete_layer">Delete layer</string>
     <string name="photo_editor_draw_transform_handle">Resize and rotate</string>
     <string name="photo_editor_draw_overlay_description">Drawing surface</string>

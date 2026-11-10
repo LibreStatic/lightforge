@@ -116,6 +116,7 @@ internal val PhotoDrawPalette: List<Int> = listOf(
     0xFF0A84FF.toInt(), 0xFFAF52DE.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(),
 )
 
+/** The stickers offered before the person has picked any; the full set is in the emoji picker. */
 internal val PhotoDrawEmoji: List<String> = listOf(
     "😀", "😂", "😍", "😎", "🤩", "🥺",
     "😭", "😡", "👍", "👏", "🙏", "💪",
@@ -124,6 +125,15 @@ internal val PhotoDrawEmoji: List<String> = listOf(
     "🐱", "🦄", "💯", "✅", "❌", "❗",
     "📍", "👑",
 )
+
+internal const val MaxRecentEmoji = 24
+
+/** [recent] with [emoji] moved to the front, most recent first, at most [MaxRecentEmoji] long. */
+internal fun recentEmojiAfterPick(recent: List<String>, emoji: String): List<String> =
+    (listOf(emoji) + recent.filter { it != emoji }).take(MaxRecentEmoji)
+
+/** The stickers shown in the panel: the person's recent ones first, then the defaults they have not used. */
+internal fun emojiShortlist(recent: List<String>): List<String> = (recent + PhotoDrawEmoji).distinct()
 
 internal data class PhotoDrawStyle(
     val colorArgb: Int = PhotoDrawPalette.first(),

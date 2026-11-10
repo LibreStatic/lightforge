@@ -176,6 +176,7 @@
     <string name="photo_editor_draw_image">Imagem</string>
     <string name="photo_editor_draw_text">Texto</string>
     <string name="photo_editor_draw_emoji">Sticker de emoji</string>
+    <string name="photo_editor_draw_all_emoji">Todos os emojis</string>
     <string name="photo_editor_draw_delete_layer">Excluir camada</string>
     <string name="photo_editor_draw_transform_handle">Redimensionar e girar</string>
     <string name="photo_editor_draw_overlay_description">Superfície de desenho</string>
