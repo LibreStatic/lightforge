@@ -212,6 +212,7 @@ import com.librestatic.lightforge.feature.viewer.pip.clampPipAspectRatio
 import com.librestatic.lightforge.feature.viewer.pip.fitVideoRect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.material.icons.outlined.Cast
 
 @Composable
 fun ViewerContent(
@@ -275,6 +276,8 @@ fun ViewerContent(
     detailsState: ViewerDetailsState? = null,
     /** Opens the slideshow options from this item; null hides the menu item. */
     onSlideshow: (() -> Unit)? = null,
+    /** Opens the Cast to TV sheet; null hides the Cast button (feature off, trash). */
+    onCast: (() -> Unit)? = null,
     /** Saves the paused video's current frame as a still; receives the position in ms. Null hides the actions. */
     onSaveFrame: ((positionMs: Long) -> Unit)? = null,
     /** Shows the media on the outer screen; null hides the menu item. */
@@ -1063,6 +1066,14 @@ fun ViewerContent(
                     ViewerTooltip(motionPhotoLabel, null) {
                         androidx.compose.material3.FilledTonalIconButton(onClick = onMotionPhoto) {
                             Icon(GalleryIcons.Play, contentDescription = motionPhotoLabel)
+                        }
+                    }
+                }
+                onCast?.let { openCast ->
+                    val castLabel = stringResource(R.string.viewer_cast)
+                    ViewerTooltip(castLabel, null) {
+                        GalleryExpressiveIconButton(onClick = openCast) {
+                            Icon(androidx.compose.material.icons.Icons.Outlined.Cast, contentDescription = castLabel, tint = GalleryOverlayTokens.Content)
                         }
                     }
                 }

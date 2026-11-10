@@ -146,4 +146,5 @@
     <string name="background_audio_channel_name">Hintergrundaudio</string>
     <string name="background_audio_channel_description">Wird angezeigt, solange ein Video nach dem Verlassen der App weiter Ton wiedergibt</string>
     <string name="background_audio_close">Schließen</string>
+    <string name="viewer_cast">Auf den Fernseher übertragen</string>
 </resources>

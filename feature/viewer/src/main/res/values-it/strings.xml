@@ -148,4 +148,5 @@
     <string name="background_audio_channel_name">Audio in background</string>
     <string name="background_audio_channel_description">Mostrata mentre un video continua a riprodurre l\'audio dopo aver lasciato l\'app</string>
     <string name="background_audio_close">Chiudi</string>
+    <string name="viewer_cast">Trasmetti alla TV</string>
 </resources>

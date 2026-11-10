@@ -148,4 +148,5 @@
     <string name="background_audio_channel_name">Audio en arrière-plan</string>
     <string name="background_audio_channel_description">Affichée tant qu\'une vidéo continue de jouer son audio après avoir quitté l\'app</string>
     <string name="background_audio_close">Fermer</string>
+    <string name="viewer_cast">Diffuser sur la TV</string>
 </resources>

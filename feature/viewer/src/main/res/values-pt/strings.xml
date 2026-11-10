@@ -148,4 +148,5 @@
     <string name="background_audio_channel_name">Áudio em segundo plano</string>
     <string name="background_audio_channel_description">Mostrada enquanto um vídeo continua a reproduzir o áudio depois de sair do app</string>
     <string name="background_audio_close">Fechar</string>
+    <string name="viewer_cast">Transmitir para a TV</string>
 </resources>
