@@ -23,19 +23,26 @@ import com.librestatic.lightforge.core.remotestorage.RemoteProtocol
 // RemoteBackupContent on a real controller whose services are inert fakes (no network, no vault).
 
 /** Own-server backup with two saved servers, the first one selected and no sources chosen. */
-@Composable fun RemoteBackupPreview() = RemoteBackupFixture(servers = true)
+@Composable
+fun RemoteBackupPreview() {
+    RemoteBackupFixture(servers = true)
+}
 
 /** Same screen with a placeholder status card in the header slot. */
 @Composable
-fun RemoteBackupHeaderPreview() =
+fun RemoteBackupHeaderPreview() {
     RemoteBackupFixture(servers = true) {
         Card(Modifier.fillMaxWidth()) {
             Text("Automatic backup: next run tomorrow 02:00", Modifier.padding(16.dp))
         }
     }
+}
 
 /** No server configured yet. */
-@Composable fun RemoteBackupNoServerPreview() = RemoteBackupFixture(servers = false)
+@Composable
+fun RemoteBackupNoServerPreview() {
+    RemoteBackupFixture(servers = false)
+}
 
 @Composable
 private fun RemoteBackupFixture(servers: Boolean, header: @Composable () -> Unit = {}) {
