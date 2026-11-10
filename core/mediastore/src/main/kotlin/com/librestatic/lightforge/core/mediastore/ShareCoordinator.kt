@@ -32,11 +32,14 @@ class ShareCoordinator(private val resolver: ContentResolver) {
     fun original(candidates: List<ShareCandidate>): SharePlan {
         require(candidates.size <= MaxShareItems) { "Share batches must remain bounded" }
         val excluded = candidates.count(ShareCandidate::isPrivate)
-        val assets = candidates.filterNot(ShareCandidate::isPrivate)
+        return build(originalAssets(candidates), excluded)
+    }
+
+    /** The MediaStore URIs of the non-private [candidates], one per key, with their MIME types. */
+    fun originalAssets(candidates: List<ShareCandidate>): List<PreparedShareAsset> =
+        candidates.filterNot(ShareCandidate::isPrivate)
             .distinctBy { it.target.key }
             .map { PreparedShareAsset(it.target.uri(), it.mimeType ?: it.target.defaultMime()) }
-        return build(assets, excluded)
-    }
 
     fun sanitized(assets: List<PreparedShareAsset>, excludedPrivateCount: Int): SharePlan {
         require(assets.size <= MaxShareItems) { "Share batches must remain bounded" }
