@@ -174,6 +174,7 @@ private fun Searching(
                         )
                     },
                     leadingContent = { Icon(Icons.Outlined.Tv, contentDescription = null) },
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable { onSelectDevice(device) }.testTag("cast-device-${device.udn}"),
                 )
             }

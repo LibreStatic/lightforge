@@ -48,6 +48,7 @@ dependencies {
     testImplementation(project(":feature:petrecognition"))
     testImplementation(project(":feature:remotebackup"))
     testImplementation(project(":feature:scheduledbackup"))
+    testImplementation(project(":feature:cast"))
 
     testImplementation(libs.compose.driver)
     testImplementation(libs.robolectric)
