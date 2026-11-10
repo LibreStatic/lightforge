@@ -46,7 +46,7 @@ class LanHttpClientTest {
             seen = req
             out.write("HTTP/1.1 500 Err\r\nContent-Length: 2\r\n\r\nno".toByteArray())
         }
-        val r = LanHttpClient().post(url, mapOf("SOAPACTION" to "x"), "<a/>")
+        val r = LanHttpClient().request("POST", url, mapOf("SOAPACTION" to "x"), "<a/>".toByteArray())
         assertEquals(500, r.status)
         assertTrue(seen.startsWith("POST /desc.xml HTTP/1.1"))
         assertTrue(seen.contains("SOAPACTION: x"))

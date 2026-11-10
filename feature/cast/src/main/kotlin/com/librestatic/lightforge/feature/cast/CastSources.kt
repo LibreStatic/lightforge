@@ -15,7 +15,12 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Streams a content URI (MediaStore item) with offset and length for range requests. */
@@ -97,6 +102,32 @@ object CastCache {
     fun clear(context: Context) {
         File(context.cacheDir, "cast").listFiles()?.forEach { it.delete() }
     }
+
+    // Every cache wipe runs here, one at a time and in the order it was asked for: a wipe queued by a finished
+    // session can never delete the files of the session that follows it.
+    private val wipes = Executors.newSingleThreadExecutor { r -> Thread(r, "cast-cache").apply { isDaemon = true } }
+    private val wipeDispatcher = wipes.asCoroutineDispatcher()
+    private val wipeScope = CoroutineScope(SupervisorJob() + wipeDispatcher)
+
+    /** [clear] off the calling thread; returns once this wipe (and every earlier one) is done. */
+    suspend fun clearAsync(context: Context) {
+        val app = context.applicationContext
+        withContext(wipeDispatcher) { runCatching { clear(app) } }
+    }
+
+    /** Fire and forget [clear]; safe from the main thread. */
+    fun clearInBackground(context: Context) {
+        val app = context.applicationContext
+        wipeScope.launch { runCatching { clear(app) } }
+    }
+
+    /** True when the cache volume can take [bytes] more and still keep [FREE_SPACE_MARGIN] free. */
+    fun hasSpaceFor(context: Context, bytes: Long): Boolean = hasEnoughSpace(dir(context).usableSpace, bytes)
+
+    internal fun hasEnoughSpace(usableBytes: Long, neededBytes: Long): Boolean =
+        usableBytes >= neededBytes + FREE_SPACE_MARGIN
+
+    private const val FREE_SPACE_MARGIN = 64L * 1024 * 1024
 }
 
 /** A photo: sent as is when it is an upright JPEG within the size cap, else decoded and re-encoded. */
@@ -104,23 +135,8 @@ class PhotoCastSource(
     private val context: Context,
     private val uri: Uri,
     private val stripLocation: Boolean = false,
-) : CastSource {
-    private var delegate: CastSource? = null
-
-    override val mimeType: String get() = delegate?.mimeType ?: "image/jpeg"
-    override val length: Long? get() = delegate?.length
-
-    override fun openStream(offset: Long, length: Long?): InputStream =
-        (delegate ?: throw IOException("Not prepared")).openStream(offset, length)
-
-    override suspend fun prepare() {
-        if (delegate != null) return
-        delegate = withContext(Dispatchers.IO) { build() }
-    }
-
-    override fun release() {
-        delegate?.release()
-    }
+) : PreparedSource("image/jpeg") {
+    override suspend fun create(): CastSource = withContext(Dispatchers.IO) { build() }
 
     private fun build(): CastSource {
         val mime = ContentUriCastSource.mimeTypeOf(context, uri)
@@ -143,6 +159,9 @@ class PhotoCastSource(
                     file.outputStream().use { out ->
                         if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) throw IOException("JPEG encode failed")
                     }
+                } catch (e: Throwable) {
+                    file.delete()
+                    throw e
                 } finally {
                     bitmap.recycle()
                 }
@@ -162,50 +181,57 @@ class VideoCastSource(
     private val uri: Uri,
     private val transcoder: VideoTranscoder = Media3VideoTranscoder(context),
     private val stripLocation: Boolean = false,
-) : CastSource {
-    private var delegate: CastSource? = null
-
-    override val mimeType: String get() = delegate?.mimeType ?: "video/mp4"
-    override val length: Long? get() = delegate?.length
-
-    override fun openStream(offset: Long, length: Long?): InputStream =
-        (delegate ?: throw IOException("Not prepared")).openStream(offset, length)
-
-    override suspend fun prepare() {
-        if (delegate != null) return
+) : PreparedSource("video/mp4") {
+    override suspend fun create(): CastSource {
         val probe = withContext(Dispatchers.IO) { probe() }
-        delegate = when (val plan = VideoCastPlan.decide(probe)) {
+        return when (val plan = VideoCastPlan.decide(probe)) {
             VideoCastPlan.Plan.Passthrough ->
                 if (stripLocation) {
-                    // The original is never modified: a cache copy has its location atom blanked.
-                    FileCastSource(withContext(Dispatchers.IO) { copyWithoutLocation() }, "video/mp4")
+                    // The original is never modified: a cache copy has its location boxes blanked, or the
+                    // video is converted when that copy cannot be made safely.
+                    FileCastSource(safeVideo(toneMapToSdr = false, downscaleHeight = null).passthrough(), "video/mp4")
                 } else {
-                    ContentUriCastSource(context, uri, "video/mp4", ContentUriCastSource.sizeOf(context, uri))
+                    ContentUriCastSource(context, uri, "video/mp4", withContext(Dispatchers.IO) { ContentUriCastSource.sizeOf(context, uri) })
                 }
             is VideoCastPlan.Plan.Unplayable -> throw TranscodeFailedException(plan.reason)
             is VideoCastPlan.Plan.Transcode -> {
-                val output = CastCache.newFile(context, "mp4")
-                transcoder.transcode(uri, output, plan.toneMapToSdr, plan.downscaleHeight)
-                // Media3 may carry the input's location metadata into the output; blank it when asked.
-                if (stripLocation) withContext(Dispatchers.IO) { runCatching { Mp4LocationStripper.strip(output) } }
-                FileCastSource(output, "video/mp4")
+                // Media3 may carry the input's location metadata into the output; it is stripped when asked.
+                val file = if (stripLocation) {
+                    safeVideo(plan.toneMapToSdr, plan.downscaleHeight).transcoded()
+                } else {
+                    transcodeToCache(plan.toneMapToSdr, plan.downscaleHeight)
+                }
+                FileCastSource(file, "video/mp4")
             }
         }
     }
 
-    override fun release() {
-        delegate?.release()
+    private fun safeVideo(toneMapToSdr: Boolean, downscaleHeight: Int?) = LocationSafeVideo(
+        copyOriginal = { withContext(Dispatchers.IO) { copyOriginal() } },
+        transcode = { transcodeToCache(toneMapToSdr, downscaleHeight) },
+    )
+
+    private suspend fun transcodeToCache(toneMapToSdr: Boolean, downscaleHeight: Int?): File {
+        val output = CastCache.newFile(context, "mp4")
+        try {
+            transcoder.transcode(uri, output, toneMapToSdr, downscaleHeight)
+        } catch (e: Throwable) {
+            output.delete()
+            throw e
+        }
+        return output
     }
 
-    private fun copyWithoutLocation(): File {
+    private fun copyOriginal(): File {
+        val size = ContentUriCastSource.sizeOf(context, uri)
+        if (!CastCache.hasSpaceFor(context, size ?: 0L)) throw IOException("Not enough free space for a copy")
         val copy = CastCache.newFile(context, "mp4")
         try {
             context.contentResolver.openInputStream(uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } }
                 ?: throw IOException("Cannot open $uri")
-            Mp4LocationStripper.strip(copy)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             copy.delete()
-            throw TranscodeFailedException("The video could not be prepared: ${e.message}", e)
+            throw e
         }
         return copy
     }

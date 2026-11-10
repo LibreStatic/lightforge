@@ -35,8 +35,7 @@ class DeviceList {
             val uri = runCatching { URI(location) }.getOrNull() ?: return false
             if (uri.scheme?.lowercase() != "http") return false
             val host = uri.host ?: return false
-            if (!host.all { it.isDigit() || it == '.' }) return false
-            val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
+            val address = Ipv4.parse(host) ?: return false
             return address.isSiteLocalAddress || address.isLinkLocalAddress
         }
     }
@@ -47,7 +46,7 @@ object LocationPolicy {
     fun isAcceptable(location: String, source: InetAddress?, local: InetAddress, prefixLength: Int): Boolean {
         if (source == null || !DeviceList.isLanLocation(location)) return false
         val host = runCatching { URI(location).host }.getOrNull() ?: return false
-        val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
+        val address = Ipv4.parse(host) ?: return false
         return address == source && sameSubnet(address, local, prefixLength)
     }
 
@@ -63,5 +62,24 @@ object LocationPolicy {
             bits -= 8
         }
         return true
+    }
+}
+
+/** The one place a host string becomes an address without name resolution: strict dotted-quad IPv4 only. */
+object Ipv4 {
+    /** Four decimal octets 0-255 without leading zeros or any other characters, else null. Never resolves a name. */
+    fun parse(host: String?): InetAddress? {
+        if (host == null) return null
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        val bytes = ByteArray(4)
+        for ((i, part) in parts.withIndex()) {
+            if (part.isEmpty() || part.length > 3 || part.any { it !in '0'..'9' }) return null
+            if (part.length > 1 && part[0] == '0') return null
+            val value = part.toInt()
+            if (value > 255) return null
+            bytes[i] = value.toByte()
+        }
+        return InetAddress.getByAddress(bytes)
     }
 }

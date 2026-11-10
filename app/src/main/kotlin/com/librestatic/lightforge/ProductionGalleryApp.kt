@@ -3948,6 +3948,10 @@ internal fun ProductionGalleryApp(
                         val access = privateSession.accessToken() ?: return@deleteOriginals
                         val imported = outcome.successful
                         privateImportOutcome = null
+                        // Until the system confirms the deletion the originals stay in the timeline; casting must skip them.
+                        com.librestatic.lightforge.feature.cast.CastPrivacy.markMovedToPrivate(
+                            imported.map { viewModel.mediaUri(it).toString() },
+                        )
                         runDestructive {
                             if (route == SurfaceRoute.PrivateAlbum && privateSession.hasAccess(access)) {
                                 viewModel.beginSystemAction(imported, MediaAction.Delete)

@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.IBinder
+import com.librestatic.lightforge.feature.cast.jupnp.JupnpCastEngine
+import com.librestatic.lightforge.feature.cast.jupnp.UnavailableRendererControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +28,7 @@ class CastForegroundService : Service() {
     private var scope: CoroutineScope? = null
     private var server: CastMediaServer? = null
     private var runtime: CastRuntime? = null
+    private var engine: JupnpCastEngine? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -55,8 +58,6 @@ class CastForegroundService : Service() {
             return
         }
         teardown()
-        // Converted files of an earlier session are gone before a new one starts.
-        CastCache.clear(this)
         val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         scope = newScope
         val mediaServer = CastMediaServer(launch.wifi.address)
@@ -66,11 +67,13 @@ class CastForegroundService : Service() {
         server = mediaServer
         val queue = CastQueue(newScope)
         queue.setItems(launch.items, launch.startIndex)
-        val session = CastSession(
-            DlnaClient(launch.device, LanHttpClient(launch.wifi.network?.socketFactory ?: javax.net.SocketFactory.getDefault())),
-            mediaServer, queue,
-            newScope,
-        )
+        engine = launch.engine
+        val control = try {
+            launch.engine.control(launch.device)
+        } catch (e: java.io.IOException) {
+            UnavailableRendererControl(e)
+        }
+        val session = CastSession(control, mediaServer, queue, newScope)
         val newRuntime = CastRuntime(launch.device, session, launch.slideshowIntervalMs, newScope)
         runtime = newRuntime
         CastController.attach(newRuntime)
@@ -90,7 +93,12 @@ class CastForegroundService : Service() {
                 }
             }
         }
-        session.start()
+        // Converted files of an earlier session are gone before the new one can write any; the wipe is off the main thread.
+        val app = applicationContext
+        newScope.launch {
+            CastCache.clearAsync(app)
+            session.start()
+        }
     }
 
     private fun finish() {
@@ -103,13 +111,15 @@ class CastForegroundService : Service() {
         scope = null
         server?.close()
         server = null
+        engine?.close()
+        engine = null
         runtime?.let(CastController::detach)
         runtime = null
     }
 
     override fun onDestroy() {
         teardown()
-        CastCache.clear(this)
+        CastCache.clearInBackground(this)
         super.onDestroy()
     }
 

@@ -17,6 +17,8 @@ data class CastItem(
     val isPrivate: Boolean = false,
     val fileName: String? = null,
     val durationMs: Long? = null,
+    /** What the TV shows as the item's title (localized, generic); never the file name. Null falls back to a plain word. */
+    val tvTitle: String? = null,
 )
 
 data class QueueState(val items: List<CastItem> = emptyList(), val index: Int = 0) {

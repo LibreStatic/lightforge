@@ -40,4 +40,7 @@
     <string name="cast_notification_channel_description">Muestra lo que se reproduce en tu televisor y permite controlarlo.</string>
     <string name="cast_notification_text">Transmitiendo a %1$s</string>
     <string name="cast_device_unknown_model">Dispositivo DLNA</string>
+    <!-- Title sent to the TV: generic on purpose, never the file name. -->
+    <string name="cast_tv_title_photo">Foto</string>
+    <string name="cast_tv_title_video">Video</string>
 </resources>

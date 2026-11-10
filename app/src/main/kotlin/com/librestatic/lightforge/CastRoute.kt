@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  * The viewer's Cast action: returns the click handler for the top-bar button (null when [enabled] is
  * false, e.g. the setting is off or the item is in the trash) and hosts the sheet it opens. Private
  * album media has its own viewer and never reaches this route, and [CastQueuePlan] drops any item
- * flagged private regardless; the flag is derived from the item's URI. Kept out of ProductionGalleryApp, whose method is near the JVM size limit.
+ * flagged private regardless; the flag comes from the item's URI and from the items moved into the private album ([CastPrivacy.markMovedToPrivate]). Kept out of ProductionGalleryApp, whose method is near the JVM size limit.
  */
 @Composable
 internal fun rememberViewerCastAction(
@@ -65,10 +65,14 @@ private fun TimelineMedia.toCastItem(
     return CastItem(
         id = viewerId,
         title = displayName.orEmpty(),
+        tvTitle = context.getString(
+            if (image) com.librestatic.lightforge.feature.cast.R.string.cast_tv_title_photo
+            else com.librestatic.lightforge.feature.cast.R.string.cast_tv_title_video,
+        ),
         kind = if (image) CastKind.Image else CastKind.Video,
         source = if (image) CastSources.photo(context, uri, stripLocation) else CastSources.video(context, uri, stripLocation),
-        // Anything that is not a MediaStore item (the private album's own store) is refused.
-        isPrivate = !CastPrivacy.isLibraryUri(uri.scheme, uri.authority),
+        // Not a MediaStore item, or an item the user moved into the private album (its original may linger in the timeline).
+        isPrivate = CastPrivacy.isPrivate(uri.toString(), uri.scheme, uri.authority),
         fileName = displayName,
         durationMs = durationMillis.takeIf { it > 0 },
     )

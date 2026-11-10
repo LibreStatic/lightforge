@@ -150,7 +150,7 @@ class CastSession(
                 }
                 val url = registry.register(item.source, genericName(item))
                 loadedUrl = url
-                val metadata = DidlLite.build(item.title, url.toString(), item.source.mimeType, item.kind, item.source.length != null)
+                val metadata = DidlLite.build(tvTitleOf(item), url.toString(), item.source.mimeType, item.kind, item.source.length != null)
                 control.setAvTransportUri(url.toString(), metadata)
                 control.play()
                 val volume = (_state.value as? CastState.Casting)?.volume
@@ -206,6 +206,10 @@ class CastSession(
         item.source.mimeType.startsWith("audio/") -> "audio.mp3"
         else -> "video.mp4"
     }
+
+    /** The renderer's screen and logs never get the file name, same as the URL. */
+    private fun tvTitleOf(item: CastItem): String =
+        item.tvTitle?.takeIf { it.isNotBlank() } ?: if (item.kind == CastKind.Image) "Photo" else "Video"
 
     private fun updatePlaying(playing: Boolean) = update { it.copy(playing = playing) }
 

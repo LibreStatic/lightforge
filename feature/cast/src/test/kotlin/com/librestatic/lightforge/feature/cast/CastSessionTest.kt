@@ -46,7 +46,8 @@ class CastSessionTest {
             if (failOn == name) throw failure
         }
 
-        override suspend fun setAvTransportUri(uri: String, metadata: String) = rec("setUri")
+        var lastMetadata: String? = null
+        override suspend fun setAvTransportUri(uri: String, metadata: String) { lastMetadata = metadata; rec("setUri") }
         override suspend fun play() = rec("play")
         override suspend fun pause() = rec("pause")
         override suspend fun stop() = rec("stop")
@@ -68,6 +69,27 @@ class CastSessionTest {
         val registry = FakeRegistry()
         val queue = CastQueue(scope.backgroundScope)
         val session = CastSession(control, registry, queue, scope.backgroundScope, pollIntervalMs = 1000)
+    }
+
+    @Test fun theTvGetsAGenericTitleNeverTheFileName() = runTest {
+        val env = Env(this)
+        env.queue.setItems(
+            listOf(
+                CastItem("a", "IMG_secret_name.jpg", CastKind.Image, FakeSource("image/jpeg"), tvTitle = "Foto"),
+                CastItem("b", "holiday_with_ex.mp4", CastKind.Video, FakeSource()),
+            ),
+            0,
+        )
+        env.session.start()
+        runCurrent()
+        val first = env.control.lastMetadata!!
+        assertTrue(first, first.contains("<dc:title>Foto</dc:title>"))
+        assertFalse(first, first.contains("secret"))
+        env.queue.next()
+        runCurrent()
+        val second = env.control.lastMetadata!!
+        assertTrue(second, second.contains("<dc:title>Video</dc:title>"))
+        assertFalse(second, second.contains("holiday"))
     }
 
     @Test fun startsCastingAndPolls() = runTest {

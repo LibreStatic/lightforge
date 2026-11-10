@@ -10,6 +10,9 @@ import java.net.URI
 import java.util.Locale
 import javax.net.SocketFactory
 
+/** [headers] has lower-cased names. */
+data class HttpResponse(val status: Int, val body: String, val headers: Map<String, String> = emptyMap())
+
 /**
  * Minimal HTTP/1.1 client over raw sockets for talking to renderers on the LAN. The app's network security
  * config forbids cleartext for HttpURLConnection, and UPnP is plain http, so the policy stays untouched and
@@ -22,11 +25,12 @@ class LanHttpClient(
     private val readTimeoutMs: Int = 8_000,
     private val deadlineMs: Long = 15_000,
     private val maxBodyBytes: Int = 512 * 1024,
-) : HttpTransport {
+) {
     fun get(url: String): HttpResponse = execute("GET", url, emptyMap(), null)
 
-    override fun post(url: String, headers: Map<String, String>, body: String): HttpResponse =
-        execute("POST", url, headers, body.toByteArray(Charsets.UTF_8))
+    /** [method] is GET or POST; [headers] must not contain Host, Content-Length or Connection. */
+    fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?): HttpResponse =
+        execute(method, url, headers, body)
 
     private fun execute(method: String, url: String, headers: Map<String, String>, body: ByteArray?): HttpResponse {
         val uri = try {
@@ -144,7 +148,7 @@ class LanHttpClient(
                 take(b)
             }
         }
-        return HttpResponse(status, out.toString(Charsets.UTF_8.name()))
+        return HttpResponse(status, out.toString(Charsets.UTF_8.name()), headers)
     }
 
     private companion object {

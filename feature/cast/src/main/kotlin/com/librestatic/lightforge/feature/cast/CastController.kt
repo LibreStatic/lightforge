@@ -3,8 +3,8 @@ package com.librestatic.lightforge.feature.cast
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.librestatic.lightforge.feature.cast.jupnp.JupnpCastEngine
 import java.io.IOException
-import java.net.NetworkInterface
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,8 +23,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** What the foreground service needs to start a session. */
@@ -34,7 +32,12 @@ internal class CastLaunch(
     val startIndex: Int,
     val wifi: WifiState.Connected,
     val slideshowIntervalMs: Long?,
+    /** The UPnP engine that found [device]; the service takes it over and closes it with the session. */
+    val engine: JupnpCastEngine,
 )
+
+/** The engine of an earlier, never-started launch that [current] replaces; null when it is the same one. */
+internal fun <T : Any> staleEngine(previous: T?, current: T): T? = previous?.takeIf { it !== current }
 
 /** The running session as the controller sees it; created and closed by [CastForegroundService]. */
 internal class CastRuntime(
@@ -88,10 +91,11 @@ object CastController {
     private val timedOut = MutableStateFlow(false)
     private val runtime = MutableStateFlow<CastRuntime?>(null)
 
-    private val deviceList = DeviceList()
-    private val seenLocations = HashSet<String>()
     private var discoveryJob: Job? = null
     private var launch: CastLaunch? = null
+
+    @Volatile private var engine: JupnpCastEngine? = null
+    @Volatile private var handedOff: JupnpCastEngine? = null
 
     private val discoveryInputs = combine(searching, wifi, localNetworkGranted, devices, timedOut) { s, w, g, d, t ->
         DiscoveryInputs(s, w, g, d, t)
@@ -117,10 +121,6 @@ object CastController {
         if (discoveryJob?.isActive == true) return
         wifi.value = WifiState.Off
         val app = context.applicationContext
-        synchronized(deviceList) {
-            deviceList.clear()
-            seenLocations.clear()
-        }
         devices.value = emptyList()
         timedOut.value = false
         localNetworkGranted.value = CastLocalNetwork.isGranted(app)
@@ -147,27 +147,15 @@ object CastController {
     }
 
     private suspend fun discover(app: Context, w: WifiState.Connected) = coroutineScope {
-        val lock = MulticastLockHolder(app).also { it.acquire() }
+        val found = JupnpCastEngine(w, multicastLock = MulticastLockHolder(app))
         val timeout = launch {
             delay(SEARCH_TIMEOUT_MS)
             timedOut.value = true
         }
         try {
-            val iface = w.interfaceName?.let { runCatching { NetworkInterface.getByName(it) }.getOrNull() }
-            SsdpDiscovery(iface).discover().collect { announcement ->
-                if (!announcement.alive) {
-                    if (synchronized(deviceList) { deviceList.remove(announcement.usn) }) publishDevices()
-                } else {
-                    announcement.location
-                        ?.takeIf { LocationPolicy.isAcceptable(it, announcement.source, w.address, w.prefixLength) }
-                        ?.let { loc ->
-                            val isNew = synchronized(deviceList) {
-                                seenLocations.size < MAX_SEEN_LOCATIONS && seenLocations.add(loc)
-                            }
-                            if (isNew) launchFetch(loc, w)
-                        }
-                }
-            }
+            withContext(Dispatchers.IO) { found.start() }
+            engine = found
+            found.devices.collect { devices.value = it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
@@ -177,31 +165,10 @@ object CastController {
             if (!CastLocalNetwork.isGranted(app)) localNetworkGranted.value = false else timedOut.value = true
         } finally {
             timeout.cancel()
-            lock.release()
+            // A cast in progress keeps the engine; otherwise it ends with the search.
+            if (handedOff === found) handedOff = null else found.close()
+            if (engine === found) engine = null
         }
-    }
-
-    private fun launchFetch(location: String, w: WifiState.Connected) {
-        scope.launch(Dispatchers.IO) {
-            fetchPermits.withPermit {
-                val device = runCatching { fetchDescription(location, w) }.getOrNull() ?: return@launch
-                if (synchronized(deviceList) { deviceList.add(device) }) publishDevices()
-            }
-        }
-    }
-
-    private fun publishDevices() {
-        devices.value = synchronized(deviceList) { deviceList.devices }
-    }
-
-    private fun fetchDescription(location: String, w: WifiState.Connected): RendererDevice {
-        // Raw-socket client over the Wi-Fi network: the cleartext policy for HttpURLConnection stays as is.
-        val response = LanHttpClient(
-            socketFactory = w.network?.socketFactory ?: javax.net.SocketFactory.getDefault(),
-            maxBodyBytes = MAX_DESCRIPTION_BYTES,
-        ).get(location)
-        if (response.status != 200) throw IOException("Description request failed: ${response.status}")
-        return DeviceDescriptionParser.parse(response.body, location)
     }
 
     // Sessions.
@@ -215,8 +182,13 @@ object CastController {
         slideshowIntervalMs: Long? = null,
     ): Boolean {
         val w = wifi.value as? WifiState.Connected ?: return false
+        val found = engine ?: return false
         if (items.isEmpty()) return false
-        launch = CastLaunch(device, items, startIndex, w, slideshowIntervalMs)
+        // A quick second tap reuses the engine the service has not taken yet: only a different, abandoned one is closed.
+        staleEngine(launch?.engine, found)?.close()
+        launch = CastLaunch(device, items, startIndex, w, slideshowIntervalMs, found)
+        handedOff = found
+        found.stopSearching()
         stopDiscovery()
         val intent = Intent(context, CastForegroundService::class.java).setAction(CastForegroundService.ACTION_START)
         ContextCompat.startForegroundService(context, intent)
@@ -265,8 +237,4 @@ object CastController {
         }
         rt.session.end()
     }
-
-    private const val MAX_DESCRIPTION_BYTES = 512 * 1024
-    private const val MAX_SEEN_LOCATIONS = 64
-    private val fetchPermits = Semaphore(4)
 }
