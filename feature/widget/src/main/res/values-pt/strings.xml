@@ -3,4 +3,21 @@
     <string name="widget_content_description">Foto da galeria</string>
     <string name="widget_empty_text">Nenhuma foto disponível</string>
     <string name="widget_description">Exibe uma foto da sua galeria que muda periodicamente</string>
+    <string name="widget_on_this_day_label">Neste dia</string>
+    <string name="widget_on_this_day_description">Mostra uma foto deste dia de um ano anterior</string>
+    <string name="widget_on_this_day_empty">Sem memórias hoje</string>
+    <string name="widget_on_this_day_preview_caption">Há 1 ano</string>
+    <plurals name="widget_on_this_day_caption">
+        <item quantity="one">Há %d ano</item>
+        <item quantity="many">Há %d anos</item>
+        <item quantity="other">Há %d anos</item>
+    </plurals>
+    <string name="widget_person_label">Pessoa</string>
+    <string name="widget_person_description">Mostra fotos alternadas de uma pessoa de Pessoas</string>
+    <string name="widget_person_empty">Sem fotos desta pessoa</string>
+    <string name="widget_person_content_description">Foto de %1$s</string>
+    <string name="widget_person_preview_caption">Nome da pessoa</string>
+    <string name="widget_person_config_title">Escolher uma pessoa</string>
+    <string name="widget_person_config_empty_title">Ainda não há pessoas com nome</string>
+    <string name="widget_person_config_empty_body">Dê primeiro um nome a uma pessoa em Pessoas e depois adicione este widget novamente.</string>
 </resources>

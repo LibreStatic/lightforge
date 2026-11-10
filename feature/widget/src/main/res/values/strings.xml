@@ -3,4 +3,20 @@
     <string name="widget_content_description">Gallery photo</string>
     <string name="widget_empty_text">No photos available</string>
     <string name="widget_description">Displays a rotating photo from your gallery</string>
+    <string name="widget_on_this_day_label">On this day</string>
+    <string name="widget_on_this_day_description">Shows a photo from this day in a previous year</string>
+    <string name="widget_on_this_day_empty">No memories today</string>
+    <string name="widget_on_this_day_preview_caption">1 year ago</string>
+    <plurals name="widget_on_this_day_caption">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <string name="widget_person_label">Person</string>
+    <string name="widget_person_description">Shows rotating photos of one person from People</string>
+    <string name="widget_person_empty">No photos of this person</string>
+    <string name="widget_person_content_description">Photo of %1$s</string>
+    <string name="widget_person_preview_caption">Person name</string>
+    <string name="widget_person_config_title">Choose a person</string>
+    <string name="widget_person_config_empty_title">No named people yet</string>
+    <string name="widget_person_config_empty_body">Name a person in People first, then add this widget again.</string>
 </resources>

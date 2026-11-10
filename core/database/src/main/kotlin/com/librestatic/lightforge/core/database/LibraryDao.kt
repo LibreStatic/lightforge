@@ -1105,6 +1105,17 @@ interface LibraryDao {
     )
     suspend fun highlightCover(fromMillis: Long, toMillis: Long): MediaItemEntity?
 
+    /** Blocking, for the widget worker: newest showable external image of the day window, or null. */
+    @Query(
+        """SELECT m.mediaStoreId FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
+            AND m.volumeName='external' AND m.mediaType=1
+            AND m.timelineSortMillis>=:fromMillis AND m.timelineSortMillis<:toMillis
+            AND NOT EXISTS (SELECT 1 FROM archived_media a
+                WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)
+            ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC LIMIT 1""",
+    )
+    fun widgetHighlightCoverId(fromMillis: Long, toMillis: Long): Long?
+
     @Query(
         """SELECT m.volumeName AS volumeName, m.bucketId AS bucketId,
             MAX(m.bucketDisplayName) AS displayName, MAX(m.relativePath) AS relativePath,

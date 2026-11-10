@@ -284,4 +284,39 @@ interface PersonDao {
 
     @Query("DELETE FROM me_profiles WHERE profileId=:profileId")
     suspend fun deleteMeProfile(profileId: Int = 0): Int
+
+    /** Blocking, for the widget worker/config thread. Named, visible people that still have a showable photo. */
+    @Query(
+        "SELECT c.clusterId AS clusterId, c.displayName AS displayName FROM person_clusters c " +
+            "WHERE c.algorithmVersion=:algorithmVersion AND c.isHidden=0 AND c.displayName IS NOT NULL " +
+            "AND TRIM(c.displayName)<>'' AND EXISTS (" + WidgetPersonPhotoFrom + ") " +
+            "ORDER BY c.updatedAtMillis DESC LIMIT :limit",
+    )
+    fun widgetPeople(algorithmVersion: String, limit: Int): List<WidgetPersonRow>
+
+    /** Blocking. Null when the person is gone, hidden, unnamed or from a stale algorithm version. */
+    @Query(
+        "SELECT c.clusterId AS clusterId, c.displayName AS displayName FROM person_clusters c " +
+            "WHERE c.clusterId=:clusterId AND c.algorithmVersion=:algorithmVersion AND c.isHidden=0 " +
+            "AND c.displayName IS NOT NULL AND TRIM(c.displayName)<>''",
+    )
+    fun widgetPerson(clusterId: String, algorithmVersion: String): WidgetPersonRow?
+
+    /** Blocking. Accessible, non-trashed, non-archived external images of one person, best match first. */
+    @Query(
+        "SELECT DISTINCT m.mediaStoreId FROM person_memberships p JOIN media_items m ON " +
+            "m.volumeName=p.volumeName AND m.mediaStoreId=p.mediaStoreId WHERE p.clusterId=:clusterId " +
+            "AND m.volumeName='external' AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
+            "AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName " +
+            "AND a.mediaStoreId=m.mediaStoreId) ORDER BY p.similarity DESC, m.mediaStoreId LIMIT :limit",
+    )
+    fun widgetPersonMediaIds(clusterId: String, limit: Int): List<Long>
 }
+
+data class WidgetPersonRow(val clusterId: String, val displayName: String)
+
+private const val WidgetPersonPhotoFrom =
+    "SELECT 1 FROM person_memberships p JOIN media_items m ON m.volumeName=p.volumeName " +
+        "AND m.mediaStoreId=p.mediaStoreId WHERE p.clusterId=c.clusterId AND m.volumeName='external' " +
+        "AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 AND NOT EXISTS (" +
+        "SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)"
