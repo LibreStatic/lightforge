@@ -177,6 +177,8 @@ def license_for(group: str, name: str) -> dict[str, str]:
         return {"licenseId": "MIT", "licenseName": "Bouncy Castle License (MIT)", "licenseTextAsset": "licenses/Bouncy-Castle.txt"}
     if group == "org.slf4j" and name == "slf4j-api":
         return {"licenseId": "MIT", "licenseName": "SLF4J License (MIT)", "licenseTextAsset": "licenses/SLF4J.txt"}
+    if group == "org.jupnp":
+        return {"licenseId": "CDDL-1.0", "licenseName": "Common Development and Distribution License 1.0 (jUPnP)", "licenseTextAsset": "licenses/LibRaw-CDDL.txt"}
     if group == "net.engio" and name == "mbassador":
         return {"licenseId": "MIT", "licenseName": "MBassador License (MIT)", "licenseTextAsset": "licenses/MBassador.txt"}
     if f"{group}:{name}" in {"com.hierynomus:sshj", "com.hierynomus:smbj", "com.hierynomus:asn-one"}:

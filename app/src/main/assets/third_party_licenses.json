@@ -1977,6 +1977,22 @@
       "version": "1.0.0"
     },
     {
+      "group": "org.jupnp",
+      "licenseId": "CDDL-1.0",
+      "licenseName": "Common Development and Distribution License 1.0 (jUPnP)",
+      "licenseTextAsset": "licenses/LibRaw-CDDL.txt",
+      "name": "org.jupnp",
+      "version": "3.0.5"
+    },
+    {
+      "group": "org.jupnp",
+      "licenseId": "CDDL-1.0",
+      "licenseName": "Common Development and Distribution License 1.0 (jUPnP)",
+      "licenseTextAsset": "licenses/LibRaw-CDDL.txt",
+      "name": "org.jupnp.support",
+      "version": "3.0.5"
+    },
+    {
       "group": "org.maplibre.gl",
       "licenseId": "Apache-2.0",
       "licenseName": "Apache License 2.0",
