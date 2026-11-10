@@ -87,5 +87,6 @@ internal fun PhotoEditorContentState.withColorGrade(recipe: EditRecipe): PhotoEd
         colorMix = photoColorMixFor(recipe),
         look = photoLookFor(recipe),
         perspective = recipe.operations.filterIsInstance<EditOperation.Perspective>().lastOrNull(),
+        drawLayers = recipe.operations.filterIsInstance<EditOperation.Draw>().lastOrNull()?.layers.orEmpty(),
     )
 }

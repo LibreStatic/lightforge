@@ -2136,6 +2136,7 @@ internal fun ProductionGalleryApp(
                         onRenameCustomLook = viewModel::renameCustomLook,
                         onDeleteCustomLook = viewModel::deleteCustomLook,
                         onAutoStraighten = viewModel::requestAutoStraighten,
+                        onPickDrawImage = rememberDrawImagePicker(),
                         onOpenWith = {
                             viewModel.photoOpenWithIntent()?.let { runCatching { context.startActivity(it) } }
                         },

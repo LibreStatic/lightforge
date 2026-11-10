@@ -4992,7 +4992,7 @@ class GalleryViewModel @Inject constructor(
             operation,
             renderRequired = operation !is EditOperation.Tone && operation !is EditOperation.Filter &&
                 operation !is EditOperation.Adjust && operation !is EditOperation.ColorMix &&
-                operation !is EditOperation.Look,
+                operation !is EditOperation.Look && operation !is EditOperation.Draw,
         )
     }
 
@@ -5055,7 +5055,7 @@ class GalleryViewModel @Inject constructor(
             ).withColorGrade(updated.present),
         )
         persistPhotoRecipe(updated.present)
-        if (!renderRequired) requestPhotoGrade(final = true)
+        if (!renderRequired && operation !is EditOperation.Draw) requestPhotoGrade(final = true)
         if (renderRequired && session.content.isRaw) {
             enqueueRawPreview(session.content.rawSettings, updated.present, final = true)
         } else if (renderRequired) {
@@ -7301,7 +7301,8 @@ class GalleryViewModel @Inject constructor(
         recipe.operations.filter(::isPhotoColorOperation)
 
     private fun photoBaseOperations(recipe: EditRecipe): List<EditOperation> =
-        recipe.operations.filterNot(::isPhotoColorOperation)
+        // Draw layers are painted by the editor over the graded preview, so the base render leaves them out.
+        recipe.operations.filterNot { isPhotoColorOperation(it) || it is EditOperation.Draw }
 
     private fun replacePhotoColorOperation(
         operations: List<EditOperation>,
