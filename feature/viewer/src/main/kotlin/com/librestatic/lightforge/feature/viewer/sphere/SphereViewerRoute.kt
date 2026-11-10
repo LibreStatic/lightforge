@@ -103,9 +103,12 @@ internal fun SphereViewerRoute(
         player?.addListener(listener)
         onDispose {
             player?.removeListener(listener)
+            // Detach the player from the surface and release it first; then drop the SurfaceTexture on the GL
+            // thread, the only thread that touches it (onDrawFrame calls updateTexImage there).
             player?.clearVideoSurface()
             player?.release()
-            renderer.release()
+            val gl = glView
+            if (gl != null) gl.queueEvent { renderer.release() } else renderer.release()
         }
     }
     LaunchedEffect(player) {

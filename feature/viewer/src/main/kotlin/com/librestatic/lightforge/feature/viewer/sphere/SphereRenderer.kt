@@ -160,7 +160,7 @@ internal class SphereRenderer(
         return id
     }
 
-    /** Releases the video texture and surface; call on the GL thread (or when the GL view is gone). */
+    /** Releases the video texture and surface. Must run on the GL thread (`queueEvent`) while the view lives: the SurfaceTexture is confined to it. */
     fun release() {
         surfaceTexture?.release()
         videoSurface?.release()
