@@ -73,16 +73,16 @@ internal fun SphereViewerScreen(
     playback: SpherePlayback? = null,
     surface: @Composable BoxScope.() -> Unit,
 ) {
-    val description = stringResource(R.string.viewer_sphere_description)
+    val description = stringResource(if (playback != null) R.string.viewer_sphere_description_video else R.string.viewer_sphere_description)
     Box(modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = description }) {
         surface()
         when (load) {
             SphereLoad.Loading -> SphereMessage(Modifier.align(Alignment.Center)) {
                 GalleryLoadingIndicator(color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(stringResource(R.string.viewer_sphere_loading), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(if (playback != null) R.string.viewer_sphere_loading_video else R.string.viewer_sphere_loading), style = MaterialTheme.typography.bodyMedium)
             }
             SphereLoad.Failed -> SphereMessage(Modifier.align(Alignment.Center)) {
-                Text(stringResource(R.string.viewer_sphere_error), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(if (playback != null) R.string.viewer_sphere_error_video else R.string.viewer_sphere_error), style = MaterialTheme.typography.bodyMedium)
             }
             SphereLoad.Ready -> Unit
         }

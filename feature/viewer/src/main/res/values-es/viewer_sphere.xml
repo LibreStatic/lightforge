@@ -8,4 +8,7 @@
     <string name="viewer_sphere_loading">Cargando foto 360°…</string>
     <string name="viewer_sphere_error">No se pudo abrir esta foto 360°.</string>
     <string name="viewer_sphere_description">Visor de fotos 360°</string>
+    <string name="viewer_sphere_loading_video">Cargando video 360°…</string>
+    <string name="viewer_sphere_error_video">No se pudo abrir este video 360°.</string>
+    <string name="viewer_sphere_description_video">Visor de videos 360°</string>
 </resources>
