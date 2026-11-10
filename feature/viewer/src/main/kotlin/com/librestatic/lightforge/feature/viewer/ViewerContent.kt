@@ -122,6 +122,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryExpressiveButton
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryMotionEdge
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
+import com.librestatic.lightforge.feature.viewer.shared.AbLoopMarkers
 import com.librestatic.lightforge.feature.viewer.shared.VideoPlaybackSpeedControl
 import com.librestatic.lightforge.feature.viewer.shared.VideoTrackPickerControl
 import com.librestatic.lightforge.feature.viewer.shared.VideoSubtitleOverlay
@@ -514,6 +515,7 @@ fun ViewerContent(
                 onScrub = ::seekVideoFromScrubber,
                 onScrubFinished = ::finishVideoScrub,
                 onClose = { filmstripExpanded = false },
+                abLoop = ready.abLoop,
             )
         }
     val systemBarsController = remember(activity, view) {
@@ -1153,6 +1155,7 @@ fun ViewerContent(
                         positionMillis = displayedVideoPositionMillis,
                         durationMillis = videoDurationMillis,
                         showSeekBar = videoScrubbingMode == VideoScrubbingMode.LegacySeekBar || filmstripUnavailable,
+                        abLoop = (videoState as? VideoViewerState.Ready)?.abLoop ?: AbLoop.None,
                         onScrub = ::seekVideoFromScrubber,
                         onScrubFinished = ::finishVideoScrub,
                         muteButton = {
@@ -1251,7 +1254,7 @@ fun ViewerContent(
     }
 }
 
-private data class VideoFilmstripConfig(
+internal data class VideoFilmstripConfig(
     val uri: Uri,
     val durationMillis: Long,
     val positionMillis: Long,
@@ -1260,6 +1263,7 @@ private data class VideoFilmstripConfig(
     val onScrub: (Long) -> Unit,
     val onScrubFinished: () -> Unit,
     val onClose: () -> Unit,
+    val abLoop: AbLoop = AbLoop.None,
 )
 
 /**
@@ -1268,10 +1272,11 @@ private data class VideoFilmstripConfig(
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun VideoScrubberRow(
+internal fun VideoScrubberRow(
     positionMillis: Long,
     durationMillis: Long,
     showSeekBar: Boolean,
+    abLoop: AbLoop,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
     muteButton: @Composable () -> Unit,
@@ -1295,6 +1300,7 @@ private fun VideoScrubberRow(
                 inactiveTrackColor = GalleryOverlayTokens.Content.copy(alpha = 0.35f),
             )
             val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
             Slider(
                 value = position.toFloat() / durationMillis.toFloat(),
                 onValueChange = { fraction -> onScrub((durationMillis.toFloat() * fraction).toLong()) },
@@ -1318,11 +1324,12 @@ private fun VideoScrubberRow(
                         thumbTrackGapSize = 4.dp,
                     )
                 },
-                modifier = Modifier.weight(1f)
-                    .padding(horizontal = 12.dp)
+                modifier = Modifier.fillMaxWidth()
                     .heightIn(min = 40.dp)
                     .testTag(VIDEO_LEGACY_SEEK_BAR_TEST_TAG),
             )
+            AbLoopMarkers(abLoop, durationMillis)
+            }
         } else {
             Text(" / ", style = timeStyle)
         }
@@ -1484,14 +1491,14 @@ private val COMPACT_CHROME_MAX_HEIGHT = 480.dp
 /** Keeps the strip next to the media on wide windows instead of stretching edge to edge. */
 private val VIEWER_STRIP_MAX_WIDTH = 840.dp
 
-private sealed interface VideoFramesState {
+internal sealed interface VideoFramesState {
     data object Loading : VideoFramesState
     data class Ready(val frames: List<android.graphics.Bitmap>) : VideoFramesState
     data object Unavailable : VideoFramesState
 }
 
 @Composable
-private fun VideoFrameScrubber(
+internal fun VideoFrameScrubber(
     config: VideoFilmstripConfig,
     modifier: Modifier = Modifier,
 ) {
@@ -1566,6 +1573,8 @@ private fun VideoFrameScrubber(
             drawLine(GalleryOverlayTokens.FilmstripHalo, Offset(x, 0f), Offset(x, size.height), strokeWidth = haloWidth)
             drawLine(GalleryOverlayTokens.Content, Offset(x, 0f), Offset(x, size.height), strokeWidth = 4.dp.toPx())
         }
+        // The playhead above and the drag mapping are not mirrored in RTL, so the markers aren't either.
+        AbLoopMarkers(config.abLoop, config.durationMillis, trackInset = 0.dp, followLayoutDirection = false)
         Text(
             "${formatVideoTime(config.positionMillis)} / ${formatVideoTime(config.durationMillis)}",
             color = GalleryOverlayTokens.Content,

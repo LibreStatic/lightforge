@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
 import com.librestatic.lightforge.core.preferences.PlaybackSettings
+import com.librestatic.lightforge.feature.viewer.AbLoop
 import com.librestatic.lightforge.feature.viewer.R
 import com.librestatic.lightforge.feature.viewer.VideoViewerController
 import com.librestatic.lightforge.feature.viewer.VideoViewerState
@@ -101,11 +104,13 @@ fun PlaybackSpeedChip(speed: Float, onClick: () -> Unit, modifier: Modifier = Mo
 /** Radio-style list of the offered speeds in a modal bottom sheet. Selecting one also dismisses it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaybackSpeedSheet(
+internal fun PlaybackSpeedSheet(
     current: Float,
     onSelect: (Float) -> Unit,
     onDismiss: () -> Unit,
     onEnterPip: (() -> Unit)? = null,
+    abLoop: AbLoop = AbLoop.None,
+    abLoopActions: AbLoopActions? = null,
 ) {
     val selected = remember(current) { PlaybackSpeedOptions.nearest(current) }
     val locale = currentLocale()
@@ -114,7 +119,10 @@ fun PlaybackSpeedSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.testTag(PLAYBACK_SPEED_SHEET_TEST_TAG),
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
             Text(
                 stringResource(R.string.viewer_playback_speed),
                 style = MaterialTheme.typography.titleLarge,
@@ -165,6 +173,9 @@ fun PlaybackSpeedSheet(
                     }
                 }
             }
+            abLoopActions?.let { actions ->
+                AbLoopSection(abLoop, actions, Modifier.padding(top = 12.dp))
+            }
             onEnterPip?.let { enterPip ->
                 Row(
                     Modifier.fillMaxWidth()
@@ -208,6 +219,7 @@ internal fun VideoPlaybackSpeedControl(
     val ready = state as? VideoViewerState.Ready ?: return
     var open by remember { mutableStateOf(false) }
     PlaybackSpeedChip(speed = ready.playbackSpeed, onClick = { onInteraction(); open = true })
+    if (ready.abLoop.isActive) AbLoopChip(onClick = { onInteraction(); open = true })
     if (open) {
         PlaybackSpeedSheet(
             current = ready.playbackSpeed,
@@ -217,6 +229,16 @@ internal fun VideoPlaybackSpeedControl(
             },
             onDismiss = { open = false; onInteraction() },
             onEnterPip = onEnterPip,
+            abLoop = ready.abLoop,
+            abLoopActions = remember(controller) {
+                AbLoopActions(
+                    onSetA = controller::setLoopA,
+                    onSetB = controller::setLoopB,
+                    onNudgeA = controller::nudgeLoopA,
+                    onNudgeB = controller::nudgeLoopB,
+                    onClear = controller::clearAbLoop,
+                )
+            },
         )
     }
 }

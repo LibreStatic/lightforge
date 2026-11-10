@@ -54,6 +54,8 @@ sealed interface VideoViewerState {
         val playbackSpeed: Float = 1f,
         /** Audio and subtitle tracks the viewer can switch between; empty until the player lists them. */
         val tracks: VideoTracks = VideoTracks.Empty,
+        /** The A-B repeat region of this viewing; while [AbLoop.isActive] it replaces [isLooping]. */
+        val abLoop: AbLoop = AbLoop.None,
     ) : VideoViewerState
     data class Failure(val uri: Uri, val unsupported: Boolean, val errorCode: Int) : VideoViewerState
     data object Released : VideoViewerState
@@ -109,6 +111,13 @@ internal interface VideoEngine {
     /** Adds [subtitle] to the loaded media, keeping the playback position; its track then shows up in the track list. */
     fun addSubtitle(subtitle: ExternalSubtitle) = Unit
     fun setRepeatEnabled(enabled: Boolean)
+
+    /**
+     * Repeats [loop] while it [AbLoop.isActive]: playback that reaches B jumps back to A, and one
+     * that ends inside the region does too. A position before A is left alone, and so is one past
+     * B, which plays on to the end. An inactive loop turns this off.
+     */
+    fun setAbLoop(loop: AbLoop) = Unit
     fun setVideoEffects(effects: List<Effect>)
     fun currentPositionMillis(): Long
 
@@ -150,6 +159,7 @@ class VideoViewerController internal constructor(
     var chosenSpeed = 1f
         private set
     private var looping = initialLooping
+    private var abLoop = AbLoop.None
     private var tracks = VideoTracks.Empty
     private var audioPreferenceApplied = false
     private var textPreferenceApplied = false
@@ -255,6 +265,12 @@ class VideoViewerController internal constructor(
         recoveries = 0
         externalSubtitleCount = 0
         resetTracks()
+        // The region belongs to one viewing, so the next video starts without one.
+        if (!abLoop.isEmpty) {
+            abLoop = AbLoop.None
+            engine.setAbLoop(AbLoop.None)
+            engine.setRepeatEnabled(looping)
+        }
         mutableState.value = VideoViewerState.Loading(uri, poster)
         engine.setVolume(if (muted) 0f else 1f)
         engine.setPlaybackSpeed(chosenSpeed)
@@ -282,7 +298,8 @@ class VideoViewerController internal constructor(
         firstFrameRendered = false
         resetTracks()
         mutableState.value = VideoViewerState.Loading(uri, activePoster)
-        engine.setRepeatEnabled(looping)
+        engine.setRepeatEnabled(looping && !abLoop.isActive)
+        engine.setAbLoop(abLoop)
         engine.setPlaybackSpeed(chosenSpeed)
         if (next.videoEffects) videoEffects?.let(engine::setVideoEffects)
         engine.setMedia(uri)
@@ -314,9 +331,40 @@ class VideoViewerController internal constructor(
         if (released) return
         if (looping == enabled) return
         looping = enabled
-        engine.setRepeatEnabled(enabled)
+        engine.setRepeatEnabled(enabled && !abLoop.isActive)
         val ready = mutableState.value as? VideoViewerState.Ready ?: return
         mutableState.value = ready.copy(isLooping = enabled)
+    }
+
+    /** Marks A at the current position; see [AbLoop.withStartAt] for what happens to B. */
+    @MainThread
+    fun setLoopA() = updateAbLoop { it.withStartAt(engine.currentPositionMillis(), playbackDurationMillis) }
+
+    /** Marks B at the current position; see [AbLoop.withEndAt] for what happens to A. */
+    @MainThread
+    fun setLoopB() = updateAbLoop { it.withEndAt(engine.currentPositionMillis(), playbackDurationMillis) }
+
+    /** Moves A by [deltaMillis] (the fine-tune buttons use [AbLoop.NudgeMillis]). */
+    @MainThread
+    fun nudgeLoopA(deltaMillis: Long) = updateAbLoop { it.nudgeStart(deltaMillis) }
+
+    /** Moves B by [deltaMillis], never past the end of the video. */
+    @MainThread
+    fun nudgeLoopB(deltaMillis: Long) = updateAbLoop { it.nudgeEnd(deltaMillis, playbackDurationMillis) }
+
+    /** Forgets both points; the global loop setting applies again. */
+    @MainThread
+    fun clearAbLoop() = updateAbLoop { AbLoop.None }
+
+    private fun updateAbLoop(change: (AbLoop) -> AbLoop) {
+        if (released) return
+        val next = change(abLoop)
+        if (next == abLoop) return
+        abLoop = next
+        engine.setAbLoop(next)
+        engine.setRepeatEnabled(looping && !next.isActive)
+        val ready = mutableState.value as? VideoViewerState.Ready ?: return
+        mutableState.value = ready.copy(abLoop = next)
     }
     @MainThread fun currentPositionMillis(): Long = if (released) 0 else engine.currentPositionMillis()
     @MainThread
@@ -528,6 +576,7 @@ class VideoViewerController internal constructor(
             videoEffectsActive = videoEffectsRequested && pipeline.videoEffects,
             playbackSpeed = chosenSpeed,
             tracks = tracks,
+            abLoop = abLoop,
         )
     }
 }
@@ -571,6 +620,8 @@ private class Media3VideoEngine(
     private var volume = 1f
     private var speed = 1f
     private var repeat = false
+    private var abLoop = AbLoop.None
+    private var abLoopMessage: androidx.media3.exoplayer.PlayerMessage? = null
     @Volatile private var lastRenderedFrameUs = C.TIME_UNSET
     private var player = createPlayer()
 
@@ -591,6 +642,8 @@ private class Media3VideoEngine(
         player.volume = volume
         player.setPlaybackSpeed(speed)
         player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        abLoopMessage = null
+        installAbLoop()
         showOnPlayer()
         return true
     }
@@ -614,7 +667,14 @@ private class Media3VideoEngine(
                 if (playbackState == Player.STATE_READY) {
                     listener?.onReady(player.duration.coerceAtLeast(0), player.isPlaying)
                 } else if (playbackState == Player.STATE_ENDED) {
-                    listener?.onEnded()
+                    val start = abLoop.startMillis
+                    if (abLoop.isActive && start != null) {
+                        // B sat at the very end of the media, where no position message fires.
+                        player.seekTo(start)
+                        player.play()
+                    } else {
+                        listener?.onEnded()
+                    }
                 }
             }
 
@@ -887,6 +947,24 @@ private class Media3VideoEngine(
     override fun setRepeatEnabled(enabled: Boolean) {
         repeat = enabled
         player.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+    override fun setAbLoop(loop: AbLoop) {
+        abLoop = loop
+        installAbLoop()
+    }
+
+    /** (Re)creates the message that fires each time playback reaches B, on the current player. */
+    private fun installAbLoop() {
+        abLoopMessage?.cancel()
+        abLoopMessage = null
+        val start = abLoop.startMillis ?: return
+        val end = abLoop.endMillis ?: return
+        val current = player
+        abLoopMessage = current.createMessage { _, _ -> current.seekTo(start) }
+            .setLooper(android.os.Looper.getMainLooper())
+            .setPosition(end)
+            .setDeleteAfterDelivery(false)
+            .send()
     }
     override fun setVideoEffects(effects: List<Effect>) {
         if (pipeline.videoEffects) player.setVideoEffects(effects)

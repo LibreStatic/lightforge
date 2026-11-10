@@ -130,4 +130,17 @@
     <string name="viewer_qr_clip_label">QR code content</string>
     <string name="viewer_qr_copied">Copied</string>
     <string name="viewer_qr_unavailable">No app can handle this action</string>
+    <string name="viewer_ab_loop">A–B loop</string>
+    <string name="viewer_ab_loop_short">A–B</string>
+    <string name="viewer_ab_loop_set_a">Set A</string>
+    <string name="viewer_ab_loop_set_b">Set B</string>
+    <string name="viewer_ab_loop_not_set">Not set</string>
+    <string name="viewer_ab_loop_clear">Clear</string>
+    <string name="viewer_ab_loop_nudge_earlier">−0.1 s</string>
+    <string name="viewer_ab_loop_nudge_later">+0.1 s</string>
+    <string name="viewer_ab_loop_a_earlier">Move A 0.1 s earlier</string>
+    <string name="viewer_ab_loop_a_later">Move A 0.1 s later</string>
+    <string name="viewer_ab_loop_b_earlier">Move B 0.1 s earlier</string>
+    <string name="viewer_ab_loop_b_later">Move B 0.1 s later</string>
+    <string name="viewer_ab_loop_active_description">A–B loop active, opens playback options</string>
 </resources>

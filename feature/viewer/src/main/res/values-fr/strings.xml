@@ -132,4 +132,17 @@
     <string name="viewer_qr_clip_label">Contenu du code QR</string>
     <string name="viewer_qr_copied">Copié</string>
     <string name="viewer_qr_unavailable">Aucune application ne peut effectuer cette action</string>
+    <string name="viewer_ab_loop">Boucle A–B</string>
+    <string name="viewer_ab_loop_short">A–B</string>
+    <string name="viewer_ab_loop_set_a">Définir A</string>
+    <string name="viewer_ab_loop_set_b">Définir B</string>
+    <string name="viewer_ab_loop_not_set">Non défini</string>
+    <string name="viewer_ab_loop_clear">Effacer</string>
+    <string name="viewer_ab_loop_nudge_earlier">−0,1 s</string>
+    <string name="viewer_ab_loop_nudge_later">+0,1 s</string>
+    <string name="viewer_ab_loop_a_earlier">Déplacer A de 0,1 s plus tôt</string>
+    <string name="viewer_ab_loop_a_later">Déplacer A de 0,1 s plus tard</string>
+    <string name="viewer_ab_loop_b_earlier">Déplacer B de 0,1 s plus tôt</string>
+    <string name="viewer_ab_loop_b_later">Déplacer B de 0,1 s plus tard</string>
+    <string name="viewer_ab_loop_active_description">Boucle A–B active, ouvre les options de lecture</string>
 </resources>

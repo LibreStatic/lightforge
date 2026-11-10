@@ -21,6 +21,146 @@ class VideoViewerControllerTest {
         assertEquals(1, ended)
     }
 
+    private fun readyController(engine: FakeVideoEngine, looping: Boolean = false): VideoViewerController {
+        val controller = VideoViewerController(engine, initialLooping = looping)
+        controller.select(android.net.fakeUri())
+        engine.listener?.onReady(10_000L, true)
+        return controller
+    }
+
+    private fun VideoViewerController.abLoop() = (state.value as VideoViewerState.Ready).abLoop
+
+    @Test
+    fun abLoopPointsTakeTheCurrentPositionAndShowInTheReadyState() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+
+        engine.position = 2_000
+        controller.setLoopA()
+        assertEquals(AbLoop(2_000, null), controller.abLoop())
+        engine.position = 5_000
+        controller.setLoopB()
+
+        assertEquals(AbLoop(2_000, 5_000), controller.abLoop())
+        assertEquals(AbLoop(2_000, 5_000), engine.abLoops.last())
+    }
+
+    @Test
+    fun anActiveAbLoopOverridesTheGlobalLoopAndClearingBringsItBack() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine, looping = true)
+        engine.repeatEnabled.clear()
+
+        engine.position = 1_000
+        controller.setLoopA()
+        engine.position = 3_000
+        controller.setLoopB()
+        assertEquals(false, engine.repeatEnabled.last())
+        controller.setLooping(false)
+        controller.setLooping(true)
+        assertEquals(false, engine.repeatEnabled.last())
+
+        controller.clearAbLoop()
+        assertEquals(AbLoop.None, controller.abLoop())
+        assertEquals(AbLoop.None, engine.abLoops.last())
+        assertEquals(true, engine.repeatEnabled.last())
+    }
+
+    @Test
+    fun nudgesMoveThePointsByTheGivenAmount() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        engine.position = 1_000
+        controller.setLoopA()
+        engine.position = 4_000
+        controller.setLoopB()
+
+        controller.nudgeLoopA(AbLoop.NudgeMillis)
+        controller.nudgeLoopB(-AbLoop.NudgeMillis)
+
+        assertEquals(AbLoop(1_100, 3_900), controller.abLoop())
+        assertEquals(AbLoop(1_100, 3_900), engine.abLoops.last())
+    }
+
+    @Test
+    fun bIsNeverNudgedPastTheEndOfTheVideo() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        engine.position = 1_000
+        controller.setLoopA()
+        engine.position = 9_950
+        controller.setLoopB()
+
+        controller.nudgeLoopB(AbLoop.NudgeMillis)
+
+        assertEquals(10_000L, controller.abLoop().endMillis)
+    }
+
+    @Test
+    fun abLoopIsClearedWhenAnotherVideoIsSelected() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine, looping = true)
+        engine.position = 1_000
+        controller.setLoopA()
+        engine.position = 3_000
+        controller.setLoopB()
+
+        controller.select(android.net.fakeUri())
+        engine.listener?.onReady(8_000L, true)
+
+        assertEquals(AbLoop.None, controller.abLoop())
+        assertEquals(AbLoop.None, engine.abLoops.last())
+        assertEquals(true, engine.repeatEnabled.last())
+    }
+
+    @Test
+    fun abLoopDoesNotTouchTheChosenSpeed() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        controller.setChosenSpeed(2f)
+        engine.position = 1_000
+        controller.setLoopA()
+        engine.position = 3_000
+        controller.setLoopB()
+
+        assertEquals(2f, controller.chosenSpeed)
+        assertEquals(2f, (controller.state.value as VideoViewerState.Ready).playbackSpeed)
+        assertEquals(2f, engine.speeds.last())
+    }
+
+    @Test
+    fun abLoopIsReappliedToTheEngineAfterARecoveryRebuild() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine, looping = true)
+        engine.position = 1_000
+        controller.setLoopA()
+        engine.position = 3_000
+        controller.setLoopB()
+        engine.abLoops.clear()
+        engine.repeatEnabled.clear()
+
+        // 4001 is a decoder error, so the first recovery step rebuilds the player.
+        engine.listener?.onFailure(4001, false)
+
+        assertEquals(1, engine.rebuilds)
+        assertEquals(listOf(AbLoop(1_000, 3_000)), engine.abLoops)
+        assertEquals(listOf(false), engine.repeatEnabled)
+        engine.listener?.onReady(10_000L, true)
+        assertEquals(AbLoop(1_000, 3_000), controller.abLoop())
+    }
+
+    @Test
+    fun abLoopCommandsAfterCloseAreIgnored() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        controller.close()
+        val calls = engine.abLoops.size
+
+        controller.setLoopA()
+
+        assertEquals(calls, engine.abLoops.size)
+    }
+
     private fun audio(group: Int, language: String?, selected: Boolean = false) =
         TrackOption("a$group", TrackKind.Audio, group, 0, language, null, selected = selected)
 
@@ -381,6 +521,10 @@ private class FakeVideoEngine : VideoEngine {
     val speeds = mutableListOf<Float>()
     override fun setPlaybackSpeed(speed: Float) { speeds += speed }
     override fun setRepeatEnabled(enabled: Boolean) { repeatEnabled += enabled }
+    val abLoops = mutableListOf<AbLoop>()
+    var rebuilds = 0
+    override fun rebuild(pipeline: VideoPipeline): Boolean { rebuilds++; return true }
+    override fun setAbLoop(loop: AbLoop) { abLoops += loop }
     override fun setVideoEffects(effects: List<Effect>) { effectCalls++ }
     override fun currentPositionMillis(): Long = position
     override fun lastRenderedFrameMillis(): Long? = renderedFrame

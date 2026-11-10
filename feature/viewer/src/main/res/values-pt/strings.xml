@@ -132,4 +132,17 @@
     <string name="viewer_qr_clip_label">Conteúdo do código QR</string>
     <string name="viewer_qr_copied">Copiado</string>
     <string name="viewer_qr_unavailable">Nenhuma app consegue executar esta ação</string>
+    <string name="viewer_ab_loop">Repetição A–B</string>
+    <string name="viewer_ab_loop_short">A–B</string>
+    <string name="viewer_ab_loop_set_a">Definir A</string>
+    <string name="viewer_ab_loop_set_b">Definir B</string>
+    <string name="viewer_ab_loop_not_set">Não definido</string>
+    <string name="viewer_ab_loop_clear">Limpar</string>
+    <string name="viewer_ab_loop_nudge_earlier">−0,1 s</string>
+    <string name="viewer_ab_loop_nudge_later">+0,1 s</string>
+    <string name="viewer_ab_loop_a_earlier">Mover A 0,1 s mais cedo</string>
+    <string name="viewer_ab_loop_a_later">Mover A 0,1 s mais tarde</string>
+    <string name="viewer_ab_loop_b_earlier">Mover B 0,1 s mais cedo</string>
+    <string name="viewer_ab_loop_b_later">Mover B 0,1 s mais tarde</string>
+    <string name="viewer_ab_loop_active_description">Repetição A–B ativa, abre as opções de reprodução</string>
 </resources>

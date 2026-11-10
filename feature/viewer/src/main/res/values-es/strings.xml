@@ -132,4 +132,17 @@
     <string name="viewer_qr_clip_label">Contenido del código QR</string>
     <string name="viewer_qr_copied">Copiado</string>
     <string name="viewer_qr_unavailable">Ninguna app puede realizar esta acción</string>
+    <string name="viewer_ab_loop">Bucle A–B</string>
+    <string name="viewer_ab_loop_short">A–B</string>
+    <string name="viewer_ab_loop_set_a">Fijar A</string>
+    <string name="viewer_ab_loop_set_b">Fijar B</string>
+    <string name="viewer_ab_loop_not_set">Sin fijar</string>
+    <string name="viewer_ab_loop_clear">Borrar</string>
+    <string name="viewer_ab_loop_nudge_earlier">−0,1 s</string>
+    <string name="viewer_ab_loop_nudge_later">+0,1 s</string>
+    <string name="viewer_ab_loop_a_earlier">Mover A 0,1 s antes</string>
+    <string name="viewer_ab_loop_a_later">Mover A 0,1 s más tarde</string>
+    <string name="viewer_ab_loop_b_earlier">Mover B 0,1 s antes</string>
+    <string name="viewer_ab_loop_b_later">Mover B 0,1 s más tarde</string>
+    <string name="viewer_ab_loop_active_description">Bucle A–B activo, abre las opciones de reproducción</string>
 </resources>
