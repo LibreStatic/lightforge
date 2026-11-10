@@ -127,6 +127,19 @@ class ImportEngineTest {
         assertTrue(src.deleted.isEmpty())
     }
 
+    @Test fun customDestinationReplacesImportedFolderAndIsSanitized() = runTest {
+        val items = listOf(item("a.jpg"), item("b.mp4", mime = "video/mp4"))
+        val sink = FakeSink()
+        val events = engine(FakeSource(items), sink, MemStore()).run(items, false, "Trips/../Italy 2026").toList()
+        assertTrue(events.last() is ImportEvent.Finished)
+        assertEquals(listOf("Pictures/Trips/Italy 2026", "Movies/Trips/Italy 2026"), sink.stored.map { it.relativePath })
+    }
+
+    @Test fun blankDestinationKeepsDefault() {
+        assertEquals("Pictures/Imported/Pixel 8", importRelativePath(SourceKind.Image, "Pixel/8", null))
+        assertEquals("Movies/Imported/Pixel 8", importRelativePath(SourceKind.Video, "Pixel/8", "  "))
+    }
+
     @Test fun skipsAlreadyImported() = runTest {
         val a = item("a.jpg"); val b = item("b.jpg")
         val store = MemStore().apply { ledger = ImportLedger().markImported("dev1", a) }

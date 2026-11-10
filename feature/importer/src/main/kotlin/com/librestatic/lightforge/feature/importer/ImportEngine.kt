@@ -65,9 +65,16 @@ sealed interface ImportEvent {
     data class Finished(val result: ImportResult) : ImportEvent
 }
 
-fun importRelativePath(kind: SourceKind, deviceLabel: String): String {
+/**
+ * "Pictures|Movies/<destination>". [destination] is the already sanitized folder the picker produced (for
+ * example "Imported/Pixel 8"); null or blank keeps the default Imported/<device>.
+ */
+fun importRelativePath(kind: SourceKind, deviceLabel: String, destination: String? = null): String {
     val root = if (kind == SourceKind.Video) "Movies" else "Pictures"
-    return "$root/Imported/${sanitizeDeviceLabel(deviceLabel)}"
+    val folder = destination?.takeIf { it.isNotBlank() }
+        ?.let { sanitizeDestination(it, deviceLabel) }
+        ?: "${ImportOptions.ROOT}/${sanitizeDeviceLabel(deviceLabel)}"
+    return "$root/$folder"
 }
 
 class ImportEngine(
@@ -78,9 +85,14 @@ class ImportEngine(
 ) {
     /**
      * Imports [items] in order. Finished items are in the ledger, so a re-run resumes. A source is only
-     * deleted after its verified publish and only when [deleteAfterImport] is true.
+     * deleted after its verified publish and only when [deleteAfterImport] is true. [destination] is the
+     * folder under Pictures/Movies (see [importRelativePath]); null keeps Imported/<device>.
      */
-    fun run(items: List<SourceItem>, deleteAfterImport: Boolean = false): Flow<ImportEvent> = flow {
+    fun run(
+        items: List<SourceItem>,
+        deleteAfterImport: Boolean = false,
+        destination: String? = null,
+    ): Flow<ImportEvent> = flow {
         var ledger = ledgers.load()
         val pending = items.filter { it.kind != null && !ledger.isImported(source.id, it) }
         val totalBytes = pending.sumOf { it.sizeBytes.coerceAtLeast(0) }
@@ -91,7 +103,7 @@ class ImportEngine(
         for ((index, item) in pending.withIndex()) {
             val kind = item.kind ?: continue
             emit(ImportEvent.Progress(ImportProgress(index, pending.size, item.name, bytesDone, totalBytes)))
-            val target = ImportTarget(item, importRelativePath(kind, source.label))
+            val target = ImportTarget(item, importRelativePath(kind, source.label, destination))
             val available = spaceProbe.availableBytes(target.volume)
             if (available != null && item.sizeBytes > available) {
                 emit(ImportEvent.Finished(ImportResult.NotEnoughSpace(imported, item.name, item.sizeBytes, available)))
