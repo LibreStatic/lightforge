@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="importer_loading_title">Lecture de %1$s</string>
+    <string name="importer_loading_body">Recherche des photos et vidéos…</string>
+    <string name="importer_empty_title">Aucune photo ni vidéo trouvée</string>
+    <string name="importer_empty_body">%1$s ne contient aucune photo ni vidéo à importer.</string>
+    <string name="importer_disconnected_title">Appareil déconnecté</string>
+    <string name="importer_disconnected_body">Reconnectez %1$s, déverrouillez-le et autorisez l\'accès aux fichiers, puis réessayez.</string>
+    <string name="importer_retry">Réessayer</string>
+    <string name="importer_select_all">Tout sélectionner (nouveaux)</string>
+    <string name="importer_select_none">Tout désélectionner</string>
+    <string name="importer_options_open">Options d\'importation</string>
+    <string name="importer_more_options">Plus d\'options</string>
+    <string name="importer_back">Retour</string>
+    <string name="importer_summary_destination">Vers %1$s</string>
+    <string name="importer_badge_imported">Déjà importé</string>
+    <string name="importer_badge_raw_jpeg">RAW+JPEG</string>
+    <string name="importer_badge_video">Vidéo</string>
+    <string name="importer_state_selected">Sélectionné</string>
+    <string name="importer_state_not_selected">Non sélectionné</string>
+    <string name="importer_state_imported">Déjà importé, non sélectionnable</string>
+    <string name="importer_options_title">Options d\'importation</string>
+    <string name="importer_options_done">Terminé</string>
+    <string name="importer_destination_label">Dossier de destination</string>
+    <string name="importer_destination_supporting">Enregistré dans Images et Films sous %1$s</string>
+    <string name="importer_delete_after">Supprimer de l\'appareil après l\'importation</string>
+    <string name="importer_delete_after_supporting">Chaque original n\'est supprimé qu\'après vérification de sa copie.</string>
+    <string name="importer_confirm_title">Supprimer les originaux de l\'appareil ?</string>
+    <string name="importer_confirm_action">Importer et supprimer</string>
+    <string name="importer_confirm_cancel">Annuler</string>
+    <string name="importer_progress_title">Importation</string>
+    <string name="importer_progress_count">%1$d sur %2$d</string>
+    <string name="importer_progress_current">Copie de %1$s</string>
+    <string name="importer_progress_bytes">%1$s sur %2$s</string>
+    <string name="importer_progress_keep_connected">Gardez l\'appareil connecté jusqu\'à la fin.</string>
+    <string name="importer_cancel">Annuler</string>
+    <string name="importer_done">Terminé</string>
+    <string name="importer_complete_title">Importation terminée</string>
+    <string name="importer_failed_list_title">Impossible à importer</string>
+    <string name="importer_failed_retry">Réessayer les échecs</string>
+    <string name="importer_stopped_title">Importation interrompue</string>
+    <string name="importer_lost_title">Appareil déconnecté</string>
+    <string name="importer_resume">Reprendre</string>
+    <string name="importer_space_title">Espace insuffisant</string>
+    <string name="importer_space_body">%1$s nécessite %2$s mais seuls %3$s sont libres. Libérez de l\'espace, puis réessayez.</string>
+    <string name="importer_space_retry">Réessayer</string>
+    <plurals name="importer_subtitle_new_of">
+        <item quantity="one">%1$d nouveau sur %2$d élément</item>
+        <item quantity="many">%1$d nouveaux sur %2$d éléments</item>
+        <item quantity="other">%1$d nouveaux sur %2$d éléments</item>
+    </plurals>
+    <plurals name="importer_selected_count">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="many">%1$d sélectionnés</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+    <plurals name="importer_import_action">
+        <item quantity="one">Importer %1$d élément</item>
+        <item quantity="many">Importer %1$d éléments</item>
+        <item quantity="other">Importer %1$d éléments</item>
+    </plurals>
+    <plurals name="importer_confirm_body">
+        <item quantity="one">%1$d élément sera copié puis supprimé de %2$s. Cette action est irréversible.</item>
+        <item quantity="many">%1$d éléments seront copiés puis supprimés de %2$s. Cette action est irréversible.</item>
+        <item quantity="other">%1$d éléments seront copiés puis supprimés de %2$s. Cette action est irréversible.</item>
+    </plurals>
+    <plurals name="importer_result_imported">
+        <item quantity="one">%1$d élément importé</item>
+        <item quantity="many">%1$d éléments importés</item>
+        <item quantity="other">%1$d éléments importés</item>
+    </plurals>
+    <plurals name="importer_result_failed">
+        <item quantity="one">%1$d élément n\'a pas pu être importé</item>
+        <item quantity="many">%1$d éléments n\'ont pas pu être importés</item>
+        <item quantity="other">%1$d éléments n\'ont pas pu être importés</item>
+    </plurals>
+    <plurals name="importer_result_deleted">
+        <item quantity="one">%1$d élément supprimé de l\'appareil</item>
+        <item quantity="many">%1$d éléments supprimés de l\'appareil</item>
+        <item quantity="other">%1$d éléments supprimés de l\'appareil</item>
+    </plurals>
+    <plurals name="importer_lost_body">
+        <item quantity="one">Reconnectez l\'appareil pour continuer. Il reste %2$d élément, %1$d déjà importés.</item>
+        <item quantity="many">Reconnectez l\'appareil pour continuer. Il reste %2$d éléments, %1$d déjà importés.</item>
+        <item quantity="other">Reconnectez l\'appareil pour continuer. Il reste %2$d éléments, %1$d déjà importés.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="importer_loading_title">%1$s wird gelesen</string>
+    <string name="importer_loading_body">Fotos und Videos werden gesucht …</string>
+    <string name="importer_empty_title">Keine Fotos oder Videos gefunden</string>
+    <string name="importer_empty_body">%1$s enthält keine Fotos oder Videos zum Importieren.</string>
+    <string name="importer_disconnected_title">Gerät getrennt</string>
+    <string name="importer_disconnected_body">Verbinde %1$s erneut, entsperre es und erlaube den Dateizugriff, dann versuche es noch einmal.</string>
+    <string name="importer_retry">Erneut versuchen</string>
+    <string name="importer_select_all">Alle neuen auswählen</string>
+    <string name="importer_select_none">Auswahl aufheben</string>
+    <string name="importer_options_open">Importoptionen</string>
+    <string name="importer_more_options">Weitere Optionen</string>
+    <string name="importer_back">Zurück</string>
+    <string name="importer_summary_destination">Nach %1$s</string>
+    <string name="importer_badge_imported">Bereits importiert</string>
+    <string name="importer_badge_raw_jpeg">RAW+JPEG</string>
+    <string name="importer_badge_video">Video</string>
+    <string name="importer_state_selected">Ausgewählt</string>
+    <string name="importer_state_not_selected">Nicht ausgewählt</string>
+    <string name="importer_state_imported">Bereits importiert, nicht auswählbar</string>
+    <string name="importer_options_title">Importoptionen</string>
+    <string name="importer_options_done">Fertig</string>
+    <string name="importer_destination_label">Zielordner</string>
+    <string name="importer_destination_supporting">Gespeichert in Bilder und Filme unter %1$s</string>
+    <string name="importer_delete_after">Nach dem Import vom Gerät löschen</string>
+    <string name="importer_delete_after_supporting">Jedes Original wird erst nach Prüfung der Kopie entfernt.</string>
+    <string name="importer_confirm_title">Originale vom Gerät löschen?</string>
+    <string name="importer_confirm_action">Importieren und löschen</string>
+    <string name="importer_confirm_cancel">Abbrechen</string>
+    <string name="importer_progress_title">Import läuft</string>
+    <string name="importer_progress_count">%1$d von %2$d</string>
+    <string name="importer_progress_current">%1$s wird kopiert</string>
+    <string name="importer_progress_bytes">%1$s von %2$s</string>
+    <string name="importer_progress_keep_connected">Lass das Gerät verbunden, bis der Vorgang abgeschlossen ist.</string>
+    <string name="importer_cancel">Abbrechen</string>
+    <string name="importer_done">Fertig</string>
+    <string name="importer_complete_title">Import abgeschlossen</string>
+    <string name="importer_failed_list_title">Nicht importiert</string>
+    <string name="importer_failed_retry">Fehlgeschlagene wiederholen</string>
+    <string name="importer_stopped_title">Import angehalten</string>
+    <string name="importer_lost_title">Gerät getrennt</string>
+    <string name="importer_resume">Fortsetzen</string>
+    <string name="importer_space_title">Nicht genug Speicherplatz</string>
+    <string name="importer_space_body">%1$s benötigt %2$s, aber nur %3$s sind frei. Schaffe Platz und versuche es noch einmal.</string>
+    <string name="importer_space_retry">Erneut versuchen</string>
+    <plurals name="importer_subtitle_new_of">
+        <item quantity="one">%1$d neu von %2$d Element</item>
+        <item quantity="other">%1$d neu von %2$d Elementen</item>
+    </plurals>
+    <plurals name="importer_selected_count">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <plurals name="importer_import_action">
+        <item quantity="one">%1$d Element importieren</item>
+        <item quantity="other">%1$d Elemente importieren</item>
+    </plurals>
+    <plurals name="importer_confirm_body">
+        <item quantity="one">%1$d Element wird kopiert und dann von %2$s gelöscht. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">%1$d Elemente werden kopiert und dann von %2$s gelöscht. Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
+    <plurals name="importer_result_imported">
+        <item quantity="one">%1$d Element importiert</item>
+        <item quantity="other">%1$d Elemente importiert</item>
+    </plurals>
+    <plurals name="importer_result_failed">
+        <item quantity="one">%1$d Element konnte nicht importiert werden</item>
+        <item quantity="other">%1$d Elemente konnten nicht importiert werden</item>
+    </plurals>
+    <plurals name="importer_result_deleted">
+        <item quantity="one">%1$d Element vom Gerät gelöscht</item>
+        <item quantity="other">%1$d Elemente vom Gerät gelöscht</item>
+    </plurals>
+    <plurals name="importer_lost_body">
+        <item quantity="one">Verbinde das Gerät erneut, um fortzufahren. %2$d Element übrig, %1$d bereits importiert.</item>
+        <item quantity="other">Verbinde das Gerät erneut, um fortzufahren. %2$d Elemente übrig, %1$d bereits importiert.</item>
+    </plurals>
+</resources>
