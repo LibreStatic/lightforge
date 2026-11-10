@@ -217,6 +217,8 @@ fun <T> Modifier.lazyGridDragSelection(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                // A drag out of a selected tile took this long press (mediaDragOut), so it is not a brush stroke.
+                if (held.isConsumed) return@awaitEachGesture
                 val index = indexAt(held.position) ?: return@awaitEachGesture
                 val anchor = currentItemAtIndex(index) ?: return@awaitEachGesture
                 visited.clear()
