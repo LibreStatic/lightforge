@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.scheduledbackup
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
@@ -135,6 +136,7 @@ private fun CardHost(
 ) {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
+            Box {
             BackupStatusCard(
                 schedule = schedule,
                 status = status,
@@ -144,6 +146,7 @@ private fun CardHost(
                 locationMissing = locationMissing,
                 modifier = Modifier.padding(16.dp),
             )
+            }
         }
     }
 }
