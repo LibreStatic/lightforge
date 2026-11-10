@@ -29,7 +29,13 @@ internal fun RemoteBackupScreen(
     onOpenLocalTask: (String) -> Unit,
 ) {
     OwnStorageNetworkGate(onBack) {
-        RemoteBackupContent(controller,onBack,onOpenLocalTask) { ScheduledBackupRoute(controller) }
+        RemoteBackupContent(
+            controller,
+            onBack,
+            onOpenLocalTask,
+            headerContent = { BackupStatusHeaderRoute(controller) },
+            extraContent = { ScheduledBackupRoute(controller) },
+        )
     }
 }
 

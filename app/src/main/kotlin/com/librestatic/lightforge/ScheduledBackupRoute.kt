@@ -20,6 +20,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.feature.remotebackup.RemoteBackupController
 import com.librestatic.lightforge.feature.scheduledbackup.AlbumOption
+import com.librestatic.lightforge.feature.scheduledbackup.BackupStatusCard
 import com.librestatic.lightforge.feature.scheduledbackup.ScheduledBackupSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,6 +79,35 @@ internal fun ScheduledBackupRoute(controller: RemoteBackupController) {
                 save()
             }
         },
+    )
+}
+
+/** Top-of-screen status card for the Own servers screen: last, pending and next backup plus run actions. */
+@Composable
+internal fun BackupStatusHeaderRoute(controller: RemoteBackupController) {
+    val context = LocalContext.current
+    val scheduleStore = remember { ScheduledBackupStores.schedule(context) }
+    val statusFlow = remember { ScheduledBackupStores.statusFlow(context) }
+    val schedule by scheduleStore.schedule.collectAsState()
+    val status by statusFlow.collectAsState(initial = remember { ScheduledBackupStores.status(context).status.value })
+    val profiles by controller.profiles.collectAsState()
+    fun locationGranted() =
+        context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val gate = remember { LocationAccessGate { locationGranted() } }
+    LocationAccessLauncher(gate)
+    var granted by remember { mutableStateOf(locationGranted()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) granted = locationGranted()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    BackupStatusCard(
+        schedule = schedule,
+        status = status,
+        profiles = profiles,
         onBackUpNow = { ScheduledBackupInstaller.backUpNow(context) },
         onCancel = { GalleryScheduledBackupWorker.cancelRunning() },
         locationMissing = schedule.isPeriodic && !granted,
