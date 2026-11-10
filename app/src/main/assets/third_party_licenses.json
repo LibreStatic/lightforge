@@ -897,6 +897,14 @@
       "version": "1.0.0"
     },
     {
+      "group": "androidx.media",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "media",
+      "version": "1.7.0"
+    },
+    {
       "group": "androidx.media3",
       "licenseId": "Apache-2.0",
       "licenseName": "Apache License 2.0",
@@ -982,6 +990,14 @@
       "licenseName": "Apache License 2.0",
       "licenseTextAsset": "licenses/Apache-2.0.txt",
       "name": "media3-muxer",
+      "version": "1.11.0"
+    },
+    {
+      "group": "androidx.media3",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "media3-session",
       "version": "1.11.0"
     },
     {
