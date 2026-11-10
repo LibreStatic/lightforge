@@ -78,7 +78,8 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeDecode(JNIEnv* env, jobject,
                                                                 jobject buffer, jint length,
                                                                 jobject bitmap, jint frameIndex,
-                                                                jboolean previewOnly) {
+                                                                jboolean previewOnly,
+                                                                jint memoryBudgetMb) {
   const uint8_t* data;
   size_t size;
   if (!BufferView(env, buffer, length, &data, &size) || bitmap == nullptr || frameIndex < 0) {
@@ -97,6 +98,7 @@ Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeDecode(JNIEnv* env, job
   lightforge_jxl::DecodeOptions options;
   options.frame_index = static_cast<uint32_t>(frameIndex);
   options.preview_only = previewOnly == JNI_TRUE;
+  if (memoryBudgetMb > 0) options.memory_budget = uint64_t{static_cast<uint32_t>(memoryBudgetMb)} << 20;
   int status = lightforge_jxl::DecodeToRgba(data, size, static_cast<uint8_t*>(pixels), bmp.width,
                                             bmp.height, bmp.stride, options);
   AndroidBitmap_unlockPixels(env, bitmap);

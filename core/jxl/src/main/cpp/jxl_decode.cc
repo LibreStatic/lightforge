@@ -2,9 +2,12 @@
 
 #include <jxl/cms.h>
 #include <jxl/decode.h>
+#include <jxl/memory_manager.h>
 #include <jxl/thread_parallel_runner.h>
 
 #include <algorithm>
+#include <atomic>
+#include <cstdlib>
 #include <memory>
 #include <new>
 #include <thread>
@@ -52,6 +55,53 @@ void FillInfo(const JxlBasicInfo& b, StillInfo* info) {
 
 // Box-filter accumulator fed with source rows in any order. Source pixel (x, y) of an
 // src_w x src_h image maps to target pixel (x * tw / src_w, y * th / src_h).
+// Byte-capped allocator handed to libjxl so a tiny file declaring a huge image cannot make the
+// decoder allocate without bound (grid/modular decoding allocates full-frame planes).
+class MemoryCap {
+ public:
+  explicit MemoryCap(uint64_t budget) : budget_(budget) {
+    manager_.opaque = this;
+    manager_.alloc = &Alloc;
+    manager_.free = &Free;
+  }
+  MemoryCap(const MemoryCap&) = delete;
+  MemoryCap& operator=(const MemoryCap&) = delete;
+  const JxlMemoryManager* manager() const { return &manager_; }
+
+ private:
+  static constexpr size_t kHeader = 16;  // Keeps the returned block 16-byte aligned.
+  static void* Alloc(void* opaque, size_t size) {
+    auto* self = static_cast<MemoryCap*>(opaque);
+    const uint64_t total = uint64_t{size} + kHeader;
+    if (total < size) return nullptr;
+    if (self->used_.fetch_add(total, std::memory_order_relaxed) + total > self->budget_) {
+      self->used_.fetch_sub(total, std::memory_order_relaxed);
+      return nullptr;
+    }
+    auto* block = static_cast<uint8_t*>(malloc(static_cast<size_t>(total)));
+    if (block == nullptr) {
+      self->used_.fetch_sub(total, std::memory_order_relaxed);
+      return nullptr;
+    }
+    *reinterpret_cast<uint64_t*>(block) = total;
+    return block + kHeader;
+  }
+  static void Free(void* opaque, void* address) {
+    if (address == nullptr) return;
+    auto* self = static_cast<MemoryCap*>(opaque);
+    uint8_t* block = static_cast<uint8_t*>(address) - kHeader;
+    self->used_.fetch_sub(*reinterpret_cast<uint64_t*>(block), std::memory_order_relaxed);
+    free(block);
+  }
+
+  JxlMemoryManager manager_ = {};
+  std::atomic<uint64_t> used_{0};
+  const uint64_t budget_;
+};
+constexpr uint64_t kDefaultAnimationBudget = 512ull * 1024 * 1024;
+constexpr uint64_t kHeaderBudget = 64ull * 1024 * 1024;  // ReadInfo / ReadIcc.
+constexpr uint64_t kHdrBudget = 768ull * 1024 * 1024;
+
 class BoxAccumulator {
  public:
   BoxAccumulator(uint32_t src_w, uint32_t src_h, uint32_t tw, uint32_t th)
@@ -73,16 +123,19 @@ class BoxAccumulator {
     for (size_t i = 0; i < n && x + i < src_w_; ++i, px += 4) {
       uint32_t* d = row + static_cast<size_t>(MapX(static_cast<uint32_t>(x + i))) * 4;
       uint32_t a = px[3];
+      uint32_t r = px[0], g = px[1], b = px[2];
       if (premultiply && a != 255) {
-        d[0] += (px[0] * a + 127) / 255;
-        d[1] += (px[1] * a + 127) / 255;
-        d[2] += (px[2] * a + 127) / 255;
-      } else {
-        d[0] += px[0];
-        d[1] += px[1];
-        d[2] += px[2];
+        r = (r * a + 127) / 255;
+        g = (g * a + 127) / 255;
+        b = (b * a + 127) / 255;
       }
-      d[3] += a;
+      // libjxl may call the image-out callback from several runner threads at once, and runs
+      // from different groups can land in the same target pixel along group borders, so the
+      // sums are added atomically (uncontended almost everywhere, hence cheap).
+      __atomic_fetch_add(&d[0], r, __ATOMIC_RELAXED);
+      __atomic_fetch_add(&d[1], g, __ATOMIC_RELAXED);
+      __atomic_fetch_add(&d[2], b, __ATOMIC_RELAXED);
+      __atomic_fetch_add(&d[3], a, __ATOMIC_RELAXED);
     }
   }
 
@@ -170,7 +223,8 @@ void BoxDownscale(const uint8_t* src, uint32_t src_w, uint32_t src_h, uint8_t* o
 }  // namespace
 
 int ReadInfo(const uint8_t* data, size_t size, StillInfo* info) {
-  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  MemoryCap memory(kHeaderBudget);
+  DecoderPtr dec(JxlDecoderCreate(memory.manager()));
   if (!dec) return kOutOfMemory;
   // Keep the codestream orientation so callers see the original value and size.
   JxlDecoderSetKeepOrientation(dec.get(), JXL_TRUE);
@@ -209,7 +263,8 @@ int ReadInfo(const uint8_t* data, size_t size, StillInfo* info) {
 
 int ReadIcc(const uint8_t* data, size_t size, std::vector<uint8_t>* icc) {
   icc->clear();
-  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  MemoryCap memory(kHeaderBudget);
+  DecoderPtr dec(JxlDecoderCreate(memory.manager()));
   if (!dec) return kOutOfMemory;
   if (JxlDecoderSubscribeEvents(dec.get(), JXL_DEC_COLOR_ENCODING) != JXL_DEC_SUCCESS) {
     return kInvalidInput;
@@ -234,7 +289,8 @@ int ReadIcc(const uint8_t* data, size_t size, std::vector<uint8_t>* icc) {
 
 int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_width,
                  uint32_t out_height, size_t out_stride, const DecodeOptions& options) {
-  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  MemoryCap memory(options.memory_budget);
+  DecoderPtr dec(JxlDecoderCreate(memory.manager()));
   if (!dec) return kOutOfMemory;
   JxlDecoder* d = dec.get();
 
@@ -359,7 +415,8 @@ int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_wi
 
 int DecodeToHdrHalf(const uint8_t* data, size_t size, uint16_t* out, uint32_t width,
                     uint32_t height, size_t out_stride) {
-  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  MemoryCap memory(kHdrBudget);
+  DecoderPtr dec(JxlDecoderCreate(memory.manager()));
   if (!dec) return kOutOfMemory;
   JxlDecoder* d = dec.get();
   if (JxlDecoderSubscribeEvents(d, JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING |
@@ -430,6 +487,7 @@ int DecodeToHdrHalf(const uint8_t* data, size_t size, uint16_t* out, uint32_t wi
 }
 
 struct Animation::Impl {
+  MemoryCap memory{kDefaultAnimationBudget};  // Declared first: outlives the decoder.
   const uint8_t* data = nullptr;
   size_t size = 0;
   DecoderPtr dec;
@@ -441,7 +499,7 @@ struct Animation::Impl {
   size_t staging_size = 0;
 
   int Start() {
-    dec.reset(JxlDecoderCreate(nullptr));
+    dec.reset(JxlDecoderCreate(memory.manager()));
     if (!dec) return kOutOfMemory;
     JxlDecoder* d = dec.get();
     if (JxlDecoderSubscribeEvents(d, JXL_DEC_BASIC_INFO | JXL_DEC_FRAME | JXL_DEC_FULL_IMAGE) !=

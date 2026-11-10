@@ -44,6 +44,9 @@ int ReadIcc(const uint8_t* data, size_t size, std::vector<uint8_t>* icc);
 struct DecodeOptions {
   uint32_t frame_index = 0;  // Coalesced frame to decode (animation support lands later).
   bool preview_only = false;  // Stop at the DC (1:8) pass when the codestream offers it.
+  // Cap on the memory libjxl itself may allocate for this decode (output buffers excluded);
+  // exceeding it fails the decode instead of letting a crafted header exhaust the process.
+  uint64_t memory_budget = 1024ull * 1024 * 1024;
 };
 
 // Decodes one frame as sRGB RGBA8 (premultiplied alpha, EXIF orientation applied) into `out`,

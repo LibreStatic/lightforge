@@ -2,9 +2,11 @@ package com.librestatic.lightforge.core.jxl
 
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
+import android.os.Build
 import java.io.FileDescriptor
 import java.io.FileInputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.ByteBuffer
 
 /** The file could not be read or is not a decodable JPEG XL image. */
@@ -12,7 +14,7 @@ class JxlDecodeException(message: String) : IOException(message)
 
 /**
  * JPEG XL still decoding through libjxl. Output is ARGB_8888 sRGB with the codestream orientation
- * applied. [decodeToBitmap] tone-maps HDR images to SDR; [decodeHdrToBitmap] keeps PQ/HLG. Methods block and must run off the main thread.
+ * applied. [decodeToBitmap] tone-maps HDR images to SDR; [decodeHdrToBitmap] keeps PQ/HLG (API 34+). Methods block and must run off the main thread.
  */
 object JxlDecoder {
     /** Largest file read into memory; JPEG XL stills are far smaller in practice. */
@@ -66,7 +68,19 @@ object JxlDecoder {
 
     fun decodeHdrToBitmap(bytes: ByteArray): Bitmap? = decodeHdr(wrap(bytes))
 
+    /** [decodeHdrToBitmap] over a buffer from [readFile], so callers can map the file once. */
+    fun decodeHdrToBitmap(buffer: ByteBuffer): Bitmap? = decodeHdr(buffer)
+
+    /** [decodeToBitmap] over a buffer from [readFile]. */
+    fun decodeToBitmap(
+        buffer: ByteBuffer,
+        maxWidth: Int = Int.MAX_VALUE,
+        maxHeight: Int = Int.MAX_VALUE,
+        maxPixels: Long = DEFAULT_MAX_PIXELS,
+    ): Bitmap = decode(buffer, maxWidth, maxHeight, maxPixels)
+
     private fun decodeHdr(buffer: ByteBuffer): Bitmap? {
+        if (!JxlHdrPolicy.platformSupportsHdrBitmaps(Build.VERSION.SDK_INT)) return null
         val info = readInfo(buffer) ?: throw JxlDecodeException("Not a decodable JPEG XL image")
         val space = hdrColorSpaceNameFor(info) ?: return null
         if (info.hasAnimation || info.hasAlpha) return null
@@ -99,7 +113,14 @@ object JxlDecoder {
         val target = JxlTargetSize.fit(info.orientedWidth, info.orientedHeight, maxWidth, maxHeight, maxPixels)
         val preview = JxlTargetSize.canUseDcPreview(info.orientedWidth, info.orientedHeight, target)
         val bitmap = Bitmap.createBitmap(target.width, target.height, Bitmap.Config.ARGB_8888)
-        val status = JxlNative.nativeDecode(buffer, length, bitmap, frameIndex = 0, previewOnly = preview)
+        val status = JxlNative.nativeDecode(
+            buffer,
+            length,
+            bitmap,
+            frameIndex = 0,
+            previewOnly = preview,
+            memoryBudgetMb = JxlMemoryPolicy.budgetMb(target.width.toLong() * target.height),
+        )
         if (status != JxlStatus.OK) {
             bitmap.recycle()
             throw JxlDecodeException("JPEG XL decode failed: ${JxlStatus.describe(status)}")
@@ -133,10 +154,20 @@ object JxlDecoder {
         } catch (_: IOException) {
             0L
         }
-        if (size <= 0L || size > MAX_FILE_BYTES) {
-            throw JxlDecodeException(if (size > MAX_FILE_BYTES) "JPEG XL file too large" else "Empty or unsized JPEG XL file")
+        if (size > MAX_FILE_BYTES) throw JxlDecodeException("JPEG XL file too large")
+        if (size > 0L) {
+            // A read-only mapping keeps the file bytes off the Java heap (allocateDirect is
+            // heap-accounted on Android); the pages are shared with the page cache.
+            try {
+                return channel.map(FileChannel.MapMode.READ_ONLY, 0, size)
+            } catch (_: IOException) {
+                // Not mappable (pipes, some content providers); fall through to a bounded read.
+            } catch (_: UnsupportedOperationException) {
+            }
         }
-        val buffer = ByteBuffer.allocateDirect(size.toInt())
+        val readable = if (size > 0L) size else MAX_UNMAPPED_BYTES
+        if (readable > MAX_UNMAPPED_BYTES) throw JxlDecodeException("JPEG XL file too large for an unmappable source")
+        val buffer = ByteBuffer.allocateDirect(readable.toInt())
         while (buffer.hasRemaining()) {
             if (channel.read(buffer) < 0) break
         }
@@ -144,4 +175,7 @@ object JxlDecoder {
         if (buffer.limit() == 0) throw JxlDecodeException("Empty JPEG XL file")
         return buffer
     }
+
+    /** Cap for sources that cannot be mapped; those bytes do count against the Java heap. */
+    private const val MAX_UNMAPPED_BYTES = 48L * 1024 * 1024
 }

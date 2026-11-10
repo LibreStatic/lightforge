@@ -4,8 +4,9 @@ import android.graphics.Bitmap
 import java.nio.ByteBuffer
 
 /**
- * JNI surface of liblightforge_jxl. Inputs are direct buffers holding the whole file, so large
- * images never pass through the Java heap. Keep the method names in sync with jxl_jni.cpp and
+ * JNI surface of liblightforge_jxl. Inputs are direct buffers holding the whole file: read-only file mappings when the
+ * source can be mapped (off the Java heap), otherwise a bounded allocateDirect copy, which on
+ * Android is still counted against the Java heap. Keep the method names in sync with jxl_jni.cpp and
  * consumer-rules.pro.
  */
 internal object JxlNative {
@@ -21,7 +22,8 @@ internal object JxlNative {
 
     /**
      * Decodes [frameIndex] into [target] (ARGB_8888, premultiplied, already oriented). The bitmap
-     * size selects the box-filtered output size. Returns 0 or a [JxlStatus] code.
+     * size selects the box-filtered output size.
+     * [memoryBudgetMb] caps what libjxl may allocate internally (see [JxlMemoryPolicy]). Returns 0 or a [JxlStatus] code.
      */
     external fun nativeDecode(
         buffer: ByteBuffer,
@@ -29,6 +31,7 @@ internal object JxlNative {
         target: Bitmap,
         frameIndex: Int,
         previewOnly: Boolean,
+        memoryBudgetMb: Int,
     ): Int
 
     /**

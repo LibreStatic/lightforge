@@ -254,8 +254,14 @@ class JxlAnimatedDrawable private constructor(
         running = false
         generation++
         main.removeCallbacks(tick)
-        executor?.shutdown()
+        val worker = executor
         executor = null
+        // Release the native session (queued behind any in-flight decode); a later start()
+        // reopens the source and plays from frame 0 again.
+        worker?.execute { source.close() }
+        worker?.shutdown()
+        current = Frame(firstFrame, current.durationMs, false)
+        invalidateSelf()
     }
 
     companion object {
@@ -277,8 +283,19 @@ class JxlAnimatedDrawable private constructor(
             if (onlyIfAnimated && JxlDecoder.readInfo(buffer)?.hasAnimation != true) return null
             val source = JxlAnimationSource.open(buffer) ?: return null
             val size = JxlTargetSize.fit(source.width, source.height, maxWidth, maxHeight, JxlAnimationPolicy.MAX_FRAME_PIXELS)
-            val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
-            val first = source.next(bitmap)
+            val bitmap = try {
+                Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+            } catch (e: Throwable) {
+                source.close()
+                throw e
+            }
+            val first = try {
+                source.next(bitmap)
+            } catch (e: Throwable) {
+                source.close()
+                bitmap.recycle()
+                throw e
+            }
             if (first !is JxlAnimationSource.Result.Frame) {
                 source.close()
                 bitmap.recycle()

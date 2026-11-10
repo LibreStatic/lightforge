@@ -56,10 +56,15 @@ internal class JxlFallbackDecoder(private val resolver: ContentResolver) {
      */
     @Throws(IOException::class)
     fun decodeViewerPrimary(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap {
-        val hdr = resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-            JxlDecoder.decodeHdrToBitmap(descriptor.fileDescriptor)
+        return guarded {
+            val descriptor = resolver.openFileDescriptor(uri, "r") ?: throw IOException("Cannot open $uri")
+            descriptor.use {
+                // Mapped once; the header decides between the HDR and the tone-mapped path.
+                val buffer = JxlDecoder.readFile(it.fileDescriptor)
+                JxlDecoder.decodeHdrToBitmap(buffer)
+                    ?: JxlDecoder.decodeToBitmap(buffer, targetWidth, targetHeight)
+            }
         }
-        return hdr ?: decodePrimary(uri, targetWidth, targetHeight)
     }
 
     /** The animation drawable for an animated JPEG XL; null for stills, other formats or any failure. */
@@ -80,11 +85,20 @@ internal class JxlFallbackDecoder(private val resolver: ContentResolver) {
             null
         } catch (_: RuntimeException) {
             null
+        } catch (_: OutOfMemoryError) {
+            null
         }
+    }
+
+    /** Out-of-memory while decoding means "cannot decode this one", not a crash. */
+    private inline fun <T> guarded(block: () -> T): T = try {
+        block()
+    } catch (e: OutOfMemoryError) {
+        throw IOException("Out of memory decoding JPEG XL", e)
     }
 
     private fun decode(uri: Uri, maxWidth: Int, maxHeight: Int): Bitmap {
         val descriptor = resolver.openFileDescriptor(uri, "r") ?: throw IOException("Cannot open $uri")
-        return descriptor.use { JxlDecoder.decodeToBitmap(it.fileDescriptor, maxWidth, maxHeight) }
+        return guarded { descriptor.use { JxlDecoder.decodeToBitmap(it.fileDescriptor, maxWidth, maxHeight) } }
     }
 }
