@@ -1366,6 +1366,164 @@ interface LibraryDao {
     @Query("DELETE FROM virtual_albums WHERE albumId = :albumId")
     suspend fun deleteVirtualAlbum(albumId: Long): Int
 
+    // ---- Album folders (F17) ----
+
+    @Insert
+    suspend fun insertAlbumFolder(folder: AlbumFolderEntity): Long
+
+    @Query("SELECT * FROM album_folders WHERE folderId = :folderId")
+    suspend fun albumFolder(folderId: Long): AlbumFolderEntity?
+
+    @Query("UPDATE album_folders SET name = :name, normalizedName = :normalizedName, updatedAtMillis = :updatedAtMillis WHERE folderId = :folderId")
+    suspend fun renameAlbumFolder(folderId: Long, name: String, normalizedName: String, updatedAtMillis: Long): Int
+
+    @Query("UPDATE album_folders SET parentFolderId = :parentFolderId, updatedAtMillis = :updatedAtMillis WHERE folderId = :folderId")
+    suspend fun setAlbumFolderParent(folderId: Long, parentFolderId: Long?, updatedAtMillis: Long): Int
+
+    @Query("DELETE FROM album_folders WHERE folderId = :folderId")
+    suspend fun deleteAlbumFolder(folderId: Long): Int
+
+    /** Children of a parent; null parent = top level. */
+    @Query("SELECT * FROM album_folders WHERE parentFolderId IS :parentFolderId ORDER BY normalizedName, folderId")
+    suspend fun childAlbumFolders(parentFolderId: Long?): List<AlbumFolderEntity>
+
+    /** Id of a sibling with this normalized name (null parent = top level), ignoring [exceptFolderId]. */
+    @Query("SELECT folderId FROM album_folders WHERE parentFolderId IS :parentFolderId AND normalizedName = :normalizedName AND folderId != :exceptFolderId LIMIT 1")
+    suspend fun siblingAlbumFolderId(parentFolderId: Long?, normalizedName: String, exceptFolderId: Long): Long?
+
+    @Query("SELECT * FROM album_folders")
+    fun observeAlbumFolders(): Flow<List<AlbumFolderEntity>>
+
+    /** Ancestors of a folder including itself, root first. */
+    @Query(
+        """
+        WITH RECURSIVE chain(folderId, parentFolderId, depth) AS (
+            SELECT folderId, parentFolderId, 0 FROM album_folders WHERE folderId = :folderId
+            UNION ALL
+            SELECT f.folderId, f.parentFolderId, chain.depth + 1
+            FROM album_folders f JOIN chain ON f.folderId = chain.parentFolderId
+        )
+        SELECT f.* FROM chain JOIN album_folders f ON f.folderId = chain.folderId ORDER BY chain.depth DESC
+        """,
+    )
+    suspend fun albumFolderPath(folderId: Long): List<AlbumFolderEntity>
+
+    /** Descendants of a folder including itself, with their depth below it (0 = itself). */
+    @Query(
+        """
+        WITH RECURSIVE sub(folderId, depth) AS (
+            SELECT folderId, 0 FROM album_folders WHERE folderId = :folderId
+            UNION ALL
+            SELECT f.folderId, sub.depth + 1 FROM album_folders f JOIN sub ON f.parentFolderId = sub.folderId
+        )
+        SELECT folderId, depth FROM sub
+        """,
+    )
+    suspend fun albumFolderSubtree(folderId: Long): List<AlbumFolderDepthRow>
+
+    @Query("SELECT * FROM album_folder_members WHERE folderId = :folderId")
+    suspend fun albumFolderMembers(folderId: Long): List<AlbumFolderMemberEntity>
+
+    @Query("SELECT * FROM album_folder_members WHERE kind = :kind AND volumeName = :volumeName AND albumRef = :albumRef")
+    suspend fun albumFolderMemberOf(kind: String, volumeName: String, albumRef: Long): AlbumFolderMemberEntity?
+
+    @Upsert
+    suspend fun upsertAlbumFolderMembers(members: List<AlbumFolderMemberEntity>)
+
+    @Query("DELETE FROM album_folder_members WHERE kind = :kind AND volumeName = :volumeName AND albumRef = :albumRef")
+    suspend fun deleteAlbumFolderMember(kind: String, volumeName: String, albumRef: Long): Int
+
+    @Query("SELECT COUNT(*) FROM album_folder_members WHERE folderId = :folderId")
+    suspend fun albumFolderMemberCount(folderId: Long): Int
+
+    @Query("UPDATE album_folder_members SET folderId = :toFolderId WHERE folderId = :fromFolderId")
+    suspend fun reparentAlbumFolderMembers(fromFolderId: Long, toFolderId: Long): Int
+
+    @Query("DELETE FROM album_folder_members WHERE folderId = :folderId")
+    suspend fun deleteAlbumFolderMembers(folderId: Long): Int
+
+    /** Live members of every folder with the cover for the mosaic; orphans (deleted album, vanished bucket) are excluded. */
+    @Query(
+        """
+        SELECT fm.kind, fm.volumeName, fm.albumRef, fm.folderId,
+            (SELECT vm2.volumeName FROM virtual_album_media vm2
+             JOIN virtual_albums choice ON choice.albumId = vm2.albumId
+             JOIN media_items m2 ON m2.volumeName = vm2.volumeName AND m2.mediaStoreId = vm2.mediaStoreId
+             WHERE vm2.albumId = va.albumId AND m2.isAccessible = 1 AND m2.isTrashed = 0
+             ORDER BY CASE WHEN vm2.volumeName = choice.chosenCoverVolumeName AND vm2.mediaStoreId = choice.chosenCoverMediaStoreId THEN 0 ELSE 1 END,
+                m2.timelineSortMillis DESC, m2.mediaStoreId DESC, m2.volumeName DESC LIMIT 1) AS coverVolumeName,
+            (SELECT vm2.mediaStoreId FROM virtual_album_media vm2
+             JOIN virtual_albums choice ON choice.albumId = vm2.albumId
+             JOIN media_items m2 ON m2.volumeName = vm2.volumeName AND m2.mediaStoreId = vm2.mediaStoreId
+             WHERE vm2.albumId = va.albumId AND m2.isAccessible = 1 AND m2.isTrashed = 0
+             ORDER BY CASE WHEN vm2.volumeName = choice.chosenCoverVolumeName AND vm2.mediaStoreId = choice.chosenCoverMediaStoreId THEN 0 ELSE 1 END,
+                m2.timelineSortMillis DESC, m2.mediaStoreId DESC, m2.volumeName DESC LIMIT 1) AS coverMediaStoreId
+        FROM album_folder_members fm JOIN virtual_albums va ON fm.kind = 'V' AND fm.albumRef = va.albumId
+        UNION ALL
+        SELECT fm.kind, fm.volumeName, fm.albumRef, fm.folderId, fm.volumeName AS coverVolumeName,
+            (SELECT cover.mediaStoreId FROM media_items AS cover
+             WHERE cover.volumeName = fm.volumeName AND cover.bucketId = fm.albumRef AND cover.isTrashed = 0
+             ORDER BY cover.isAccessible DESC, cover.timelineSortMillis DESC, cover.mediaStoreId DESC LIMIT 1) AS coverMediaStoreId
+        FROM album_folder_members fm
+        WHERE fm.kind = 'P' AND EXISTS (SELECT 1 FROM media_items live
+            WHERE live.volumeName = fm.volumeName AND live.bucketId = fm.albumRef AND live.isTrashed = 0)
+        """,
+    )
+    fun observeAlbumFolderMembers(): Flow<List<AlbumFolderMemberCoverRow>>
+
+    /** Virtual albums that sit directly in a folder, newest first. */
+    @Query(
+        """
+        SELECT a.albumId, a.name, COUNT(m.mediaStoreId) AS itemCount,
+            MAX(m.timelineSortMillis) AS latestSortMillis,
+            (SELECT vm2.volumeName FROM virtual_album_media vm2
+             JOIN virtual_albums choice ON choice.albumId=vm2.albumId
+             JOIN media_items m2 ON m2.volumeName = vm2.volumeName AND m2.mediaStoreId = vm2.mediaStoreId
+             WHERE vm2.albumId = a.albumId AND m2.isAccessible = 1 AND m2.isTrashed = 0
+             ORDER BY CASE WHEN vm2.volumeName=choice.chosenCoverVolumeName AND vm2.mediaStoreId=choice.chosenCoverMediaStoreId THEN 0 ELSE 1 END,
+                m2.timelineSortMillis DESC, m2.mediaStoreId DESC, m2.volumeName DESC LIMIT 1) AS coverVolumeName,
+            (SELECT vm2.mediaStoreId FROM virtual_album_media vm2
+             JOIN virtual_albums choice ON choice.albumId=vm2.albumId
+             JOIN media_items m2 ON m2.volumeName = vm2.volumeName AND m2.mediaStoreId = vm2.mediaStoreId
+             WHERE vm2.albumId = a.albumId AND m2.isAccessible = 1 AND m2.isTrashed = 0
+             ORDER BY CASE WHEN vm2.volumeName=choice.chosenCoverVolumeName AND vm2.mediaStoreId=choice.chosenCoverMediaStoreId THEN 0 ELSE 1 END,
+                m2.timelineSortMillis DESC, m2.mediaStoreId DESC, m2.volumeName DESC LIMIT 1) AS coverMediaStoreId
+        FROM virtual_albums a
+        JOIN album_folder_members fm ON fm.kind = 'V' AND fm.albumRef = a.albumId AND fm.folderId = :folderId
+        LEFT JOIN virtual_album_media vm ON vm.albumId = a.albumId
+        LEFT JOIN media_items m ON m.volumeName = vm.volumeName AND m.mediaStoreId = vm.mediaStoreId
+            AND m.isAccessible = 1 AND m.isTrashed = 0
+        GROUP BY a.albumId
+        ORDER BY a.updatedAtMillis DESC, a.albumId DESC
+        """,
+    )
+    fun observeFolderVirtualAlbums(folderId: Long): Flow<List<VirtualAlbumRow>>
+
+    /** Device-folder albums that sit directly in a folder; same ghost rule as [physicalAlbums]. */
+    @Query(
+        """
+        SELECT m.volumeName, m.bucketId, MAX(m.bucketDisplayName) AS displayName,
+            MAX(m.relativePath) AS relativePath,
+            CASE WHEN MAX(m.isAccessible) = 1 THEN SUM(m.isAccessible) ELSE COUNT(*) END AS itemCount,
+            MAX(m.timelineSortMillis) AS latestSortMillis,
+            (SELECT cover.mediaStoreId FROM media_items AS cover
+             WHERE cover.volumeName = m.volumeName AND cover.bucketId = m.bucketId
+                AND cover.isTrashed = 0
+             ORDER BY cover.isAccessible DESC, cover.timelineSortMillis DESC,
+                cover.mediaStoreId DESC LIMIT 1) AS coverMediaStoreId,
+            MAX(m.isAccessible) AS isAvailable
+        FROM media_items AS m
+        JOIN album_folder_members fm ON fm.kind = 'P' AND fm.volumeName = m.volumeName
+            AND fm.albumRef = m.bucketId AND fm.folderId = :folderId
+        WHERE m.bucketId IS NOT NULL AND m.isTrashed = 0
+        GROUP BY m.volumeName, m.bucketId
+        HAVING MAX(m.isAccessible) = 1
+            OR NOT EXISTS (SELECT 1 FROM media_items AS live WHERE live.volumeName = m.volumeName AND live.isAccessible = 1)
+        ORDER BY latestSortMillis DESC, m.bucketId DESC, m.volumeName DESC
+        """,
+    )
+    fun observeFolderPhysicalAlbums(folderId: Long): Flow<List<PhysicalAlbumRow>>
+
     @Query("SELECT albumId FROM virtual_album_media WHERE volumeName = :volumeName AND mediaStoreId = :mediaStoreId")
     suspend fun virtualAlbumIdsOf(volumeName: String, mediaStoreId: Long): List<Long>
 

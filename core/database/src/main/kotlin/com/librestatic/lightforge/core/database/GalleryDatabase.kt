@@ -84,8 +84,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             MediaTagEntity::class,
             MediaAnnotationEntity::class,
             PortableLocationOverrideEntity::class,
+            AlbumFolderEntity::class,
+            AlbumFolderMemberEntity::class,
         ],
-    version = 42,
+    version = 43,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
@@ -699,6 +701,15 @@ object GalleryDatabaseFactory {
         }
     }
 
+    val Migration42To43 = object : Migration(42, 43) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `album_folders` (`folderId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `parentFolderId` INTEGER, `name` TEXT NOT NULL, `normalizedName` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, FOREIGN KEY(`parentFolderId`) REFERENCES `album_folders`(`folderId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_album_folders_parent` ON `album_folders` (`parentFolderId`)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `album_folder_members` (`kind` TEXT NOT NULL, `volumeName` TEXT NOT NULL, `albumRef` INTEGER NOT NULL, `folderId` INTEGER NOT NULL, PRIMARY KEY(`kind`, `volumeName`, `albumRef`), FOREIGN KEY(`folderId`) REFERENCES `album_folders`(`folderId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_album_folder_members_folder` ON `album_folder_members` (`folderId`)")
+        }
+    }
+
     val Migration40To41 = object : Migration(40, 41) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `media_tags` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `tag` TEXT NOT NULL, `displayTag` TEXT, PRIMARY KEY(`volumeName`, `mediaStoreId`, `tag`), FOREIGN KEY(`volumeName`, `mediaStoreId`) REFERENCES `media_items`(`volumeName`, `mediaStoreId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
@@ -893,6 +904,7 @@ object GalleryDatabaseFactory {
                 Migration39To40,
                 Migration40To41,
                 Migration41To42,
+                Migration42To43,
             )
             .build()
 }
