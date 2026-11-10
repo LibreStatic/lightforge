@@ -5,6 +5,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorRow
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorState
+import com.librestatic.lightforge.core.designsystem.GallerySnackbarHost
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -260,7 +261,7 @@ fun DocumentsContent(
     }
     val listBottomPadding = if (selectionBarVisible) 160.dp else 16.dp
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { GallerySnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.fillMaxSize().testTag("documents-screen").semantics { testTagsAsResourceId = true },
     ) { padding ->
