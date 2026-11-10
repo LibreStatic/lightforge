@@ -63,7 +63,7 @@
     <string name="settings_remember_video">Remember video position</string>
     <string name="settings_auto_pip">Auto picture-in-picture</string>
     <string name="settings_background_audio">Keep playing audio in the background</string>
-    <string name="settings_background_audio_summary">Keeps a video's sound going, with a notification, when you leave the app or turn the screen off. Not used in picture-in-picture.</string>
+    <string name="settings_background_audio_summary">Keeps a video\'s sound going, with a notification, when you leave the app or turn the screen off. Not used in picture-in-picture.</string>
     <string name="settings_max_brightness">Use maximum brightness</string>
     <string name="settings_gestures">Viewer gestures</string>
     <string name="settings_double_tap_zoom">Double tap to zoom</string>
