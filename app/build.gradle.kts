@@ -242,6 +242,7 @@ dependencies {
     implementation(project(":feature:collections"))
     implementation(project(":feature:album"))
     implementation(project(":feature:viewer"))
+    implementation(project(":feature:cast"))
     implementation(project(":feature:details"))
     implementation(project(":feature:trash"))
     implementation(project(":feature:folders"))
