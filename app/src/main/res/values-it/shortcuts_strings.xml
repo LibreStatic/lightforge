@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_search_short">Cerca</string>
+    <string name="shortcut_search_long">Cerca foto</string>
+    <string name="shortcut_trash_short">Cestino</string>
+    <string name="shortcut_trash_long">Apri il cestino</string>
+    <string name="shortcut_private_album_short">Privato</string>
+    <string name="shortcut_private_album_long">Apri l’album privato</string>
+    <string name="shortcut_private_album_disabled">Disattivato nelle impostazioni</string>
+    <string name="tile_search_label">Cerca</string>
+</resources>

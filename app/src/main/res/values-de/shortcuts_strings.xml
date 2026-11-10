@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_search_short">Suche</string>
+    <string name="shortcut_search_long">Fotos suchen</string>
+    <string name="shortcut_trash_short">Papierkorb</string>
+    <string name="shortcut_trash_long">Papierkorb öffnen</string>
+    <string name="shortcut_private_album_short">Privat</string>
+    <string name="shortcut_private_album_long">Privates Album öffnen</string>
+    <string name="shortcut_private_album_disabled">In den Einstellungen deaktiviert</string>
+    <string name="tile_search_label">Suche</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_search_short">Recherche</string>
+    <string name="shortcut_search_long">Rechercher des photos</string>
+    <string name="shortcut_trash_short">Corbeille</string>
+    <string name="shortcut_trash_long">Ouvrir la corbeille</string>
+    <string name="shortcut_private_album_short">Privé</string>
+    <string name="shortcut_private_album_long">Ouvrir l’album privé</string>
+    <string name="shortcut_private_album_disabled">Désactivé dans les réglages</string>
+    <string name="tile_search_label">Recherche</string>
+</resources>

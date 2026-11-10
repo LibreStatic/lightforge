@@ -118,6 +118,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
     androidResources {
         localeFilters += listOf("en", "es", "fr", "pt", "it", "de")
@@ -128,6 +129,16 @@ android {
     }
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
+    }
+}
+
+// Static shortcuts name their target package in XML, which cannot read the applicationId of a flavor.
+androidComponents {
+    onVariants { variant ->
+        variant.resValues.put(
+            variant.makeResValueKey("string", "shortcut_target_package"),
+            com.android.build.api.variant.ResValue(variant.applicationId.get()),
+        )
     }
 }
 
