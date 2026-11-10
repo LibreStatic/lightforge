@@ -40,6 +40,7 @@ private val Whitespace = Regex("\\s+")
 /**
  * Lower-case, diacritic-free, whitespace-collapsed form of a tag, the same comparison key the library
  * database stores (`normalizeMediaTag`), so applied tags and suggestions match the way storage does.
+ * Must stay identical to it (this module cannot depend on core/database); TagKeyAgreementTest in :app pins both.
  */
 fun tagKey(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
     .replace(CombiningMarks, "")

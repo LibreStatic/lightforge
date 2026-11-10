@@ -7465,8 +7465,10 @@ class GalleryViewModel @Inject constructor(
 
     /** The batch (date, location, rename or XMP) that owns the next approved write consent, if exactly one does. */
     private fun writeConsentOwner(): WriteConsentOwner? {
-        if (pendingWriteMutation != null || pendingPathMove != null) return null
-        return listOf<WriteConsentOwner>(dateEdit, geoEdit, batchRename, xmpWrite).filter { it.handlesWrite }.singleOrNull()
+        return pickWriteConsentOwner(
+            blocked = pendingWriteMutation != null || pendingPathMove != null,
+            owners = listOf<WriteConsentOwner>(dateEdit, geoEdit, batchRename, xmpWrite),
+        ) { it.handlesWrite }
     }
 
     /** Batch rename with a pattern (selection bar and viewer); the logic and state live in [BatchRenameController]. */

@@ -31,6 +31,7 @@ fun TagsRatingFilledPreview() = TagsRatingFrame {
     TagsRatingSheetContent(
         12, SampleTags, Suggestions, onApply = {}, onDismiss = {},
         initialAdd = listOf("Summer", "Beach"), initialRemove = setOf("Food", "Friends"), initialRating = 4,
+        onWriteToFiles = {},
     )
 }
 

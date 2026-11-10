@@ -245,6 +245,7 @@ fun DetailsAnnotationsPreview() = DetailsFrame {
             onRemoveTag = { removed -> tags = tags.filterNot { it == removed } },
             onRating = { rating = it },
             onDescription = { description = it },
+            onWriteToFile = {},
         ),
     )
 }

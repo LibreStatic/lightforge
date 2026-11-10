@@ -277,3 +277,10 @@ internal class XmpWriteController(
 internal object XmpEligibility {
     fun isJpeg(mimeType: String): Boolean = mimeType.trim().equals("image/jpeg", ignoreCase = true)
 }
+
+/**
+ * Picks the one owner of the next approved write consent: none while a single-item mutation or path move is pending,
+ * and none when zero or several owners claim it (an ambiguous grant is never routed).
+ */
+internal fun <T> pickWriteConsentOwner(blocked: Boolean, owners: List<T>, handlesWrite: (T) -> Boolean): T? =
+    if (blocked) null else owners.filter(handlesWrite).singleOrNull()

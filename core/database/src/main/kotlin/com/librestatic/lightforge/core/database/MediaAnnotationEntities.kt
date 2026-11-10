@@ -68,7 +68,10 @@ private val CombiningMarks = Regex("\\p{M}+")
 private val NonWord = Regex("[^\\p{L}\\p{N}_-]+")
 private val Whitespace = Regex("\\s+")
 
-/** Lower-case, diacritic-free, whitespace-collapsed key of a tag; blank when nothing is left. */
+/**
+ * Lower-case, diacritic-free, whitespace-collapsed key of a tag; blank when nothing is left.
+ * Must stay identical to tagKey in core/designsystem TagEditor.kt; TagKeyAgreementTest in :app pins both.
+ */
 fun normalizeMediaTag(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
     .replace(CombiningMarks, "")
     .lowercase(Locale.ROOT)
