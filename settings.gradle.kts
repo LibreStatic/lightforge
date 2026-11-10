@@ -74,6 +74,7 @@ include(
 )
 
 include(":feature:localsharing")
+include(":feature:cast")
 include(":feature:picker")
 
 // Development-only Compose Driver harness for agent UI inspection (see tools/compose-driver/README.md).
