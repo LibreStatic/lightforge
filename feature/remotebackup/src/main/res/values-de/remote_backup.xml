@@ -86,4 +86,8 @@
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
     </plurals>
+    <string name="remote_scope_link">Was wird kopiert</string>
+    <string name="remote_choose_sources">Auswählen, was kopiert wird</string>
+    <string name="remote_server_actions">Weitere Serveraktionen</string>
+    <string name="remote_close">Schließen</string>
 </resources>

@@ -16,8 +16,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +49,8 @@ fun RemoteBackupContent(
     controller: RemoteBackupController,
     onBack: () -> Unit,
     onOpenLocalTask: (String) -> Unit = {},
+    /** Optional content shown first, full width (for example a status card). */
+    headerContent: @Composable () -> Unit = {},
     /** Optional section shown after the servers and tasks, in the same scroll. */
     extraContent: @Composable () -> Unit = {},
 ) {
@@ -143,7 +148,23 @@ fun RemoteBackupContent(
             contentPadding = readableListPadding(maxWidth),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Text(stringResource(R.string.remote_scope)) }
+            item { headerContent() }
+            item {
+                var showScope by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { showScope = true }) {
+                    Text(stringResource(R.string.remote_scope_link))
+                }
+                if (showScope)
+                    AlertDialog(
+                        onDismissRequest = { showScope = false },
+                        text = { Text(stringResource(R.string.remote_scope)) },
+                        confirmButton = {
+                            TextButton(onClick = { showScope = false }) {
+                                Text(stringResource(R.string.remote_close))
+                            }
+                        },
+                    )
+            }
             if (profileFailure) item { Text(stringResource(R.string.remote_corrupt)) }
             if (genericError || error != null)
                 item {
@@ -205,11 +226,65 @@ fun RemoteBackupContent(
             }
             selected?.let { profile ->
                 item {
-                    Text(
-                        stringResource(R.string.remote_section_server),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    val probe = probes.singleOrNull { it.profileId == profile.id }
+                    val trustKey =
+                        probe?.observedHostKey?.takeIf {
+                            probe.failure in
+                                setOf(
+                                    RemoteFailure.IDENTITY_REQUIRED.name,
+                                    RemoteFailure.IDENTITY_CHANGED.name,
+                                )
+                        }
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            profile.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        Box {
+                            IconButton(
+                                onClick = { menuOpen = true },
+                                modifier = Modifier.testTag("remote-server-menu"),
+                            ) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.remote_server_actions),
+                                )
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.remote_test)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        action { controller.testConnection(profile.id) }
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.testTag("remote-test"),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.remote_credentials)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        credentialsOnly = profile
+                                        editor = true
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.testTag("remote-credentials"),
+                                )
+                                if (trustKey != null)
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.remote_trust)) },
+                                        onClick = {
+                                            menuOpen = false
+                                            trust = Triple(profile.id, trustKey, false)
+                                        },
+                                        enabled = !busy,
+                                        modifier = Modifier.testTag("remote-trust"),
+                                    )
+                            }
+                        }
+                    }
                     Text(
                         profile.protocol.name +
                             ": " +
@@ -222,26 +297,6 @@ fun RemoteBackupContent(
                             profile.share +
                             profile.root
                     )
-                    ListItem(
-                        onClick = {
-                            credentialsOnly = profile
-                            editor = true
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large),
-                        supportingContent = { Text(stringResource(R.string.remote_credentials_summary)) },
-                    ) {
-                        Text(stringResource(R.string.remote_credentials))
-                    }
-                    ListItem(
-                        onClick = { action { controller.testConnection(profile.id) } },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).testTag("remote-test"),
-                        supportingContent = { Text(stringResource(R.string.remote_test_summary)) },
-                    ) {
-                        Text(stringResource(R.string.remote_test))
-                    }
-                    val probe = probes.singleOrNull { it.profileId == profile.id }
                     probe?.identity?.let {
                         Text(it, modifier = Modifier.testTag("remote-connection-identity"))
                     }
@@ -263,24 +318,6 @@ fun RemoteBackupContent(
                                 ),
                             )
                         )
-                    probe?.observedHostKey?.let { key ->
-                        if (
-                            probe.failure in
-                                setOf(
-                                    RemoteFailure.IDENTITY_REQUIRED.name,
-                                    RemoteFailure.IDENTITY_CHANGED.name,
-                                )
-                        ) {
-                            ListItem(
-                                onClick = { trust = Triple(profile.id, key, false) },
-                                enabled = !busy,
-                                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large),
-                                supportingContent = { Text(stringResource(R.string.remote_trust_summary)) },
-                            ) {
-                                Text(stringResource(R.string.remote_trust))
-                            }
-                        }
-                    }
                     if (!probe?.residuals.isNullOrEmpty())
                         Text(
                             stringResource(
@@ -311,15 +348,22 @@ fun RemoteBackupContent(
                         )
                     Button(
                         onClick = {
-                            action {
-                                controller.enqueueBackup(profile.id, sources, organization)
-                                sources = emptyList()
-                            }
+                            if (sources.isEmpty()) picker.launch(Unit)
+                            else
+                                action {
+                                    controller.enqueueBackup(profile.id, sources, organization)
+                                    sources = emptyList()
+                                }
                         },
-                        enabled = !busy && sources.isNotEmpty(),
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth().testTag("remote-prepare"),
                     ) {
-                        Text(stringResource(R.string.remote_prepare))
+                        Text(
+                            stringResource(
+                                if (sources.isEmpty()) R.string.remote_choose_sources
+                                else R.string.remote_prepare
+                            )
+                        )
                     }
                     ListItem(
                         onClick = {

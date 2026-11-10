@@ -1,7 +1,12 @@
 package com.librestatic.lightforge.feature.remotebackup
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -17,9 +22,23 @@ import com.librestatic.lightforge.core.remotestorage.RemoteProtocol
 // Debug-only, zero-argument entry point for tools/compose-driver. It runs the real
 // RemoteBackupContent on a real controller whose services are inert fakes (no network, no vault).
 
-/** Own-server backup with two saved servers, the first one selected. */
+/** Own-server backup with two saved servers, the first one selected and no sources chosen. */
+@Composable fun RemoteBackupPreview() = RemoteBackupFixture(servers = true)
+
+/** Same screen with a placeholder status card in the header slot. */
 @Composable
-fun RemoteBackupPreview() {
+fun RemoteBackupHeaderPreview() =
+    RemoteBackupFixture(servers = true) {
+        Card(Modifier.fillMaxWidth()) {
+            Text("Automatic backup: next run tomorrow 02:00", Modifier.padding(16.dp))
+        }
+    }
+
+/** No server configured yet. */
+@Composable fun RemoteBackupNoServerPreview() = RemoteBackupFixture(servers = false)
+
+@Composable
+private fun RemoteBackupFixture(servers: Boolean, header: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     val controller = remember {
         RemoteBackupController(
@@ -40,6 +59,7 @@ fun RemoteBackupPreview() {
         ) {}
     }
     LaunchedEffect(controller) {
+        if (!servers) return@LaunchedEffect
         controller.saveProfile(
             RemoteProfile(
                 name = "Home NAS",
@@ -64,7 +84,7 @@ fun RemoteBackupPreview() {
     }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
-            RemoteBackupContent(controller, onBack = {})
+            RemoteBackupContent(controller, onBack = {}, headerContent = header)
         }
     }
 }
