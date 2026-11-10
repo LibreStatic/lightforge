@@ -55,7 +55,7 @@ private fun ListDetailFixture(openAlbum: Boolean) {
 }
 
 @Composable
-private fun AlbumDetailFixture() {
+internal fun AlbumDetailFixture() {
     val album = remember {
         AlbumSummary(AlbumKey.Virtual(1), "Summer 2026", 24, null, MediaKey("external_primary", 100), AlbumAvailability.Available)
     }
