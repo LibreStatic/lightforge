@@ -104,6 +104,12 @@ class GalleryPhotoStackRepository(
             id
         }
 
+    /**
+     * Groups camera bursts into stacks ([enabled]) or removes the untouched ones; one transaction, no file
+     * access. Stacks the user edited keep their photos and are never touched.
+     */
+    suspend fun syncBursts(enabled: Boolean) = BurstStackIndexer(database, now).sync(enabled)
+
     suspend fun setCover(id: String, revision: String, key: MediaKey) =
         database.withTransaction {
             val stack = current(id, revision)
@@ -115,6 +121,7 @@ class GalleryPhotoStackRepository(
                     coverMediaStoreId = key.mediaStoreId,
                     revision = UUID.randomUUID().toString(),
                     updatedAtMillis = now(),
+                    origin = PhotoStackOriginUser,
                 )
             )
         }
@@ -127,6 +134,7 @@ class GalleryPhotoStackRepository(
                         title = normalizeTitle(title),
                         revision = UUID.randomUUID().toString(),
                         updatedAtMillis = now(),
+                        origin = PhotoStackOriginUser,
                     )
             )
         }
@@ -154,6 +162,7 @@ class GalleryPhotoStackRepository(
                         coverMediaStoreId = cover.mediaStoreId,
                         revision = UUID.randomUUID().toString(),
                         updatedAtMillis = now(),
+                        origin = PhotoStackOriginUser,
                     )
                 )
                 true

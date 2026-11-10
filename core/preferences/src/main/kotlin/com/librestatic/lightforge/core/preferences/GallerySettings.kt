@@ -52,6 +52,8 @@ data class LibrarySettings(
     val hiddenCollections: Set<String> = emptySet(),
     /** Album side panel visibility; null follows the window-size default. */
     val albumSidePanelOpen: Boolean? = null,
+    /** Camera bursts (name and timestamp based) become saved stacks on their own. */
+    val groupBurstsAutomatically: Boolean = true,
 )
 
 sealed interface FolderSelectionTarget : Serializable {

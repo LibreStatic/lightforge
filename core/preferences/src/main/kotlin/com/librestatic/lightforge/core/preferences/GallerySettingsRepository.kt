@@ -343,6 +343,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         extraFilters = p[Keys.LibraryExtraFilters].orEmpty().mapNotNullTo(linkedSetOf()) {
                             it.enumOrDefault(LibraryFilter.All).takeIf { kind -> kind != LibraryFilter.All }
                         },
+                        groupBurstsAutomatically = p[Keys.GroupBursts] ?: true,
                         grouping =
                             p[Keys.LibraryGrouping]?.enumOrDefault(LibraryGrouping.Day)
                                 ?: LibraryGrouping.Day,
@@ -498,6 +499,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.LibraryFilter] = s.library.filter.name
         p[Keys.LibraryExtraFilters] = s.library.extraFilters.mapTo(linkedSetOf()) { it.name }
         p[Keys.LibraryGrouping] = s.library.grouping.name
+        p[Keys.GroupBursts] = s.library.groupBurstsAutomatically
         p[Keys.CollectionOrder] = s.library.collectionOrder.joinToString(",")
         p[Keys.HiddenCollections] = s.library.hiddenCollections.sorted().joinToString(",")
         p[Keys.FolderMode] = s.library.folderSelectionMode.name
@@ -595,6 +597,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("filter", library.filter.name)
                     put("extraFilters", JSONArray(library.extraFilters.map { it.name }))
                     put("grouping", library.grouping.name)
+                    put("groupBurstsAutomatically", library.groupBurstsAutomatically)
                     put("collectionOrder", library.collectionOrder.joinToString(","))
                     put("hiddenCollections", library.hiddenCollections.sorted().joinToString(","))
                     put("folderSelectionMode", library.folderSelectionMode.name)
@@ -755,6 +758,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         it.enumOrDefault(LibraryFilter.All).takeIf { kind -> kind != LibraryFilter.All }
                     },
                     grouping = l.optString("grouping").enumOrDefault(LibraryGrouping.Day),
+                    groupBurstsAutomatically = l.bool("groupBurstsAutomatically", true),
                     collectionOrder = CollectionLayoutPolicy.decode(l.optString("collectionOrder", "")),
                     hiddenCollections = CollectionLayoutPolicy.decode(l.optString("hiddenCollections", "")).toSet(),
                     folderSelectionMode =
@@ -908,6 +912,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val LibraryFilter = stringPreferencesKey("library.filter")
         val LibraryExtraFilters = stringSetPreferencesKey("library.extra_filters")
         val LibraryGrouping = stringPreferencesKey("library.grouping")
+        val GroupBursts = booleanPreferencesKey("library.groupBursts")
         val CollectionOrder = stringPreferencesKey("library.collectionOrder")
         val HiddenCollections = stringPreferencesKey("library.hiddenCollections")
         val FolderMode = stringPreferencesKey("library.folder_mode")
