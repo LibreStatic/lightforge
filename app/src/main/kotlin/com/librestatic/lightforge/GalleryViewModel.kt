@@ -30,6 +30,8 @@ import androidx.paging.filter
 import com.librestatic.lightforge.core.data.MomentRepository
 import com.librestatic.lightforge.core.data.withAnnotationReasons as withDataAnnotationReasons
 import com.librestatic.lightforge.core.database.ArchivedMediaEntity
+import com.librestatic.lightforge.core.database.StorageCategoryRow
+import com.librestatic.lightforge.core.database.StorageFolderRow
 import com.librestatic.lightforge.core.database.VirtualAlbumMediaEntity
 import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.PortableTimelineOverrideEntity
@@ -614,7 +616,13 @@ class GalleryViewModel @Inject constructor(
     private val cleanupKeepRevision = MutableStateFlow(0)
     val cleanup = combine(runtime.filterNotNull(), mutableCleanupAnalysisEnabled, cleanupKeepRevision) { active, enabled, _ -> active to enabled }
         .flatMapLatest { (active, enabled) ->
-            CleanupRepository(active.database).summary.map { summary -> loadCleanup(active, summary, enabled) }
+            val dao = active.database.libraryDao()
+            combine(
+                CleanupRepository(active.database).summary,
+                dao.storageBreakdown(),
+                dao.biggestFolders(CleanupStorageFolderLimit),
+            ) { summary, categories, folders -> Triple(summary, categories, folders) }
+                .map { (summary, categories, folders) -> loadCleanup(active, summary, enabled, categories, folders) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CleanupUiState())
     private val mutableFaceAnalysis = MutableStateFlow(mlScheduler.controlState(MlTaskType.FaceDetection))
@@ -2914,7 +2922,13 @@ class GalleryViewModel @Inject constructor(
         mutableCleanupAnalysisEnabled.value = enabled
     }
 
-    private suspend fun loadCleanup(active: GalleryRuntime, summary: CleanupSummary, enabled: Boolean): CleanupUiState =
+    private suspend fun loadCleanup(
+        active: GalleryRuntime,
+        summary: CleanupSummary,
+        enabled: Boolean,
+        categories: List<StorageCategoryRow>,
+        folders: List<StorageFolderRow>,
+    ): CleanupUiState =
         withContext(Dispatchers.IO) {
             val repository = CleanupRepository(active.database)
             val storedKeeps = repository.keepChoices()
@@ -2957,6 +2971,7 @@ class GalleryViewModel @Inject constructor(
                 blurry = active.selectionTargets.page(blurry, null, CleanupPreviewLimit).map { it.key },
                 blurryCount = active.selectionTargets.count(blurry),
                 blurryBytes = summary.blurryBytes,
+                storage = storageBreakdownUi(categories, folders, deviceStorageBytes(getApplication())),
             )
         }
 
@@ -9120,6 +9135,7 @@ class GalleryViewModel @Inject constructor(
         const val PersonMemberPageSize = 200
         const val PetIdentityEtaSamples = 500
         const val CleanupGroupLimit = 50
+        const val CleanupStorageFolderLimit = 5
         const val CleanupPreviewLimit = 30
     }
 }

@@ -2797,20 +2797,11 @@ internal fun ProductionGalleryApp(
                         onBack = { route = SurfaceRoute.Root }, onAnalysis = { route = SurfaceRoute.Settings },
                     )
                 }
-                SurfaceRoute.Cleanup -> {
-                    // Collected only here so the cleanup queries run while the screen is shown.
-                    val cleanup by viewModel.cleanup.collectAsState()
-                    com.librestatic.lightforge.feature.collections.CleanupContent(
-                        state = cleanup,
-                        thumbnailLoader = thumbnails,
-                        onBack = { route = SurfaceRoute.Root },
-                        onEnableAnalysis = { viewModel.setCleanupAnalysisEnabled(true) },
-                        onOpen = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
-                        onChooseKeep = viewModel::setCleanupKeep,
-                        onTrashDuplicateCopies = viewModel::trashDuplicateCopies,
-                        onTrashSection = viewModel::trashCleanupSection,
-                    )
-                }
+                SurfaceRoute.Cleanup -> CleanupRoute(
+                    viewModel, thumbnails, onBack = { route = SurfaceRoute.Root },
+                    onOpenViewer = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
+                    onOpenFolder = ::openAlbumFromList,
+                )
                 SurfaceRoute.Stacks -> photoStackRepository?.let { repository ->
                     BurstAwarePhotoStacks(
                         viewModel, repository, thumbnails, initialStackId,
