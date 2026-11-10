@@ -31,6 +31,13 @@ internal object JxlNative {
         previewOnly: Boolean,
     ): Int
 
+    /**
+     * Decodes an opaque PQ/HLG Rec.2100 still into [target] (RGBA_F16, exactly the oriented image
+     * size) keeping the codestream's transfer encoding. [JxlStatus.UNSUPPORTED] means the image
+     * does not qualify and the sRGB path should be used.
+     */
+    external fun nativeDecodeHdr(buffer: ByteBuffer, length: Int, target: Bitmap): Int
+
     /** info = { width, height (oriented), numLoops (0 = forever), hasAlpha }; returns a handle or 0. */
     external fun nativeAnimOpen(buffer: ByteBuffer, length: Int, info: IntArray): Long
 

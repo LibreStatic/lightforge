@@ -50,6 +50,18 @@ internal class JxlFallbackDecoder(private val resolver: ContentResolver) {
     fun decodePrimary(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap =
         decode(uri, targetWidth, targetHeight)
 
+    /**
+     * The viewer's variant: an opaque PQ/HLG Rec.2100 file of at most 8 MP comes back as an
+     * untouched full-size RGBA_F16 HDR bitmap (Skia scales it when drawing); everything else takes [decodePrimary], tone-mapped to sRGB.
+     */
+    @Throws(IOException::class)
+    fun decodeViewerPrimary(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap {
+        val hdr = resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+            JxlDecoder.decodeHdrToBitmap(descriptor.fileDescriptor)
+        }
+        return hdr ?: decodePrimary(uri, targetWidth, targetHeight)
+    }
+
     /** The animation drawable for an animated JPEG XL; null for stills, other formats or any failure. */
     fun animatedDrawable(uri: Uri, targetWidth: Int, targetHeight: Int): Drawable? {
         val mime = try {

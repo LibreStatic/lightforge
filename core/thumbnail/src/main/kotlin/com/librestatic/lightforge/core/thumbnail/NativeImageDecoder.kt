@@ -136,7 +136,7 @@ class NativeImageDecoder private constructor(
             BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, bounds)
         }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            return heifPreview(uri, targetWidth, targetHeight, IOException("Image bounds unavailable"))
+            return heifPreview(uri, targetWidth, targetHeight, IOException("Image bounds unavailable"), preserveGainmap)
         }
         val requestedDivisor = max(1, max(bounds.outWidth / targetWidth, bounds.outHeight / targetHeight))
         var sampleSize = 1
@@ -150,7 +150,7 @@ class NativeImageDecoder private constructor(
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 },
             )
-        } ?: return heifPreview(uri, targetWidth, targetHeight, IOException("Image decode failed"))
+        } ?: return heifPreview(uri, targetWidth, targetHeight, IOException("Image decode failed"), preserveGainmap)
         val oriented = applyExifOrientation(uri, decoded)
         val scale = minOf(
             1.0,
@@ -224,10 +224,22 @@ class NativeImageDecoder private constructor(
      * HEIF and JPEG XL fallbacks for the viewer; their orientation comes from irot/imir and the
      * codestream, so EXIF is not applied.
      */
-    private fun heifPreview(uri: Uri, targetWidth: Int, targetHeight: Int, original: IOException): Bitmap {
+    private fun heifPreview(
+        uri: Uri,
+        targetWidth: Int,
+        targetHeight: Int,
+        original: IOException,
+        keepHdr: Boolean = false,
+    ): Bitmap {
         try {
             if (heifFallback.isHeif(uri)) return heifFallback.decodePrimary(uri, targetWidth, targetHeight)
-            if (jxlFallback.isJxl(uri)) return jxlFallback.decodePrimary(uri, targetWidth, targetHeight)
+            if (jxlFallback.isJxl(uri)) {
+                return if (keepHdr) {
+                    jxlFallback.decodeViewerPrimary(uri, targetWidth, targetHeight)
+                } else {
+                    jxlFallback.decodePrimary(uri, targetWidth, targetHeight)
+                }
+            }
         } catch (e: OperationCanceledException) {
             throw e
         } catch (e: IOException) {

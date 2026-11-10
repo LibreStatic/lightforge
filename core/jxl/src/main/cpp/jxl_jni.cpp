@@ -103,6 +103,33 @@ Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeDecode(JNIEnv* env, job
   return status;
 }
 
+// Decodes an opaque PQ/HLG Rec.2100 still into an RGBA_F16 bitmap of exactly the oriented image
+// size, keeping the codestream's transfer encoding. kUnsupported means "use nativeDecode".
+extern "C" JNIEXPORT jint JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeDecodeHdr(JNIEnv* env, jobject,
+                                                                   jobject buffer, jint length,
+                                                                   jobject bitmap) {
+  const uint8_t* data;
+  size_t size;
+  if (!BufferView(env, buffer, length, &data, &size) || bitmap == nullptr) {
+    return lightforge_jxl::kInvalidInput;
+  }
+  AndroidBitmapInfo bmp;
+  if (AndroidBitmap_getInfo(env, bitmap, &bmp) != ANDROID_BITMAP_RESULT_SUCCESS ||
+      bmp.format != ANDROID_BITMAP_FORMAT_RGBA_F16) {
+    return lightforge_jxl::kBadTarget;
+  }
+  void* pixels = nullptr;
+  if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS ||
+      pixels == nullptr) {
+    return lightforge_jxl::kBadTarget;
+  }
+  int status = lightforge_jxl::DecodeToHdrHalf(data, size, static_cast<uint16_t*>(pixels),
+                                               bmp.width, bmp.height, bmp.stride);
+  AndroidBitmap_unlockPixels(env, bitmap);
+  return status;
+}
+
 // ---- Animation sessions -------------------------------------------------------------------
 // The direct buffer passed to nativeAnimOpen must stay referenced by the caller until
 // nativeAnimClose. A session is used by one thread at a time.

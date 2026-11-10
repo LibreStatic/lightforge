@@ -357,6 +357,78 @@ int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_wi
   return kOk;
 }
 
+int DecodeToHdrHalf(const uint8_t* data, size_t size, uint16_t* out, uint32_t width,
+                    uint32_t height, size_t out_stride) {
+  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  if (!dec) return kOutOfMemory;
+  JxlDecoder* d = dec.get();
+  if (JxlDecoderSubscribeEvents(d, JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING |
+                                       JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS) {
+    return kInvalidInput;
+  }
+  if (JxlDecoderSetInput(d, data, size) != JXL_DEC_SUCCESS) return kInvalidInput;
+  JxlDecoderCloseInput(d);
+
+  const JxlPixelFormat format = {4, JXL_TYPE_FLOAT16, JXL_NATIVE_ENDIAN, 0};
+  RunnerPtr runner;
+  bool have_basic = false;
+  for (;;) {
+    switch (JxlDecoderProcessInput(d)) {
+      case JXL_DEC_BASIC_INFO: {
+        JxlBasicInfo basic;
+        if (JxlDecoderGetBasicInfo(d, &basic) != JXL_DEC_SUCCESS) return kInvalidInput;
+        have_basic = true;
+        if (basic.have_animation || basic.alpha_bits > 0 || basic.num_color_channels != 3) {
+          return kUnsupported;
+        }
+        const uint32_t w = OrientedWidth(basic, false);
+        const uint32_t h = (basic.orientation >= JXL_ORIENT_TRANSPOSE) ? basic.xsize : basic.ysize;
+        if (w != width || h != height) return kBadTarget;
+        if (uint64_t{w} * h > kMaxHdrPixels) return kUnsupported;
+        if (out_stride != size_t{w} * 8) return kBadTarget;
+        if (uint64_t{w} * h >= kThreadedMinPixels) {
+          unsigned n = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
+          if (n > 1) {
+            runner.reset(JxlThreadParallelRunnerCreate(nullptr, n));
+            if (runner) JxlDecoderSetParallelRunner(d, JxlThreadParallelRunner, runner.get());
+          }
+        }
+        break;
+      }
+      case JXL_DEC_COLOR_ENCODING: {
+        if (!have_basic) return kInvalidInput;
+        JxlColorEncoding enc;
+        if (JxlDecoderGetColorAsEncodedProfile(d, JXL_COLOR_PROFILE_TARGET_ORIGINAL, &enc) !=
+            JXL_DEC_SUCCESS) {
+          return kUnsupported;  // ICC-only profile.
+        }
+        const bool hdr_transfer = enc.transfer_function == JXL_TRANSFER_FUNCTION_PQ ||
+                                  enc.transfer_function == JXL_TRANSFER_FUNCTION_HLG;
+        if (enc.color_space != JXL_COLOR_SPACE_RGB || !hdr_transfer ||
+            enc.primaries != JXL_PRIMARIES_2100) {
+          return kUnsupported;
+        }
+        // Keep the data in the original encoding: the output profile defaults to it.
+        break;
+      }
+      case JXL_DEC_NEED_IMAGE_OUT_BUFFER: {
+        size_t need = 0;
+        if (JxlDecoderImageOutBufferSize(d, &format, &need) != JXL_DEC_SUCCESS ||
+            need != size_t{width} * height * 8 ||
+            JxlDecoderSetImageOutBuffer(d, &format, out, need) != JXL_DEC_SUCCESS) {
+          return kInvalidInput;
+        }
+        break;
+      }
+      case JXL_DEC_FULL_IMAGE:
+      case JXL_DEC_SUCCESS:
+        return have_basic ? kOk : kInvalidInput;
+      default:
+        return kInvalidInput;
+    }
+  }
+}
+
 struct Animation::Impl {
   const uint8_t* data = nullptr;
   size_t size = 0;

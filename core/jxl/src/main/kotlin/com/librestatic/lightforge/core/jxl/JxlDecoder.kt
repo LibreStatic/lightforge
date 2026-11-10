@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.core.jxl
 
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import java.io.FileDescriptor
 import java.io.FileInputStream
 import java.io.IOException
@@ -11,8 +12,7 @@ class JxlDecodeException(message: String) : IOException(message)
 
 /**
  * JPEG XL still decoding through libjxl. Output is ARGB_8888 sRGB with the codestream orientation
- * applied. Only the first frame of animations is decoded for now; HDR images are tone-mapped to
- * SDR. Methods block and must run off the main thread.
+ * applied. [decodeToBitmap] tone-maps HDR images to SDR; [decodeHdrToBitmap] keeps PQ/HLG. Methods block and must run off the main thread.
  */
 object JxlDecoder {
     /** Largest file read into memory; JPEG XL stills are far smaller in practice. */
@@ -54,6 +54,41 @@ object JxlDecoder {
         maxHeight: Int = Int.MAX_VALUE,
         maxPixels: Long = DEFAULT_MAX_PIXELS,
     ): Bitmap = decode(readAll(descriptor), maxWidth, maxHeight, maxPixels)
+
+    /**
+     * Decodes an opaque PQ or HLG Rec.2100 still without tone mapping, as an RGBA_F16 bitmap tagged
+     * BT.2020 PQ/HLG so the platform can show it as HDR.
+     * Returns null when the image does not qualify (other encodings, alpha, animation, more than
+     * 8 MP); use [decodeToBitmap], which tone-maps to sRGB, instead.
+     */
+    @Throws(IOException::class)
+    fun decodeHdrToBitmap(descriptor: FileDescriptor): Bitmap? = decodeHdr(readAll(descriptor))
+
+    fun decodeHdrToBitmap(bytes: ByteArray): Bitmap? = decodeHdr(wrap(bytes))
+
+    private fun decodeHdr(buffer: ByteBuffer): Bitmap? {
+        val info = readInfo(buffer) ?: throw JxlDecodeException("Not a decodable JPEG XL image")
+        val space = hdrColorSpaceNameFor(info) ?: return null
+        if (info.hasAnimation || info.hasAlpha) return null
+        if (info.orientedWidth.toLong() * info.orientedHeight > MAX_HDR_PIXELS) return null
+        val bitmap = Bitmap.createBitmap(
+            info.orientedWidth,
+            info.orientedHeight,
+            Bitmap.Config.RGBA_F16,
+            false,
+            ColorSpace.get(space),
+        )
+        val status = JxlNative.nativeDecodeHdr(buffer, buffer.limit(), bitmap)
+        if (status != JxlStatus.OK) {
+            bitmap.recycle()
+            if (status == JxlStatus.UNSUPPORTED) return null
+            throw JxlDecodeException("JPEG XL HDR decode failed: ${JxlStatus.describe(status)}")
+        }
+        return bitmap
+    }
+
+    /** Matches `lightforge_jxl::kMaxHdrPixels`. */
+    private const val MAX_HDR_PIXELS = 8L * 1000 * 1000
 
     internal fun readInfo(buffer: ByteBuffer): JxlInfo? =
         JxlInfo.fromNative(JxlNative.nativeReadInfo(buffer, buffer.limit()))

@@ -42,17 +42,19 @@ data class JxlInfo(
     /** True when the original profile is an ICC blob rather than an enumerated encoding. */
     val hasIccProfile: Boolean,
     val bitsPerSample: Int,
-    /** Samples are floating point (needed for HDR work in later phases). */
+    /** Samples are floating point. */
     val isFloat: Boolean,
     val transfer: JxlTransfer,
     /** Intensity target in nits (255 for SDR). */
     val intensityTargetNits: Int,
+    /** The original profile uses the BT.2100 (Rec.2020) primaries. */
+    val hasRec2100Primaries: Boolean = false,
 ) {
     val swapsAxes: Boolean get() = orientation in 5..8
     val orientedWidth: Int get() = if (swapsAxes) height else width
     val orientedHeight: Int get() = if (swapsAxes) width else height
 
-    /** PQ and HLG content is HDR; this phase still decodes it, tone-mapped to sRGB. */
+    /** PQ and HLG content is HDR. [JxlDecoder.decodeHdrToBitmap] keeps it; other paths tone-map. */
     val isHdr: Boolean get() = transfer == JxlTransfer.Pq || transfer == JxlTransfer.Hlg
 
     companion object {
@@ -84,10 +86,12 @@ data class JxlInfo(
                 isFloat = values[5] > 0,
                 transfer = JxlTransfer.fromNative(values[6]),
                 intensityTargetNits = values[8],
+                hasRec2100Primaries = values[7] == PRIMARIES_2100,
             )
         }
 
         private const val NATIVE_FIELDS = 9
+        private const val PRIMARIES_2100 = 9 // JXL_PRIMARIES_2100
     }
 }
 

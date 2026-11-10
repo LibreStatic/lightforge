@@ -52,6 +52,14 @@ struct DecodeOptions {
 int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_width,
                  uint32_t out_height, size_t out_stride, const DecodeOptions& options);
 
+// Decodes an opaque PQ or HLG BT.2100 (Rec.2020 primaries) still at full oriented size into
+// `out` as RGBA half floats in the codestream's own transfer encoding (values 0..1, alpha 1),
+// without any color conversion. Returns kUnsupported for other encodings, images with alpha, or
+// images above kMaxHdrPixels so callers can fall back to the sRGB path.
+constexpr uint64_t kMaxHdrPixels = 8ull * 1000 * 1000;
+int DecodeToHdrHalf(const uint8_t* data, size_t size, uint16_t* out, uint32_t width,
+                    uint32_t height, size_t out_stride);
+
 // Sequential frame decoder for animations (a still is a one-frame animation). The caller must
 // keep `data` alive for the lifetime of the object and use it from one thread at a time.
 class Animation {
