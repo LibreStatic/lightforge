@@ -33,4 +33,11 @@ class MediaDragOutTest {
         assertEquals("99+", dragOutBadgeLabel(100))
         assertEquals("99+", dragOutBadgeLabel(500))
     }
+
+    @Test
+    fun `long press never deselects a selected tile while drag out is available`() {
+        assertEquals(false, longPressTogglesSelection(tileSelected = true, dragOutAvailable = true))
+        assertEquals(true, longPressTogglesSelection(tileSelected = false, dragOutAvailable = true))
+        assertEquals(true, longPressTogglesSelection(tileSelected = true, dragOutAvailable = false))
+    }
 }

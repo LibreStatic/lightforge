@@ -121,6 +121,7 @@ fun <T> Modifier.lazyGridDragSelection(
     isSelected: (T) -> Boolean,
     onSelectionChange: (T, Boolean) -> Unit,
     enabled: Boolean = true,
+    dragOutAvailable: Boolean = false,
 ): Modifier = composed {
     val currentItemAtIndex by rememberUpdatedState(itemAtIndex)
     val currentItemKey by rememberUpdatedState(itemKey)
@@ -217,10 +218,10 @@ fun <T> Modifier.lazyGridDragSelection(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                // A drag out of a selected tile took this long press (mediaDragOut), so it is not a brush stroke.
-                if (held.isConsumed) return@awaitEachGesture
                 val index = indexAt(held.position) ?: return@awaitEachGesture
                 val anchor = currentItemAtIndex(index) ?: return@awaitEachGesture
+                // A long press on a selected tile starts a drag out (mediaDragOut) instead of a brush stroke.
+                if (!longPressTogglesSelection(currentIsSelected(anchor), dragOutAvailable)) return@awaitEachGesture
                 visited.clear()
                 pointerPosition = held.position
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)

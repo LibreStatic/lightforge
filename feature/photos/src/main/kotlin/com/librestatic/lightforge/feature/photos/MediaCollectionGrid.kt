@@ -40,7 +40,9 @@ import com.librestatic.lightforge.core.designsystem.RetainGridThumbnailViewport
 import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
 import com.librestatic.lightforge.core.designsystem.GalleryShapes
 import androidx.compose.ui.draw.clip
+import com.librestatic.lightforge.core.designsystem.LocalMediaDragOutProvider
 import com.librestatic.lightforge.core.designsystem.lazyGridDragSelection
+import com.librestatic.lightforge.core.designsystem.longPressTogglesSelection
 import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import com.librestatic.lightforge.core.designsystem.galleryGridItemAnimation
 import com.librestatic.lightforge.core.model.MediaKind
@@ -63,6 +65,7 @@ fun MediaCollectionGrid(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val state = rememberLazyGridState()
+        val dragOutAvailable = LocalMediaDragOutProvider.current != null
         val layout = com.librestatic.lightforge.core.designsystem.mediaGridLayout(maxWidth)
         val columns = layout.columns
         val sizePx = layout.cellSizePx(LocalDensity.current.density)
@@ -75,6 +78,7 @@ fun MediaCollectionGrid(
                 bottom = com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding(96.dp),
             ),
             modifier = Modifier.fillMaxSize().lazyGridDragSelection(
+                dragOutAvailable = dragOutAvailable,
                 state = state,
                 itemAtIndex = { index -> items.itemSnapshotList.getOrNull(index) },
                 itemKey = { it.key },
@@ -122,8 +126,11 @@ fun MediaCollectionGrid(
                                 if (selectionMode) onSelectionChange(media, !isSelected(media)) else onOpen(media)
                             },
                             onLongClick = {
-                                if (!selectionMode) onSelectionModeChange(true)
-                                onSelectionChange(media, !isSelected(media))
+                                // A long press on a selected tile starts its drag out; it must not deselect it.
+                                if (longPressTogglesSelection(isSelected(media), dragOutAvailable)) {
+                                    if (!selectionMode) onSelectionModeChange(true)
+                                    onSelectionChange(media, !isSelected(media))
+                                }
                             },
                         ).mediaDragOut(
                             key = media.key,

@@ -56,6 +56,7 @@ import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.MediaSelectionOverlay
 import com.librestatic.lightforge.core.designsystem.RetainGridThumbnailViewport
 import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
+import com.librestatic.lightforge.core.designsystem.LocalMediaDragOutProvider
 import com.librestatic.lightforge.core.designsystem.lazyGridDragSelection
 import com.librestatic.lightforge.core.designsystem.videoDurationDescription
 import com.librestatic.lightforge.core.model.TimelineAnchor
@@ -360,6 +361,7 @@ fun PagedPhotosTimeline(
             },
         ))
             .lazyGridDragSelection(
+                dragOutAvailable = LocalMediaDragOutProvider.current != null,
                 state = state,
                 itemAtIndex = { index ->
                     val snapshot = entries.itemSnapshotList

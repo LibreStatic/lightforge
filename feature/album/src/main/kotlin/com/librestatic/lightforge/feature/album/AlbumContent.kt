@@ -70,6 +70,7 @@ import com.librestatic.lightforge.core.designsystem.MediaSelectionOverlay
 import com.librestatic.lightforge.core.designsystem.RetainGridThumbnailViewport
 import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
 import com.librestatic.lightforge.core.designsystem.galleryGridItemAnimation
+import com.librestatic.lightforge.core.designsystem.LocalMediaDragOutProvider
 import com.librestatic.lightforge.core.designsystem.lazyGridDragSelection
 import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import com.librestatic.lightforge.core.designsystem.videoDurationDescription
@@ -213,6 +214,7 @@ fun AlbumContent(
                 bottomPadding = galleryBottomContentPadding(),
                 gridModifier = Modifier.testTag("album-grid").then(
                     if (picking || coverWorking) Modifier else Modifier.lazyGridDragSelection(
+                        dragOutAvailable = LocalMediaDragOutProvider.current != null,
                         state = gridState,
                         itemAtIndex = { index -> items.itemSnapshotList.getOrNull(index - headerItems) },
                         itemKey = { it.key },

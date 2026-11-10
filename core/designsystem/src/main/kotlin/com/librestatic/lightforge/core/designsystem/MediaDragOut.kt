@@ -69,6 +69,12 @@ fun dragOutArming(pointer: PointerType, touchArmed: Boolean, touchAllowed: Boole
     else -> DragOutArming.None
 }
 
+/**
+ * Whether a long press on a tile may toggle its selection. When a drag out is available, a long press on an
+ * already selected tile belongs to the drag, so it must never deselect it.
+ */
+fun longPressTogglesSelection(tileSelected: Boolean, dragOutAvailable: Boolean): Boolean = !(tileSelected && dragOutAvailable)
+
 /** The count on the drag shadow's badge: none for a single item, "99+" from 100 on. */
 fun dragOutBadgeLabel(count: Int): String? = when {
     count <= 1 -> null
