@@ -116,4 +116,76 @@ class MediaEditorLayoutTest {
         assertEquals(0.5f, initialStackedMediaFraction(900.dp, 600.dp, 1.5f, fallback = 0.35f), 0.001f)
         assertEquals(0.35f, initialStackedMediaFraction(900.dp, 600.dp, null, fallback = 0.35f), 0.001f)
     }
+
+    @Test
+    fun arrangementsApplyOnlyToPortraitStackedBodies() {
+        val stacked = MediaEditorLayoutMode.Stacked
+        assertEquals(
+            listOf(MediaEditorArrangement.Stacked, MediaEditorArrangement.StackedTall, MediaEditorArrangement.Beside),
+            mediaEditorArrangements(412.dp, 803.dp, stacked),
+        )
+        assertEquals(
+            listOf(MediaEditorArrangement.Stacked, MediaEditorArrangement.StackedTall),
+            mediaEditorArrangements(359.dp, 800.dp, stacked),
+        )
+        assertTrue(mediaEditorArrangements(360.dp, 800.dp, stacked).contains(MediaEditorArrangement.Beside))
+        // Landscape stacked bodies keep the resize handle; other modes have no choice.
+        assertTrue(mediaEditorArrangements(700.dp, 400.dp, stacked).isEmpty())
+        assertTrue(mediaEditorArrangements(400.dp, 400.dp, stacked).isEmpty())
+        assertTrue(mediaEditorArrangements(412.dp, 803.dp, MediaEditorLayoutMode.TwoPane).isEmpty())
+        assertTrue(mediaEditorArrangements(412.dp, 803.dp, MediaEditorLayoutMode.Book).isEmpty())
+        assertTrue(mediaEditorArrangements(412.dp, 803.dp, MediaEditorLayoutMode.Tabletop).isEmpty())
+    }
+
+    @Test
+    fun preferredArrangementFollowsTheMediaShape() {
+        assertEquals(MediaEditorArrangement.Stacked, preferredMediaEditorArrangement(null))
+        assertEquals(MediaEditorArrangement.Beside, preferredMediaEditorArrangement(9f / 21f))
+        assertEquals(MediaEditorArrangement.Beside, preferredMediaEditorArrangement(0.5f))
+        assertEquals(MediaEditorArrangement.StackedTall, preferredMediaEditorArrangement(9f / 16f))
+        assertEquals(MediaEditorArrangement.StackedTall, preferredMediaEditorArrangement(0.79f))
+        assertEquals(MediaEditorArrangement.Stacked, preferredMediaEditorArrangement(0.8f))
+        assertEquals(MediaEditorArrangement.Stacked, preferredMediaEditorArrangement(16f / 9f))
+    }
+
+    @Test
+    fun resolvedArrangementFallsBackToTheFirstAvailablePreferred() {
+        val all = listOf(MediaEditorArrangement.Stacked, MediaEditorArrangement.StackedTall, MediaEditorArrangement.Beside)
+        val narrow = all.dropLast(1)
+        assertEquals(MediaEditorArrangement.Beside, resolveMediaEditorArrangement(MediaEditorArrangement.Beside, all))
+        assertEquals(MediaEditorArrangement.StackedTall, resolveMediaEditorArrangement(MediaEditorArrangement.Beside, narrow))
+        assertEquals(MediaEditorArrangement.Stacked, resolveMediaEditorArrangement(null, listOf(MediaEditorArrangement.Stacked)))
+        assertEquals(null, resolveMediaEditorArrangement(MediaEditorArrangement.Beside, emptyList()))
+    }
+
+    @Test
+    fun nextArrangementCyclesAndWraps() {
+        val all = listOf(MediaEditorArrangement.Stacked, MediaEditorArrangement.StackedTall, MediaEditorArrangement.Beside)
+        assertEquals(MediaEditorArrangement.StackedTall, nextMediaEditorArrangement(MediaEditorArrangement.Stacked, all))
+        assertEquals(MediaEditorArrangement.Stacked, nextMediaEditorArrangement(MediaEditorArrangement.Beside, all))
+        assertEquals(MediaEditorArrangement.Stacked, nextMediaEditorArrangement(null, all))
+        assertEquals(null, nextMediaEditorArrangement(MediaEditorArrangement.Stacked, emptyList()))
+    }
+
+    @Test
+    fun aspectBucketsSplitAtTheDocumentedThresholds() {
+        assertEquals("unknown", mediaAspectBucket(null))
+        assertEquals("ultra_tall", mediaAspectBucket(9f / 21f))
+        assertEquals("ultra_tall", mediaAspectBucket(0.5f))
+        assertEquals("tall", mediaAspectBucket(9f / 16f))
+        assertEquals("tall", mediaAspectBucket(0.79f))
+        assertEquals("square", mediaAspectBucket(0.8f))
+        assertEquals("square", mediaAspectBucket(1.25f))
+        assertEquals("wide", mediaAspectBucket(16f / 9f))
+        assertEquals("wide", mediaAspectBucket(2f))
+        assertEquals("ultra_wide", mediaAspectBucket(21f / 9f))
+    }
+
+    @Test
+    fun toolsMoveToTheBottomBarOnlyBeside() {
+        assertTrue(MediaEditorLayout(MediaEditorLayoutMode.Stacked, arrangement = MediaEditorArrangement.Beside).toolsInBottomBar)
+        assertTrue(!MediaEditorLayout(MediaEditorLayoutMode.Stacked, arrangement = MediaEditorArrangement.StackedTall).toolsInBottomBar)
+        assertTrue(!MediaEditorLayout(MediaEditorLayoutMode.Stacked, arrangement = MediaEditorArrangement.Beside).isSideBySide)
+        assertTrue(!MediaEditorLayout(MediaEditorLayoutMode.Stacked).toolsInBottomBar)
+    }
 }

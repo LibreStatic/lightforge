@@ -32,4 +32,16 @@ class MediaEditorZoomTest {
     fun zeroSizesLockBothAxes() {
         assertEquals(Offset.Zero, mediaEditorMaxOffsets(Size.Zero, Size.Zero, 5f))
     }
+
+    @Test
+    fun coverScaleFillsTheViewportAndIgnoresUnknownSizes() {
+        // 9:21 content in a 9:16-ish stage: the width fits, so cover is the height ratio.
+        assertEquals(1.5f, mediaEditorCoverScale(Size(100f, 200f), Size(100f, 300f)), 0.0001f)
+        assertEquals(2f, mediaEditorCoverScale(Size(100f, 50f), Size(100f, 100f)), 0.0001f)
+        assertEquals(1f, mediaEditorCoverScale(Size(100f, 100f), Size(100f, 100f)), 0.0001f)
+        // Content larger than the stage never shrinks below 1.
+        assertEquals(1f, mediaEditorCoverScale(Size(200f, 200f), Size(100f, 100f)), 0.0001f)
+        assertEquals(1f, mediaEditorCoverScale(Size.Zero, Size(100f, 100f)), 0.0001f)
+        assertEquals(1f, mediaEditorCoverScale(Size(100f, 100f), Size.Zero), 0.0001f)
+    }
 }

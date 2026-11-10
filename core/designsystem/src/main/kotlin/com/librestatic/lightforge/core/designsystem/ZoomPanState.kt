@@ -38,8 +38,16 @@ class ZoomPanState(
     val offsetX = Animatable(0f)
     val offsetY = Animatable(0f)
 
+    /**
+     * The scale the content rests at: where it starts, where resets and double taps return to and the
+     * floor of a pinch. 1 (the content as laid out) unless the owner fills its viewport.
+     */
+    var restScale: Float = 1f
+
     val currentScale: Float get() = scale.value
-    val isZoomed: Boolean get() = scale.value > ZOOMED_THRESHOLD
+
+    /** True when zoomed in beyond [restScale]. */
+    val isZoomed: Boolean get() = scale.value > restScale * ZOOMED_THRESHOLD
 
     private var flingJob: Job? = null
 
@@ -81,8 +89,8 @@ class ZoomPanState(
 
     /**
      * Smoothly animates scale and offset (one shared eased tween) to [targetScale]. When [focus] is
-     * provided (the double-tap position), the zoom converges toward that point. A target of 1f
-     * recenters the content.
+     * provided (the double-tap position), the zoom converges toward that point. A target of
+     * [restScale] recenters the content.
      */
     suspend fun zoomTo(
         containerCenter: Offset,
@@ -98,8 +106,8 @@ class ZoomPanState(
             focus?.let { (it - containerCenter - currentOffset) * (1f - targetScale / oldScale) }
                 ?: Offset.Zero
         val target =
-            if (targetScale == 1f) Offset.Zero else clamp(currentOffset + correction, targetScale)
-        scale.updateBounds(1f, maxScale.coerceAtLeast(1f))
+            if (targetScale == restScale) Offset.Zero else clamp(currentOffset + correction, targetScale)
+        scale.updateBounds(restScale, maxScale.coerceAtLeast(restScale))
         // Clear stale offset bounds from a previous gesture/scale: the tween must be free to
         // travel, the final position below re-clamps against the target-scale bounds.
         offsetX.updateBounds(null, null)

@@ -2,6 +2,7 @@ package com.librestatic.lightforge.core.designsystem
 
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.CoroutineScope
@@ -100,5 +101,48 @@ class ZoomPanStateTest {
         assertEquals(1_000f * FLING_TIME_CONSTANT_SECONDS, travel, 1f)
         // Exponential: travel scales linearly with release velocity, unlike constant deceleration.
         assertEquals(travel * 10f, ZoomPanState.FLING_DECAY.calculateTargetValue(0f, 10_000f), 10f)
+    }
+
+    @Test
+    fun restScaleMovesTheZoomedThresholdAndTheFloor() = runZoomPanTest {
+        val zoom = state()
+        zoom.restScale = 2f
+        zoom.scale.snapTo(2f)
+        assertFalse(zoom.isZoomed)
+        zoom.scale.snapTo(2.5f)
+        assertTrue(zoom.isZoomed)
+        // A pinch out cannot go below the rest scale.
+        zoom.applyGesture(Offset(50f, 50f), Offset(50f, 50f), Offset.Zero, 0.1f, zoom.restScale, 8f)
+        assertEquals(2f, zoom.currentScale, 0.001f)
+    }
+
+    @Test
+    fun zoomToRestScaleRecentres() = runZoomPanTest {
+        val zoom = state()
+        zoom.restScale = 2f
+        zoom.scale.snapTo(2f)
+        zoom.applyGesture(Offset(50f, 50f), Offset(50f, 50f), Offset(30f, 0f), 2f, zoom.restScale, 8f)
+        assertTrue(zoom.offsetX.value != 0f)
+        zoom.zoomTo(Offset(50f, 50f), zoom.restScale, null, 8f)
+        assertEquals(2f, zoom.currentScale, 0.001f)
+        assertEquals(0f, zoom.offsetX.value, 0.001f)
+        assertEquals(0f, zoom.offsetY.value, 0.001f)
+    }
+
+    @Test
+    fun editorStateMovesRestingContentToANewRestScale() = runZoomPanTest {
+        val stage = MediaEditorZoomState(density, this)
+        stage.updateSizes(Size(100f, 50f), Size(100f, 100f))
+        stage.setRestScale(2f, animate = false)
+        assertEquals(2f, stage.currentScale, 0.001f)
+        assertFalse(stage.isZoomed)
+        assertEquals(1f, stage.relativeScale, 0.001f)
+        stage.setRestScale(1f, animate = false)
+        assertEquals(1f, stage.currentScale, 0.001f)
+        // Zoomed in content keeps its zoom when the rest scale rises below it.
+        stage.zoom.scale.snapTo(4f)
+        stage.setRestScale(2f, animate = false)
+        assertEquals(4f, stage.currentScale, 0.001f)
+        assertTrue(stage.isZoomed)
     }
 }

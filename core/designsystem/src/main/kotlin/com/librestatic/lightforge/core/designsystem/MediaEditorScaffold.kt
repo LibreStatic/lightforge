@@ -44,6 +44,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -110,6 +112,35 @@ object MediaEditorLayoutTokens {
     /** Upper bound of the initial preview share when a stacked body fits wide media to its width. */
     const val WideMediaInitialFractionMax = 0.5f
     val ResizeHandleThickness = 24.dp
+
+    /** [MediaEditorArrangement.StackedTall] weights: the media gets about 1.2 times the inspector's height. */
+    const val StackedTallMediaWeight = 1f
+    const val StackedTallInspectorWeight = 0.85f
+
+    /** [MediaEditorArrangement.Beside]: the media pane's share of the body width, and its floor. */
+    const val BesideMediaFraction = 0.4f
+    val BesideMediaMinWidth = 140.dp
+
+    /** A portrait body must be at least this wide to offer [MediaEditorArrangement.Beside]. */
+    val BesideMinBodyWidth = 360.dp
+
+    /** Media at most this wide (width/height) is ultra tall (9:19.5 and taller): it defaults to beside. */
+    const val UltraTallMediaAspect = 0.5f
+
+    /** Media up to this wide (width/height) is "wide"; beyond it, "ultra wide". */
+    const val WideBucketAspect = 2f
+}
+
+/** How a portrait [MediaEditorLayoutMode.Stacked] body arranges media, timeline, inspector and tool bar. */
+enum class MediaEditorArrangement {
+    /** Media on top, then the timeline and the inspector (with its tool bar). */
+    Stacked,
+
+    /** Like [Stacked], with a larger share of the height for the media. */
+    StackedTall,
+
+    /** Media beside the inspector; timeline and tool bar span the full width underneath. */
+    Beside,
 }
 
 enum class MediaEditorLayoutMode {
@@ -141,7 +172,15 @@ data class MediaEditorLayout(
     val maxInspectorWidth: Dp = 0.dp,
     val hingeStart: Dp = 0.dp,
     val hingeEnd: Dp = 0.dp,
+    /** The arrangement in use for a portrait stacked body; null when the choice does not apply. */
+    val arrangement: MediaEditorArrangement? = null,
+    /** Arrangements the person can pick from, in cycling order; empty when the choice does not apply. */
+    val arrangements: List<MediaEditorArrangement> = emptyList(),
 ) {
+    /** True when the scaffold renders the tool bar itself (through `bottomBar`) instead of the inspector. */
+    val toolsInBottomBar: Boolean
+        get() = arrangement == MediaEditorArrangement.Beside
+
     /** True when the inspector sits beside the media, so tool chips can wrap instead of scrolling. */
     val isSideBySide: Boolean
         get() = mode == MediaEditorLayoutMode.TwoPane || mode == MediaEditorLayoutMode.Book
@@ -207,6 +246,62 @@ fun mediaEditorLayout(
     )
 }
 
+/**
+ * The arrangements a body of [bodyWidth] × [bodyHeight] in [mode] can offer: only a portrait
+ * [MediaEditorLayoutMode.Stacked] body has a choice, and [MediaEditorArrangement.Beside] needs room
+ * for a media pane and a usable inspector.
+ */
+fun mediaEditorArrangements(bodyWidth: Dp, bodyHeight: Dp, mode: MediaEditorLayoutMode): List<MediaEditorArrangement> {
+    if (mode != MediaEditorLayoutMode.Stacked || bodyHeight <= bodyWidth) return emptyList()
+    return buildList {
+        add(MediaEditorArrangement.Stacked)
+        add(MediaEditorArrangement.StackedTall)
+        if (bodyWidth >= MediaEditorLayoutTokens.BesideMinBodyWidth) add(MediaEditorArrangement.Beside)
+    }
+}
+
+/** The arrangement to start on for media of [mediaAspect] (width/height); null is [MediaEditorArrangement.Stacked]. */
+fun preferredMediaEditorArrangement(mediaAspect: Float?): MediaEditorArrangement = when {
+    mediaAspect == null -> MediaEditorArrangement.Stacked
+    mediaAspect <= MediaEditorLayoutTokens.UltraTallMediaAspect -> MediaEditorArrangement.Beside
+    mediaAspect < MediaEditorLayoutTokens.PortraitAspect -> MediaEditorArrangement.StackedTall
+    else -> MediaEditorArrangement.Stacked
+}
+
+/**
+ * The arrangement to use: [requested] when it is among [available], otherwise the first available of
+ * StackedTall then Stacked. Null when nothing is available.
+ */
+fun resolveMediaEditorArrangement(
+    requested: MediaEditorArrangement?,
+    available: List<MediaEditorArrangement>,
+): MediaEditorArrangement? = when {
+    available.isEmpty() -> null
+    requested != null && requested in available -> requested
+    else -> listOf(MediaEditorArrangement.StackedTall, MediaEditorArrangement.Stacked).firstOrNull { it in available }
+        ?: available.first()
+}
+
+/** The arrangement after [current] in [available], wrapping around; null when [available] is empty. */
+fun nextMediaEditorArrangement(current: MediaEditorArrangement?, available: List<MediaEditorArrangement>): MediaEditorArrangement? {
+    if (available.isEmpty()) return null
+    val index = available.indexOf(current)
+    return available[(index + 1) % available.size]
+}
+
+/** Stable key of the media's shape (width/height) to remember a per-shape choice under. */
+fun mediaAspectBucket(mediaAspect: Float?): String = when {
+    mediaAspect == null || mediaAspect <= 0f -> "unknown"
+    mediaAspect <= MediaEditorLayoutTokens.UltraTallMediaAspect -> "ultra_tall"
+    mediaAspect < MediaEditorLayoutTokens.PortraitAspect -> "tall"
+    mediaAspect <= MediaEditorLayoutTokens.LandscapeAspect -> "square"
+    mediaAspect <= MediaEditorLayoutTokens.WideBucketAspect -> "wide"
+    else -> "ultra_wide"
+}
+
+/** The layout of the enclosing [MediaEditorScaffold], for the media slot; null outside one. */
+val LocalMediaEditorLayout = staticCompositionLocalOf<MediaEditorLayout?> { null }
+
 /** Area (dp²) of media with [aspect] fitted inside [width] × [height]. */
 private fun fittedArea(width: Dp, height: Dp, aspect: Float): Float {
     val w = minOf(width.value, height.value * aspect).coerceAtLeast(0f)
@@ -250,6 +345,11 @@ fun GalleryFoldInfo.toLocal(originX: Dp, originY: Dp, width: Dp, height: Dp): Ga
  * @param stackedInspectorWeight weight of the inspector in a stacked body; null lets it wrap its
  *   content up to [stackedInspectorMaxFraction] of the height.
  * @param mediaAspect width/height of the media, if known; see [mediaEditorLayout].
+ * @param arrangement the arrangement a portrait stacked body should use; null opts out (the layout
+ *   is then exactly the classic one). The resolved choice and the options come back in the
+ *   [MediaEditorLayout] given to the slots, and to [media] through [LocalMediaEditorLayout].
+ * @param bottomBar the tool bar; drawn full width under the timeline, and only in
+ *   [MediaEditorArrangement.Beside] (otherwise the inspector owns it).
  */
 @Composable
 fun MediaEditorScaffold(
@@ -265,6 +365,8 @@ fun MediaEditorScaffold(
     resizeDescription: String? = null,
     bodyWindowInsets: WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
     mediaAspect: Float? = null,
+    arrangement: MediaEditorArrangement? = null,
+    bottomBar: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -313,6 +415,17 @@ fun MediaEditorScaffold(
                             hingeStart = bodyFold?.left ?: windowLayout.hingeStart,
                             hingeEnd = bodyFold?.right ?: windowLayout.hingeEnd,
                         )
+                        MediaEditorLayoutMode.Stacked -> {
+                            val options = if (arrangement == null) {
+                                emptyList()
+                            } else {
+                                mediaEditorArrangements(bodyWidth, bodyHeight, windowLayout.mode)
+                            }
+                            windowLayout.copy(
+                                arrangement = resolveMediaEditorArrangement(arrangement, options),
+                                arrangements = options,
+                            )
+                        }
                         else -> windowLayout
                     }
                     val mediaPane: @Composable (Modifier) -> Unit = { paneModifier ->
@@ -321,99 +434,125 @@ fun MediaEditorScaffold(
                             mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
                         }
                     }
-                    val inspectorPane: @Composable (Modifier) -> Unit = { paneModifier ->
-                        inspector(
-                            paneModifier.semantics { isTraversalGroup = true; traversalIndex = 1f },
-                            layout,
-                        )
-                    }
-                    when (layout.mode) {
-                        MediaEditorLayoutMode.TwoPane -> {
-                            val width = inspectorWidthOverride
-                                .takeUnless(Float::isNaN)
-                                ?.let { it.dp.coerceIn(layout.minInspectorWidth, layout.maxInspectorWidth) }
-                                ?: layout.inspectorWidth
-                            Row(Modifier.fillMaxSize()) {
-                                mediaPane(Modifier.weight(1f).fillMaxHeight())
-                                if (resizeDescription != null && layout.maxInspectorWidth > layout.minInspectorWidth) {
-                                    val range = layout.minInspectorWidth.value..layout.maxInspectorWidth.value
+                    CompositionLocalProvider(LocalMediaEditorLayout provides layout) {
+                        val inspectorPane: @Composable (Modifier) -> Unit = { paneModifier ->
+                            inspector(
+                                paneModifier.semantics { isTraversalGroup = true; traversalIndex = 1f },
+                                layout,
+                            )
+                        }
+                        when (layout.mode) {
+                            MediaEditorLayoutMode.TwoPane -> {
+                                val width = inspectorWidthOverride
+                                    .takeUnless(Float::isNaN)
+                                    ?.let { it.dp.coerceIn(layout.minInspectorWidth, layout.maxInspectorWidth) }
+                                    ?: layout.inspectorWidth
+                                Row(Modifier.fillMaxSize()) {
+                                    mediaPane(Modifier.weight(1f).fillMaxHeight())
+                                    if (resizeDescription != null && layout.maxInspectorWidth > layout.minInspectorWidth) {
+                                        val range = layout.minInspectorWidth.value..layout.maxInspectorWidth.value
+                                        MediaEditorResizeHandle(
+                                            description = resizeDescription,
+                                            orientation = Orientation.Horizontal,
+                                            // Reported as the media share so "increase" grows the preview.
+                                            progress = 1f - (width.value - range.start) / (range.endInclusive - range.start),
+                                            onDragDelta = { deltaPx ->
+                                                val next = width.value - with(density) { deltaPx.toDp().value }
+                                                inspectorWidthOverride = next.coerceIn(range)
+                                            },
+                                            onProgressChange = { progress ->
+                                                inspectorWidthOverride =
+                                                    range.endInclusive - progress * (range.endInclusive - range.start)
+                                            },
+                                            modifier = Modifier.width(MediaEditorLayoutTokens.ResizeHandleThickness).fillMaxHeight(),
+                                        )
+                                    }
+                                    inspectorPane(Modifier.width(width).fillMaxHeight())
+                                }
+                            }
+                            MediaEditorLayoutMode.Book -> Row(Modifier.fillMaxSize()) {
+                                mediaPane(Modifier.width(layout.hingeStart).fillMaxHeight())
+                                Spacer(Modifier.width(layout.hingeEnd - layout.hingeStart).fillMaxHeight())
+                                inspectorPane(Modifier.weight(1f).fillMaxHeight())
+                            }
+                            MediaEditorLayoutMode.Tabletop -> Column(Modifier.fillMaxSize()) {
+                                media(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(layout.hingeStart)
+                                        .semantics { isTraversalGroup = true; traversalIndex = 0f },
+                                )
+                                Spacer(Modifier.fillMaxWidth().height(layout.hingeEnd - layout.hingeStart))
+                                mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
+                                inspectorPane(Modifier.fillMaxWidth().weight(1f))
+                            }
+                            MediaEditorLayoutMode.Stacked -> if (layout.arrangement == MediaEditorArrangement.Beside) {
+                                Column(Modifier.fillMaxSize()) {
+                                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                                        media(
+                                            Modifier
+                                                .width(
+                                                    (bodyWidth * MediaEditorLayoutTokens.BesideMediaFraction)
+                                                        .coerceAtLeast(MediaEditorLayoutTokens.BesideMediaMinWidth),
+                                                )
+                                                .fillMaxHeight()
+                                                .semantics { isTraversalGroup = true; traversalIndex = 0f },
+                                        )
+                                        inspectorPane(Modifier.weight(1f).fillMaxHeight())
+                                    }
+                                    mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
+                                    bottomBar?.invoke(Modifier.fillMaxWidth())
+                                }
+                            } else Column(Modifier.fillMaxSize()) {
+                                val mediaSemantics = Modifier.semantics { isTraversalGroup = true; traversalIndex = 0f }
+                                val tall = layout.arrangement == MediaEditorArrangement.StackedTall
+                                val mediaWeight = if (tall) MediaEditorLayoutTokens.StackedTallMediaWeight else stackedMediaWeight
+                                val inspectorWeight = when {
+                                    !tall -> stackedInspectorWeight
+                                    stackedInspectorWeight == null -> null
+                                    else -> MediaEditorLayoutTokens.StackedTallInspectorWeight
+                                }
+                                // Portrait bodies keep a fixed split; a short, wide body lets people trade
+                                // preview height for controls.
+                                val resizableStack = resizeDescription != null && bodyWidth > bodyHeight
+                                if (resizableStack) {
+                                    val tokens = MediaEditorLayoutTokens
+                                    val resizable = (bodyHeight - tokens.ResizeHandleThickness).coerceAtLeast(1.dp)
+                                    val fraction = stackedMediaFraction.takeUnless(Float::isNaN)
+                                        ?: initialStackedMediaFraction(
+                                            bodyWidth = bodyWidth,
+                                            resizableHeight = resizable,
+                                            mediaAspect = mediaAspect,
+                                            fallback = (stackedMediaWeight / (stackedMediaWeight + (stackedInspectorWeight ?: 1f)))
+                                                .coerceIn(tokens.StackedMediaFractionMin, tokens.StackedMediaFractionMax),
+                                        )
+                                    val span = tokens.StackedMediaFractionMax - tokens.StackedMediaFractionMin
+                                    media(Modifier.fillMaxWidth().height(resizable * fraction).then(mediaSemantics))
                                     MediaEditorResizeHandle(
                                         description = resizeDescription,
-                                        orientation = Orientation.Horizontal,
-                                        // Reported as the media share so "increase" grows the preview.
-                                        progress = 1f - (width.value - range.start) / (range.endInclusive - range.start),
+                                        orientation = Orientation.Vertical,
+                                        progress = (fraction - tokens.StackedMediaFractionMin) / span,
                                         onDragDelta = { deltaPx ->
-                                            val next = width.value - with(density) { deltaPx.toDp().value }
-                                            inspectorWidthOverride = next.coerceIn(range)
+                                            val current = stackedMediaFraction.takeUnless(Float::isNaN) ?: fraction
+                                            stackedMediaFraction = (current + with(density) { deltaPx.toDp() } / resizable)
+                                                .coerceIn(tokens.StackedMediaFractionMin, tokens.StackedMediaFractionMax)
                                         },
                                         onProgressChange = { progress ->
-                                            inspectorWidthOverride =
-                                                range.endInclusive - progress * (range.endInclusive - range.start)
+                                            stackedMediaFraction = tokens.StackedMediaFractionMin + progress * span
                                         },
-                                        modifier = Modifier.width(MediaEditorLayoutTokens.ResizeHandleThickness).fillMaxHeight(),
+                                        modifier = Modifier.fillMaxWidth().height(tokens.ResizeHandleThickness),
                                     )
+                                } else {
+                                    media(Modifier.fillMaxWidth().weight(mediaWeight).then(mediaSemantics))
                                 }
-                                inspectorPane(Modifier.width(width).fillMaxHeight())
+                                mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
+                                val inspectorModifier = when {
+                                    resizableStack -> Modifier.fillMaxWidth().weight(1f)
+                                    inspectorWeight != null -> Modifier.fillMaxWidth().weight(inspectorWeight)
+                                    else -> Modifier.fillMaxWidth().heightIn(max = bodyHeight * stackedInspectorMaxFraction)
+                                }
+                                inspectorPane(inspectorModifier)
                             }
-                        }
-                        MediaEditorLayoutMode.Book -> Row(Modifier.fillMaxSize()) {
-                            mediaPane(Modifier.width(layout.hingeStart).fillMaxHeight())
-                            Spacer(Modifier.width(layout.hingeEnd - layout.hingeStart).fillMaxHeight())
-                            inspectorPane(Modifier.weight(1f).fillMaxHeight())
-                        }
-                        MediaEditorLayoutMode.Tabletop -> Column(Modifier.fillMaxSize()) {
-                            media(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(layout.hingeStart)
-                                    .semantics { isTraversalGroup = true; traversalIndex = 0f },
-                            )
-                            Spacer(Modifier.fillMaxWidth().height(layout.hingeEnd - layout.hingeStart))
-                            mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
-                            inspectorPane(Modifier.fillMaxWidth().weight(1f))
-                        }
-                        MediaEditorLayoutMode.Stacked -> Column(Modifier.fillMaxSize()) {
-                            val mediaSemantics = Modifier.semantics { isTraversalGroup = true; traversalIndex = 0f }
-                            // Portrait bodies keep a fixed split; a short, wide body lets people trade
-                            // preview height for controls.
-                            val resizableStack = resizeDescription != null && bodyWidth > bodyHeight
-                            if (resizableStack) {
-                                val tokens = MediaEditorLayoutTokens
-                                val resizable = (bodyHeight - tokens.ResizeHandleThickness).coerceAtLeast(1.dp)
-                                val fraction = stackedMediaFraction.takeUnless(Float::isNaN)
-                                    ?: initialStackedMediaFraction(
-                                        bodyWidth = bodyWidth,
-                                        resizableHeight = resizable,
-                                        mediaAspect = mediaAspect,
-                                        fallback = (stackedMediaWeight / (stackedMediaWeight + (stackedInspectorWeight ?: 1f)))
-                                            .coerceIn(tokens.StackedMediaFractionMin, tokens.StackedMediaFractionMax),
-                                    )
-                                val span = tokens.StackedMediaFractionMax - tokens.StackedMediaFractionMin
-                                media(Modifier.fillMaxWidth().height(resizable * fraction).then(mediaSemantics))
-                                MediaEditorResizeHandle(
-                                    description = resizeDescription,
-                                    orientation = Orientation.Vertical,
-                                    progress = (fraction - tokens.StackedMediaFractionMin) / span,
-                                    onDragDelta = { deltaPx ->
-                                        val current = stackedMediaFraction.takeUnless(Float::isNaN) ?: fraction
-                                        stackedMediaFraction = (current + with(density) { deltaPx.toDp() } / resizable)
-                                            .coerceIn(tokens.StackedMediaFractionMin, tokens.StackedMediaFractionMax)
-                                    },
-                                    onProgressChange = { progress ->
-                                        stackedMediaFraction = tokens.StackedMediaFractionMin + progress * span
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(tokens.ResizeHandleThickness),
-                                )
-                            } else {
-                                media(Modifier.fillMaxWidth().weight(stackedMediaWeight).then(mediaSemantics))
-                            }
-                            mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
-                            val inspectorModifier = when {
-                                resizableStack -> Modifier.fillMaxWidth().weight(1f)
-                                stackedInspectorWeight != null -> Modifier.fillMaxWidth().weight(stackedInspectorWeight)
-                                else -> Modifier.fillMaxWidth().heightIn(max = bodyHeight * stackedInspectorMaxFraction)
-                            }
-                            inspectorPane(inspectorModifier)
                         }
                     }
                 }

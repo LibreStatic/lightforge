@@ -96,6 +96,9 @@ import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.Splitscreen
+import androidx.compose.material.icons.rounded.ZoomInMap
+import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -220,6 +223,9 @@ val GalleryIconSidePanel: ImageVector get() = Icons.AutoMirrored.Rounded.ViewSid
 val GalleryIconNotifications: ImageVector get() = Icons.Rounded.Notifications
 val GalleryIconLayers: ImageVector get() = Icons.Rounded.Layers
 val GalleryIconFitScreen: ImageVector get() = Icons.Rounded.FitScreen
+val GalleryIconSplitScreen: ImageVector get() = Icons.Rounded.Splitscreen
+val GalleryIconExpandContent: ImageVector get() = Icons.Rounded.ZoomOutMap
+val GalleryIconCollapseContent: ImageVector get() = Icons.Rounded.ZoomInMap
 val GalleryIconResize: ImageVector get() = Icons.Rounded.OpenInFull
 val GalleryIconOpenInNew: ImageVector get() = Icons.AutoMirrored.Rounded.OpenInNew
 val GalleryIconCheckCircle: ImageVector get() = Icons.Rounded.CheckCircle
@@ -465,6 +471,9 @@ object GalleryIcons {
     val Notifications get() = GalleryIconNotifications
     val Layers get() = GalleryIconLayers
     val FitScreen get() = GalleryIconFitScreen
+    val SplitScreen get() = GalleryIconSplitScreen
+    val ExpandContent get() = GalleryIconExpandContent
+    val CollapseContent get() = GalleryIconCollapseContent
     val Resize get() = GalleryIconResize
     val OpenInNew get() = GalleryIconOpenInNew
     val CheckCircle get() = GalleryIconCheckCircle

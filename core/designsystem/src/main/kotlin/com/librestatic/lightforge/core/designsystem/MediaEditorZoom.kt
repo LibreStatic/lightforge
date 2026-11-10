@@ -49,6 +49,15 @@ fun mediaEditorMaxOffsets(contentSize: Size, viewportSize: Size, scale: Float): 
 )
 
 /**
+ * Scale at which [contentSize] covers [viewportSize] completely (centre crop), never below 1: the
+ * "expand content" rest scale. 1 while either size is unknown.
+ */
+fun mediaEditorCoverScale(contentSize: Size, viewportSize: Size): Float {
+    if (contentSize.width <= 0f || contentSize.height <= 0f || viewportSize.width <= 0f || viewportSize.height <= 0f) return 1f
+    return max(1f, max(viewportSize.width / contentSize.width, viewportSize.height / contentSize.height))
+}
+
+/**
  * Zoom/pan state for an editor preview stage. The owner keeps [updateSizes] current with the
  * fitted picture size ([contentSize]) and the stage size ([viewportSize]), both in stage pixels.
  */
@@ -65,6 +74,12 @@ class MediaEditorZoomState internal constructor(
 
     val isZoomed: Boolean get() = zoom.isZoomed
     val currentScale: Float get() = zoom.currentScale
+
+    /** The scale the stage rests at; see [setRestScale]. */
+    val restScale: Float get() = zoom.restScale
+
+    /** The current scale relative to [restScale], as people read it ("1.0×" at rest). */
+    val relativeScale: Float get() = zoom.currentScale / zoom.restScale
     internal val center: Offset get() = Offset(viewportSize.width / 2f, viewportSize.height / 2f)
 
     fun updateSizes(contentSize: Size, viewportSize: Size) {
@@ -72,15 +87,36 @@ class MediaEditorZoomState internal constructor(
         this.viewportSize = viewportSize
     }
 
-    /** Animates back to 1x. */
+    /** Animates back to the rest scale. */
     fun animateReset() {
-        scope.launch { zoom.zoomTo(center, 1f, null, MEDIA_EDITOR_MAX_ZOOM) }
+        scope.launch { zoom.zoomTo(center, zoom.restScale, null, MEDIA_EDITOR_MAX_ZOOM * zoom.restScale) }
     }
 
-    /** Jumps back to 1x without animation. */
+    /**
+     * Moves the rest scale to [target] (≥ 1). Content resting at the old scale moves to the new one
+     * (animated unless [animate] is false); content zoomed in keeps its zoom, raised to the new floor.
+     */
+    suspend fun setRestScale(target: Float, animate: Boolean = true) {
+        val rest = target.coerceAtLeast(1f)
+        if (rest == zoom.restScale) return
+        val atRest = !zoom.isZoomed
+        zoom.restScale = rest
+        if (atRest) {
+            if (animate) {
+                zoom.zoomTo(center, rest, null, MEDIA_EDITOR_MAX_ZOOM * rest)
+            } else {
+                resetImmediately()
+            }
+        } else if (zoom.currentScale < rest) {
+            zoom.zoomTo(center, rest, null, MEDIA_EDITOR_MAX_ZOOM * rest)
+        }
+    }
+
+    /** Jumps back to the rest scale without animation. */
     suspend fun resetImmediately() {
         zoom.stopTransitions()
-        zoom.scale.snapTo(1f)
+        zoom.scale.updateBounds(null, null)
+        zoom.scale.snapTo(zoom.restScale)
         zoom.offsetX.snapTo(0f)
         zoom.offsetY.snapTo(0f)
     }
@@ -171,7 +207,7 @@ private suspend fun PointerInputScope.detectEditorZoom(
                 if (factor != 1f || gesturePan != Offset.Zero) {
                     val centroid = event.calculateCentroid()
                     scope.launch {
-                        zoom.applyGesture(state.center, centroid, gesturePan, factor, 1f, maxScale)
+                        zoom.applyGesture(state.center, centroid, gesturePan, factor, zoom.restScale, maxScale)
                     }
                 }
                 event.changes.forEach { it.consume() }
@@ -180,8 +216,8 @@ private suspend fun PointerInputScope.detectEditorZoom(
 
         if (transforming) {
             val velocity = velocityTracker.calculateVelocity()
-            if (!zoom.isZoomed && zoom.currentScale > 1f) {
-                scope.launch { zoom.zoomTo(state.center, 1f, null, maxScale) }
+            if (!zoom.isZoomed && zoom.currentScale != zoom.restScale) {
+                scope.launch { zoom.zoomTo(state.center, zoom.restScale, null, maxScale) }
             } else {
                 zoom.fling(Offset(velocity.x, velocity.y), scope)
             }
@@ -195,11 +231,11 @@ private suspend fun PointerInputScope.detectEditorZoom(
                 lastTapTime = 0L
                 scope.launch {
                     if (zoom.isZoomed) {
-                        zoom.zoomTo(state.center, 1f, null, maxScale)
+                        zoom.zoomTo(state.center, zoom.restScale, null, maxScale)
                     } else {
                         zoom.zoomTo(
                             state.center,
-                            min(MEDIA_EDITOR_DOUBLE_TAP_ZOOM, maxScale),
+                            min(MEDIA_EDITOR_DOUBLE_TAP_ZOOM * zoom.restScale, maxScale),
                             down.position,
                             maxScale,
                         )
@@ -228,7 +264,7 @@ fun MediaEditorZoomResetChip(state: MediaEditorZoomState, modifier: Modifier = M
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Text(
-            String.format(LocalConfiguration.current.locales[0], "%.1f×", state.currentScale),
+            String.format(LocalConfiguration.current.locales[0], "%.1f×", state.relativeScale),
             Modifier.padding(horizontal = GallerySpacing.Md, vertical = GallerySpacing.Sm),
             style = MaterialTheme.typography.labelLarge,
         )
