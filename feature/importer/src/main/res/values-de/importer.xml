@@ -76,4 +76,18 @@
         <item quantity="one">Verbinde das Gerät erneut, um fortzufahren. %2$d Element übrig, %1$d bereits importiert.</item>
         <item quantity="other">Verbinde das Gerät erneut, um fortzufahren. %2$d Elemente übrig, %1$d bereits importiert.</item>
     </plurals>
+    <string name="importer_source_title">Von einem Gerät importieren</string>
+    <string name="importer_choose_folder">Ordner wählen</string>
+    <string name="importer_source_empty_title">Keine Kamera verbunden</string>
+    <string name="importer_source_empty_body">Verbinde eine Kamera im PTP/MTP-Modus oder wähle einen Ordner auf einem USB-Laufwerk oder einer SD-Karte.</string>
+    <string name="importer_source_devices_header">Verbundene Geräte</string>
+    <string name="importer_source_permission_denied">Der Zugriff auf das Gerät wurde nicht erlaubt. Tippe darauf, um es erneut zu versuchen.</string>
+    <string name="importer_source_open_failed">Das Gerät konnte nicht geöffnet werden. Entsperre es, stelle es auf den PTP/MTP-Modus und versuche es erneut.</string>
+    <string name="importer_notif_channel">Fotoimport</string>
+    <string name="importer_notif_title">Import von %1$s</string>
+    <string name="importer_notif_progress">%1$d von %2$d</string>
+    <string name="importer_notif_cancel">Abbrechen</string>
+    <string name="importer_attach_channel">Kameraverbindung</string>
+    <string name="importer_attach_title">Kamera verbunden</string>
+    <string name="importer_attach_text">Fotos importieren</string>
 </resources>

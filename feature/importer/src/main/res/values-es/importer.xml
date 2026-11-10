@@ -84,4 +84,18 @@
         <item quantity="many">Vuelve a conectar el dispositivo para continuar. Quedan %2$d elementos, %1$d ya importados.</item>
         <item quantity="other">Vuelve a conectar el dispositivo para continuar. Quedan %2$d elementos, %1$d ya importados.</item>
     </plurals>
+    <string name="importer_source_title">Importar desde un dispositivo</string>
+    <string name="importer_choose_folder">Elegir carpeta</string>
+    <string name="importer_source_empty_title">No hay ninguna cámara conectada</string>
+    <string name="importer_source_empty_body">Conecta una cámara en modo PTP/MTP o elige una carpeta de una unidad USB o tarjeta SD.</string>
+    <string name="importer_source_devices_header">Dispositivos conectados</string>
+    <string name="importer_source_permission_denied">No se permitió el acceso al dispositivo. Tócalo para intentarlo de nuevo.</string>
+    <string name="importer_source_open_failed">No se pudo abrir el dispositivo. Desbloquéalo, ponlo en modo PTP/MTP e inténtalo de nuevo.</string>
+    <string name="importer_notif_channel">Importación de fotos</string>
+    <string name="importer_notif_title">Importando desde %1$s</string>
+    <string name="importer_notif_progress">%1$d de %2$d</string>
+    <string name="importer_notif_cancel">Cancelar</string>
+    <string name="importer_attach_channel">Conexión de cámaras</string>
+    <string name="importer_attach_title">Cámara conectada</string>
+    <string name="importer_attach_text">Importar fotos</string>
 </resources>

@@ -167,3 +167,22 @@ fun ImportProgressNoSpacePreview() = Progress(
         DEVICE, ImportResult.NotEnoughSpace(imported = 7, itemName = "VID_2031.MP4", required = 2_400_000_000, available = 310_000_000),
     ),
 )
+
+/** No camera attached: the explanation is centered and Choose folder is the top-bar action. */
+@Preview
+@Composable
+fun ImportSourceEmptyPreview() =
+    Frame { ImportSourceContent(ImportSourceUiState(), onSelectDevice = {}, onChooseFolder = {}, onBack = {}) }
+
+/** Two attached devices, the first refused access earlier. */
+@Preview
+@Composable
+fun ImportSourceDevicesPreview() = Frame {
+    ImportSourceContent(
+        ImportSourceUiState(
+            devices = listOf(ImportDeviceUi("/dev/bus/usb/001/002", "Sony ILCE-7M4"), ImportDeviceUi("/dev/bus/usb/001/003", "Pixel 8")),
+            problem = ImportSourceProblem.PermissionDenied,
+        ),
+        onSelectDevice = {}, onChooseFolder = {}, onBack = {},
+    )
+}

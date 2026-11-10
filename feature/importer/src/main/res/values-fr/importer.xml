@@ -84,4 +84,18 @@
         <item quantity="many">Reconnectez l\'appareil pour continuer. Il reste %2$d éléments, %1$d déjà importés.</item>
         <item quantity="other">Reconnectez l\'appareil pour continuer. Il reste %2$d éléments, %1$d déjà importés.</item>
     </plurals>
+    <string name="importer_source_title">Importer depuis un appareil</string>
+    <string name="importer_choose_folder">Choisir un dossier</string>
+    <string name="importer_source_empty_title">Aucun appareil photo connecté</string>
+    <string name="importer_source_empty_body">Connectez un appareil photo en mode PTP/MTP ou choisissez un dossier sur une clé USB ou une carte SD.</string>
+    <string name="importer_source_devices_header">Appareils connectés</string>
+    <string name="importer_source_permission_denied">L’accès à l’appareil n’a pas été autorisé. Touchez-le pour réessayer.</string>
+    <string name="importer_source_open_failed">Impossible d’ouvrir l’appareil. Déverrouillez-le, passez-le en mode PTP/MTP et réessayez.</string>
+    <string name="importer_notif_channel">Importation de photos</string>
+    <string name="importer_notif_title">Importation depuis %1$s</string>
+    <string name="importer_notif_progress">%1$d sur %2$d</string>
+    <string name="importer_notif_cancel">Annuler</string>
+    <string name="importer_attach_channel">Connexion d’appareils photo</string>
+    <string name="importer_attach_title">Appareil photo connecté</string>
+    <string name="importer_attach_text">Importer les photos</string>
 </resources>

@@ -84,4 +84,18 @@
         <item quantity="many">Ricollega il dispositivo per continuare. Mancano %2$d elementi, %1$d già importati.</item>
         <item quantity="other">Ricollega il dispositivo per continuare. Mancano %2$d elementi, %1$d già importati.</item>
     </plurals>
+    <string name="importer_source_title">Importa da un dispositivo</string>
+    <string name="importer_choose_folder">Scegli cartella</string>
+    <string name="importer_source_empty_title">Nessuna fotocamera collegata</string>
+    <string name="importer_source_empty_body">Collega una fotocamera in modalità PTP/MTP oppure scegli una cartella su un’unità USB o una scheda SD.</string>
+    <string name="importer_source_devices_header">Dispositivi collegati</string>
+    <string name="importer_source_permission_denied">L’accesso al dispositivo non è stato consentito. Toccalo per riprovare.</string>
+    <string name="importer_source_open_failed">Impossibile aprire il dispositivo. Sbloccalo, impostalo in modalità PTP/MTP e riprova.</string>
+    <string name="importer_notif_channel">Importazione foto</string>
+    <string name="importer_notif_title">Importazione da %1$s</string>
+    <string name="importer_notif_progress">%1$d di %2$d</string>
+    <string name="importer_notif_cancel">Annulla</string>
+    <string name="importer_attach_channel">Collegamento fotocamere</string>
+    <string name="importer_attach_title">Fotocamera collegata</string>
+    <string name="importer_attach_text">Importa foto</string>
 </resources>

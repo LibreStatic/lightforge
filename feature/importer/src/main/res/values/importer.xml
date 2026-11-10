@@ -76,4 +76,18 @@
         <item quantity="one">Reconnect the device to continue. %2$d item left, %1$d already imported.</item>
         <item quantity="other">Reconnect the device to continue. %2$d items left, %1$d already imported.</item>
     </plurals>
+    <string name="importer_source_title">Import from device</string>
+    <string name="importer_choose_folder">Choose folder</string>
+    <string name="importer_source_empty_title">No camera connected</string>
+    <string name="importer_source_empty_body">Connect a camera in PTP/MTP mode or choose a folder on a USB drive or SD card.</string>
+    <string name="importer_source_devices_header">Connected devices</string>
+    <string name="importer_source_permission_denied">Access to the device was not allowed. Tap it to try again.</string>
+    <string name="importer_source_open_failed">The device could not be opened. Unlock it, set it to PTP/MTP mode and try again.</string>
+    <string name="importer_notif_channel">Photo import</string>
+    <string name="importer_notif_title">Importing from %1$s</string>
+    <string name="importer_notif_progress">%1$d of %2$d</string>
+    <string name="importer_notif_cancel">Cancel</string>
+    <string name="importer_attach_channel">Camera connection</string>
+    <string name="importer_attach_title">Camera connected</string>
+    <string name="importer_attach_text">Import photos</string>
 </resources>
