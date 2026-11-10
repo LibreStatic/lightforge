@@ -68,8 +68,9 @@ import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
 
 private val LookTileWidth = 84.dp
 private val LookThumbnailHeight = 56.dp
-private const val LookThumbnailWidthPx = 84
-private const val LookThumbnailHeightPx = 56
+// Twice the tile's dp size, so the preview stays sharp on dense screens.
+private const val LookThumbnailWidthPx = 168
+private const val LookThumbnailHeightPx = 112
 
 /**
  * The Color tool: creative looks first, then the everyday sliders grouped as Light and Color, and a
@@ -303,7 +304,7 @@ private fun rememberLookThumbnails(frame: Bitmap?): Map<BuiltInLook, ImageBitmap
         } else {
             withContext(Dispatchers.Default) {
                 runCatching {
-                    val small = Bitmap.createScaledBitmap(source, LookThumbnailWidthPx, LookThumbnailHeightPx, true)
+                    val small = source.centerCropped(LookThumbnailWidthPx, LookThumbnailHeightPx)
                     val pixels = IntArray(LookThumbnailWidthPx * LookThumbnailHeightPx)
                     small.getPixels(pixels, 0, LookThumbnailWidthPx, 0, 0, LookThumbnailWidthPx, LookThumbnailHeightPx)
                     BuiltInLook.entries.associateWith { look ->
@@ -316,6 +317,23 @@ private fun rememberLookThumbnails(frame: Bitmap?): Map<BuiltInLook, ImageBitmap
         }
     }
     return thumbnails
+}
+
+/** Scales the bitmap to fill [width] × [height] and cuts the overflow, so a portrait frame is not squashed. */
+private fun Bitmap.centerCropped(width: Int, height: Int): Bitmap {
+    val scale = maxOf(width / this.width.toFloat(), height / this.height.toFloat())
+    val cropWidth = (width / scale).toInt().coerceIn(1, this.width)
+    val cropHeight = (height / scale).toInt().coerceIn(1, this.height)
+    val left = (this.width - cropWidth) / 2
+    val top = (this.height - cropHeight) / 2
+    val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(result).drawBitmap(
+        this,
+        android.graphics.Rect(left, top, left + cropWidth, top + cropHeight),
+        android.graphics.Rect(0, 0, width, height),
+        android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+    )
+    return result
 }
 
 private fun resetGrade(grade: VideoColorGrade) = VideoColorGrade(
