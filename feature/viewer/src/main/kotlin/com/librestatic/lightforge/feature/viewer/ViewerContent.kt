@@ -1781,6 +1781,21 @@ private fun PhotoSurfaceState(
                     },
                 )
             }
+            // Panoramas open filled to the screen height at their left edge (see WidePanoramaPolicy).
+            val fillScale = WidePanoramaPolicy.fillScale(
+                state.drawable.intrinsicWidth.toFloat(),
+                state.drawable.intrinsicHeight.toFloat(),
+                containerSize.width.toFloat(),
+                containerSize.height.toFloat(),
+                settings.photoMaxZoom,
+            )
+            val latestFillScale by rememberUpdatedState(fillScale)
+            var panoramaPlaced by remember(state.drawable) { mutableStateOf(false) }
+            LaunchedEffect(state.drawable, fillScale) {
+                if (panoramaPlaced || fillScale <= 1f) return@LaunchedEffect
+                panoramaPlaced = true
+                zoom.snapToLeadingEdge(fillScale, settings.photoMaxZoom)
+            }
             val latestOnZoomChanged by rememberUpdatedState(onZoomChanged)
             LaunchedEffect(zoom, state.drawable) {
                 snapshotFlow { Triple(zoom.scale.value, zoom.offsetX.value, zoom.offsetY.value) }
@@ -1801,14 +1816,19 @@ private fun PhotoSurfaceState(
             LaunchedEffect(zoomTapGeneration) {
                 if (zoomTapGeneration == 0) return@LaunchedEffect
                 val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
-                if (zoom.currentScale > ZoomPanState.ZOOMED_THRESHOLD) {
+                val target = WidePanoramaPolicy.doubleTapTarget(
+                    zoom.currentScale,
+                    latestFillScale,
+                    minOf(DOUBLE_TAP_ZOOM, settings.photoMaxZoom),
+                )
+                if (target == 1f) {
                     // Keep pager locked until the settle-back finishes; an interruption freezes
                     // the scale above identity and the flag must stay consistent with it.
                     zoom.zoomTo(center, 1f, null, settings.photoMaxZoom)
                     onZoomedChange(false)
                 } else {
-                    onZoomedChange(true)
-                    zoom.zoomTo(center, minOf(DOUBLE_TAP_ZOOM, settings.photoMaxZoom), zoomTapPosition, settings.photoMaxZoom)
+                    onZoomedChange(WidePanoramaPolicy.locksPager(target, latestFillScale))
+                    zoom.zoomTo(center, target, zoomTapPosition, settings.photoMaxZoom)
                 }
             }
             val selection = remember(state.drawable, textRecognizer) {
@@ -1835,6 +1855,12 @@ private fun PhotoSurfaceState(
                     .pointerInput(state.drawable, settings.pinchZoom, settings.photoMaxZoom, settings.rotatePhotos) {
                         detectViewerTransformGestures(
                             isZoomed = { zoom.isZoomed },
+                            yieldsSinglePointerPan = { pan ->
+                                val bounds = zoom.panLimits(zoom.currentScale)
+                                WidePanoramaPolicy.yieldsToParent(
+                                    pan.x, pan.y, zoom.offsetX.value, bounds.x, bounds.y, zoom.currentScale, latestFillScale,
+                                )
+                            },
                             allowPinch = settings.pinchZoom,
                             onRotate = if (settings.rotatePhotos) {
                                 { degrees -> scope.launch { rotation.snapTo(snappedRotation + degrees) } }
@@ -1863,7 +1889,7 @@ private fun PhotoSurfaceState(
                                 val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
                                 scope.launch {
                                     zoom.applyGesture(center, centroid, pan, factor, 1f, settings.photoMaxZoom)
-                                    onZoomedChange(zoom.isZoomed)
+                                    onZoomedChange(WidePanoramaPolicy.locksPager(zoom.currentScale, latestFillScale))
                                 }
                             },
                             onGestureEnd = { velocity ->
@@ -1945,6 +1971,8 @@ private fun PhotoSurfaceState(
 
 internal suspend fun PointerInputScope.detectViewerTransformGestures(
     isZoomed: () -> Boolean,
+    /** True when a one-finger drag that crossed the touch slop is left to the parents (pager, vertical gestures). */
+    yieldsSinglePointerPan: (Offset) -> Boolean = { false },
     allowPinch: Boolean = true,
     onRotate: ((degrees: Float) -> Unit)? = null,
     onRotateEnd: () -> Unit = {},
@@ -1957,6 +1985,7 @@ internal suspend fun PointerInputScope.detectViewerTransformGestures(
         var rotating = false
         var transforming = false
         var started = false
+        var yielded = false
         var pendingSinglePointerPan = Offset.Zero
         var trackedPointerId: PointerId? = null
         val velocityTracker = VelocityTracker()
@@ -1969,11 +1998,15 @@ internal suspend fun PointerInputScope.detectViewerTransformGestures(
             if (!transforming) {
                 when {
                     (allowPinch || onRotate != null) && pressedPointers >= 2 -> transforming = true
-                    isZoomed() && pressedPointers == 1 -> {
+                    isZoomed() && pressedPointers == 1 && !yielded -> {
                         pendingSinglePointerPan += pan
                         if (pendingSinglePointerPan.getDistance() > viewConfiguration.touchSlop) {
-                            transforming = true
-                            gesturePan = pendingSinglePointerPan
+                            if (yieldsSinglePointerPan(pendingSinglePointerPan)) {
+                                yielded = true
+                            } else {
+                                transforming = true
+                                gesturePan = pendingSinglePointerPan
+                            }
                         }
                     }
                 }

@@ -116,6 +116,20 @@ class ZoomPanState(
         }
     }
 
+    /** The pan limits (max absolute offset per axis) at [scaleValue]. */
+    fun panLimits(scaleValue: Float): Offset = maxOffsets(scaleValue)
+
+    /**
+     * Jumps (no animation) to [targetScale] with the content pushed against its leading (left) edge and
+     * vertically centred, the way a panorama opens filled to the screen height.
+     */
+    suspend fun snapToLeadingEdge(targetScale: Float, maxScale: Float) {
+        stopTransitions()
+        scale.updateBounds(1f, maxScale.coerceAtLeast(1f))
+        scale.snapTo(targetScale)
+        snapOffsetTo(Offset(maxOffsets(targetScale).x.coerceAtLeast(0f), 0f), targetScale)
+    }
+
     /**
      * Launches a velocity-driven fling: an exponential decay per axis that starts at the release
      * velocity and is stopped by that axis' pan bounds at the current zoom.
