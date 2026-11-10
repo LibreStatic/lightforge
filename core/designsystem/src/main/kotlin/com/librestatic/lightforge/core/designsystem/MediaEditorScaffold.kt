@@ -51,8 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +65,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
@@ -120,6 +123,9 @@ object MediaEditorLayoutTokens {
     /** [MediaEditorArrangement.Beside]: the media pane's share of the body width, and its floor. */
     const val BesideMediaFraction = 0.4f
     val BesideMediaMinWidth = 140.dp
+
+    /** [MediaEditorArrangement.Beside]: the controls keep at least this width when people drag the split. */
+    val BesideInspectorMinWidth = 200.dp
 
     /** A portrait body must be at least this wide to offer [MediaEditorArrangement.Beside]. */
     val BesideMinBodyWidth = 360.dp
@@ -260,6 +266,48 @@ fun mediaEditorArrangements(bodyWidth: Dp, bodyHeight: Dp, mode: MediaEditorLayo
     }
 }
 
+/**
+ * The allowed media share of a portrait arrangement's split. Stacked arrangements split
+ * `bodyHeight - ResizeHandleThickness`; [MediaEditorArrangement.Beside] splits
+ * `bodyWidth - ResizeHandleThickness`, keeping [MediaEditorLayoutTokens.BesideMediaMinWidth] for the
+ * media and [MediaEditorLayoutTokens.BesideInspectorMinWidth] for the controls. A range that would
+ * be empty collapses to its lower bound.
+ */
+fun mediaEditorSplitRange(
+    arrangement: MediaEditorArrangement,
+    bodyWidth: Dp,
+    bodyHeight: Dp,
+): ClosedFloatingPointRange<Float> {
+    val tokens = MediaEditorLayoutTokens
+    if (arrangement != MediaEditorArrangement.Beside) return tokens.StackedMediaFractionMin..tokens.StackedMediaFractionMax
+    val available = (bodyWidth - tokens.ResizeHandleThickness).value
+    if (available <= 0f) return tokens.StackedMediaFractionMin..tokens.StackedMediaFractionMin
+    val lower = (tokens.BesideMediaMinWidth.value / available).coerceAtMost(1f)
+    val upper = 1f - tokens.BesideInspectorMinWidth.value / available
+    return lower..maxOf(lower, upper)
+}
+
+/**
+ * The preset media share of [arrangement]'s split, inside [mediaEditorSplitRange]. Stacked
+ * arrangements use the media and inspector weights as a stand-in, since the real preset also depends
+ * on the height of the timeline.
+ */
+fun defaultMediaEditorSplitFraction(
+    arrangement: MediaEditorArrangement,
+    bodyWidth: Dp,
+    bodyHeight: Dp,
+    mediaWeight: Float = 1f,
+    inspectorWeight: Float = 1f,
+): Float {
+    val range = mediaEditorSplitRange(arrangement, bodyWidth, bodyHeight)
+    val preset = if (arrangement == MediaEditorArrangement.Beside) {
+        MediaEditorLayoutTokens.BesideMediaFraction
+    } else {
+        mediaWeight / (mediaWeight + inspectorWeight)
+    }
+    return preset.coerceIn(range)
+}
+
 /** The arrangement to start on for media of [mediaAspect] (width/height); null is [MediaEditorArrangement.Stacked]. */
 fun preferredMediaEditorArrangement(mediaAspect: Float?): MediaEditorArrangement = when {
     mediaAspect == null -> MediaEditorArrangement.Stacked
@@ -348,6 +396,9 @@ fun GalleryFoldInfo.toLocal(originX: Dp, originY: Dp, width: Dp, height: Dp): Ga
  * @param arrangement the arrangement a portrait stacked body should use; null opts out (the layout
  *   is then exactly the classic one). The resolved choice and the options come back in the
  *   [MediaEditorLayout] given to the slots, and to [media] through [LocalMediaEditorLayout].
+ * @param arrangementMediaFraction / [onArrangementMediaFractionChange] a controlled split between the
+ *   preview and the controls for the portrait arrangements; the caller owns the value. The handle
+ *   needs [resizeDescription] too, and the value is clamped by [mediaEditorSplitRange].
  * @param bottomBar the tool bar; drawn full width under the timeline, and only in
  *   [MediaEditorArrangement.Beside] (otherwise the inspector owns it).
  */
@@ -367,6 +418,10 @@ fun MediaEditorScaffold(
     mediaAspect: Float? = null,
     arrangement: MediaEditorArrangement? = null,
     bottomBar: (@Composable (Modifier) -> Unit)? = null,
+    /** Share of the split taken by the preview in the current portrait arrangement, or null for the arrangement's preset. */
+    arrangementMediaFraction: Float? = null,
+    /** Called while people drag (or step) the portrait split handle. Null hides the handle. */
+    onArrangementMediaFractionChange: ((Float) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -487,17 +542,46 @@ fun MediaEditorScaffold(
                                 inspectorPane(Modifier.fillMaxWidth().weight(1f))
                             }
                             MediaEditorLayoutMode.Stacked -> if (layout.arrangement == MediaEditorArrangement.Beside) {
+                                val tokens = MediaEditorLayoutTokens
+                                val splitHandle = layout.arrangements.isNotEmpty() &&
+                                    resizeDescription != null && onArrangementMediaFractionChange != null
+                                val mediaSemantics = Modifier.semantics { isTraversalGroup = true; traversalIndex = 0f }
                                 Column(Modifier.fillMaxSize()) {
                                     Row(Modifier.fillMaxWidth().weight(1f)) {
-                                        media(
-                                            Modifier
-                                                .width(
-                                                    (bodyWidth * MediaEditorLayoutTokens.BesideMediaFraction)
-                                                        .coerceAtLeast(MediaEditorLayoutTokens.BesideMediaMinWidth),
-                                                )
-                                                .fillMaxHeight()
-                                                .semantics { isTraversalGroup = true; traversalIndex = 0f },
-                                        )
+                                        if (splitHandle) {
+                                            val range = mediaEditorSplitRange(MediaEditorArrangement.Beside, bodyWidth, bodyHeight)
+                                            val resizable = (bodyWidth - tokens.ResizeHandleThickness).coerceAtLeast(1.dp)
+                                            val fraction = (arrangementMediaFraction
+                                                ?: defaultMediaEditorSplitFraction(MediaEditorArrangement.Beside, bodyWidth, bodyHeight))
+                                                .coerceIn(range)
+                                            val span = range.endInclusive - range.start
+                                            // In a right-to-left layout the preview sits at the right, so dragging
+                                            // towards the left grows it.
+                                            val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+                                            media(Modifier.width(resizable * fraction).fillMaxHeight().then(mediaSemantics))
+                                            MediaEditorResizeHandle(
+                                                description = resizeDescription!!,
+                                                orientation = Orientation.Horizontal,
+                                                progress = if (span > 0f) (fraction - range.start) / span else 0f,
+                                                onDragDelta = { deltaPx ->
+                                                    onArrangementMediaFractionChange!!(
+                                                        (fraction + direction * (with(density) { deltaPx.toDp() } / resizable))
+                                                            .coerceIn(range),
+                                                    )
+                                                },
+                                                onProgressChange = { progress ->
+                                                    onArrangementMediaFractionChange!!(range.start + progress * span)
+                                                },
+                                                modifier = Modifier.width(tokens.ResizeHandleThickness).fillMaxHeight(),
+                                            )
+                                        } else {
+                                            media(
+                                                Modifier
+                                                    .width((bodyWidth * tokens.BesideMediaFraction).coerceAtLeast(tokens.BesideMediaMinWidth))
+                                                    .fillMaxHeight()
+                                                    .then(mediaSemantics),
+                                            )
+                                        }
                                         inspectorPane(Modifier.weight(1f).fillMaxHeight())
                                     }
                                     mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
@@ -515,7 +599,44 @@ fun MediaEditorScaffold(
                                 // Portrait bodies keep a fixed split; a short, wide body lets people trade
                                 // preview height for controls.
                                 val resizableStack = resizeDescription != null && bodyWidth > bodyHeight
-                                if (resizableStack) {
+                                val splitHandle = layout.arrangements.isNotEmpty() &&
+                                    resizeDescription != null && onArrangementMediaFractionChange != null
+                                if (splitHandle) {
+                                    val tokens = MediaEditorLayoutTokens
+                                    val arrangementInUse = layout.arrangement ?: MediaEditorArrangement.Stacked
+                                    val range = mediaEditorSplitRange(arrangementInUse, bodyWidth, bodyHeight)
+                                    val resizable = (bodyHeight - tokens.ResizeHandleThickness).coerceAtLeast(1.dp)
+                                    val span = range.endInclusive - range.start
+                                    // Until people drag, the weights keep the preset; its measured height is
+                                    // where the first drag or step starts from.
+                                    var measuredMediaPx by remember { mutableFloatStateOf(0f) }
+                                    val stored = arrangementMediaFraction?.coerceIn(range)
+                                    val current = stored ?: if (measuredMediaPx > 0f) {
+                                        (with(density) { measuredMediaPx.toDp() } / resizable).coerceIn(range)
+                                    } else {
+                                        defaultMediaEditorSplitFraction(arrangementInUse, bodyWidth, bodyHeight, mediaWeight, inspectorWeight ?: 1f)
+                                    }
+                                    val mediaSize = Modifier.onSizeChanged { measuredMediaPx = it.height.toFloat() }
+                                    if (stored != null) {
+                                        media(Modifier.fillMaxWidth().height(resizable * stored).then(mediaSize).then(mediaSemantics))
+                                    } else {
+                                        media(Modifier.fillMaxWidth().weight(mediaWeight).then(mediaSize).then(mediaSemantics))
+                                    }
+                                    MediaEditorResizeHandle(
+                                        description = resizeDescription!!,
+                                        orientation = Orientation.Vertical,
+                                        progress = if (span > 0f) (current - range.start) / span else 0f,
+                                        onDragDelta = { deltaPx ->
+                                            onArrangementMediaFractionChange!!(
+                                                (current + with(density) { deltaPx.toDp() } / resizable).coerceIn(range),
+                                            )
+                                        },
+                                        onProgressChange = { progress ->
+                                            onArrangementMediaFractionChange!!(range.start + progress * span)
+                                        },
+                                        modifier = Modifier.fillMaxWidth().height(tokens.ResizeHandleThickness),
+                                    )
+                                } else if (resizableStack) {
                                     val tokens = MediaEditorLayoutTokens
                                     val resizable = (bodyHeight - tokens.ResizeHandleThickness).coerceAtLeast(1.dp)
                                     val fraction = stackedMediaFraction.takeUnless(Float::isNaN)
@@ -547,7 +668,7 @@ fun MediaEditorScaffold(
                                 }
                                 mediaSupport?.invoke(Modifier.fillMaxWidth(), layout)
                                 val inspectorModifier = when {
-                                    resizableStack -> Modifier.fillMaxWidth().weight(1f)
+                                    resizableStack || splitHandle -> Modifier.fillMaxWidth().weight(1f)
                                     inspectorWeight != null -> Modifier.fillMaxWidth().weight(inspectorWeight)
                                     else -> Modifier.fillMaxWidth().heightIn(max = bodyHeight * stackedInspectorMaxFraction)
                                 }

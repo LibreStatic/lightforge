@@ -188,4 +188,39 @@ class MediaEditorLayoutTest {
         assertTrue(!MediaEditorLayout(MediaEditorLayoutMode.Stacked, arrangement = MediaEditorArrangement.Beside).isSideBySide)
         assertTrue(!MediaEditorLayout(MediaEditorLayoutMode.Stacked).toolsInBottomBar)
     }
+
+    @Test
+    fun stackedSplitRangeIsTheFixedFractionBand() {
+        val range = mediaEditorSplitRange(MediaEditorArrangement.StackedTall, 393.dp, 852.dp)
+        assertEquals(0.2f, range.start, 0.0001f)
+        assertEquals(0.7f, range.endInclusive, 0.0001f)
+    }
+
+    @Test
+    fun besideSplitRangeKeepsBothPanesUsable() {
+        // 412 dp: 388 dp to split; 140 dp media at least, 200 dp controls at least.
+        val wide = mediaEditorSplitRange(MediaEditorArrangement.Beside, 412.dp, 892.dp)
+        assertEquals(140f / 388f, wide.start, 0.0001f)
+        assertEquals(1f - 200f / 388f, wide.endInclusive, 0.0001f)
+        // 360 dp: 336 dp to split, the two minimums do not fit, so the range collapses to its lower bound.
+        val narrow = mediaEditorSplitRange(MediaEditorArrangement.Beside, 360.dp, 780.dp)
+        assertEquals(140f / 336f, narrow.start, 0.0001f)
+        assertEquals(narrow.start, narrow.endInclusive, 0f)
+    }
+
+    @Test
+    fun defaultSplitFractionIsClampedIntoTheRange() {
+        assertEquals(0.4f, defaultMediaEditorSplitFraction(MediaEditorArrangement.Beside, 412.dp, 892.dp), 0.0001f)
+        assertEquals(140f / 336f, defaultMediaEditorSplitFraction(MediaEditorArrangement.Beside, 360.dp, 780.dp), 0.0001f)
+        assertEquals(
+            0.5f,
+            defaultMediaEditorSplitFraction(MediaEditorArrangement.Stacked, 393.dp, 852.dp, 1f, 1f),
+            0.0001f,
+        )
+        assertEquals(
+            0.7f,
+            defaultMediaEditorSplitFraction(MediaEditorArrangement.StackedTall, 393.dp, 852.dp, 9f, 1f),
+            0.0001f,
+        )
+    }
 }
