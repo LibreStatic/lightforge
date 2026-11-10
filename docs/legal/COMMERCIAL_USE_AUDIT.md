@@ -40,6 +40,7 @@ The source license (Apache-2.0, `LICENSE`, `COPYRIGHT`) permits commercial distr
 | SQLCipher Android | BSD-3-Clause AND Apache-2.0 AND WTFPL | Yes | Community edition. |
 | PDFBox-Android | Apache-2.0 (bundled notices) | Yes | |
 | LibRaw 0.22.2 | LGPL-2.1 or CDDL-1.0 | Yes | Built as a separate shared library (`liblightforge_raw.so`); LGPL obligations are met because the full source is public. Keep it a shared object and keep the notice. |
+| libjxl 0.12.0 (+ Highway, skcms) | BSD-3-Clause (Highway: Apache-2.0 or BSD-3-Clause) | Yes | Decode-only subset built into `liblightforge_jxl.so`; keep the license notices. |
 | Play services base/basement/tasks | Android SDK License | Yes | |
 
 ## Data and fonts

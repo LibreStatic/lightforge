@@ -155,6 +155,9 @@ val verbatimLicenseCopies = listOf(
     "COPYRIGHT" to "app/src/main/assets/licenses/Lightforge-Copyright.txt",
     "core/raw/third_party/libraw/LICENSE.LGPL" to "app/src/main/assets/licenses/LibRaw-LGPL.txt",
     "core/raw/third_party/libraw/LICENSE.CDDL" to "app/src/main/assets/licenses/LibRaw-CDDL.txt",
+    "core/jxl/third_party/libjxl/LICENSE" to "app/src/main/assets/licenses/libjxl-BSD-3-Clause.txt",
+    "core/jxl/third_party/highway/LICENSE-BSD3" to "app/src/main/assets/licenses/Highway-BSD-3-Clause.txt",
+    "core/jxl/third_party/skcms/LICENSE" to "app/src/main/assets/licenses/skcms-BSD-3-Clause.txt",
     "core/legacy-video/third_party/ffmpeg/COPYING.LGPLv2.1" to
         "app/src/main/assets/licenses/FFmpeg-LGPL-2.1.txt",
     "core/frame-interpolation/src/main/resources/META-INF/NCNN_LICENSE.txt" to

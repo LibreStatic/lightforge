@@ -2033,6 +2033,30 @@
       "version": "0.22.2"
     },
     {
+      "group": "org.libjxl",
+      "licenseId": "BSD-3-Clause",
+      "licenseName": "BSD 3-Clause License",
+      "licenseTextAsset": "licenses/libjxl-BSD-3-Clause.txt",
+      "name": "libjxl",
+      "version": "0.12.0"
+    },
+    {
+      "group": "com.google.highway",
+      "licenseId": "BSD-3-Clause",
+      "licenseName": "BSD 3-Clause License",
+      "licenseTextAsset": "licenses/Highway-BSD-3-Clause.txt",
+      "name": "highway",
+      "version": "1.2.0"
+    },
+    {
+      "group": "org.skia",
+      "licenseId": "BSD-3-Clause",
+      "licenseName": "BSD 3-Clause License",
+      "licenseTextAsset": "licenses/skcms-BSD-3-Clause.txt",
+      "name": "skcms",
+      "version": "libjxl-0.12.0"
+    },
+    {
       "group": "com.tencent",
       "licenseId": "BSD-3-Clause",
       "licenseName": "ncnn BSD 3-Clause License and bundled notices",
