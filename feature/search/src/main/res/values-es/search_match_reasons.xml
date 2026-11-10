@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_reason_person">Persona</string>
+    <string name="search_reason_place">Lugar</string>
+    <string name="search_reason_date">Fecha</string>
+    <string name="search_reason_qr">Código QR</string>
+    <string name="search_reason_tag">Etiqueta</string>
+    <string name="search_reason_description">Descripción</string>
+    <string name="search_reason_rating">Calificación</string>
+    <string name="search_reason_ocr">Texto en la foto</string>
+    <string name="search_reason_name">Nombre de archivo</string>
+    <string name="search_reason_album">Álbum</string>
+    <string name="search_reason_folder">Carpeta</string>
+    <string name="search_reason_semantic">Visualmente similar</string>
+    <string name="search_result_reasons">Coincide por: %1$s</string>
+</resources>

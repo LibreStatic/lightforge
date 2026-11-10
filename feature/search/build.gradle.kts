@@ -31,6 +31,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
+    implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.compose.material3)
     implementation("androidx.compose.ui:ui-tooling-preview")
     testImplementation(libs.junit4)

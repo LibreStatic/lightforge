@@ -172,6 +172,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import com.librestatic.lightforge.feature.viewer.textselect.PhotoLayerTransform
 import com.librestatic.lightforge.feature.viewer.qr.QrChip
+import com.librestatic.lightforge.feature.viewer.search.ViewerSearchMatch
+import com.librestatic.lightforge.feature.viewer.search.ViewerSearchMatchChip
 import com.librestatic.lightforge.feature.viewer.qr.QrCodeSheet
 import com.librestatic.lightforge.feature.viewer.qr.QrOutline
 import com.librestatic.lightforge.feature.viewer.qr.QrViewerCode
@@ -256,6 +258,8 @@ fun ViewerContent(
     qrSource: ViewerQrSource? = null,
     /** Finds the text of the photo for the chip row; null leaves the Text chip off. */
     textSource: ViewerTextSource? = null,
+    /** Why this photo matched the search it was opened from (its OCR text); null shows nothing. */
+    searchMatch: ViewerSearchMatch? = null,
     /** Opens Search with the given words from the Text sheet; null hides that action. */
     onSearchText: ((String) -> Unit)? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
@@ -1103,6 +1107,10 @@ fun ViewerContent(
                     .padding(top = if (compactChrome) 8.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                var searchMatchDismissed by remember(media.viewerId) { mutableStateOf(false) }
+                if (searchMatch != null && !searchMatchDismissed && !contentZoomed && !textSelectionActive) {
+                    ViewerSearchMatchChip(searchMatch, onDismiss = { searchMatchDismissed = true })
+                }
                 // Chips for what the photo holds sit just above the strip and actions; they step aside while zoomed.
                 ViewerChipRow(visible = (qrCodes.isNotEmpty() || detectedText != null) && !contentZoomed && !textSelectionActive) {
                     detectedText?.let { TextChip(onClick = { textSheetOpen = true }) }

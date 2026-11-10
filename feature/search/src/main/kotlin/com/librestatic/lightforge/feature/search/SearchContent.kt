@@ -655,8 +655,10 @@ private fun SearchResultCard(
     val isVideo = hit.kind == MediaKind.Video
     val mediaTypeDescription = if (isVideo) videoDurationDescription(hit.durationMillis) else null
     val fallbackDescription = stringResource(R.string.search_result)
+    val ocrReason = hit.reasons.firstOrNull { it.snippet != null }
     val description = com.librestatic.lightforge.core.designsystem.mediaTileDescription(
-        base = listOfNotNull(hit.displayName ?: fallbackDescription, mediaTypeDescription).joinToString(", "),
+        base = listOfNotNull(hit.displayName ?: fallbackDescription, mediaTypeDescription, hit.reasons.describe())
+            .joinToString(", "),
         isFavorite = hit.favorite,
         displayName = hit.displayName,
         isVideo = isVideo,
@@ -696,14 +698,16 @@ private fun SearchResultCard(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
                 )
             }
+            hit.reasons.firstOrNull()?.let { ReasonBadge(it.kind, Modifier.align(Alignment.BottomStart).padding(6.dp)) }
         }
         Text(
             hit.displayName ?: fallbackDescription,
-            Modifier.padding(8.dp),
+            Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = if (ocrReason == null) 8.dp else 2.dp),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        ocrReason?.let { ReasonSnippet(it, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) }
     }
 }
 

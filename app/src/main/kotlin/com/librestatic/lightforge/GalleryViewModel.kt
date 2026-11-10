@@ -2552,6 +2552,11 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
+    /** The OCR match of [key] when the viewer was opened from a search result list; null otherwise. */
+    fun viewerSearchReason(key: MediaKey): SearchMatchReason? =
+        if (viewerQuery.scope !is MediaQuery.Scope.Search) null
+        else mutableSearch.value.hits.firstOrNull { it.key == key }?.reasons?.firstOrNull { it.snippet != null }
+
     fun openSearchHit(hit: MediaSearchHit) {
         viewModelScope.launch {
             val row = runtime.value?.database?.libraryDao()?.media(hit.key.volumeName, hit.key.mediaStoreId) ?: return@launch

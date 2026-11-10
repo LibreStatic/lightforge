@@ -5005,6 +5005,7 @@ private fun ViewerRoute(
             qrSource = rememberViewerQrSource(viewModel),
             textSource = rememberViewerTextSource(viewModel),
             onSearchText = onSearchText,
+            searchMatch = rememberViewerSearchMatch(viewModel, media.key),
             detailsState = viewerDetailsState,
             modifier = Modifier.fillMaxSize(),
             onSlideshow = onSlideshow.takeUnless { trashContext },

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_search_match_label">Texto encontrado</string>
+    <string name="viewer_search_match_description">Texto encontrado: %1$s</string>
+    <string name="viewer_search_match_dismiss">Descartar</string>
+</resources>

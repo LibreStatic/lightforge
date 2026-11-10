@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_reason_person">Person</string>
+    <string name="search_reason_place">Place</string>
+    <string name="search_reason_date">Date</string>
+    <string name="search_reason_qr">QR code</string>
+    <string name="search_reason_tag">Label</string>
+    <string name="search_reason_description">Description</string>
+    <string name="search_reason_rating">Rating</string>
+    <string name="search_reason_ocr">Text in photo</string>
+    <string name="search_reason_name">File name</string>
+    <string name="search_reason_album">Album</string>
+    <string name="search_reason_folder">Folder</string>
+    <string name="search_reason_semantic">Visually similar</string>
+    <string name="search_result_reasons">Matched by: %1$s</string>
+</resources>

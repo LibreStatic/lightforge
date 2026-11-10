@@ -11,6 +11,7 @@ import com.librestatic.lightforge.core.search.DateChip
 import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.search.PersonSuggestion
 import com.librestatic.lightforge.core.search.PlaceSuggestion
+import com.librestatic.lightforge.core.search.SearchMatchReason
 import com.librestatic.lightforge.core.search.SearchRankingDebug
 import com.librestatic.lightforge.core.search.SearchSuggestions
 import com.librestatic.lightforge.core.search.TypeSuggestion
@@ -144,3 +145,24 @@ fun SearchDateChipPreview() = SearchFrame(
         DateChip(java.time.LocalDate.of(2023, 6, 1), java.time.LocalDate.of(2023, 8, 31), "summer", "summer 2023")
     },
 )
+
+/** Results where each tile says why it matched: person, place, date, OCR text with a snippet, name, semantic. */
+@Composable
+fun SearchReasonsPreview() {
+    val kinds = listOf(
+        SearchMatchReason(SearchMatchReason.Kind.Ocr, "Total due: 40.00 on the Invoice of March", listOf(24..30)),
+        SearchMatchReason(SearchMatchReason.Kind.Person),
+        SearchMatchReason(SearchMatchReason.Kind.Place),
+        SearchMatchReason(SearchMatchReason.Kind.Date),
+        SearchMatchReason(SearchMatchReason.Kind.Name),
+        SearchMatchReason(SearchMatchReason.Kind.Semantic),
+        SearchMatchReason(SearchMatchReason.Kind.Album),
+        SearchMatchReason(SearchMatchReason.Kind.Qr),
+    )
+    SearchFrame(
+        query = "invoice",
+        hits = hits(8).mapIndexed { index, hit ->
+            hit.copy(reasons = SearchMatchReason.merge(listOf(kinds[index]), if (index == 0) listOf(kinds[4]) else emptyList()))
+        },
+    )
+}
