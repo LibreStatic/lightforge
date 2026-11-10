@@ -296,6 +296,14 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun sphereGyroIsOffByDefaultAndRoundTrips() = test { repo, _ ->
+        assertEquals(false, repo.settings.first().playback.sphereGyro)
+        repo.update { it.copy(playback = it.playback.copy(sphereGyro = true)) }
+        assertEquals(true, repo.settings.first().playback.sphereGyro)
+        assertEquals(true, repo.exportJson().getJSONObject("playback").getBoolean("sphereGyro"))
+    }
+
+    @Test
     fun slideshowOptionsTravelInThePlaybackGroup() = test { repo, _ ->
         val bytes = payload(
             """{"slideshow":{"intervalSeconds":30,"shuffle":true,"transition":"KenBurns","includeVideos":false,"keepScreenOn":false,"repeat":false,"mirrorToSharedView":true,"hdrPhotos":true}}"""

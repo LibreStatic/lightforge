@@ -155,6 +155,8 @@ data class PlaybackSettings(
     val maximumBrightness: Boolean = false,
     /** Show Ultra HDR photos with their gain map in the viewer (HDR window mode on capable screens). */
     val viewerHdrPhotos: Boolean = true,
+    /** Look around photo spheres by moving the phone (rotation vector sensor); off until the user turns it on. */
+    val sphereGyro: Boolean = false,
     val videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
     val frameInterpolationEngine: FrameInterpolationEngine = FrameInterpolationEngine.Automatic,
     /** Speed chosen in the viewer's speed picker; applies to every video until changed. */

@@ -369,6 +369,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         rememberVideoPosition = p[Keys.RememberPosition] ?: true,
                         maximumBrightness = p[Keys.MaximumBrightness] ?: false,
                         viewerHdrPhotos = p[Keys.ViewerHdrPhotos] ?: true,
+                        sphereGyro = p[Keys.SphereGyro] ?: false,
                         videoScrubbingMode =
                             p[Keys.VideoScrubbingMode]?.enumOrDefault(
                                 VideoScrubbingMode.LegacySeekBar
@@ -514,6 +515,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.RememberPosition] = s.playback.rememberVideoPosition
         p[Keys.MaximumBrightness] = s.playback.maximumBrightness
         p[Keys.ViewerHdrPhotos] = s.playback.viewerHdrPhotos
+        p[Keys.SphereGyro] = s.playback.sphereGyro
         p[Keys.VideoScrubbingMode] = s.playback.videoScrubbingMode.name
         p[Keys.VideoPlaybackSpeed] = s.playback.videoPlaybackSpeed
         p[Keys.AutoPictureInPicture] = s.playback.autoPictureInPicture
@@ -622,6 +624,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("rememberVideoPosition", playback.rememberVideoPosition)
                     put("maximumBrightness", playback.maximumBrightness)
                     put("viewerHdrPhotos", playback.viewerHdrPhotos)
+                    put("sphereGyro", playback.sphereGyro)
                     put("videoScrubbingMode", playback.videoScrubbingMode.name)
                     put("videoPlaybackSpeed", playback.videoPlaybackSpeed)
                     put("autoPictureInPicture", playback.autoPictureInPicture)
@@ -788,6 +791,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     rememberVideoPosition = p.bool("rememberVideoPosition", true),
                     maximumBrightness = p.bool("maximumBrightness", false),
                     viewerHdrPhotos = p.bool("viewerHdrPhotos", true),
+                    sphereGyro = p.bool("sphereGyro", false),
                     videoScrubbingMode =
                         p.optString("videoScrubbingMode")
                             .enumOrDefault(VideoScrubbingMode.LegacySeekBar),
@@ -929,6 +933,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val RememberPosition = booleanPreferencesKey("playback.remember_position")
         val MaximumBrightness = booleanPreferencesKey("playback.maximum_brightness")
         val ViewerHdrPhotos = booleanPreferencesKey("playback.viewer_hdr_photos")
+        val SphereGyro = booleanPreferencesKey("playback.sphere_gyro")
         val VideoScrubbingMode = stringPreferencesKey("playback.video_scrubbing_mode")
         val VideoPlaybackSpeed = floatPreferencesKey("playback.video_speed")
         val AutoPictureInPicture = booleanPreferencesKey("playback.auto_pip")
