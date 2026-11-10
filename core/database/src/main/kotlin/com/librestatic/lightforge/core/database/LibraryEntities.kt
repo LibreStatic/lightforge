@@ -214,6 +214,8 @@ data class VirtualAlbumMediaEntity(
     val addedAtMillis: Long,
 )
 
+data class BackupAlbumRow(val bucketId: Long, val name: String?, val itemCount: Int)
+
 data class PhysicalAlbumRow(
     val volumeName: String,
     val bucketId: Long,

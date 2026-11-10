@@ -31,6 +31,18 @@ interface LibraryDao {
     )
     suspend fun favoriteMediaForBackup(): List<MediaItemEntity>
 
+    /** Every live item, for scheduled own-server backup; the engine filters by scope and ledger. */
+    @Query("SELECT * FROM media_items WHERE isAccessible=1 AND isTrashed=0")
+    suspend fun scheduledBackupCandidates(): List<MediaItemEntity>
+
+    /** Folders offered as the scope of scheduled backup. */
+    @Query(
+        "SELECT bucketId, MAX(bucketDisplayName) AS name, COUNT(*) AS itemCount FROM media_items " +
+            "WHERE bucketId IS NOT NULL AND isAccessible=1 AND isTrashed=0 " +
+            "GROUP BY bucketId ORDER BY LOWER(MAX(bucketDisplayName))",
+    )
+    suspend fun scheduledBackupAlbums(): List<BackupAlbumRow>
+
     @Query(
         "SELECT * FROM media_items WHERE isAccessible=1 AND isTrashed=0 " +
             "AND displayName IS :displayName AND mimeType IS :mimeType AND sizeBytes=:sizeBytes LIMIT 3",

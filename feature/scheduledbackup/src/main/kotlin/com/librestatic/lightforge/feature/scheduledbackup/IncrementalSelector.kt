@@ -11,6 +11,8 @@ data class BackupCandidate(
     val bucketId: Long?,
     val trashed: Boolean,
     val mime: String?,
+    /** MediaStore media type (1 image, 3 video); picks the content URI when opening. */
+    val mediaType: Int = 0,
 )
 
 fun BackupCandidate.ledgerKey(): String =
