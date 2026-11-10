@@ -215,7 +215,7 @@ internal fun publicationRecoveryMotionProviderKey(sourceIdentity: String?): Stri
 
 internal enum class SurfaceRoute {
     Root, Updates, DeviceFolders, Album, HighlightCollection, Viewer, PhotoEditor, VideoEditor,
-    Archive, Trash, Settings, About, Moment, MomentParticipants, MemoryControls, MemoriesBrowser, AllAlbums, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries,
+    Archive, Trash, Settings, About, Moment, MomentParticipants, MemoryControls, MemoriesBrowser, AllAlbums, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries, Import,
 }
 /** Routes whose grid owns the selection bar: Back clears the selection before leaving. */
 private val selectionGridRoutes = setOf(
@@ -1752,6 +1752,7 @@ internal fun ProductionGalleryApp(
                 collageLabel = stringResource(R.string.m6_collage),
                 onCollageClick = ::openCreationCollage,
                 onCleanupClick = { route = SurfaceRoute.Cleanup },
+                onImportClick = { route = SurfaceRoute.Import },
                 showFavorites = true,
                 momentPlaceLabels = momentPlaceLabels,
                 albumFolders = rememberAlbumFolderSection(::openAlbumFromList, thumbnails),
@@ -2803,6 +2804,7 @@ internal fun ProductionGalleryApp(
                     onOpenViewer = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
                     onOpenFolder = ::openAlbumFromList,
                 )
+                SurfaceRoute.Import -> ImportRoute(onBack = { route = SurfaceRoute.Root })
                 SurfaceRoute.Stacks -> photoStackRepository?.let { repository ->
                     BurstAwarePhotoStacks(
                         viewModel, repository, thumbnails, initialStackId,

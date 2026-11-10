@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
 
+    <!-- Import from a camera over USB is optional; devices without USB host still install. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <queries>
         <!-- Viewer text selection offers Translate through apps that process selected text. -->
         <intent>
@@ -82,6 +84,20 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity>
+        <!-- Invisible trampoline for USB_DEVICE_ATTACHED; it only offers to import when the user turned that on. -->
+        <activity
+            android:name=".ImportAttachActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_device_filter" />
         </activity>
         <service
             android:name=".SearchTileService"

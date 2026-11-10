@@ -251,6 +251,7 @@ dependencies {
     implementation(project(":feature:scheduledbackup"))
     implementation(project(":feature:ownsync"))
     implementation(project(":feature:localsharing"))
+    implementation(project(":feature:importer"))
     implementation(project(":core:remotestorage"))
     implementation(project(":core:selection"))
     implementation(project(":core:editing-image"))

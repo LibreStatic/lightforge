@@ -15,6 +15,7 @@ internal const val DestinationTrash = "trash"
 internal const val DestinationPrivateAlbum = "private_album"
 internal const val DestinationOnThisDay = "on_this_day"
 internal const val DestinationPerson = "person"
+internal const val DestinationImport = "import"
 
 /** A screen a system entry point asks to open. */
 internal sealed interface SystemDestination {
@@ -24,6 +25,8 @@ internal sealed interface SystemDestination {
     data object PrivateAlbum : SystemDestination
     data class OnThisDay(val date: LocalDate) : SystemDestination
     data class Person(val clusterId: String) : SystemDestination
+    /** The import-from-device flow; the attach notification and the import progress notifications open it. */
+    data object Import : SystemDestination
 }
 
 /**
@@ -36,6 +39,7 @@ internal fun systemDestinationFromIntent(action: String?, destination: String?, 
         DestinationSearch -> SystemDestination.Search
         DestinationTrash -> SystemDestination.Trash
         DestinationPrivateAlbum -> SystemDestination.PrivateAlbum
+        DestinationImport -> SystemDestination.Import
         DestinationOnThisDay -> date?.takeIf { it.length == IsoDateLength }?.let {
             try { LocalDate.parse(it) } catch (_: DateTimeParseException) { null }
         }?.let(SystemDestination::OnThisDay)

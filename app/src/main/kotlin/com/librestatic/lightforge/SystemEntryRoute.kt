@@ -34,6 +34,7 @@ internal fun SystemEntryRoute(viewModel: GalleryViewModel, onNavigate: (SurfaceR
                 }
             }
             is SystemDestination.Person -> onNavigate(SurfaceRoute.People, null)
+            SystemDestination.Import -> onNavigate(SurfaceRoute.Import, null)
         }
         viewModel.consumeSystemDestination()
     }

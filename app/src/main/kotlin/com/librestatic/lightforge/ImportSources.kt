@@ -1,0 +1,80 @@
+package com.librestatic.lightforge
+
+import android.content.Context
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import android.net.Uri
+import android.provider.DocumentsContract
+import com.librestatic.lightforge.feature.importer.AndroidMtpApi
+import com.librestatic.lightforge.feature.importer.ImportSource
+import com.librestatic.lightforge.feature.importer.MtpImportSource
+import com.librestatic.lightforge.feature.importer.SafImportSource
+import java.io.File
+import java.io.IOException
+
+/** A source that is open and must be closed; [source] is only valid until then. */
+internal class OpenedImportSource(val source: ImportSource, private val onClose: () -> Unit = {}) : AutoCloseable {
+    override fun close() = onClose()
+}
+
+/**
+ * True for a still-image (PTP) interface, which is what cameras and phones in "PTP/MTP" mode expose, or
+ * for the vendor-specific interface named "MTP" that Android itself treats as MTP.
+ */
+internal fun isImportInterface(usbClass: Int, subclass: Int, protocol: Int, name: String?): Boolean =
+    (usbClass == UsbConstants.USB_CLASS_STILL_IMAGE && subclass == 1 && protocol == 1) ||
+        (usbClass == 0xFF && subclass == 0xFF && protocol == 0 && name == "MTP")
+
+internal object ImportSources {
+    fun cameras(context: Context): List<UsbDevice> =
+        context.getSystemService(UsbManager::class.java)?.deviceList.orEmpty().values
+            .filter { device ->
+                (0 until device.interfaceCount).any {
+                    val i = device.getInterface(it)
+                    isImportInterface(i.interfaceClass, i.interfaceSubclass, i.interfaceProtocol, i.name)
+                }
+            }
+            .sortedBy { it.deviceName }
+
+    fun cameraLabel(device: UsbDevice): String =
+        device.productName?.takeIf { it.isNotBlank() } ?: device.manufacturerName?.takeIf { it.isNotBlank() } ?: "Camera"
+
+    /** Stable across re-plugging: vendor and product id, plus the serial number when the system lets us read it. */
+    fun cameraId(device: UsbDevice): String {
+        val serial = runCatching { device.serialNumber }.getOrNull()?.takeIf { it.isNotBlank() }
+        return "mtp:%04x:%04x".format(device.vendorId, device.productId) + (serial?.let { ":$it" } ?: "")
+    }
+
+    fun cameraSpec(device: UsbDevice) = ImportSourceSpec.Camera(cameraId(device), cameraLabel(device), device.deviceName)
+
+    fun folderSpec(context: Context, treeUri: Uri): ImportSourceSpec.Folder {
+        val name = runCatching {
+            val doc = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+            context.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull()
+        return ImportSourceSpec.Folder("saf:$treeUri", name?.takeIf { it.isNotBlank() } ?: "Folder", treeUri.toString())
+    }
+
+    /** Opens [spec]; throws [IOException] when the device is gone, access was lost or it cannot be opened. */
+    fun open(context: Context, spec: ImportSourceSpec): OpenedImportSource = when (spec) {
+        is ImportSourceSpec.Folder -> OpenedImportSource(
+            SafImportSource(context.contentResolver, Uri.parse(spec.treeUri), spec.id, spec.label),
+        )
+        is ImportSourceSpec.Camera -> {
+            val usb = context.getSystemService(UsbManager::class.java) ?: throw IOException("No USB host")
+            val device = usb.deviceList[spec.usbName] ?: throw IOException("Device not attached")
+            if (!usb.hasPermission(device)) throw IOException("No permission for the device")
+            val connection = usb.openDevice(device) ?: throw IOException("Cannot open the device")
+            val api = try {
+                AndroidMtpApi(device, connection)
+            } catch (e: IOException) {
+                connection.close()
+                throw e
+            }
+            val source = MtpImportSource(api, File(context.cacheDir, "import-mtp"), spec.id, spec.label)
+            OpenedImportSource(source) { runCatching { api.close() }; runCatching { connection.close() } }
+        }
+    }
+}
