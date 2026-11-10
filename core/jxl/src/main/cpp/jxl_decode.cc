@@ -28,6 +28,7 @@ constexpr uint64_t kMaxPixels = 128ull * 1000 * 1000;
 // accumulating while libjxl streams pixels (accumulators cost 16 bytes per target pixel).
 constexpr uint64_t kMaxAccumulatedPixels = 4ull * 1000 * 1000;
 // Threads only pay off on larger images; thumbnails are decoded in parallel by the callers.
+constexpr uint64_t kMaxAnimationPixels = 16ull * 1000 * 1000;
 constexpr uint64_t kThreadedMinPixels = 2ull * 1000 * 1000;
 
 JxlPixelFormat Rgba8() { return JxlPixelFormat{4, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 0}; }
@@ -120,6 +121,49 @@ void PremultiplyInPlace(uint8_t* px, size_t count) {
     px[0] = static_cast<uint8_t>((px[0] * a + 127) / 255);
     px[1] = static_cast<uint8_t>((px[1] * a + 127) / 255);
     px[2] = static_cast<uint8_t>((px[2] * a + 127) / 255);
+  }
+}
+
+// Converts to sRGB; failure is not fatal, libjxl then outputs the original profile.
+void RequestSrgbOutput(JxlDecoder* d, const JxlBasicInfo& basic) {
+  JxlDecoderSetCms(d, *JxlGetDefaultCms());
+  // Filled by hand: JxlColorEncodingSetToSRGB lives in the (not vendored) encoder.
+  JxlColorEncoding srgb = {};
+  srgb.color_space = basic.num_color_channels == 1 ? JXL_COLOR_SPACE_GRAY : JXL_COLOR_SPACE_RGB;
+  srgb.white_point = JXL_WHITE_POINT_D65;
+  srgb.primaries = JXL_PRIMARIES_SRGB;
+  srgb.transfer_function = JXL_TRANSFER_FUNCTION_SRGB;
+  srgb.rendering_intent = JXL_RENDERING_INTENT_PERCEPTUAL;
+  JxlDecoderSetOutputColorProfile(d, &srgb, nullptr, 0);
+}
+
+// Box-filters a full-size premultiplied RGBA frame one target row at a time.
+void BoxDownscale(const uint8_t* src, uint32_t src_w, uint32_t src_h, uint8_t* out,
+                  uint32_t out_width, uint32_t out_height, size_t out_stride) {
+  std::vector<uint32_t> row(size_t{out_width} * 4);
+  std::vector<uint32_t> col_count(out_width, 0);
+  for (uint32_t x = 0; x < src_w; ++x) ++col_count[uint64_t{x} * out_width / src_w];
+  uint32_t y = 0;
+  for (uint32_t ty = 0; ty < out_height; ++ty) {
+    std::fill(row.begin(), row.end(), 0u);
+    uint32_t rows = 0;
+    for (; y < src_h && uint64_t{y} * out_height / src_h == ty; ++y, ++rows) {
+      const uint8_t* s = src + size_t{y} * src_w * 4;
+      for (uint32_t x = 0; x < src_w; ++x, s += 4) {
+        uint32_t* r = &row[size_t{static_cast<uint32_t>(uint64_t{x} * out_width / src_w)} * 4];
+        r[0] += s[0];
+        r[1] += s[1];
+        r[2] += s[2];
+        r[3] += s[3];
+      }
+    }
+    uint8_t* o = out + static_cast<size_t>(ty) * out_stride;
+    for (uint32_t tx = 0; tx < out_width; ++tx, o += 4) {
+      uint64_t count = std::max<uint64_t>(1, uint64_t{col_count[tx]} * rows);
+      for (int c = 0; c < 4; ++c) {
+        o[c] = static_cast<uint8_t>((row[size_t{tx} * 4 + c] + count / 2) / count);
+      }
+    }
   }
 }
 
@@ -230,17 +274,7 @@ int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_wi
           return kBadTarget;
         }
         premultiply = basic.alpha_bits > 0 && !basic.alpha_premultiplied;
-        // Convert to sRGB; images already in an XYB-less "original" profile are converted by
-        // the CMS. Failure here is not fatal: libjxl then outputs the original profile.
-        JxlDecoderSetCms(d, *JxlGetDefaultCms());
-        // Filled by hand: JxlColorEncodingSetToSRGB lives in the (not vendored) encoder.
-        JxlColorEncoding srgb = {};
-        srgb.color_space = basic.num_color_channels == 1 ? JXL_COLOR_SPACE_GRAY : JXL_COLOR_SPACE_RGB;
-        srgb.white_point = JXL_WHITE_POINT_D65;
-        srgb.primaries = JXL_PRIMARIES_SRGB;
-        srgb.transfer_function = JXL_TRANSFER_FUNCTION_SRGB;
-        srgb.rendering_intent = JXL_RENDERING_INTENT_PERCEPTUAL;
-        JxlDecoderSetOutputColorProfile(d, &srgb, nullptr, 0);
+        RequestSrgbOutput(d, basic);
 
         direct = out_width == src_w && out_height == src_h;
         if (px >= kThreadedMinPixels && !options.preview_only) {
@@ -319,31 +353,141 @@ int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_wi
     }
     return kOk;
   }
-  // Large target: box-filter one target row at a time from the full-size buffer.
-  std::vector<uint32_t> row(size_t{out_width} * 4);
-  std::vector<uint32_t> col_count(out_width, 0);
-  for (uint32_t x = 0; x < src_w; ++x) ++col_count[uint64_t{x} * out_width / src_w];
-  uint32_t y = 0;
-  for (uint32_t ty = 0; ty < out_height; ++ty) {
-    std::fill(row.begin(), row.end(), 0u);
-    uint32_t rows = 0;
-    for (; y < src_h && uint64_t{y} * out_height / src_h == ty; ++y, ++rows) {
-      const uint8_t* s = target_buf + size_t{y} * src_w * 4;
-      for (uint32_t x = 0; x < src_w; ++x, s += 4) {
-        uint32_t* r = &row[size_t{static_cast<uint32_t>(uint64_t{x} * out_width / src_w)} * 4];
-        r[0] += s[0];
-        r[1] += s[1];
-        r[2] += s[2];
-        r[3] += s[3];
+  BoxDownscale(target_buf, src_w, src_h, out, out_width, out_height, out_stride);
+  return kOk;
+}
+
+struct Animation::Impl {
+  const uint8_t* data = nullptr;
+  size_t size = 0;
+  DecoderPtr dec;
+  RunnerPtr runner;
+  JxlBasicInfo basic = {};
+  uint32_t width = 0, height = 0;
+  bool premultiply = false;
+  std::unique_ptr<uint8_t[]> staging;
+  size_t staging_size = 0;
+
+  int Start() {
+    dec.reset(JxlDecoderCreate(nullptr));
+    if (!dec) return kOutOfMemory;
+    JxlDecoder* d = dec.get();
+    if (JxlDecoderSubscribeEvents(d, JXL_DEC_BASIC_INFO | JXL_DEC_FRAME | JXL_DEC_FULL_IMAGE) !=
+        JXL_DEC_SUCCESS) {
+      return kInvalidInput;
+    }
+    if (JxlDecoderSetInput(d, data, size) != JXL_DEC_SUCCESS) return kInvalidInput;
+    JxlDecoderCloseInput(d);
+    if (JxlDecoderProcessInput(d) != JXL_DEC_BASIC_INFO ||
+        JxlDecoderGetBasicInfo(d, &basic) != JXL_DEC_SUCCESS) {
+      return kInvalidInput;
+    }
+    width = OrientedWidth(basic, false);
+    height = (basic.orientation >= JXL_ORIENT_TRANSPOSE) ? basic.xsize : basic.ysize;
+    // Animations are held as full RGBA frames, so their budget is tighter than stills.
+    if (width == 0 || height == 0 || uint64_t{width} * height > kMaxAnimationPixels) {
+      return kUnsupported;
+    }
+    premultiply = basic.alpha_bits > 0 && !basic.alpha_premultiplied;
+    RequestSrgbOutput(d, basic);
+    if (uint64_t{width} * height >= kThreadedMinPixels) {
+      unsigned n = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
+      if (n > 1) {
+        runner.reset(JxlThreadParallelRunnerCreate(nullptr, n));
+        if (runner) JxlDecoderSetParallelRunner(d, JxlThreadParallelRunner, runner.get());
       }
     }
-    uint8_t* o = out + static_cast<size_t>(ty) * out_stride;
-    for (uint32_t tx = 0; tx < out_width; ++tx, o += 4) {
-      uint64_t count = std::max<uint64_t>(1, uint64_t{col_count[tx]} * rows);
-      for (int c = 0; c < 4; ++c) o[c] = static_cast<uint8_t>((row[size_t{tx} * 4 + c] + count / 2) / count);
+    return kOk;
+  }
+};
+
+Animation::Animation(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+Animation::~Animation() = default;
+
+std::unique_ptr<Animation> Animation::Open(const uint8_t* data, size_t size, int* status) {
+  std::unique_ptr<Impl> impl(new (std::nothrow) Impl());
+  if (!impl) {
+    *status = kOutOfMemory;
+    return nullptr;
+  }
+  impl->data = data;
+  impl->size = size;
+  *status = impl->Start();
+  if (*status != kOk) return nullptr;
+  std::unique_ptr<Animation> anim(new (std::nothrow) Animation(std::move(impl)));
+  if (!anim) *status = kOutOfMemory;
+  return anim;
+}
+
+uint32_t Animation::width() const { return impl_->width; }
+uint32_t Animation::height() const { return impl_->height; }
+uint32_t Animation::num_loops() const {
+  return impl_->basic.have_animation ? impl_->basic.animation.num_loops : 1;
+}
+bool Animation::has_alpha() const { return impl_->basic.alpha_bits > 0; }
+
+int Animation::Rewind() { return impl_->Start(); }
+
+int Animation::NextFrame(uint8_t* out, uint32_t out_width, uint32_t out_height,
+                         size_t out_stride, uint32_t* duration_ms, bool* is_last) {
+  Impl& m = *impl_;
+  if (out_width == 0 || out_height == 0 || out_width > m.width || out_height > m.height) {
+    return kBadTarget;
+  }
+  JxlDecoder* d = m.dec.get();
+  const JxlPixelFormat format = Rgba8();
+  *duration_ms = 0;
+  *is_last = false;
+  for (;;) {
+    switch (JxlDecoderProcessInput(d)) {
+      case JXL_DEC_FRAME: {
+        JxlFrameHeader header;
+        if (JxlDecoderGetFrameHeader(d, &header) != JXL_DEC_SUCCESS) return kInvalidInput;
+        uint64_t num = m.basic.have_animation ? m.basic.animation.tps_numerator : 1;
+        uint64_t den = m.basic.have_animation ? m.basic.animation.tps_denominator : 1;
+        // duration is in ticks of den/num seconds.
+        uint64_t ms = num == 0 ? 0 : (uint64_t{header.duration} * den * 1000) / num;
+        *duration_ms = static_cast<uint32_t>(std::min<uint64_t>(ms, 3600ull * 1000));
+        *is_last = header.is_last != 0;
+        break;
+      }
+      case JXL_DEC_NEED_IMAGE_OUT_BUFFER: {
+        size_t need = 0;
+        if (JxlDecoderImageOutBufferSize(d, &format, &need) != JXL_DEC_SUCCESS) {
+          return kInvalidInput;
+        }
+        if (m.staging_size < need) {
+          m.staging.reset(new (std::nothrow) uint8_t[need]);
+          if (!m.staging) {
+            m.staging_size = 0;
+            return kOutOfMemory;
+          }
+          m.staging_size = need;
+        }
+        if (JxlDecoderSetImageOutBuffer(d, &format, m.staging.get(), need) != JXL_DEC_SUCCESS) {
+          return kInvalidInput;
+        }
+        break;
+      }
+      case JXL_DEC_FULL_IMAGE: {
+        uint8_t* frame = m.staging.get();
+        if (m.premultiply) PremultiplyInPlace(frame, size_t{m.width} * m.height);
+        if (out_width == m.width && out_height == m.height) {
+          for (uint32_t y = 0; y < m.height; ++y) {
+            std::copy_n(frame + size_t{y} * m.width * 4, size_t{m.width} * 4,
+                        out + static_cast<size_t>(y) * out_stride);
+          }
+        } else {
+          BoxDownscale(frame, m.width, m.height, out, out_width, out_height, out_stride);
+        }
+        return kOk;
+      }
+      case JXL_DEC_SUCCESS:
+        return kEndOfAnimation;
+      default:
+        return kInvalidInput;
     }
   }
-  return kOk;
 }
 
 }  // namespace lightforge_jxl

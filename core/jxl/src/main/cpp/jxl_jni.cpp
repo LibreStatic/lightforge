@@ -4,6 +4,7 @@
 #include <android/bitmap.h>
 #include <jni.h>
 
+#include <memory>
 #include <vector>
 
 #include "jxl_decode.h"
@@ -100,4 +101,71 @@ Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeDecode(JNIEnv* env, job
                                             bmp.height, bmp.stride, options);
   AndroidBitmap_unlockPixels(env, bitmap);
   return status;
+}
+
+// ---- Animation sessions -------------------------------------------------------------------
+// The direct buffer passed to nativeAnimOpen must stay referenced by the caller until
+// nativeAnimClose. A session is used by one thread at a time.
+
+// info: { width, height (oriented), numLoops (0 = forever), hasAlpha }. Returns the handle, or 0.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeAnimOpen(JNIEnv* env, jobject,
+                                                                  jobject buffer, jint length,
+                                                                  jintArray info) {
+  const uint8_t* data;
+  size_t size;
+  if (!BufferView(env, buffer, length, &data, &size) || info == nullptr ||
+      env->GetArrayLength(info) < 4) {
+    return 0;
+  }
+  int status = 0;
+  std::unique_ptr<lightforge_jxl::Animation> anim =
+      lightforge_jxl::Animation::Open(data, size, &status);
+  if (!anim) return 0;
+  jint values[4] = {static_cast<jint>(anim->width()), static_cast<jint>(anim->height()),
+                    static_cast<jint>(anim->num_loops()), anim->has_alpha() ? 1 : 0};
+  env->SetIntArrayRegion(info, 0, 4, values);
+  return reinterpret_cast<jlong>(anim.release());
+}
+
+// meta: { durationMs, isLast }. Returns 0, kEndOfAnimation (5) after the last frame, or an error.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeAnimNext(JNIEnv* env, jobject,
+                                                                  jlong handle, jobject bitmap,
+                                                                  jintArray meta) {
+  auto* anim = reinterpret_cast<lightforge_jxl::Animation*>(handle);
+  if (anim == nullptr || bitmap == nullptr || meta == nullptr || env->GetArrayLength(meta) < 2) {
+    return lightforge_jxl::kInvalidInput;
+  }
+  AndroidBitmapInfo bmp;
+  if (AndroidBitmap_getInfo(env, bitmap, &bmp) != ANDROID_BITMAP_RESULT_SUCCESS ||
+      bmp.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+    return lightforge_jxl::kBadTarget;
+  }
+  void* pixels = nullptr;
+  if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS ||
+      pixels == nullptr) {
+    return lightforge_jxl::kBadTarget;
+  }
+  uint32_t duration = 0;
+  bool is_last = false;
+  int status = anim->NextFrame(static_cast<uint8_t*>(pixels), bmp.width, bmp.height, bmp.stride,
+                               &duration, &is_last);
+  AndroidBitmap_unlockPixels(env, bitmap);
+  jint values[2] = {static_cast<jint>(duration), is_last ? 1 : 0};
+  env->SetIntArrayRegion(meta, 0, 2, values);
+  return status;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeAnimRewind(JNIEnv*, jobject,
+                                                                    jlong handle) {
+  auto* anim = reinterpret_cast<lightforge_jxl::Animation*>(handle);
+  return anim == nullptr ? lightforge_jxl::kInvalidInput : anim->Rewind();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeAnimClose(JNIEnv*, jobject,
+                                                                   jlong handle) {
+  delete reinterpret_cast<lightforge_jxl::Animation*>(handle);
 }

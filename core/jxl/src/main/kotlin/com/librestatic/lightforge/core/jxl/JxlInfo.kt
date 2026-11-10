@@ -98,6 +98,7 @@ internal object JxlStatus {
     const val UNSUPPORTED = 2
     const val OUT_OF_MEMORY = 3
     const val BAD_TARGET = 4
+    const val END_OF_ANIMATION = 5
 
     fun describe(code: Int): String = when (code) {
         INVALID_INPUT -> "invalid or truncated JPEG XL data"

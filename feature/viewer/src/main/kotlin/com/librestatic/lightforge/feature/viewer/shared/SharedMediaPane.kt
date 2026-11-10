@@ -1,6 +1,5 @@
 package com.librestatic.lightforge.feature.viewer.shared
 
-import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.SurfaceHolder
@@ -33,6 +32,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.ViewerMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
+import com.librestatic.lightforge.core.thumbnail.isViewerAnimated
+import com.librestatic.lightforge.core.thumbnail.setViewerAnimationRunning
 import com.librestatic.lightforge.feature.viewer.MediaThumbnail
 import com.librestatic.lightforge.feature.viewer.PhotoLoadState
 import com.librestatic.lightforge.feature.viewer.VideoViewerController
@@ -149,13 +150,13 @@ private fun SharedPhoto(
         when (state) {
             is PhotoLoadState.Thumbnail -> BitmapDrawable(resources, state.bitmap)
             is PhotoLoadState.Ready -> ownPhoto?.drawable
-                ?: state.drawable.takeUnless { it is AnimatedImageDrawable }?.constantState?.newDrawable(resources)
+                ?: state.drawable.takeUnless { it.isViewerAnimated() }?.constantState?.newDrawable(resources)
             else -> null
         }
     }
     DisposableEffect(drawable) {
-        (drawable as? AnimatedImageDrawable)?.start()
-        onDispose { (drawable as? AnimatedImageDrawable)?.stop() }
+        drawable?.setViewerAnimationRunning(true)
+        onDispose { drawable?.setViewerAnimationRunning(false) }
     }
     if (drawable == null) {
         MediaThumbnail(

@@ -55,7 +55,7 @@ object JxlDecoder {
         maxPixels: Long = DEFAULT_MAX_PIXELS,
     ): Bitmap = decode(readAll(descriptor), maxWidth, maxHeight, maxPixels)
 
-    private fun readInfo(buffer: ByteBuffer): JxlInfo? =
+    internal fun readInfo(buffer: ByteBuffer): JxlInfo? =
         JxlInfo.fromNative(JxlNative.nativeReadInfo(buffer, buffer.limit()))
 
     private fun decode(buffer: ByteBuffer, maxWidth: Int, maxHeight: Int, maxPixels: Long): Bitmap {
@@ -80,6 +80,10 @@ object JxlDecoder {
         buffer.flip()
         return buffer
     }
+
+    /** Reads the whole file into a direct buffer (also used by animation sessions). */
+    @Throws(IOException::class)
+    fun readFile(descriptor: FileDescriptor): ByteBuffer = readAll(descriptor)
 
     private fun readAll(descriptor: FileDescriptor): ByteBuffer {
         // Not closed on purpose: the caller owns the descriptor.

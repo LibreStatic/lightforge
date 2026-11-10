@@ -2,10 +2,12 @@ package com.librestatic.lightforge.core.thumbnail
 
 import android.content.ContentResolver
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.util.Size
+import com.librestatic.lightforge.core.jxl.JxlAnimatedDrawable
 import com.librestatic.lightforge.core.jxl.JxlDecoder
 import com.librestatic.lightforge.core.jxl.JxlSniffer
 import java.io.FileInputStream
@@ -47,6 +49,27 @@ internal class JxlFallbackDecoder(private val resolver: ContentResolver) {
     @Throws(IOException::class)
     fun decodePrimary(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap =
         decode(uri, targetWidth, targetHeight)
+
+    /** The animation drawable for an animated JPEG XL; null for stills, other formats or any failure. */
+    fun animatedDrawable(uri: Uri, targetWidth: Int, targetHeight: Int): Drawable? {
+        val mime = try {
+            resolver.getType(uri)
+        } catch (_: RuntimeException) {
+            null
+        }
+        // Only candidates by type; unknown types are sniffed so extension-less files still work.
+        if (!JxlSniffer.isJxlMimeType(mime) && !(mime.isNullOrEmpty() || mime == "application/octet-stream")) return null
+        if (!JxlSniffer.isJxlMimeType(mime) && !isJxl(uri)) return null
+        return try {
+            resolver.openFileDescriptor(uri, "r")?.use {
+                JxlAnimatedDrawable.createIfAnimated(it.fileDescriptor, targetWidth, targetHeight)
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
 
     private fun decode(uri: Uri, maxWidth: Int, maxHeight: Int): Bitmap {
         val descriptor = resolver.openFileDescriptor(uri, "r") ?: throw IOException("Cannot open $uri")

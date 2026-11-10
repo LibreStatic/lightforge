@@ -21,6 +21,7 @@ import android.util.Size
 import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.exifinterface.media.ExifInterface
+import com.librestatic.lightforge.core.jxl.JxlAnimatedDrawable
 import java.io.IOException
 import kotlin.math.ceil
 import kotlin.math.max
@@ -242,6 +243,7 @@ class NativeImageDecoder private constructor(
     fun screenDrawable(uri: Uri, targetWidth: Int, targetHeight: Int): Drawable {
         require(targetWidth > 0 && targetHeight > 0) { "Preview bounds must be positive" }
         val mimeType = resolver.getType(uri).orEmpty().lowercase()
+        jxlFallback.animatedDrawable(uri, targetWidth, targetHeight)?.let { return it }
         if (mimeType != "image/gif" && mimeType != "image/webp") {
             return BitmapDrawable(null, screenPreview(uri, targetWidth, targetHeight, preserveGainmap = true))
         }
@@ -516,5 +518,11 @@ private fun boundedTileSample(region: Rect, requestedSample: Int): Int {
 fun Drawable.setViewerAnimationRunning(running: Boolean) {
     if (this is AnimatedImageDrawable) {
         if (running) start() else stop()
+    } else if (this is JxlAnimatedDrawable) {
+        if (running) start() else stop()
     }
 }
+
+/** True for drawables that play on their own: animated GIF/WebP and animated JPEG XL. */
+fun Drawable.isViewerAnimated(): Boolean =
+    this is AnimatedImageDrawable || (this is JxlAnimatedDrawable && isAnimated)

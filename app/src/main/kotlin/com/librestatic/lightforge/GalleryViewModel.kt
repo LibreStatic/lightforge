@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.thumbnail.isViewerAnimated
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.catch
@@ -16,7 +17,6 @@ import com.librestatic.lightforge.feature.folders.ExplorerDragPayload
 import com.librestatic.lightforge.feature.folders.FolderLocation
 import com.librestatic.lightforge.feature.folders.PickPurpose
 import android.graphics.Bitmap
-import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import android.util.Log
@@ -4459,7 +4459,7 @@ class GalleryViewModel @Inject constructor(
                             )
                             neighbor.key to PhotoLoadState.Ready(
                                 drawable = drawable,
-                                isAnimated = drawable is AnimatedImageDrawable,
+                                isAnimated = drawable.isViewerAnimated(),
                                 supportsDeepZoom = false,
                                 deepZoomUnavailableReason = null,
                                 thumbnailTransition = PhotoPreviewTransition.Immediate,

@@ -30,4 +30,14 @@ internal object JxlNative {
         frameIndex: Int,
         previewOnly: Boolean,
     ): Int
+
+    /** info = { width, height (oriented), numLoops (0 = forever), hasAlpha }; returns a handle or 0. */
+    external fun nativeAnimOpen(buffer: ByteBuffer, length: Int, info: IntArray): Long
+
+    /** meta = { durationMs, isLast }. Returns 0, [JxlStatus.END_OF_ANIMATION] or an error code. */
+    external fun nativeAnimNext(handle: Long, target: Bitmap, meta: IntArray): Int
+
+    external fun nativeAnimRewind(handle: Long): Int
+
+    external fun nativeAnimClose(handle: Long)
 }

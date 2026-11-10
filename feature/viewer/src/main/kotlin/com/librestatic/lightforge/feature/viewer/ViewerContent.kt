@@ -1,6 +1,5 @@
 package com.librestatic.lightforge.feature.viewer
 
-import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.widget.ImageView
 import androidx.compose.foundation.Canvas
@@ -14,6 +13,7 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableFloatStateOf
+import com.librestatic.lightforge.core.thumbnail.setViewerAnimationRunning
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -1956,8 +1956,8 @@ private fun PhotoSurfaceState(
             }
             }
             DisposableEffect(state.drawable) {
-                (state.drawable as? AnimatedImageDrawable)?.start()
-                onDispose { (state.drawable as? AnimatedImageDrawable)?.stop() }
+                state.drawable.setViewerAnimationRunning(true)
+                onDispose { state.drawable.setViewerAnimationRunning(false) }
             }
         }
         is PhotoLoadState.Error -> Text(

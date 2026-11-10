@@ -2,7 +2,6 @@ package com.librestatic.lightforge.feature.viewer
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.SystemClock
@@ -10,6 +9,7 @@ import com.librestatic.lightforge.core.thumbnail.LargeImageTileSource
 import com.librestatic.lightforge.core.thumbnail.NativeImageDecoder
 import com.librestatic.lightforge.core.thumbnail.DeepZoomAvailability
 import com.librestatic.lightforge.core.thumbnail.DeepZoomUnavailableReason
+import com.librestatic.lightforge.core.thumbnail.isViewerAnimated
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -57,14 +57,14 @@ class PhotoViewerPipeline(
                     preview = decoded,
                 )
             }
-            val deepZoom = if (drawable is AnimatedImageDrawable) {
+            val deepZoom = if (drawable.isViewerAnimated()) {
                 DeepZoomAvailability.Unavailable(DeepZoomUnavailableReason.AnimatedFormat)
             } else {
                 withContext(ioDispatcher) { decoder.deepZoomAvailability(uri) }
             }
             PhotoLoadState.Ready(
                 drawable = drawable,
-                isAnimated = drawable is AnimatedImageDrawable,
+                isAnimated = drawable.isViewerAnimated(),
                 supportsDeepZoom = deepZoom is DeepZoomAvailability.Available,
                 deepZoomUnavailableReason = (deepZoom as? DeepZoomAvailability.Unavailable)?.reason,
                 thumbnailTransition = thumbnailTransition,

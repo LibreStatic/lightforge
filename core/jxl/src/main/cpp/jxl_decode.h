@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace lightforge_jxl {
@@ -31,6 +32,7 @@ enum Status : int {
   kUnsupported = 2,
   kOutOfMemory = 3,
   kBadTarget = 4,
+  kEndOfAnimation = 5,
 };
 
 // Parses the header only. Returns kOk on success.
@@ -49,6 +51,32 @@ struct DecodeOptions {
 // must keep the oriented aspect ratio and never exceed the oriented size.
 int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_width,
                  uint32_t out_height, size_t out_stride, const DecodeOptions& options);
+
+// Sequential frame decoder for animations (a still is a one-frame animation). The caller must
+// keep `data` alive for the lifetime of the object and use it from one thread at a time.
+class Animation {
+ public:
+  ~Animation();
+  // Returns null and sets *status when the data is not decodable or too large.
+  static std::unique_ptr<Animation> Open(const uint8_t* data, size_t size, int* status);
+
+  uint32_t width() const;   // Oriented size.
+  uint32_t height() const;
+  uint32_t num_loops() const;  // 0 means loop forever.
+  bool has_alpha() const;
+
+  // Decodes the next coalesced frame as sRGB RGBA8 (premultiplied), box-filtered to
+  // out_width x out_height. Returns kEndOfAnimation after the last frame; call Rewind() to
+  // start over.
+  int NextFrame(uint8_t* out, uint32_t out_width, uint32_t out_height, size_t out_stride,
+                uint32_t* duration_ms, bool* is_last);
+  int Rewind();
+
+ private:
+  struct Impl;
+  explicit Animation(std::unique_ptr<Impl> impl);
+  std::unique_ptr<Impl> impl_;
+};
 
 }  // namespace lightforge_jxl
 
