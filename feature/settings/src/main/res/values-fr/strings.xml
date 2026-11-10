@@ -377,4 +377,6 @@
     <string name="settings_card_import">Importation</string>
     <string name="settings_import_offer_on_connect">Proposer d’importer à la connexion d’un appareil photo</string>
     <string name="settings_import_offer_on_connect_supporting">Affiche une notification quand un appareil photo ou un téléphone est branché en USB. Elle ne fait que proposer ; rien n’est copié sans votre choix. Désactivé par défaut.</string>
+    <string name="settings_cast_to_tv">Diffuser sur la TV</string>
+    <string name="settings_cast_to_tv_summary">Affiche un bouton de diffusion dans la visionneuse pour lire photos et vidéos sur un téléviseur ou une enceinte de votre réseau Wi-Fi (DLNA/UPnP). Rien ne quitte votre réseau.</string>
 </resources>

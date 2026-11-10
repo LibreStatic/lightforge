@@ -377,4 +377,6 @@
     <string name="settings_card_import">Importar</string>
     <string name="settings_import_offer_on_connect">Ofrecer importar al conectar una cámara</string>
     <string name="settings_import_offer_on_connect_supporting">Muestra una notificación al conectar una cámara o un teléfono por USB. Solo ofrece; no se copia nada hasta que lo elijas. Desactivado por defecto.</string>
+    <string name="settings_cast_to_tv">Transmitir al televisor</string>
+    <string name="settings_cast_to_tv_summary">Muestra un botón de transmisión en el visor para reproducir fotos y videos en un televisor o altavoz de tu red Wi-Fi (DLNA/UPnP). Nada sale de tu red.</string>
 </resources>

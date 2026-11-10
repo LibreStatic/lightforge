@@ -1309,6 +1309,13 @@ private fun PlaybackSection(
         BackgroundAudioSwitchRow(settings.playback.backgroundAudio) { enabled ->
             onSettingsChange { current -> current.copy(playback = current.playback.copy(backgroundAudio = enabled)) }
         }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_cast_to_tv),
+            settings.playback.castToTv,
+            supporting = stringResource(R.string.settings_cast_to_tv_summary),
+        ) {
+            onSettingsChange { current -> current.copy(playback = current.playback.copy(castToTv = it)) }
+        }
         SettingsSwitchRow(stringResource(R.string.settings_max_brightness), settings.playback.maximumBrightness) {
             onSettingsChange { current -> current.copy(playback = current.playback.copy(maximumBrightness = it)) }
         }

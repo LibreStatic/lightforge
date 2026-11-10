@@ -378,6 +378,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         videoPlaybackSpeed = p[Keys.VideoPlaybackSpeed] ?: 1f,
                         autoPictureInPicture = p[Keys.AutoPictureInPicture] ?: true,
                         backgroundAudio = p[Keys.BackgroundAudio] ?: false,
+                        castToTv = p[Keys.CastToTv] ?: true,
                         preferredAudioLanguage = p[Keys.PreferredAudioLanguage].orEmpty(),
                         preferredSubtitleLanguage = p[Keys.PreferredSubtitleLanguage].orEmpty(),
                         frameInterpolationEngine =
@@ -522,6 +523,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.VideoPlaybackSpeed] = s.playback.videoPlaybackSpeed
         p[Keys.AutoPictureInPicture] = s.playback.autoPictureInPicture
         p[Keys.BackgroundAudio] = s.playback.backgroundAudio
+        p[Keys.CastToTv] = s.playback.castToTv
         p[Keys.PreferredAudioLanguage] = s.playback.preferredAudioLanguage
         p[Keys.PreferredSubtitleLanguage] = s.playback.preferredSubtitleLanguage
         p[Keys.FrameInterpolationEngine] = s.playback.frameInterpolationEngine.name
@@ -632,6 +634,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("videoPlaybackSpeed", playback.videoPlaybackSpeed)
                     put("autoPictureInPicture", playback.autoPictureInPicture)
                     put("backgroundAudio", playback.backgroundAudio)
+                    put("castToTv", playback.castToTv)
                     put("preferredAudioLanguage", playback.preferredAudioLanguage)
                     put("preferredSubtitleLanguage", playback.preferredSubtitleLanguage)
                     put("frameInterpolationEngine", playback.frameInterpolationEngine.name)
@@ -802,6 +805,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     videoPlaybackSpeed = p.optDouble("videoPlaybackSpeed", 1.0).toFloat(),
                     autoPictureInPicture = p.optBoolean("autoPictureInPicture", true),
                     backgroundAudio = p.optBoolean("backgroundAudio", false),
+                    castToTv = p.optBoolean("castToTv", true),
                     preferredAudioLanguage = TrackLanguages.sanitize(p.optString("preferredAudioLanguage")),
                     preferredSubtitleLanguage = TrackLanguages.sanitize(p.optString("preferredSubtitleLanguage")),
                     frameInterpolationEngine =
@@ -943,6 +947,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val VideoPlaybackSpeed = floatPreferencesKey("playback.video_speed")
         val AutoPictureInPicture = booleanPreferencesKey("playback.auto_pip")
         val BackgroundAudio = booleanPreferencesKey("playback.background_audio")
+        val CastToTv = booleanPreferencesKey("playback.cast_to_tv")
         val PreferredAudioLanguage = stringPreferencesKey("playback.preferred_audio_language")
         val PreferredSubtitleLanguage = stringPreferencesKey("playback.preferred_subtitle_language")
         val FrameInterpolationEngine = stringPreferencesKey("playback.frame_interpolation_engine")

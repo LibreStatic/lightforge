@@ -167,6 +167,8 @@ data class PlaybackSettings(
     val autoPictureInPicture: Boolean = true,
     /** Keep a playing video's audio going (with a media notification) after leaving the app or turning the screen off. */
     val backgroundAudio: Boolean = false,
+    /** Offer casting photos and videos to DLNA/UPnP TVs from the viewer. */
+    val castToTv: Boolean = true,
     /** Audio language picked last (or set in Settings); [TrackLanguages.None] keeps the file's default track. */
     val preferredAudioLanguage: String = TrackLanguages.None,
     /** Subtitle language picked last (or set in Settings); [TrackLanguages.None] keeps subtitles off. */

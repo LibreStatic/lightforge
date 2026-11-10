@@ -279,6 +279,16 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun castToTvDefaultsOnAndRoundTrips() = test { repo, _ ->
+        assertEquals(true, repo.settings.first().playback.castToTv)
+        repo.update { it.copy(playback = it.playback.copy(castToTv = false)) }
+        assertEquals(false, repo.settings.first().playback.castToTv)
+        assertEquals(false, repo.exportJson().getJSONObject("playback").getBoolean("castToTv"))
+        repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("castToTv", true)))
+        assertEquals(true, repo.settings.first().playback.castToTv)
+    }
+
+    @Test
     fun hdrPhotoFlagsDefaultAndRoundTrip() = test { repo, _ ->
         val defaults = repo.settings.first()
         assertEquals(true, defaults.playback.viewerHdrPhotos)

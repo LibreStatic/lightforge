@@ -377,4 +377,6 @@
     <string name="settings_card_import">Importazione</string>
     <string name="settings_import_offer_on_connect">Proponi l’importazione al collegamento di una fotocamera</string>
     <string name="settings_import_offer_on_connect_supporting">Mostra una notifica quando una fotocamera o un telefono viene collegato via USB. Si limita a proporre; nulla viene copiato finché non scegli. Disattivata per impostazione predefinita.</string>
+    <string name="settings_cast_to_tv">Trasmetti alla TV</string>
+    <string name="settings_cast_to_tv_summary">Mostra un pulsante di trasmissione nel visualizzatore per riprodurre foto e video su un televisore o un altoparlante della tua rete Wi-Fi (DLNA/UPnP). Nulla esce dalla tua rete.</string>
 </resources>

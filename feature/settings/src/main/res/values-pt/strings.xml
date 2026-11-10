@@ -377,4 +377,6 @@
     <string name="settings_card_import">Importação</string>
     <string name="settings_import_offer_on_connect">Oferecer importação ao ligar uma câmara</string>
     <string name="settings_import_offer_on_connect_supporting">Mostra uma notificação quando uma câmara ou telemóvel é ligado por USB. Apenas oferece; nada é copiado até escolher. Desativado por defeito.</string>
+    <string name="settings_cast_to_tv">Transmitir para a TV</string>
+    <string name="settings_cast_to_tv_summary">Mostra um botão de transmissão no visualizador para reproduzir fotos e vídeos numa TV ou coluna da sua rede Wi-Fi (DLNA/UPnP). Nada sai da sua rede.</string>
 </resources>

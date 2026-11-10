@@ -370,4 +370,6 @@
     <string name="settings_card_import">Import</string>
     <string name="settings_import_offer_on_connect">Import anbieten, wenn eine Kamera verbunden wird</string>
     <string name="settings_import_offer_on_connect_supporting">Zeigt eine Benachrichtigung, sobald eine Kamera oder ein Telefon per USB angeschlossen wird. Sie bietet nur an; ohne deine Auswahl wird nichts kopiert. Standardmäßig aus.</string>
+    <string name="settings_cast_to_tv">Auf den Fernseher übertragen</string>
+    <string name="settings_cast_to_tv_summary">Zeigt in der Ansicht eine Übertragen-Schaltfläche, um Fotos und Videos auf einem Fernseher oder Lautsprecher in Ihrem WLAN abzuspielen (DLNA/UPnP). Es verlässt nichts Ihr Netzwerk.</string>
 </resources>

@@ -376,4 +376,6 @@
     <string name="settings_card_import">Import</string>
     <string name="settings_import_offer_on_connect">Offer to import when a camera is connected</string>
     <string name="settings_import_offer_on_connect_supporting">Shows a notification when a camera or phone is plugged in over USB. It only offers; nothing is copied until you choose. Off by default.</string>
+    <string name="settings_cast_to_tv">Cast to TV</string>
+    <string name="settings_cast_to_tv_summary">Shows a Cast button in the viewer to play photos and videos on a TV or speaker on your Wi-Fi network (DLNA/UPnP). Nothing is sent outside your network.</string>
 </resources>
