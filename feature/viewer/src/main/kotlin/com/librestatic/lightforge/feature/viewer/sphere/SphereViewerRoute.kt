@@ -29,7 +29,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.librestatic.lightforge.core.mediastore.SphereCoverage
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import com.librestatic.lightforge.core.mediastore.StereoLayout
+import kotlinx.coroutines.delay
 import com.librestatic.lightforge.core.thumbnail.NativeImageDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -48,21 +57,64 @@ private class GlSurface(val maxTextureSize: Int, val generation: Int)
 @Composable
 internal fun SphereViewerRoute(
     uri: Uri,
-    coverage: SphereCoverage,
+    target: SphereTarget,
     gyroEnabled: Boolean,
     onGyroChange: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
     val context = LocalContext.current
+    val coverage = target.coverage
     val limits = remember(coverage) { SphereLimits.of(coverage) }
     var view by remember(limits) { mutableStateOf(SphereMath.initialView(limits)) }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val aspect = if (size.height > 0) size.width / size.height.toFloat() else 1f
     var load by remember(uri) { mutableStateOf(SphereLoad.Loading) }
     var glSurface by remember { mutableStateOf(GlSurface(0, 0)) }
     var glView by remember { mutableStateOf<GLSurfaceView?>(null) }
-    val renderer = remember { SphereRenderer(onMaxTextureSize = { max -> glSurface = GlSurface(max, glSurface.generation + 1) }) }
+    val aspect = if (size.height > 0) size.width / size.height.toFloat() else 1f
+    // A 360 video plays in its own player (the flat one is paused by the caller) into the renderer's surface.
+    val player = remember(uri, target.video) {
+        if (!target.video) null else ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(uri))
+            repeatMode = Player.REPEAT_MODE_ONE
+            playWhenReady = true
+            prepare()
+        }
+    }
+    val renderer = remember(player) {
+        SphereRenderer(
+            onMaxTextureSize = { max -> glSurface = GlSurface(max, glSurface.generation + 1) },
+            video = player != null,
+            onVideoSurface = { surface -> Handler(Looper.getMainLooper()).post { player?.setVideoSurface(surface) } },
+            onFrameAvailable = {
+                if (load == SphereLoad.Loading) load = SphereLoad.Ready
+                glView?.requestRender()
+            },
+        ).also { it.eyeScale = target.stereo.eyeScale() }
+    }
+    var playing by remember(player) { mutableStateOf(true) }
+    var positionMillis by remember(player) { mutableLongStateOf(0L) }
+    var durationMillis by remember(player) { mutableLongStateOf(0L) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onPlayerError(error: PlaybackException) { load = SphereLoad.Failed }
+        }
+        player?.addListener(listener)
+        onDispose {
+            player?.removeListener(listener)
+            player?.clearVideoSurface()
+            player?.release()
+            renderer.release()
+        }
+    }
+    LaunchedEffect(player) {
+        while (player != null) {
+            positionMillis = player.currentPosition.coerceAtLeast(0L)
+            durationMillis = player.duration.coerceAtLeast(0L)
+            delay(250)
+        }
+    }
     val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
     val rotationSensor = remember { sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }
     val alignment = remember { GyroAlignment() }
@@ -84,6 +136,8 @@ internal fun SphereViewerRoute(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(resumed) { if (!resumed) player?.pause() }
+
     SideEffect {
         renderer.view = view
         renderer.coverage = coverage
@@ -93,7 +147,7 @@ internal fun SphereViewerRoute(
     // The picture: decoded once the GL context says how large a texture may be, re-uploaded if the context was recreated.
     LaunchedEffect(uri, glSurface.generation, glView) {
         val gl = glView
-        if (glSurface.maxTextureSize <= 0 || gl == null) return@LaunchedEffect
+        if (target.video || glSurface.maxTextureSize <= 0 || gl == null) return@LaunchedEffect
         val edge = minOf(glSurface.maxTextureSize, SphereMaxTextureEdge)
         try {
             val bitmap = withContext(Dispatchers.IO) { NativeImageDecoder(context.contentResolver).screenPreview(uri, edge, edge) }
@@ -143,6 +197,15 @@ internal fun SphereViewerRoute(
             needsAlign = true
         },
         onClose = onClose,
+        playback = player?.let {
+            SpherePlayback(
+                isPlaying = playing,
+                positionMillis = positionMillis,
+                durationMillis = durationMillis,
+                onPlayPause = { if (it.isPlaying) it.pause() else it.play() },
+                onSeek = { target -> it.seekTo(target); positionMillis = target },
+            )
+        },
     ) {
         Box(
             Modifier.matchParentSize()
@@ -180,4 +243,10 @@ internal fun SphereViewerRoute(
             )
         }
     }
+}
+
+private fun StereoLayout.eyeScale(): Pair<Float, Float> = when (this) {
+    StereoLayout.Mono -> 1f to 1f
+    StereoLayout.TopBottom -> 1f to 0.5f
+    StereoLayout.LeftRight -> 0.5f to 1f
 }

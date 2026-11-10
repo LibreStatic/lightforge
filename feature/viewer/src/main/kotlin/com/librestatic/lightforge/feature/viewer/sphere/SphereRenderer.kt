@@ -1,9 +1,11 @@
 package com.librestatic.lightforge.feature.viewer.sphere
 
 import android.graphics.Bitmap
+import android.graphics.SurfaceTexture
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
+import android.view.Surface
 import com.librestatic.lightforge.core.mediastore.SphereCoverage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -23,9 +25,21 @@ import kotlin.math.tan
  */
 internal class SphereRenderer(
     private val onMaxTextureSize: (Int) -> Unit,
+    /** True for a 360 video: the picture is an external (SurfaceTexture) texture fed through [onVideoSurface]. */
+    private val video: Boolean = false,
+    /** Called on the GL thread with the Surface a video player should render into. */
+    private val onVideoSurface: (Surface) -> Unit = {},
+    /** Called from any thread when a new video frame is ready to draw. */
+    private val onFrameAvailable: () -> Unit = {},
 ) : GLSurfaceView.Renderer {
     @Volatile var view: SphereView = SphereView()
     @Volatile var coverage: SphereCoverage = SphereCoverage.Full
+
+    /** Part of the frame one eye occupies: (1, 1) for mono, (1, 0.5) top-bottom, (0.5, 1) left-right (first eye shown). */
+    @Volatile var eyeScale: Pair<Float, Float> = 1f to 1f
+    private var surfaceTexture: SurfaceTexture? = null
+    private var videoSurface: Surface? = null
+    private val textureMatrix = FloatArray(16)
 
     private var program = 0
     private var texture = 0
@@ -51,6 +65,19 @@ internal class SphereRenderer(
         GLES20.glGenTextures(1, ids, 0)
         texture = ids[0]
         hasTexture = false
+        if (video) {
+            GLES20.glBindTexture(GL_TEXTURE_EXTERNAL_OES, texture)
+            GLES20.glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            surfaceTexture?.release()
+            videoSurface?.release()
+            val st = SurfaceTexture(texture)
+            st.setOnFrameAvailableListener { onFrameAvailable() }
+            surfaceTexture = st
+            videoSurface = Surface(st).also(onVideoSurface)
+        }
         val max = IntArray(1)
         GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, max, 0)
         onMaxTextureSize(max[0])
@@ -64,6 +91,16 @@ internal class SphereRenderer(
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        val frames = surfaceTexture
+        if (frames != null) {
+            try {
+                frames.updateTexImage()
+                frames.getTransformMatrix(textureMatrix)
+                hasTexture = true
+            } catch (_: RuntimeException) {
+                // The player released the surface; nothing to draw.
+            }
+        }
         pendingBitmap?.let { bitmap ->
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
@@ -80,7 +117,12 @@ internal class SphereRenderer(
         val cov = coverage
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+        GLES20.glBindTexture(if (video) GL_TEXTURE_EXTERNAL_OES else GLES20.GL_TEXTURE_2D, texture)
+        if (video) {
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTexMatrix"), 1, false, textureMatrix, 0)
+        }
+        val eye = eyeScale
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uEye"), eye.first, eye.second)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTexture"), 0)
         val yaw = Math.toRadians(current.yawDegrees.toDouble())
         val pitch = Math.toRadians(current.pitchDegrees.toDouble())
@@ -103,7 +145,7 @@ internal class SphereRenderer(
 
     private fun buildProgram(): Int {
         val vertex = compile(GLES20.GL_VERTEX_SHADER, VertexShader)
-        val fragment = compile(GLES20.GL_FRAGMENT_SHADER, FragmentShader)
+        val fragment = compile(GLES20.GL_FRAGMENT_SHADER, if (video) videoFragmentShader() else FragmentShader)
         val id = GLES20.glCreateProgram()
         GLES20.glAttachShader(id, vertex)
         GLES20.glAttachShader(id, fragment)
@@ -118,7 +160,22 @@ internal class SphereRenderer(
         return id
     }
 
+    /** Releases the video texture and surface; call on the GL thread (or when the GL view is gone). */
+    fun release() {
+        surfaceTexture?.release()
+        videoSurface?.release()
+        surfaceTexture = null
+        videoSurface = null
+    }
+
+    private fun videoFragmentShader(): String = FragmentShader
+        .replace("#ifdef GL_FRAGMENT_PRECISION_HIGH", "#extension GL_OES_EGL_image_external : require\n#ifdef GL_FRAGMENT_PRECISION_HIGH")
+        .replace("uniform sampler2D uTexture;", "uniform samplerExternalOES uTexture;\nuniform mat4 uTexMatrix;")
+        .replace("texture2D(uTexture, uv * uEye)", "texture2D(uTexture, (uTexMatrix * vec4(uv.x * uEye.x, 1.0 - uv.y * uEye.y, 0.0, 1.0)).xy)")
+
     private companion object {
+        const val GL_TEXTURE_EXTERNAL_OES = 0x8D65
+
         const val VertexShader = """
             attribute vec2 aPosition;
             varying vec2 vNdc;
@@ -141,6 +198,7 @@ internal class SphereRenderer(
             uniform vec4 uAngles;
             uniform vec2 uScale;
             uniform vec4 uCoverage;
+            uniform vec2 uEye;
             void main() {
                 vec3 d = normalize(vec3(vNdc * uScale, 1.0));
                 float y1 = d.y * uAngles.w + d.z * uAngles.z;
@@ -156,7 +214,7 @@ internal class SphereRenderer(
                 if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
                     gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
                 } else {
-                    gl_FragColor = vec4(texture2D(uTexture, uv).rgb, 1.0);
+                    gl_FragColor = vec4(texture2D(uTexture, uv * uEye).rgb, 1.0);
                 }
             }
         """

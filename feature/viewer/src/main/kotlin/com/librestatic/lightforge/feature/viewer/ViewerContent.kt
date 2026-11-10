@@ -1165,7 +1165,7 @@ fun ViewerContent(
                 }
                 // Chips for what the photo holds sit just above the strip and actions; they step aside while zoomed.
                 ViewerChipRow(visible = (qrCodes.isNotEmpty() || detectedText != null || sphere.available) && !contentZoomed && !textSelectionActive) {
-                    if (sphere.available) SphereChip(onClick = { sphere.open = true })
+                    if (sphere.available) SphereChip(onClick = { videoController?.pause(); sphere.open = true })
                     detectedText?.let { TextChip(onClick = { textSheetOpen = true }) }
                     qrCodes.forEach { code -> QrChip(code, onClick = { selectedQr = code }) }
                 }

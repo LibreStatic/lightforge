@@ -20,7 +20,9 @@ import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +45,15 @@ internal fun SphereChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ViewerChip(Icons.Filled.ViewInAr, stringResource(R.string.viewer_sphere_chip), onClick, modifier.testTag("viewerSphereChip"))
 }
 
+/** Minimal transport of a 360 video: play/pause and a seek bar. */
+internal data class SpherePlayback(
+    val isPlaying: Boolean,
+    val positionMillis: Long,
+    val durationMillis: Long,
+    val onPlayPause: () -> Unit,
+    val onSeek: (Long) -> Unit,
+)
+
 internal enum class SphereLoad { Loading, Ready, Failed }
 
 /**
@@ -59,6 +70,7 @@ internal fun SphereViewerScreen(
     onReset: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    playback: SpherePlayback? = null,
     surface: @Composable BoxScope.() -> Unit,
 ) {
     val description = stringResource(R.string.viewer_sphere_description)
@@ -96,6 +108,31 @@ internal fun SphereViewerScreen(
             }
             FilledTonalIconButton(onClick = onReset, Modifier.testTag("sphereReset")) {
                 Icon(Icons.Filled.CenterFocusStrong, contentDescription = stringResource(R.string.viewer_sphere_reset))
+            }
+        }
+        if (playback != null) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = playback.onPlayPause, Modifier.testTag("spherePlayPause")) {
+                        Icon(
+                            if (playback.isPlaying) GalleryIcons.Pause else GalleryIcons.Play,
+                            contentDescription = stringResource(if (playback.isPlaying) R.string.viewer_pause else R.string.viewer_play),
+                        )
+                    }
+                    val duration = playback.durationMillis.coerceAtLeast(1L).toFloat()
+                    Slider(
+                        value = playback.positionMillis.coerceIn(0L, playback.durationMillis.coerceAtLeast(1L)).toFloat(),
+                        onValueChange = { playback.onSeek(it.toLong()) },
+                        valueRange = 0f..duration,
+                        modifier = Modifier.weight(1f).testTag("sphereSeek"),
+                    )
+                }
             }
         }
     }

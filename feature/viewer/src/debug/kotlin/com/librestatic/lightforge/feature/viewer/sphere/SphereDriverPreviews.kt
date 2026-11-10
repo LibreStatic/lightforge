@@ -33,7 +33,7 @@ private fun SurfacePlaceholder() {
 }
 
 @Composable
-private fun SphereScreenFrame(load: SphereLoad, gyroAvailable: Boolean = true, gyroInitially: Boolean = false) = LightforgeTheme {
+private fun SphereScreenFrame(load: SphereLoad, gyroAvailable: Boolean = true, gyroInitially: Boolean = false, video: Boolean = false) = LightforgeTheme {
     var gyro by remember { mutableStateOf(gyroInitially) }
     SphereViewerScreen(
         load = load,
@@ -42,6 +42,7 @@ private fun SphereScreenFrame(load: SphereLoad, gyroAvailable: Boolean = true, g
         onGyroChange = { gyro = it },
         onReset = {},
         onClose = {},
+        playback = if (video) SpherePlayback(true, 42_000, 120_000, {}, {}) else null,
     ) {
         if (load == SphereLoad.Ready) SurfacePlaceholder()
     }
@@ -83,3 +84,8 @@ fun SphereViewerLoadingPreview() = SphereScreenFrame(SphereLoad.Loading)
 @Preview
 @Composable
 fun SphereViewerFailedPreview() = SphereScreenFrame(SphereLoad.Failed)
+
+/** A 360 video: the same controls plus play/pause and a seek bar. */
+@Preview
+@Composable
+fun SphereViewerVideoPreview() = SphereScreenFrame(SphereLoad.Ready, video = true)
