@@ -91,7 +91,8 @@ internal fun ReasonBadge(kind: Kind, modifier: Modifier = Modifier) {
 
 /** The OCR text around the match, the matched words in bold on a tertiary container. */
 @Composable
-internal fun ReasonSnippet(reason: SearchMatchReason, modifier: Modifier = Modifier) {
+internal fun ReasonSnippet(full: SearchMatchReason, modifier: Modifier = Modifier) {
+    val reason = full.windowed()
     val snippet = reason.snippet ?: return
     val scheme = MaterialTheme.colorScheme
     val text = buildAnnotatedString {

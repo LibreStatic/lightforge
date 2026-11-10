@@ -73,4 +73,15 @@ class SearchMatchReasonTest {
         val ocr = SearchMatchReason.fromProperties(listOf("ocrText"), listOf("a")).single()
         assertNull(ocr.snippet)
     }
+
+    @Test
+    fun windowedKeepsTheMatchNearTheStartAndShiftsHighlights() {
+        val text = "Total due on the invoice of March"
+        val reason = SearchMatchReason(SearchMatchReason.Kind.Ocr, text, SearchMatchReason.highlightRanges(text, listOf("invoice")))
+        val windowed = reason.windowed(lead = 4)
+        val range = windowed.highlights.single()
+        assertEquals("invoice", windowed.snippet!!.substring(range.first, range.last + 1))
+        assertEquals('…', windowed.snippet!!.first())
+        assertEquals(reason, reason.windowed(lead = 100))
+    }
 }

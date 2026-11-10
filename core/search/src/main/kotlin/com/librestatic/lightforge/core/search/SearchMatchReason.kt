@@ -16,6 +16,20 @@ data class SearchMatchReason(
     /** Declared in display priority: the first reason of a hit is the one the tile shows. */
     enum class Kind { Person, Place, Date, Qr, Tag, Description, Rating, Ocr, Name, Album, Folder, Semantic }
 
+    /**
+     * The snippet trimmed so its first match starts within [lead] characters, with an ellipsis in front, for
+     * places that only show a line or two. Highlights are shifted to the new text.
+     */
+    fun windowed(lead: Int = 12): SearchMatchReason {
+        val text = snippet ?: return this
+        val first = highlights.firstOrNull()?.first ?: return this
+        if (first <= lead) return this
+        var cut = first - lead
+        while (cut < first && text[cut].isLetterOrDigit() && text[cut - 1].isLetterOrDigit()) cut++
+        val shift = cut - 1
+        return copy(snippet = "…" + text.substring(cut), highlights = highlights.filter { it.first >= cut }.map { it.first - shift..it.last - shift })
+    }
+
     companion object {
         /** Reasons of the same [Kind] collapse into one (the first snippet wins); the result follows [Kind] order. */
         fun merge(vararg groups: List<SearchMatchReason>): List<SearchMatchReason> =
