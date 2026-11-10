@@ -74,4 +74,6 @@
         <item quantity="one">%1$d elemento · %2$s</item>
         <item quantity="other">%1$d elementi · %2$s</item>
     </plurals>
+    <string name="collections_import_device">Importa da un dispositivo</string>
+    <string name="collections_import_device_body">Foto e video da una fotocamera, un’unità USB o una scheda SD</string>
 </resources>

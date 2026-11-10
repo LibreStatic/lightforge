@@ -171,6 +171,8 @@ fun CollectionsContent(
     /** Shows the Favorites shortcut, which searches the localized "Favorites" word through [onPetCollectionClick] (the parser maps it to the favorites filter). */
     showFavorites: Boolean = false,
     onCleanupClick: (() -> Unit)? = null,
+    /** Import photos from a camera or a folder on a USB drive or SD card; the row is hidden while null. */
+    onImportClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onSeeAllAlbums: (() -> Unit)? = null,
     onSeeAllFolders: (() -> Unit)? = null,
@@ -321,6 +323,8 @@ fun CollectionsContent(
         GalleryIcons.Collections, onPdfStudioClick.takeIf { pdfStudioLabel != null })
     action("collage", collageLabel ?: stringResource(R.string.collection_layout_collage), stringResource(R.string.collections_collage_body),
         GalleryIcons.Collections, onCollageClick.takeIf { collageLabel != null })
+    action("import-device", stringResource(R.string.collections_import_device), stringResource(R.string.collections_import_device_body),
+        GalleryIcons.Download, onImportClick, "collections-import-device")
     action("cleanup", stringResource(R.string.cleanup_title), stringResource(R.string.cleanup_collection_body),
         GalleryIcons.Cleanup, onCleanupClick, "collections-cleanup")
     action("local-analysis", stringResource(R.string.collections_local_analysis), stringResource(R.string.collections_local_analysis_body), GalleryIcons.Analyze, onLocalAnalysisClick)
@@ -335,7 +339,8 @@ fun CollectionsContent(
         "private-album" to (privateAlbumLabel ?: stringResource(R.string.collection_layout_private)),
         "memory-controls" to stringResource(R.string.memory_controls_title), "smart-albums" to stringResource(R.string.smart_title),
         "photo-stacks" to stringResource(R.string.stacks_title), "pdf-studio" to (pdfStudioLabel ?: stringResource(R.string.collection_layout_pdf)),
-        "collage" to (collageLabel ?: stringResource(R.string.collection_layout_collage)), "local-analysis" to stringResource(R.string.collections_local_analysis),
+        "collage" to (collageLabel ?: stringResource(R.string.collection_layout_collage)),
+        "import-device" to stringResource(R.string.collections_import_device), "local-analysis" to stringResource(R.string.collections_local_analysis),
     )
     val available = cards.keys + setOf("virtual-albums", "physical-albums", "memories")
     val ordered = normalizedCollectionLayoutOrder(layoutOrder)

@@ -33,7 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 internal val DefaultCollectionLayoutOrder = listOf(
     "documents", "qr-codes", "people", "favorites", "archive", "trash", "cleanup", "virtual-albums", "physical-albums",
     "dogs", "cats", "memories", "all-memories", "create-album", "private-album",
-    "memory-controls", "smart-albums", "photo-stacks", "pdf-studio", "collage", "local-analysis",
+    "memory-controls", "smart-albums", "photo-stacks", "pdf-studio", "collage", "import-device", "local-analysis",
 )
 
 internal fun normalizedCollectionLayoutOrder(order: List<String>): List<String> =

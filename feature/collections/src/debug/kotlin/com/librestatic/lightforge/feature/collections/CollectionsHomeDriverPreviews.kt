@@ -140,6 +140,7 @@ internal fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pe
                 onCollageClick = {},
                 showFavorites = true,
                 onCleanupClick = {},
+                onImportClick = {},
                 onSeeAllAlbums = {},
                 onSeeAllFolders = {},
             )
