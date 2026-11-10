@@ -38,6 +38,7 @@ include(
     ":core:selection",
     ":core:editing-image",
     ":core:raw",
+    ":core:jxl",
     ":core:editing-video",
     ":core:frame-interpolation",
     ":core:legacy-video",

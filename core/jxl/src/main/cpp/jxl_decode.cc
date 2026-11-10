@@ -1,0 +1,349 @@
+#include "jxl_decode.h"
+
+#include <jxl/cms.h>
+#include <jxl/decode.h>
+#include <jxl/thread_parallel_runner.h>
+
+#include <algorithm>
+#include <memory>
+#include <new>
+#include <thread>
+
+namespace lightforge_jxl {
+namespace {
+
+struct DecoderDeleter {
+  void operator()(JxlDecoder* d) const { JxlDecoderDestroy(d); }
+};
+using DecoderPtr = std::unique_ptr<JxlDecoder, DecoderDeleter>;
+
+struct RunnerDeleter {
+  void operator()(void* r) const { JxlThreadParallelRunnerDestroy(r); }
+};
+using RunnerPtr = std::unique_ptr<void, RunnerDeleter>;
+
+// Images larger than this are rejected instead of risking an OOM kill (~512 MB of RGBA).
+constexpr uint64_t kMaxPixels = 128ull * 1000 * 1000;
+// Above this many target pixels the box filter reads from a full-size RGBA buffer instead of
+// accumulating while libjxl streams pixels (accumulators cost 16 bytes per target pixel).
+constexpr uint64_t kMaxAccumulatedPixels = 4ull * 1000 * 1000;
+// Threads only pay off on larger images; thumbnails are decoded in parallel by the callers.
+constexpr uint64_t kThreadedMinPixels = 2ull * 1000 * 1000;
+
+JxlPixelFormat Rgba8() { return JxlPixelFormat{4, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 0}; }
+
+uint32_t OrientedWidth(const JxlBasicInfo& i, bool keep) {
+  return (!keep && i.orientation >= JXL_ORIENT_TRANSPOSE) ? i.ysize : i.xsize;
+}
+
+void FillInfo(const JxlBasicInfo& b, StillInfo* info) {
+  info->width = b.xsize;
+  info->height = b.ysize;
+  info->orientation = b.orientation;
+  info->has_animation = b.have_animation != 0;
+  info->has_alpha = b.alpha_bits > 0;
+  info->alpha_premultiplied = b.alpha_premultiplied != 0;
+  info->is_gray = b.num_color_channels == 1;
+  info->bits_per_sample = b.bits_per_sample;
+  info->exponent_bits = b.exponent_bits_per_sample;
+  info->intensity_target = b.intensity_target;
+}
+
+// Box-filter accumulator fed with source rows in any order. Source pixel (x, y) of an
+// src_w x src_h image maps to target pixel (x * tw / src_w, y * th / src_h).
+class BoxAccumulator {
+ public:
+  BoxAccumulator(uint32_t src_w, uint32_t src_h, uint32_t tw, uint32_t th)
+      : src_w_(src_w), src_h_(src_h), tw_(tw), th_(th) {
+    sums_.reset(new (std::nothrow) uint32_t[static_cast<size_t>(tw) * th * 4]());
+    col_count_.assign(tw, 0);
+    row_count_.assign(th, 0);
+    for (uint32_t x = 0; x < src_w; ++x) ++col_count_[MapX(x)];
+    for (uint32_t y = 0; y < src_h; ++y) ++row_count_[MapY(y)];
+  }
+  bool ok() const { return sums_ != nullptr; }
+  uint32_t MapX(uint32_t x) const { return static_cast<uint32_t>(uint64_t{x} * tw_ / src_w_); }
+  uint32_t MapY(uint32_t y) const { return static_cast<uint32_t>(uint64_t{y} * th_ / src_h_); }
+
+  // `premultiply` converts straight-alpha input while accumulating.
+  void AddRun(size_t x, size_t y, size_t n, const uint8_t* px, bool premultiply) {
+    if (y >= src_h_) return;
+    uint32_t* row = sums_.get() + static_cast<size_t>(MapY(static_cast<uint32_t>(y))) * tw_ * 4;
+    for (size_t i = 0; i < n && x + i < src_w_; ++i, px += 4) {
+      uint32_t* d = row + static_cast<size_t>(MapX(static_cast<uint32_t>(x + i))) * 4;
+      uint32_t a = px[3];
+      if (premultiply && a != 255) {
+        d[0] += (px[0] * a + 127) / 255;
+        d[1] += (px[1] * a + 127) / 255;
+        d[2] += (px[2] * a + 127) / 255;
+      } else {
+        d[0] += px[0];
+        d[1] += px[1];
+        d[2] += px[2];
+      }
+      d[3] += a;
+    }
+  }
+
+  void Write(uint8_t* out, size_t stride) const {
+    for (uint32_t ty = 0; ty < th_; ++ty) {
+      uint8_t* o = out + static_cast<size_t>(ty) * stride;
+      const uint32_t* s = sums_.get() + static_cast<size_t>(ty) * tw_ * 4;
+      for (uint32_t tx = 0; tx < tw_; ++tx, o += 4, s += 4) {
+        uint64_t count = uint64_t{col_count_[tx]} * row_count_[ty];
+        if (count == 0) count = 1;
+        for (int c = 0; c < 4; ++c) o[c] = static_cast<uint8_t>((s[c] + count / 2) / count);
+      }
+    }
+  }
+
+ private:
+  uint32_t src_w_, src_h_, tw_, th_;
+  std::unique_ptr<uint32_t[]> sums_;
+  std::vector<uint32_t> col_count_, row_count_;
+};
+
+struct CallbackState {
+  BoxAccumulator* acc;
+  bool premultiply;
+};
+
+void PixelsCallback(void* opaque, size_t x, size_t y, size_t n, const void* pixels) {
+  auto* s = static_cast<CallbackState*>(opaque);
+  s->acc->AddRun(x, y, n, static_cast<const uint8_t*>(pixels), s->premultiply);
+}
+
+void PremultiplyInPlace(uint8_t* px, size_t count) {
+  for (size_t i = 0; i < count; ++i, px += 4) {
+    uint32_t a = px[3];
+    if (a == 255) continue;
+    px[0] = static_cast<uint8_t>((px[0] * a + 127) / 255);
+    px[1] = static_cast<uint8_t>((px[1] * a + 127) / 255);
+    px[2] = static_cast<uint8_t>((px[2] * a + 127) / 255);
+  }
+}
+
+}  // namespace
+
+int ReadInfo(const uint8_t* data, size_t size, StillInfo* info) {
+  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  if (!dec) return kOutOfMemory;
+  // Keep the codestream orientation so callers see the original value and size.
+  JxlDecoderSetKeepOrientation(dec.get(), JXL_TRUE);
+  if (JxlDecoderSubscribeEvents(dec.get(), JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING) !=
+      JXL_DEC_SUCCESS) {
+    return kInvalidInput;
+  }
+  if (JxlDecoderSetInput(dec.get(), data, size) != JXL_DEC_SUCCESS) return kInvalidInput;
+  JxlDecoderCloseInput(dec.get());
+  bool have_basic = false;
+  for (;;) {
+    JxlDecoderStatus st = JxlDecoderProcessInput(dec.get());
+    if (st == JXL_DEC_BASIC_INFO) {
+      JxlBasicInfo b;
+      if (JxlDecoderGetBasicInfo(dec.get(), &b) != JXL_DEC_SUCCESS) return kInvalidInput;
+      FillInfo(b, info);
+      have_basic = true;
+    } else if (st == JXL_DEC_COLOR_ENCODING) {
+      JxlColorEncoding enc;
+      if (JxlDecoderGetColorAsEncodedProfile(dec.get(), JXL_COLOR_PROFILE_TARGET_ORIGINAL,
+                                             &enc) == JXL_DEC_SUCCESS) {
+        info->transfer_function = enc.transfer_function;
+        info->primaries = enc.primaries;
+        info->has_icc = false;
+      } else {
+        info->has_icc = true;
+      }
+      return have_basic ? kOk : kInvalidInput;
+    } else if (st == JXL_DEC_SUCCESS) {
+      return have_basic ? kOk : kInvalidInput;
+    } else {
+      return kInvalidInput;
+    }
+  }
+}
+
+int ReadIcc(const uint8_t* data, size_t size, std::vector<uint8_t>* icc) {
+  icc->clear();
+  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  if (!dec) return kOutOfMemory;
+  if (JxlDecoderSubscribeEvents(dec.get(), JXL_DEC_COLOR_ENCODING) != JXL_DEC_SUCCESS) {
+    return kInvalidInput;
+  }
+  if (JxlDecoderSetInput(dec.get(), data, size) != JXL_DEC_SUCCESS) return kInvalidInput;
+  JxlDecoderCloseInput(dec.get());
+  if (JxlDecoderProcessInput(dec.get()) != JXL_DEC_COLOR_ENCODING) return kInvalidInput;
+  size_t len = 0;
+  if (JxlDecoderGetICCProfileSize(dec.get(), JXL_COLOR_PROFILE_TARGET_ORIGINAL, &len) !=
+          JXL_DEC_SUCCESS ||
+      len == 0) {
+    return kOk;
+  }
+  icc->resize(len);
+  if (JxlDecoderGetColorAsICCProfile(dec.get(), JXL_COLOR_PROFILE_TARGET_ORIGINAL, icc->data(),
+                                     len) != JXL_DEC_SUCCESS) {
+    icc->clear();
+    return kInvalidInput;
+  }
+  return kOk;
+}
+
+int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_width,
+                 uint32_t out_height, size_t out_stride, const DecodeOptions& options) {
+  DecoderPtr dec(JxlDecoderCreate(nullptr));
+  if (!dec) return kOutOfMemory;
+  JxlDecoder* d = dec.get();
+
+  int events = JXL_DEC_BASIC_INFO | JXL_DEC_FULL_IMAGE;
+  if (options.preview_only) events |= JXL_DEC_FRAME_PROGRESSION;
+  if (JxlDecoderSubscribeEvents(d, events) != JXL_DEC_SUCCESS) return kInvalidInput;
+  if (options.preview_only) JxlDecoderSetProgressiveDetail(d, kDC);
+  if (options.frame_index > 0) JxlDecoderSkipFrames(d, options.frame_index);
+  if (JxlDecoderSetInput(d, data, size) != JXL_DEC_SUCCESS) return kInvalidInput;
+  JxlDecoderCloseInput(d);
+
+  const JxlPixelFormat format = Rgba8();
+  JxlBasicInfo basic;
+  bool have_basic = false;
+  uint32_t src_w = 0, src_h = 0;
+  bool premultiply = false;
+  RunnerPtr runner;
+  std::unique_ptr<uint8_t[]> staging;  // Full-size RGBA when streaming is not possible.
+  std::unique_ptr<BoxAccumulator> acc;
+  CallbackState cb_state{nullptr, false};
+  bool direct = false;  // Decode straight into `out`.
+  uint8_t* target_buf = nullptr;
+  bool flushed = false;
+  bool done = false;
+
+  while (!done) {
+    JxlDecoderStatus st = JxlDecoderProcessInput(d);
+    switch (st) {
+      case JXL_DEC_BASIC_INFO: {
+        if (JxlDecoderGetBasicInfo(d, &basic) != JXL_DEC_SUCCESS) return kInvalidInput;
+        have_basic = true;
+        src_w = OrientedWidth(basic, false);
+        src_h = (basic.orientation >= JXL_ORIENT_TRANSPOSE) ? basic.xsize : basic.ysize;
+        uint64_t px = uint64_t{src_w} * src_h;
+        if (src_w == 0 || src_h == 0 || px > kMaxPixels) return kUnsupported;
+        if (out_width == 0 || out_height == 0 || out_width > src_w || out_height > src_h) {
+          return kBadTarget;
+        }
+        premultiply = basic.alpha_bits > 0 && !basic.alpha_premultiplied;
+        // Convert to sRGB; images already in an XYB-less "original" profile are converted by
+        // the CMS. Failure here is not fatal: libjxl then outputs the original profile.
+        JxlDecoderSetCms(d, *JxlGetDefaultCms());
+        // Filled by hand: JxlColorEncodingSetToSRGB lives in the (not vendored) encoder.
+        JxlColorEncoding srgb = {};
+        srgb.color_space = basic.num_color_channels == 1 ? JXL_COLOR_SPACE_GRAY : JXL_COLOR_SPACE_RGB;
+        srgb.white_point = JXL_WHITE_POINT_D65;
+        srgb.primaries = JXL_PRIMARIES_SRGB;
+        srgb.transfer_function = JXL_TRANSFER_FUNCTION_SRGB;
+        srgb.rendering_intent = JXL_RENDERING_INTENT_PERCEPTUAL;
+        JxlDecoderSetOutputColorProfile(d, &srgb, nullptr, 0);
+
+        direct = out_width == src_w && out_height == src_h;
+        if (px >= kThreadedMinPixels && !options.preview_only) {
+          unsigned n = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
+          if (n > 1) {
+            runner.reset(JxlThreadParallelRunnerCreate(nullptr, n));
+            if (runner) {
+              JxlDecoderSetParallelRunner(d, JxlThreadParallelRunner, runner.get());
+            }
+          }
+        }
+        break;
+      }
+      case JXL_DEC_NEED_IMAGE_OUT_BUFFER: {
+        if (!have_basic) return kInvalidInput;
+        size_t need = 0;
+        if (JxlDecoderImageOutBufferSize(d, &format, &need) != JXL_DEC_SUCCESS) {
+          return kInvalidInput;
+        }
+        const uint64_t target_px = uint64_t{out_width} * out_height;
+        if (direct && out_stride == size_t{out_width} * 4) {
+          target_buf = out;
+        } else if (!direct && target_px <= kMaxAccumulatedPixels) {
+          acc.reset(new (std::nothrow) BoxAccumulator(src_w, src_h, out_width, out_height));
+          if (!acc || !acc->ok()) return kOutOfMemory;
+          cb_state = CallbackState{acc.get(), premultiply};
+          if (JxlDecoderSetImageOutCallback(d, &format, PixelsCallback, &cb_state) !=
+              JXL_DEC_SUCCESS) {
+            return kInvalidInput;
+          }
+          break;
+        } else {
+          staging.reset(new (std::nothrow) uint8_t[need]);
+          if (!staging) return kOutOfMemory;
+          target_buf = staging.get();
+        }
+        if (JxlDecoderSetImageOutBuffer(d, &format, target_buf, need) != JXL_DEC_SUCCESS) {
+          return kInvalidInput;
+        }
+        break;
+      }
+      case JXL_DEC_FRAME_PROGRESSION:
+        if (options.preview_only && !flushed) {
+          // Fires once the DC pass is available; later passes are not worth waiting for.
+          if (JxlDecoderFlushImage(d) == JXL_DEC_SUCCESS) {
+            flushed = true;
+            done = true;
+          }
+        }
+        break;
+      case JXL_DEC_FULL_IMAGE:
+        done = true;
+        break;
+      case JXL_DEC_SUCCESS:
+        done = true;
+        break;
+      case JXL_DEC_NEED_MORE_INPUT:
+      case JXL_DEC_ERROR:
+      default:
+        return kInvalidInput;
+    }
+  }
+  if (!have_basic) return kInvalidInput;
+
+  if (acc) {
+    acc->Write(out, out_stride);
+    return kOk;
+  }
+  // Buffer paths: `target_buf` holds a full-size straight/premultiplied RGBA frame.
+  if (premultiply) PremultiplyInPlace(target_buf, size_t{src_w} * src_h);
+  if (target_buf == out) return kOk;
+  if (direct) {
+    for (uint32_t y = 0; y < src_h; ++y) {
+      std::copy_n(target_buf + size_t{y} * src_w * 4, size_t{src_w} * 4,
+                  out + static_cast<size_t>(y) * out_stride);
+    }
+    return kOk;
+  }
+  // Large target: box-filter one target row at a time from the full-size buffer.
+  std::vector<uint32_t> row(size_t{out_width} * 4);
+  std::vector<uint32_t> col_count(out_width, 0);
+  for (uint32_t x = 0; x < src_w; ++x) ++col_count[uint64_t{x} * out_width / src_w];
+  uint32_t y = 0;
+  for (uint32_t ty = 0; ty < out_height; ++ty) {
+    std::fill(row.begin(), row.end(), 0u);
+    uint32_t rows = 0;
+    for (; y < src_h && uint64_t{y} * out_height / src_h == ty; ++y, ++rows) {
+      const uint8_t* s = target_buf + size_t{y} * src_w * 4;
+      for (uint32_t x = 0; x < src_w; ++x, s += 4) {
+        uint32_t* r = &row[size_t{static_cast<uint32_t>(uint64_t{x} * out_width / src_w)} * 4];
+        r[0] += s[0];
+        r[1] += s[1];
+        r[2] += s[2];
+        r[3] += s[3];
+      }
+    }
+    uint8_t* o = out + static_cast<size_t>(ty) * out_stride;
+    for (uint32_t tx = 0; tx < out_width; ++tx, o += 4) {
+      uint64_t count = std::max<uint64_t>(1, uint64_t{col_count[tx]} * rows);
+      for (int c = 0; c < 4; ++c) o[c] = static_cast<uint8_t>((row[size_t{tx} * 4 + c] + count / 2) / count);
+    }
+  }
+  return kOk;
+}
+
+}  // namespace lightforge_jxl

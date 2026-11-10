@@ -1,0 +1,103 @@
+// JNI bridge for the JPEG XL decoder. Inputs are direct ByteBuffers (no copy of the file into
+// the Java heap and no GC-blocking critical sections during long decodes). The API passes only
+// primitives, arrays and the target Bitmap, so nothing here constructs Java objects by name.
+#include <android/bitmap.h>
+#include <jni.h>
+
+#include <vector>
+
+#include "jxl_decode.h"
+
+namespace {
+
+using lightforge_jxl::StillInfo;
+
+bool BufferView(JNIEnv* env, jobject buffer, jint length, const uint8_t** data, size_t* size) {
+  if (buffer == nullptr || length <= 0) return false;
+  void* p = env->GetDirectBufferAddress(buffer);
+  if (p == nullptr) return false;
+  jlong capacity = env->GetDirectBufferCapacity(buffer);
+  if (capacity < length) return false;
+  *data = static_cast<const uint8_t*>(p);
+  *size = static_cast<size_t>(length);
+  return true;
+}
+
+}  // namespace
+
+// Returns { width, height, orientation, flags, bitsPerSample, exponentBits, transferFunction,
+// primaries, intensityTarget } or null when the data is not a decodable JPEG XL header.
+// flags: bit0 animation, bit1 alpha, bit2 gray, bit3 ICC-only color profile, bit4 premultiplied.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeReadInfo(JNIEnv* env, jobject,
+                                                                  jobject buffer, jint length) {
+  const uint8_t* data;
+  size_t size;
+  if (!BufferView(env, buffer, length, &data, &size)) return nullptr;
+  StillInfo info;
+  if (lightforge_jxl::ReadInfo(data, size, &info) != lightforge_jxl::kOk) return nullptr;
+  jint flags = (info.has_animation ? 1 : 0) | (info.has_alpha ? 2 : 0) | (info.is_gray ? 4 : 0) |
+               (info.has_icc ? 8 : 0) | (info.alpha_premultiplied ? 16 : 0);
+  jint values[9] = {static_cast<jint>(info.width),
+                    static_cast<jint>(info.height),
+                    static_cast<jint>(info.orientation),
+                    flags,
+                    static_cast<jint>(info.bits_per_sample),
+                    static_cast<jint>(info.exponent_bits),
+                    info.transfer_function,
+                    info.primaries,
+                    static_cast<jint>(info.intensity_target)};
+  jintArray out = env->NewIntArray(9);
+  if (out != nullptr) env->SetIntArrayRegion(out, 0, 9, values);
+  return out;
+}
+
+// The original ICC profile, or null when the file has none to read.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeReadIcc(JNIEnv* env, jobject,
+                                                                 jobject buffer, jint length) {
+  const uint8_t* data;
+  size_t size;
+  if (!BufferView(env, buffer, length, &data, &size)) return nullptr;
+  std::vector<uint8_t> icc;
+  if (lightforge_jxl::ReadIcc(data, size, &icc) != lightforge_jxl::kOk || icc.empty()) {
+    return nullptr;
+  }
+  jbyteArray out = env->NewByteArray(static_cast<jsize>(icc.size()));
+  if (out != nullptr) {
+    env->SetByteArrayRegion(out, 0, static_cast<jsize>(icc.size()),
+                            reinterpret_cast<const jbyte*>(icc.data()));
+  }
+  return out;
+}
+
+// Decodes into an ARGB_8888 (premultiplied) bitmap whose size is the requested, already
+// oriented, output size. Returns 0 on success, otherwise a lightforge_jxl::Status.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_librestatic_lightforge_core_jxl_JxlNative_nativeDecode(JNIEnv* env, jobject,
+                                                                jobject buffer, jint length,
+                                                                jobject bitmap, jint frameIndex,
+                                                                jboolean previewOnly) {
+  const uint8_t* data;
+  size_t size;
+  if (!BufferView(env, buffer, length, &data, &size) || bitmap == nullptr || frameIndex < 0) {
+    return lightforge_jxl::kInvalidInput;
+  }
+  AndroidBitmapInfo bmp;
+  if (AndroidBitmap_getInfo(env, bitmap, &bmp) != ANDROID_BITMAP_RESULT_SUCCESS ||
+      bmp.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+    return lightforge_jxl::kBadTarget;
+  }
+  void* pixels = nullptr;
+  if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS ||
+      pixels == nullptr) {
+    return lightforge_jxl::kBadTarget;
+  }
+  lightforge_jxl::DecodeOptions options;
+  options.frame_index = static_cast<uint32_t>(frameIndex);
+  options.preview_only = previewOnly == JNI_TRUE;
+  int status = lightforge_jxl::DecodeToRgba(data, size, static_cast<uint8_t*>(pixels), bmp.width,
+                                            bmp.height, bmp.stride, options);
+  AndroidBitmap_unlockPixels(env, bitmap);
+  return status;
+}
