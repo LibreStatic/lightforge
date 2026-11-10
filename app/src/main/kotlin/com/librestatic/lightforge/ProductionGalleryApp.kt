@@ -4920,7 +4920,7 @@ private fun ViewerRoute(
         trashContext = trashContext,
         adaptiveInfo = adaptiveInfo,
     )
-    val onCast = rememberViewerCastAction(media, mediaItems, viewModel, gallerySettings.playback.castToTv && !trashContext)
+    val onCast = rememberViewerCastAction(media, mediaItems, viewModel, gallerySettings.playback.castToTv && !trashContext, gallerySettings.operations.shareWithoutLocationByDefault)
     val viewer: @Composable () -> Unit = {
         ViewerContent(
             media = media,

@@ -12,6 +12,7 @@ class DeviceList {
     /** Adds or refreshes [device]; returns true when the list changed. */
     fun add(device: RendererDevice): Boolean {
         val key = device.udn.lowercase()
+        if (key !in byUdn && byUdn.size >= MAX_DEVICES) return false
         val previous = byUdn.put(key, device)
         return previous != device
     }
@@ -22,6 +23,8 @@ class DeviceList {
     fun clear() = byUdn.clear()
 
     companion object {
+        const val MAX_DEVICES = 64
+
         fun udnOf(usn: String): String = usn.substringBefore("::").lowercase()
 
         /**
@@ -36,5 +39,29 @@ class DeviceList {
             val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
             return address.isSiteLocalAddress || address.isLinkLocalAddress
         }
+    }
+}
+
+/** Checks that an announced LOCATION really belongs to the datagram's sender and to the Wi-Fi subnet. */
+object LocationPolicy {
+    fun isAcceptable(location: String, source: InetAddress?, local: InetAddress, prefixLength: Int): Boolean {
+        if (source == null || !DeviceList.isLanLocation(location)) return false
+        val host = runCatching { URI(location).host }.getOrNull() ?: return false
+        val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
+        return address == source && sameSubnet(address, local, prefixLength)
+    }
+
+    fun sameSubnet(a: InetAddress, b: InetAddress, prefixLength: Int): Boolean {
+        val x = a.address
+        val y = b.address
+        if (x.size != y.size || prefixLength !in 0..(x.size * 8)) return false
+        var bits = prefixLength
+        for (i in x.indices) {
+            if (bits <= 0) break
+            val mask = if (bits >= 8) 0xFF else (0xFF shl (8 - bits)) and 0xFF
+            if ((x[i].toInt() and mask) != (y[i].toInt() and mask)) return false
+            bits -= 8
+        }
+        return true
     }
 }

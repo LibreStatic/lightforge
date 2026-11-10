@@ -21,16 +21,24 @@ object PhotoCastPlan {
 
     /**
      * [width] and [height] are the stored (unrotated) dimensions, 0 when unknown (e.g. HEIC the platform
-     * cannot parse); [exifOrientation] is the EXIF orientation tag (1 = upright).
+     * cannot parse); [exifOrientation] is the EXIF orientation tag (1 = upright). With [stripLocation] a
+     * JPEG is always re-encoded: that drops every metadata block (EXIF GPS, XMP) in one step.
      */
-    fun decide(mimeType: String?, width: Int, height: Int, exifOrientation: Int, lengthBytes: Long?): Plan {
+    fun decide(
+        mimeType: String?,
+        width: Int,
+        height: Int,
+        exifOrientation: Int,
+        lengthBytes: Long?,
+        stripLocation: Boolean = false,
+    ): Plan {
         if (width <= 0 || height <= 0) return Plan.Convert(MAX_SIDE_PX, MAX_SIDE_PX)
         val (w, h) = if (isQuarterTurn(exifOrientation)) height to width else width to height
         val upright = exifOrientation <= 1
         val small = max(w, h) <= MAX_SIDE_PX
         val sizeOk = lengthBytes == null || lengthBytes <= MAX_PASSTHROUGH_BYTES
         val jpeg = mimeType.equals("image/jpeg", ignoreCase = true)
-        if (jpeg && upright && small && sizeOk) return Plan.Passthrough
+        if (jpeg && upright && small && sizeOk && !stripLocation) return Plan.Passthrough
         return fitWithin(w, h, MAX_SIDE_PX).let { Plan.Convert(it.first, it.second) }
     }
 

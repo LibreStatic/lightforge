@@ -26,6 +26,7 @@ data class RendererDevice(
 internal object SecureXml {
     fun parse(xml: String): Document {
         if (DOCTYPE.containsMatchIn(xml)) throw DeviceDescriptionException("DTD/entity declarations are not allowed")
+        checkDepth(xml)
         val factory = DocumentBuilderFactory.newInstance()
         factory.isNamespaceAware = true
         factory.isXIncludeAware = false
@@ -47,7 +48,44 @@ internal object SecureXml {
             builder.parse(InputSource(StringReader(xml)))
         } catch (e: Exception) {
             throw DeviceDescriptionException("Malformed XML", e)
+        } catch (e: StackOverflowError) {
+            // Android's DOM parser recurses; a hostile document must not take the process down.
+            throw DeviceDescriptionException("XML nested too deeply", e)
         }
+    }
+
+    const val MAX_DEPTH = 64
+
+    /** Cheap pre-scan: rejects documents nested deeper than [MAX_DEPTH] before the DOM parser can recurse. */
+    internal fun checkDepth(xml: String, maxDepth: Int = MAX_DEPTH) {
+        var depth = 0
+        var i = xml.indexOf('<')
+        while (i >= 0 && i < xml.length - 1) {
+            when {
+                xml.startsWith("<!--", i) -> i = skipTo(xml, "-->", i + 4)
+                xml.startsWith("<![CDATA[", i) -> i = skipTo(xml, "]]>", i + 9)
+                xml[i + 1] == '?' || xml[i + 1] == '!' -> i = skipTo(xml, ">", i + 2)
+                xml[i + 1] == '/' -> {
+                    depth--
+                    i = skipTo(xml, ">", i + 2)
+                }
+                else -> {
+                    val end = xml.indexOf('>', i + 1)
+                    if (end < 0) return
+                    if (xml[end - 1] != '/') {
+                        if (++depth > maxDepth) throw DeviceDescriptionException("XML nested too deeply")
+                    }
+                    i = end + 1
+                }
+            }
+            if (i < 0) return
+            i = xml.indexOf('<', i)
+        }
+    }
+
+    private fun skipTo(xml: String, token: String, from: Int): Int {
+        val idx = xml.indexOf(token, from)
+        return if (idx < 0) -1 else idx + token.length
     }
 
     private val DOCTYPE = Regex("<!\\s*(DOCTYPE|ENTITY)", RegexOption.IGNORE_CASE)
@@ -83,10 +121,14 @@ object DeviceDescriptionParser {
             with(SecureXml) {
                 val type = s.childText("serviceType") ?: return@with
                 val control = s.childText("controlURL") ?: return@with
+                val controlUrl = resolve(base, location, control)
+                if (!sameHostHttp(controlUrl, location)) {
+                    throw DeviceDescriptionException("Service URL is not on the renderer's host")
+                }
                 val endpoint = ServiceEndpoint(
                     type,
-                    resolve(base, location, control),
-                    s.childText("eventSubURL")?.let { resolve(base, location, it) },
+                    controlUrl,
+                    s.childText("eventSubURL")?.let { resolve(base, location, it) }?.takeIf { sameHostHttp(it, location) },
                 )
                 if (type.startsWith(AV_TRANSPORT) && av == null) {
                     av = endpoint
@@ -111,6 +153,16 @@ object DeviceDescriptionParser {
                 renderingControl = rc,
             )
         }
+    }
+
+    /** True when [url] is plain http, has no credentials, and points at the same host as [location]. */
+    internal fun sameHostHttp(url: String, location: String): Boolean {
+        val u = runCatching { URI(url.trim()) }.getOrNull() ?: return false
+        val l = runCatching { URI(location.trim()) }.getOrNull() ?: return false
+        if (u.scheme?.lowercase() != "http" || l.scheme?.lowercase() != "http") return false
+        if (u.rawUserInfo != null) return false
+        val host = u.host ?: return false
+        return host.equals(l.host, ignoreCase = true)
     }
 
     internal fun resolve(base: String, location: String, ref: String): String {

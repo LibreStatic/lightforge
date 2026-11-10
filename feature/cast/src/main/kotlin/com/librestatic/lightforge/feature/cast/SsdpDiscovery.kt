@@ -19,8 +19,11 @@ interface SsdpSocket : AutoCloseable {
     fun send(data: ByteArray)
 
     /** Returns the next datagram, or null when [timeoutMs] elapses. */
-    fun receive(timeoutMs: Int): ByteArray?
+    fun receive(timeoutMs: Int): SsdpPacket?
 }
+
+/** A received datagram and the address it came from (null only for fakes). */
+class SsdpPacket(val data: ByteArray, val source: InetAddress?)
 
 typealias SsdpSocketFactory = (NetworkInterface?) -> SsdpSocket
 
@@ -49,12 +52,12 @@ object MulticastSsdpSocketFactory : SsdpSocketFactory {
                 socket.send(DatagramPacket(data, data.size, group))
             }
 
-            override fun receive(timeoutMs: Int): ByteArray? {
+            override fun receive(timeoutMs: Int): SsdpPacket? {
                 socket.soTimeout = timeoutMs
                 val packet = DatagramPacket(buffer, buffer.size)
                 return try {
                     socket.receive(packet)
-                    packet.data.copyOf(packet.length)
+                    SsdpPacket(packet.data.copyOf(packet.length), packet.address)
                 } catch (_: SocketTimeoutException) {
                     null
                 }
@@ -87,12 +90,12 @@ class SsdpDiscovery(
                     runCatching { socket.send(search) }
                     lastSearch = now
                 }
-                val data = socket.receive(receiveTimeoutMs)
-                if (data == null) {
+                val packet = socket.receive(receiveTimeoutMs)
+                if (packet == null) {
                     delay(1)
                     continue
                 }
-                val announcement = SsdpParser.parse(data) ?: continue
+                val announcement = SsdpParser.parse(packet.data)?.copy(source = packet.source) ?: continue
                 if (announcement.isMediaRenderer) emit(announcement)
             }
         } finally {

@@ -1,8 +1,6 @@
 package com.librestatic.lightforge.feature.cast
 
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -12,45 +10,6 @@ data class HttpResponse(val status: Int, val body: String)
 interface HttpTransport {
     @Throws(IOException::class)
     fun post(url: String, headers: Map<String, String>, body: String): HttpResponse
-}
-
-class HttpUrlConnectionTransport(
-    private val connectTimeoutMs: Int = 5_000,
-    private val readTimeoutMs: Int = 10_000,
-) : HttpTransport {
-    override fun post(url: String, headers: Map<String, String>, body: String): HttpResponse {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        try {
-            conn.connectTimeout = connectTimeoutMs
-            conn.readTimeout = readTimeoutMs
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.instanceFollowRedirects = false
-            val bytes = body.toByteArray(Charsets.UTF_8)
-            conn.setFixedLengthStreamingMode(bytes.size)
-            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
-            conn.outputStream.use { it.write(bytes) }
-            val status = conn.responseCode
-            val stream = if (status >= 400) conn.errorStream else conn.inputStream
-            val text = stream?.use { s ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (out.size() < MAX_BODY) {
-                    val n = s.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                }
-                out.toString(Charsets.UTF_8.name())
-            }.orEmpty()
-            return HttpResponse(status, text)
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private companion object {
-        const val MAX_BODY = 1 shl 20
-    }
 }
 
 /** What a cast session needs from a renderer; [DlnaClient] is the UPnP implementation. */
@@ -68,7 +27,7 @@ interface RendererControl {
 
 class DlnaClient(
     private val device: RendererDevice,
-    private val transport: HttpTransport = HttpUrlConnectionTransport(),
+    private val transport: HttpTransport = LanHttpClient(),
 ) : RendererControl {
     private suspend fun call(request: SoapRequest, url: String): Map<String, String> =
         withContext(Dispatchers.IO) {

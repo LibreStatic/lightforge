@@ -25,17 +25,56 @@ class DeviceDescriptionParserTest {
     }
 
     @Test fun urlBaseWins() {
-        val d = DeviceDescriptionParser.parse(desc("<URLBase>http://192.168.1.9:7000/</URLBase>"), "http://10.0.0.5/d.xml")
-        assertEquals("http://192.168.1.9:7000/AVT/control", d.avTransport.controlUrl)
+        val d = DeviceDescriptionParser.parse(desc("<URLBase>http://10.0.0.5:7000/</URLBase>"), "http://10.0.0.5/d.xml")
+        assertEquals("http://10.0.0.5:7000/AVT/control", d.avTransport.controlUrl)
     }
 
     @Test fun absoluteUrlsKept() {
         val s = "<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>" +
-            "<controlURL>http://other:1/c</controlURL></service>"
+            "<controlURL>http://10.0.0.5:1/c</controlURL></service>"
         val d = DeviceDescriptionParser.parse(desc(services = s), "http://10.0.0.5/d.xml")
-        assertEquals("http://other:1/c", d.avTransport.controlUrl)
+        assertEquals("http://10.0.0.5:1/c", d.avTransport.controlUrl)
         assertNull(d.avTransport.eventSubUrl)
         assertNull(d.renderingControl)
+    }
+
+    private fun rejectsControl(url: String, urlBase: String = "") {
+        val s = "<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>$url</controlURL></service>"
+        try {
+            DeviceDescriptionParser.parse(desc(urlBase = urlBase, services = s), "http://10.0.0.5/d.xml")
+            fail("expected rejection of $url")
+        } catch (_: DeviceDescriptionException) {
+        }
+    }
+
+    @Test fun rejectsServiceUrlsOffTheRenderersHost() {
+        rejectsControl("https://10.0.0.5/c")
+        rejectsControl("http://127.0.0.1:80/c")
+        rejectsControl("http://10.0.0.99/c")
+        rejectsControl("file:///etc/passwd")
+        rejectsControl("http://user@10.0.0.5/c")
+        rejectsControl("/c", urlBase = "<URLBase>http://10.0.0.99/</URLBase>")
+    }
+
+    @Test fun rejectsDeeplyNestedXml() {
+        val deep = "<a>".repeat(100_000) + "</a>".repeat(100_000)
+        try {
+            SecureXml.parse(deep)
+            fail("expected rejection")
+        } catch (_: DeviceDescriptionException) {
+        }
+        // Self-closing siblings and shallow documents are fine.
+        SecureXml.parse("<a>" + "<b/>".repeat(1000) + "</a>")
+        SecureXml.parse("<a>".repeat(60) + "</a>".repeat(60))
+        try {
+            SecureXml.parse("<a>".repeat(65) + "</a>".repeat(65))
+            fail("expected rejection at depth 65")
+        } catch (_: DeviceDescriptionException) {
+        }
+    }
+
+    @Test fun depthScanIgnoresCommentsAndCdata() {
+        SecureXml.parse("<a><!-- <b><b><b> --><![CDATA[<c><c>]]></a>")
     }
 
     @Test fun rejectsMissingAvTransport() {

@@ -4,9 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.NetworkInterface
-import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +23,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** What the foreground service needs to start a session. */
@@ -158,9 +158,14 @@ object CastController {
                 if (!announcement.alive) {
                     if (synchronized(deviceList) { deviceList.remove(announcement.usn) }) publishDevices()
                 } else {
-                    announcement.location?.takeIf(DeviceList::isLanLocation)?.let { loc ->
-                        if (synchronized(deviceList) { seenLocations.add(loc) }) launchFetch(loc)
-                    }
+                    announcement.location
+                        ?.takeIf { LocationPolicy.isAcceptable(it, announcement.source, w.address, w.prefixLength) }
+                        ?.let { loc ->
+                            val isNew = synchronized(deviceList) {
+                                seenLocations.size < MAX_SEEN_LOCATIONS && seenLocations.add(loc)
+                            }
+                            if (isNew) launchFetch(loc, w)
+                        }
                 }
             }
         } catch (e: CancellationException) {
@@ -176,10 +181,12 @@ object CastController {
         }
     }
 
-    private fun launchFetch(location: String) {
+    private fun launchFetch(location: String, w: WifiState.Connected) {
         scope.launch(Dispatchers.IO) {
-            val device = runCatching { fetchDescription(location) }.getOrNull() ?: return@launch
-            if (synchronized(deviceList) { deviceList.add(device) }) publishDevices()
+            fetchPermits.withPermit {
+                val device = runCatching { fetchDescription(location, w) }.getOrNull() ?: return@launch
+                if (synchronized(deviceList) { deviceList.add(device) }) publishDevices()
+            }
         }
     }
 
@@ -187,17 +194,14 @@ object CastController {
         devices.value = synchronized(deviceList) { deviceList.devices }
     }
 
-    private fun fetchDescription(location: String): RendererDevice {
-        val connection = URL(location).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 4_000
-            connection.readTimeout = 4_000
-            connection.instanceFollowRedirects = false
-            val xml = connection.inputStream.use { it.readNBytes(MAX_DESCRIPTION_BYTES) }.toString(Charsets.UTF_8)
-            return DeviceDescriptionParser.parse(xml, location)
-        } finally {
-            connection.disconnect()
-        }
+    private fun fetchDescription(location: String, w: WifiState.Connected): RendererDevice {
+        // Raw-socket client over the Wi-Fi network: the cleartext policy for HttpURLConnection stays as is.
+        val response = LanHttpClient(
+            socketFactory = w.network?.socketFactory ?: javax.net.SocketFactory.getDefault(),
+            maxBodyBytes = MAX_DESCRIPTION_BYTES,
+        ).get(location)
+        if (response.status != 200) throw IOException("Description request failed: ${response.status}")
+        return DeviceDescriptionParser.parse(response.body, location)
     }
 
     // Sessions.
@@ -263,4 +267,6 @@ object CastController {
     }
 
     private const val MAX_DESCRIPTION_BYTES = 512 * 1024
+    private const val MAX_SEEN_LOCATIONS = 64
+    private val fetchPermits = Semaphore(4)
 }

@@ -33,6 +33,9 @@ interface CastSource {
     /** Opens the content from [offset], limited to [length] bytes when non-null. */
     @Throws(IOException::class)
     fun openStream(offset: Long, length: Long?): InputStream
+
+    /** Called when the item is unregistered; sources that own temporary files delete them here. */
+    fun release() {}
 }
 
 /** Registers sources under unguessable URLs. */
@@ -52,12 +55,32 @@ class CastMediaServer(
     private val maxConnections: Int = 8,
     private val readTimeoutMs: Int = 15_000,
     private val writeTimeoutMs: Int = 30_000,
+    private val headerDeadlineMs: Long = 10_000,
+    private val maxHeaderBytes: Int = 16 * 1024,
 ) : CastRegistry, Closeable {
     private val sources = ConcurrentHashMap<String, CastSource>()
     private val active = AtomicInteger(0)
     private val random = SecureRandom()
     private val executor: ExecutorService = Executors.newCachedThreadPool { r ->
         Thread(r, "cast-http").apply { isDaemon = true }
+    }
+
+    /** A live client connection; [writeStartedAt] is non-zero while a write is blocked, for the watchdog. */
+    private class Conn(val socket: Socket) {
+        @Volatile var token: String? = null
+        @Volatile var writeStartedAt = 0L
+    }
+
+    private val connections: MutableSet<Conn> = ConcurrentHashMap.newKeySet()
+    private val watchdog = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "cast-http-watchdog").apply { isDaemon = true }
+    }
+
+    /** Once set, only this address may connect (the selected renderer). */
+    @Volatile private var allowedClient: InetAddress? = null
+
+    fun restrictTo(address: InetAddress) {
+        allowedClient = address
     }
 
     @Volatile private var server: ServerSocket? = null
@@ -73,6 +96,8 @@ class CastMediaServer(
         val ss = ServerSocket(0, 16, bindAddress)
         server = ss
         executor.execute { acceptLoop(ss) }
+        val period = (writeTimeoutMs / 4L).coerceIn(50L, 5_000L)
+        watchdog.scheduleWithFixedDelay(::reapStalledWrites, period, period, java.util.concurrent.TimeUnit.MILLISECONDS)
         return ss.localPort
     }
 
@@ -88,15 +113,35 @@ class CastMediaServer(
     }
 
     override fun unregister(url: URL) {
-        sources.remove(url.path.trimStart('/').substringBefore('/'))
+        val token = url.path.trimStart('/').substringBefore('/')
+        sources.remove(token)?.let { runCatching { it.release() } }
+        connections.filter { it.token == token }.forEach { abort(it.socket) }
+    }
+
+    private fun reapStalledWrites() {
+        val now = System.nanoTime()
+        for (c in connections) {
+            val started = c.writeStartedAt
+            if (started != 0L && (now - started) / 1_000_000 > writeTimeoutMs) abort(c.socket)
+        }
+    }
+
+    /** Resets the connection so a peer that stopped reading cannot keep buffered data alive. */
+    private fun abort(socket: Socket) {
+        runCatching { socket.setSoLinger(true, 0) }
+        runCatching { socket.close() }
     }
 
     @Synchronized
     override fun close() {
         closed = true
+        sources.values.forEach { runCatching { it.release() } }
         sources.clear()
         runCatching { server?.close() }
         server = null
+        connections.forEach { abort(it.socket) }
+        connections.clear()
+        watchdog.shutdownNow()
         executor.shutdownNow()
     }
 
@@ -110,6 +155,11 @@ class CastMediaServer(
             } catch (_: IOException) {
                 return
             }
+            val allowed = allowedClient
+            if (allowed != null && client.inetAddress != allowed) {
+                runCatching { client.close() }
+                continue
+            }
             if (active.incrementAndGet() > maxConnections) {
                 active.decrementAndGet()
                 runCatching {
@@ -119,16 +169,20 @@ class CastMediaServer(
                 continue
             }
             try {
+                val conn = Conn(client)
+                connections += conn
                 executor.execute {
                     try {
-                        handle(client)
+                        handle(conn)
                     } finally {
+                        connections -= conn
                         runCatching { client.close() }
                         active.decrementAndGet()
                     }
                 }
             } catch (_: Exception) {
                 active.decrementAndGet()
+                connections.removeAll { it.socket === client }
                 runCatching { client.close() }
             }
         }
@@ -136,20 +190,37 @@ class CastMediaServer(
 
     private class Request(val method: String, val path: String, val headers: Map<String, String>)
 
-    private fun handle(socket: Socket) {
+    /** Marks a write as in progress so the watchdog can close a connection whose peer stopped reading. */
+    private class WatchedOutput(private val inner: OutputStream, private val conn: Conn) : OutputStream() {
+        private inline fun <T> watched(block: () -> T): T {
+            conn.writeStartedAt = System.nanoTime()
+            try {
+                return block()
+            } finally {
+                conn.writeStartedAt = 0L
+            }
+        }
+
+        override fun write(b: Int) = watched { inner.write(b) }
+        override fun write(b: ByteArray, off: Int, len: Int) = watched { inner.write(b, off, len) }
+        override fun flush() = watched { inner.flush() }
+    }
+
+    private fun handle(conn: Conn) {
+        val socket = conn.socket
         try {
             socket.soTimeout = readTimeoutMs
             socket.tcpNoDelay = true
-            val out = socket.getOutputStream()
+            val out = WatchedOutput(socket.getOutputStream(), conn)
             val request = try {
-                readRequest(BufferedInputStream(socket.getInputStream(), 4096))
+                readRequest(socket, BufferedInputStream(socket.getInputStream(), 4096))
             } catch (_: BadRequest) {
                 respond(out, 400, "Bad Request", emptyMap(), "Bad request")
                 return
             } catch (_: IOException) {
                 return
             }
-            serve(request, out)
+            serve(request, out, conn)
         } catch (_: SocketException) {
         } catch (_: IOException) {
         }
@@ -157,14 +228,16 @@ class CastMediaServer(
 
     private class BadRequest : Exception()
 
-    private fun readRequest(input: InputStream): Request {
-        val requestLine = readLine(input) ?: throw BadRequest()
+    private fun readRequest(socket: Socket, input: InputStream): Request {
+        val deadline = System.nanoTime() + headerDeadlineMs * 1_000_000
+        val budget = intArrayOf(maxHeaderBytes)
+        val requestLine = readLine(socket, input, deadline, budget) ?: throw BadRequest()
         val parts = requestLine.split(' ')
         if (parts.size != 3 || !parts[2].startsWith("HTTP/1.")) throw BadRequest()
         val headers = HashMap<String, String>()
         var count = 0
         while (true) {
-            val line = readLine(input) ?: throw BadRequest()
+            val line = readLine(socket, input, deadline, budget) ?: throw BadRequest()
             if (line.isEmpty()) break
             if (++count > MAX_HEADERS) throw BadRequest()
             val idx = line.indexOf(':')
@@ -175,9 +248,13 @@ class CastMediaServer(
     }
 
     /** Reads a CRLF/LF line, bounded to [MAX_LINE] bytes; null at EOF before any byte or on overflow. */
-    private fun readLine(input: InputStream): String? {
+    private fun readLine(socket: Socket, input: InputStream, deadline: Long, budget: IntArray): String? {
         val sb = StringBuilder()
         while (true) {
+            // The header block as a whole has a deadline and a byte cap, so a slow or endless sender is dropped.
+            val left = (deadline - System.nanoTime()) / 1_000_000
+            if (left <= 0 || --budget[0] < 0) throw BadRequest()
+            socket.soTimeout = minOf(readTimeoutMs.toLong(), left).toInt().coerceAtLeast(1)
             val b = input.read()
             if (b < 0) return if (sb.isEmpty()) null else throw BadRequest()
             if (b == '\n'.code) return sb.toString().trimEnd('\r')
@@ -186,7 +263,7 @@ class CastMediaServer(
         }
     }
 
-    private fun serve(request: Request, out: OutputStream) {
+    private fun serve(request: Request, out: OutputStream, conn: Conn) {
         val head = request.method == "HEAD"
         if (request.method != "GET" && !head) {
             respond(out, 405, "Method Not Allowed", mapOf("Allow" to "GET, HEAD"), "Method not allowed")
@@ -207,6 +284,7 @@ class CastMediaServer(
             respond(out, 404, "Not Found", emptyMap(), "Not found")
             return
         }
+        conn.token = token
         val total = source.length
         var start = 0L
         var count: Long? = total
@@ -229,10 +307,8 @@ class CastMediaServer(
             null -> {}
         }
         count?.let { extra["Content-Length"] = it.toString() }
-        val isImage = source.mimeType.startsWith("image/")
-        extra["transferMode.dlna.org"] = if (isImage) "Interactive" else "Streaming"
-        extra["contentFeatures.dlna.org"] =
-            "${if (isImage) "DLNA.ORG_OP=00" else "DLNA.ORG_OP=01"};DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+        extra["transferMode.dlna.org"] = DlnaFeatures.transferMode(source.mimeType)
+        extra["contentFeatures.dlna.org"] = DlnaFeatures.contentFeatures(source.mimeType, lengthKnown = total != null)
         val stream = if (head) {
             null
         } else {

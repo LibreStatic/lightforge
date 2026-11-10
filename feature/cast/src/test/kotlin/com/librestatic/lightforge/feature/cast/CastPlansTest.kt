@@ -67,7 +67,7 @@ class VideoCastPlanTest {
         assertEquals(VideoCastPlan.Plan.Transcode(false), VideoCastPlan.decide(ok.copy(videoMime = "video/hevc")))
         assertEquals(VideoCastPlan.Plan.Transcode(false), VideoCastPlan.decide(ok.copy(containerMime = "video/x-matroska")))
         assertEquals(VideoCastPlan.Plan.Transcode(false), VideoCastPlan.decide(ok.copy(audioMimes = listOf("audio/mp4a-latm", "audio/ac3"))))
-        assertEquals(VideoCastPlan.Plan.Transcode(false), VideoCastPlan.decide(ok.copy(width = 7680, height = 4320)))
+        assertEquals(VideoCastPlan.Plan.Transcode(false, 2160), VideoCastPlan.decide(ok.copy(width = 7680, height = 4320)))
     }
 
     @Test

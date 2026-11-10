@@ -24,6 +24,7 @@ import com.librestatic.lightforge.feature.cast.CastControls
 import com.librestatic.lightforge.feature.cast.CastItem
 import com.librestatic.lightforge.feature.cast.CastKind
 import com.librestatic.lightforge.feature.cast.CastLocalNetwork
+import com.librestatic.lightforge.feature.cast.CastPrivacy
 import com.librestatic.lightforge.feature.cast.CastQueuePlan
 import com.librestatic.lightforge.feature.cast.CastSheet
 import com.librestatic.lightforge.feature.cast.CastSlideshowOption
@@ -36,7 +37,7 @@ import kotlinx.coroutines.launch
  * The viewer's Cast action: returns the click handler for the top-bar button (null when [enabled] is
  * false, e.g. the setting is off or the item is in the trash) and hosts the sheet it opens. Private
  * album media has its own viewer and never reaches this route, and [CastQueuePlan] drops any item
- * flagged private regardless. Kept out of ProductionGalleryApp, whose method is near the JVM size limit.
+ * flagged private regardless; the flag is derived from the item's URI. Kept out of ProductionGalleryApp, whose method is near the JVM size limit.
  */
 @Composable
 internal fun rememberViewerCastAction(
@@ -44,24 +45,30 @@ internal fun rememberViewerCastAction(
     mediaItems: List<TimelineMedia>,
     viewModel: GalleryViewModel,
     enabled: Boolean,
+    stripLocation: Boolean,
 ): (() -> Unit)? {
     var sheetOpen by remember { mutableStateOf(false) }
     val open = remember { { sheetOpen = true } }
     if (enabled && sheetOpen) {
-        ViewerCastSheet(media, mediaItems, viewModel) { sheetOpen = false }
+        ViewerCastSheet(media, mediaItems, viewModel, stripLocation) { sheetOpen = false }
     }
     return open.takeIf { enabled }
 }
 
-private fun TimelineMedia.toCastItem(viewModel: GalleryViewModel, context: android.content.Context): CastItem {
+private fun TimelineMedia.toCastItem(
+    viewModel: GalleryViewModel,
+    context: android.content.Context,
+    stripLocation: Boolean,
+): CastItem {
     val uri = viewModel.mediaUri(this)
     val image = kind == MediaKind.Image
     return CastItem(
         id = viewerId,
         title = displayName.orEmpty(),
         kind = if (image) CastKind.Image else CastKind.Video,
-        source = if (image) CastSources.photo(context, uri) else CastSources.video(context, uri),
-        isPrivate = false,
+        source = if (image) CastSources.photo(context, uri, stripLocation) else CastSources.video(context, uri, stripLocation),
+        // Anything that is not a MediaStore item (the private album's own store) is refused.
+        isPrivate = !CastPrivacy.isLibraryUri(uri.scheme, uri.authority),
         fileName = displayName,
         durationMs = durationMillis.takeIf { it > 0 },
     )
@@ -72,6 +79,7 @@ private fun ViewerCastSheet(
     media: TimelineMedia,
     mediaItems: List<TimelineMedia>,
     viewModel: GalleryViewModel,
+    stripLocation: Boolean,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -93,7 +101,7 @@ private fun ViewerCastSheet(
             val all = viewModel.slideshowItems(SlideshowSource.Viewer(media, mediaItems))
                 .takeIf { items -> items.any { it.viewerId == media.viewerId } } ?: listOf(media)
             val plan = CastQueuePlan.build(
-                all.map { it.toCastItem(viewModel, context) },
+                all.map { it.toCastItem(viewModel, context, stripLocation) },
                 currentId = media.viewerId,
                 photosOnly = slideshowOn,
             )

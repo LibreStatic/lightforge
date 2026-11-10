@@ -10,16 +10,31 @@ data class SoapRequest(val serviceType: String, val action: String, val body: St
 
 enum class CastKind { Video, Image, Audio }
 
+/** The DLNA flags shared by the HTTP headers and the DIDL protocolInfo, so renderers see one consistent story. */
+object DlnaFeatures {
+    // Interactive transfer (bit 23) for stills; streaming transfer (bit 24) for time-based media.
+    private const val FLAGS_INTERACTIVE = "00D00000000000000000000000000000"
+    private const val FLAGS_STREAMING = "01700000000000000000000000000000"
+
+    fun transferMode(mimeType: String): String = if (mimeType.startsWith("image/")) "Interactive" else "Streaming"
+
+    /** `OP=00` (no range, no time seek) when the length is unknown or for stills; `OP=01` for ranged video/audio. */
+    fun contentFeatures(mimeType: String, lengthKnown: Boolean): String {
+        val image = mimeType.startsWith("image/")
+        val op = if (image || !lengthKnown) "DLNA.ORG_OP=00" else "DLNA.ORG_OP=01"
+        return "$op;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=${if (image) FLAGS_INTERACTIVE else FLAGS_STREAMING}"
+    }
+}
+
 object DidlLite {
     /** Returns the raw (not yet escaped) DIDL-Lite document for a single item. */
-    fun build(title: String, uri: String, mimeType: String, kind: CastKind): String {
+    fun build(title: String, uri: String, mimeType: String, kind: CastKind, lengthKnown: Boolean = true): String {
         val upnpClass = when (kind) {
             CastKind.Video -> "object.item.videoItem"
             CastKind.Image -> "object.item.imageItem.photo"
             CastKind.Audio -> "object.item.audioItem.musicTrack"
         }
-        val op = if (kind == CastKind.Image) "DLNA.ORG_OP=00" else "DLNA.ORG_OP=01"
-        val protocolInfo = "http-get:*:$mimeType:$op;DLNA.ORG_CI=0"
+        val protocolInfo = "http-get:*:$mimeType:${DlnaFeatures.contentFeatures(mimeType, lengthKnown)}"
         return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
             "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +

@@ -59,7 +59,8 @@ class SsdpTest {
         val sent = mutableListOf<ByteArray>()
         var closed = false
         override fun send(data: ByteArray) { sent += data }
-        override fun receive(timeoutMs: Int): ByteArray? = inbound.poll(5, java.util.concurrent.TimeUnit.MILLISECONDS)
+        override fun receive(timeoutMs: Int): SsdpPacket? =
+            inbound.poll(5, java.util.concurrent.TimeUnit.MILLISECONDS)?.let { SsdpPacket(it, null) }
         override fun close() { closed = true }
     }
 

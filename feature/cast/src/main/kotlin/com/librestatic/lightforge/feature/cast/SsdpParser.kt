@@ -11,6 +11,8 @@ data class SsdpAnnouncement(
     val location: String?,
     val maxAgeSeconds: Int?,
     val alive: Boolean,
+    /** Where the datagram came from; set by the socket, not by the sender's headers. */
+    val source: java.net.InetAddress? = null,
 ) {
     val isMediaRenderer: Boolean get() = target.contains(":device:MediaRenderer:", ignoreCase = true)
 

@@ -55,13 +55,22 @@ class CastForegroundService : Service() {
             return
         }
         teardown()
+        // Converted files of an earlier session are gone before a new one starts.
+        CastCache.clear(this)
         val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         scope = newScope
         val mediaServer = CastMediaServer(launch.wifi.address)
+        // Only the chosen renderer may fetch media.
+        runCatching { java.net.InetAddress.getByName(java.net.URI(launch.device.location).host) }
+            .getOrNull()?.let(mediaServer::restrictTo)
         server = mediaServer
         val queue = CastQueue(newScope)
         queue.setItems(launch.items, launch.startIndex)
-        val session = CastSession(DlnaClient(launch.device), mediaServer, queue, newScope)
+        val session = CastSession(
+            DlnaClient(launch.device, LanHttpClient(launch.wifi.network?.socketFactory ?: javax.net.SocketFactory.getDefault())),
+            mediaServer, queue,
+            newScope,
+        )
         val newRuntime = CastRuntime(launch.device, session, launch.slideshowIntervalMs, newScope)
         runtime = newRuntime
         CastController.attach(newRuntime)
@@ -122,7 +131,15 @@ class CastForegroundService : Service() {
             .setContentText(getString(R.string.cast_notification_text, deviceName))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            // The lock screen shows no file name.
+            .setPublicVersion(
+                Notification.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_cast_notification)
+                    .setContentTitle(getString(R.string.cast_title))
+                    .setContentText(getString(R.string.cast_notification_text, deviceName))
+                    .build(),
+            )
             .setContentIntent(packageManager.getLaunchIntentForPackage(packageName)?.let {
                 PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
             })

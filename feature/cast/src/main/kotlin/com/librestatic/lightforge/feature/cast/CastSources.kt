@@ -57,6 +57,10 @@ class FileCastSource(private val file: File, override val mimeType: String) : Ca
         if (offset > 0) input.channel.position(offset)
         return LimitedStream(input, length)
     }
+
+    override fun release() {
+        file.delete()
+    }
 }
 
 private class LimitedStream(input: InputStream, private var remaining: Long?) : FilterInputStream(input) {
@@ -96,7 +100,11 @@ object CastCache {
 }
 
 /** A photo: sent as is when it is an upright JPEG within the size cap, else decoded and re-encoded. */
-class PhotoCastSource(private val context: Context, private val uri: Uri) : CastSource {
+class PhotoCastSource(
+    private val context: Context,
+    private val uri: Uri,
+    private val stripLocation: Boolean = false,
+) : CastSource {
     private var delegate: CastSource? = null
 
     override val mimeType: String get() = delegate?.mimeType ?: "image/jpeg"
@@ -108,6 +116,10 @@ class PhotoCastSource(private val context: Context, private val uri: Uri) : Cast
     override suspend fun prepare() {
         if (delegate != null) return
         delegate = withContext(Dispatchers.IO) { build() }
+    }
+
+    override fun release() {
+        delegate?.release()
     }
 
     private fun build(): CastSource {
@@ -122,7 +134,7 @@ class PhotoCastSource(private val context: Context, private val uri: Uri) : Cast
                 ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
             }
         }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
-        return when (val plan = PhotoCastPlan.decide(mime, bounds.outWidth, bounds.outHeight, orientation, size)) {
+        return when (val plan = PhotoCastPlan.decide(mime, bounds.outWidth, bounds.outHeight, orientation, size, stripLocation)) {
             PhotoCastPlan.Plan.Passthrough -> ContentUriCastSource(context, uri, "image/jpeg", size)
             is PhotoCastPlan.Plan.Convert -> {
                 val bitmap = NativeImageDecoder(context.contentResolver).screenPreview(uri, plan.width, plan.height)
@@ -149,6 +161,7 @@ class VideoCastSource(
     private val context: Context,
     private val uri: Uri,
     private val transcoder: VideoTranscoder = Media3VideoTranscoder(context),
+    private val stripLocation: Boolean = false,
 ) : CastSource {
     private var delegate: CastSource? = null
 
@@ -163,14 +176,38 @@ class VideoCastSource(
         val probe = withContext(Dispatchers.IO) { probe() }
         delegate = when (val plan = VideoCastPlan.decide(probe)) {
             VideoCastPlan.Plan.Passthrough ->
-                ContentUriCastSource(context, uri, "video/mp4", ContentUriCastSource.sizeOf(context, uri))
+                if (stripLocation) {
+                    // The original is never modified: a cache copy has its location atom blanked.
+                    FileCastSource(withContext(Dispatchers.IO) { copyWithoutLocation() }, "video/mp4")
+                } else {
+                    ContentUriCastSource(context, uri, "video/mp4", ContentUriCastSource.sizeOf(context, uri))
+                }
             is VideoCastPlan.Plan.Unplayable -> throw TranscodeFailedException(plan.reason)
             is VideoCastPlan.Plan.Transcode -> {
                 val output = CastCache.newFile(context, "mp4")
-                transcoder.transcode(uri, output, plan.toneMapToSdr)
+                transcoder.transcode(uri, output, plan.toneMapToSdr, plan.downscaleHeight)
+                // Media3 may carry the input's location metadata into the output; blank it when asked.
+                if (stripLocation) withContext(Dispatchers.IO) { runCatching { Mp4LocationStripper.strip(output) } }
                 FileCastSource(output, "video/mp4")
             }
         }
+    }
+
+    override fun release() {
+        delegate?.release()
+    }
+
+    private fun copyWithoutLocation(): File {
+        val copy = CastCache.newFile(context, "mp4")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } }
+                ?: throw IOException("Cannot open $uri")
+            Mp4LocationStripper.strip(copy)
+        } catch (e: Exception) {
+            copy.delete()
+            throw TranscodeFailedException("The video could not be prepared: ${e.message}", e)
+        }
+        return copy
     }
 
     private fun probe(): VideoProbe {
@@ -206,6 +243,10 @@ class VideoCastSource(
 }
 
 object CastSources {
-    fun photo(context: Context, uri: Uri): CastSource = PhotoCastSource(context.applicationContext, uri)
-    fun video(context: Context, uri: Uri): CastSource = VideoCastSource(context.applicationContext, uri)
+    /** With [stripLocation] no GPS leaves the phone: photos are re-encoded and video copies get the location atom blanked. */
+    fun photo(context: Context, uri: Uri, stripLocation: Boolean = false): CastSource =
+        PhotoCastSource(context.applicationContext, uri, stripLocation)
+
+    fun video(context: Context, uri: Uri, stripLocation: Boolean = false): CastSource =
+        VideoCastSource(context.applicationContext, uri, stripLocation = stripLocation)
 }

@@ -148,9 +148,9 @@ class CastSession(
                 } catch (e: Exception) {
                     throw TranscodeFailedException(e.message ?: "Transcode failed", e)
                 }
-                val url = registry.register(item.source, item.fileName)
+                val url = registry.register(item.source, genericName(item))
                 loadedUrl = url
-                val metadata = DidlLite.build(item.title, url.toString(), item.source.mimeType, item.kind)
+                val metadata = DidlLite.build(item.title, url.toString(), item.source.mimeType, item.kind, item.source.length != null)
                 control.setAvTransportUri(url.toString(), metadata)
                 control.play()
                 val volume = (_state.value as? CastState.Casting)?.volume
@@ -198,6 +198,13 @@ class CastSession(
                 }
             }
         }
+    }
+
+    /** The URL carries no real file name, so nothing identifying reaches the renderer's logs or screen. */
+    private fun genericName(item: CastItem): String = when {
+        item.source.mimeType.startsWith("image/") -> "image.jpg"
+        item.source.mimeType.startsWith("audio/") -> "audio.mp3"
+        else -> "video.mp4"
     }
 
     private fun updatePlaying(playing: Boolean) = update { it.copy(playing = playing) }

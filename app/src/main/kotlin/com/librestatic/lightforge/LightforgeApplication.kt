@@ -21,6 +21,7 @@ class LightforgeApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         DetectedContentRuntime.install(this)
+        com.librestatic.lightforge.feature.cast.CastStartup.clearStaleCache(this)
         DocumentAutoArchiveWorker.install(this)
         ScheduledBackupInstaller.install(this)
         PrivateAlbumShortcut.install(this)
