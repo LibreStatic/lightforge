@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.core.data
 
 import androidx.sqlite.db.SimpleSQLiteQuery
+import com.librestatic.lightforge.core.database.AnnotationDao
 import com.librestatic.lightforge.core.database.LibraryDao
 import com.librestatic.lightforge.core.database.MediaItemEntity
 import com.librestatic.lightforge.core.model.MediaKey
@@ -47,6 +48,32 @@ fun annotationTextFilterOf(parsed: com.librestatic.lightforge.core.search.Parsed
         fromMillisInclusive = parsed.fromMillisInclusive,
         toMillisExclusive = parsed.toMillisExclusive,
     )
+
+/**
+ * Why an item matched the annotation part of a search: its [itemTags] (normalized) and [searchText] (normalized
+ * description) against [filter]. `tag:` and a free-text term found in a tag give Tag, a term found in the description
+ * gives Description, a `rating:` range gives Rating. Empty when [filter] asks for none of them.
+ */
+fun annotationMatchReasons(filter: LibraryAnnotationFilter, itemTags: Collection<String>, searchText: String?): List<SearchMatchReason> {
+    val kinds = mutableListOf<SearchMatchReason>()
+    if (filter.tags.isNotEmpty()) kinds += SearchMatchReason(SearchMatchReason.Kind.Tag)
+    if (filter.ratingMin != null || filter.ratingMax != null) kinds += SearchMatchReason(SearchMatchReason.Kind.Rating)
+    if (filter.textTerms.any { term -> itemTags.any { it.contains(term) } }) kinds += SearchMatchReason(SearchMatchReason.Kind.Tag)
+    if (searchText != null && filter.textTerms.any { searchText.contains(it) }) kinds += SearchMatchReason(SearchMatchReason.Kind.Description)
+    return SearchMatchReason.merge(kinds)
+}
+
+/** Adds the annotation reasons of [filter] to each hit, merged with the reasons it already has. */
+suspend fun List<MediaSearchHit>.withAnnotationReasons(filter: LibraryAnnotationFilter, dao: AnnotationDao): List<MediaSearchHit> {
+    if (isEmpty() || filter == LibraryAnnotationFilter.None) return this
+    val keys = map { it.key }
+    val tagsByKey = dao.tagsOfKeys(keys).groupBy({ MediaKey(it.volumeName, it.mediaStoreId) }, { it.tag })
+    val textByKey = dao.annotationsOfKeys(keys).associate { MediaKey(it.volumeName, it.mediaStoreId) to it.searchText }
+    return map { hit ->
+        val reasons = annotationMatchReasons(filter, tagsByKey[hit.key].orEmpty(), textByKey[hit.key])
+        if (reasons.isEmpty()) hit else hit.copy(reasons = SearchMatchReason.merge(hit.reasons, reasons))
+    }
+}
 
 private fun likeContains(term: String) = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 

@@ -28,6 +28,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
 import com.librestatic.lightforge.core.data.MomentRepository
+import com.librestatic.lightforge.core.data.withAnnotationReasons as withDataAnnotationReasons
 import com.librestatic.lightforge.core.database.ArchivedMediaEntity
 import com.librestatic.lightforge.core.database.VirtualAlbumMediaEntity
 import com.librestatic.lightforge.core.database.MomentEntity
@@ -2285,6 +2286,7 @@ class GalleryViewModel @Inject constructor(
                 }
                 searchCursor = cursor
                 val indexPage = cursor.nextPage()
+                val annotationFilter = com.librestatic.lightforge.core.data.annotationTextFilterOf(parsed)
                 // Free text also matches the user's tags and descriptions, which the index does not hold.
                 val page = if (libraryDao != null && parsed.normalizedTerms.isNotEmpty()) {
                     val own = com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
@@ -2312,10 +2314,11 @@ class GalleryViewModel @Inject constructor(
                     semanticUnavailable = true
                     emptyList()
                 }
+                searchAnnotationFilter = annotationFilter
                 if (isCurrentSearch(generation, raw)) {
                     mutableSearch.value = GallerySearchUiState(
                         raw,
-                        fuseSearchHits(page.hits, semanticHits).withDateReason(parsed),
+                        fuseSearchHits(page.hits, semanticHits).withDateReason(parsed).withSearchAnnotationReasons(annotationFilter),
                         false,
                         page.isTerminal,
                         false,
@@ -2543,6 +2546,14 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
+    private var searchAnnotationFilter = com.librestatic.lightforge.core.data.LibraryAnnotationFilter.None
+
+    /** Tag, description and rating reasons for the hits that matched through the user's annotations. */
+    private suspend fun List<MediaSearchHit>.withSearchAnnotationReasons(filter: com.librestatic.lightforge.core.data.LibraryAnnotationFilter): List<MediaSearchHit> {
+        val dao = runtime.value?.database?.annotationDao() ?: return this
+        return withDataAnnotationReasons(filter, dao)
+    }
+
     fun loadMoreSearch() {
         val cursor = searchCursor ?: return
         if (mutableSearch.value.loading || mutableSearch.value.terminal) return
@@ -2550,7 +2561,7 @@ class GalleryViewModel @Inject constructor(
         val raw = mutableSearch.value.query.trim()
         mutableSearch.value = mutableSearch.value.copy(loading = true)
         searchJob = viewModelScope.launch {
-            runCatching { cursor.nextPage() }.onSuccess { page ->
+            runCatching { cursor.nextPage().let { it.copy(hits = it.hits.withSearchAnnotationReasons(searchAnnotationFilter)) } }.onSuccess { page ->
                 if (isCurrentSearch(generation, raw) && searchCursor === cursor) {
                     mutableSearch.value = mutableSearch.value.copy(
                         hits = (mutableSearch.value.hits + page.hits).distinctBy { hit ->
