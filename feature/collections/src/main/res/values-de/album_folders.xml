@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_folder_summary_empty">Leer</string>
+    <string name="album_folder_new">Neuer Ordner</string>
+    <string name="album_folder_new_ellipsis">Neuer Ordner…</string>
+    <string name="album_folder_new_in">In: %1$s</string>
+    <string name="album_folder_top_level">Oberste Ebene</string>
+    <string name="album_folder_name_label">Ordnername</string>
+    <string name="album_folder_create">Erstellen</string>
+    <string name="album_folder_cancel">Abbrechen</string>
+    <string name="album_folder_save">Speichern</string>
+    <string name="album_folder_rename">Umbenennen</string>
+    <string name="album_folder_rename_title">Ordner umbenennen</string>
+    <string name="album_folder_move">In Ordner verschieben</string>
+    <string name="album_folder_delete">Ordner löschen</string>
+    <string name="album_folder_delete_title">Diesen Ordner löschen?</string>
+    <string name="album_folder_delete_body">Nur der Ordner wird entfernt. Die darin enthaltenen Alben und Ordner bleiben erhalten und rücken eine Ebene nach oben; es werden keine Fotos oder Alben gelöscht.</string>
+    <string name="album_folder_back">Zurück</string>
+    <string name="album_folder_more">Ordneroptionen</string>
+    <string name="album_folder_section_options">Album-Optionen</string>
+    <string name="album_folder_empty_title">Dieser Ordner ist leer</string>
+    <string name="album_folder_empty_hint">Halte auf dem Bildschirm Sammlungen Alben gedrückt und wähle In Ordner verschieben, um sie hier hinzuzufügen.</string>
+    <string name="album_folder_clear_selection">Auswahl aufheben</string>
+    <string name="album_folder_selected">Ausgewählt</string>
+    <string name="album_folder_tile_description">Ordner %1$s. %2$s</string>
+    <string name="album_folder_tile_select_hint">Auswählen</string>
+    <string name="album_folder_picker_title">In Ordner verschieben</string>
+    <string name="album_folder_picker_unavailable_self">Ein Ordner kann nicht in sich selbst verschoben werden</string>
+    <string name="album_folder_picker_unavailable_deep">Zu viele Ebenen</string>
+    <string name="album_folder_picker_level">Ebene %1$d</string>
+    <string name="album_folder_error_blank">Namen eingeben</string>
+    <string name="album_folder_error_too_long">Dieser Name ist zu lang</string>
+    <string name="album_folder_error_duplicate">Hier gibt es bereits einen Ordner mit diesem Namen</string>
+    <string name="album_folder_error_too_deep">Ordner können bis zu 8 Ebenen tief verschachtelt werden</string>
+    <string name="album_folder_error_into_itself">Ein Ordner kann nicht in sich selbst liegen</string>
+    <string name="album_folder_error_failed">Das hat nicht geklappt. Versuche es erneut.</string>
+    <plurals name="album_folder_album_count">
+        <item quantity="one">%1$d Album</item>
+        <item quantity="other">%1$d Alben</item>
+    </plurals>
+    <plurals name="album_folder_subfolder_count">
+        <item quantity="one">%1$d Ordner</item>
+        <item quantity="other">%1$d Ordner</item>
+    </plurals>
+    <plurals name="album_folder_selected_count">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+</resources>

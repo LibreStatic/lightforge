@@ -2,7 +2,9 @@ package com.librestatic.lightforge.feature.collections
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +58,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.Hyphens
@@ -107,6 +111,15 @@ internal data class CollectionCardSpec(
     val circular: Boolean = false,
     val wide: Boolean = false,
     val tag: String? = null,
+    /** Up to four covers drawn as a mosaic (album folders); [cover] is ignored when this is not empty. */
+    val mosaic: List<MediaKey> = emptyList(),
+    val onLongClick: (() -> Unit)? = null,
+    /** Null outside selection mode; true or false draws the selection check. */
+    val selected: Boolean? = null,
+    /** Replaces "title. body" as the content description. */
+    val description: String? = null,
+    /** Marks the tile as a folder with a small badge. */
+    val folder: Boolean = false,
 )
 
 /** The Photos with QR codes shortcut. Tapping it runs [QrPhotosSearchQuery] through `onPetCollectionClick`, the "search this" callback. */
@@ -168,7 +181,14 @@ fun CollectionsContent(
     layoutFailed: Boolean = false,
     layoutRevision: Int = 0,
     onSaveLayout: ((List<String>, Set<String>) -> Unit)? = null,
+    /** Album folders: folder tiles, hidden grouped albums, selection and the open folder page. Null = no folders. */
+    albumFolders: AlbumFolderSection? = null,
 ) {
+    // An open folder replaces the whole home (in the list pane on wide windows).
+    albumFolders?.page?.let { page -> page(); return }
+    val virtualAlbums = albumFolders?.virtualAlbums ?: virtualAlbums
+    val physicalAlbums = albumFolders?.physicalAlbums ?: physicalAlbums
+    val folders = albumFolders?.folders.orEmpty()
     val favoritesTitle = stringResource(R.string.collections_favorites)
     val petsTitle = stringResource(R.string.collections_pets)
     val dogsTitle = stringResource(R.string.collections_dogs)
@@ -276,7 +296,7 @@ fun CollectionsContent(
         )
     }
     val libraryEmpty = collectionsLibraryEmpty(
-        virtualAlbums = virtualAlbums.itemCount, physicalAlbums = physicalAlbums.itemCount,
+        virtualAlbums = virtualAlbums.itemCount + folders.size, physicalAlbums = physicalAlbums.itemCount,
         albumsSettled = virtualAlbums.loadState.refresh is androidx.paging.LoadState.NotLoading &&
             physicalAlbums.loadState.refresh is androidx.paging.LoadState.NotLoading,
         moments = momentCards.size, documents = documentCount, people = if (peopleEnabled) peopleCount else 0,
@@ -335,12 +355,23 @@ fun CollectionsContent(
         }
         Column(Modifier.fillMaxSize().widthIn(max = 1_200.dp).padding(horizontal = GallerySpacing.Lg),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.collections_title), style = MaterialTheme.typography.headlineLarge,
-                    modifier = Modifier.padding(top = GallerySpacing.Xl, bottom = GallerySpacing.Sm).semantics { heading() })
-                if (onSaveLayout != null && wideHeader) manageButton()
+            val selecting = albumFolders?.actions?.selection?.active == true
+            if (selecting && albumFolders != null) {
+                // The selection bar takes the place of the title and Manage; the shell already applied the top inset.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.librestatic.lightforge.core.designsystem.LocalGalleryTopBarWindowInsets provides
+                        androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                ) {
+                    AlbumFolderSelectionBar(albumFolders.actions.selection.count, albumFolders.onClearSelection, albumFolders.onMoveSelection)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.collections_title), style = MaterialTheme.typography.headlineLarge,
+                        modifier = Modifier.padding(top = GallerySpacing.Xl, bottom = GallerySpacing.Sm).semantics { heading() })
+                    if (onSaveLayout != null && wideHeader) manageButton()
+                }
+                if (onSaveLayout != null && !wideHeader) manageButton()
             }
-            if (onSaveLayout != null && !wideHeader) manageButton()
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val columns = collectionGridColumns(maxWidth)
                 val visibleIds = ordered.filter { it !in hiddenCollections && it in available }
@@ -378,20 +409,34 @@ fun CollectionsContent(
                         when (id) {
                             "virtual-albums", "physical-albums" -> {
                                 flushTiles()
-                                val albums = if (id == "virtual-albums") virtualAlbums else physicalAlbums
-                                val seeAll = if (id == "virtual-albums") onSeeAllAlbums else onSeeAllFolders
+                                val virtualSection = id == "virtual-albums"
+                                val albums = if (virtualSection) virtualAlbums else physicalAlbums
+                                val seeAll = if (virtualSection) onSeeAllAlbums else onSeeAllFolders
+                                // Folders sit first in the Albums section; device folders are never folders' own tiles.
+                                val folderCount = if (virtualSection) folders.size else 0
+                                val total = folderCount + albums.itemCount
                                 // An empty section has no action of its own ("Create album" is a
                                 // shortcut), so it is omitted instead of showing a placeholder.
-                                if (albums.itemCount > 0) {
+                                if (total > 0) {
                                     val title = labels.getValue(id)
                                     item(key = "$id-header") {
-                                        CollectionSectionHeader(id, title, seeAll.takeIf { sectionSeeAllVisible(albums.itemCount, CollectionPreviewLimit, it != null) })
+                                        CollectionSectionHeader(
+                                            id, title, seeAll.takeIf { sectionSeeAllVisible(total, CollectionPreviewLimit, it != null) },
+                                            onNewFolder = albumFolders?.onNewFolder.takeIf { virtualSection },
+                                        )
                                     }
                                     item(key = "$id-preview") {
                                         // Only the first few Paging items are ever read; "See all" opens the rest.
-                                        CollectionPreviewRow(sectionPreviewCount(albums.itemCount, CollectionPreviewLimit), previewWidth, { "$id:$it" }) { index, tile ->
-                                            val card = albums[index]?.asCollectionCard(onAlbumClick)
-                                            if (card == null) Spacer(tile) else CollectionTile(card, thumbnailLoader, tile)
+                                        val slots = previewSlots(folderCount, albums.itemCount, CollectionPreviewLimit)
+                                        CollectionPreviewRow(slots.total, previewWidth, { index ->
+                                            if (index < slots.folders) "$id-folder:${folders[index].id}" else "$id:${index - slots.folders}"
+                                        }) { index, tile ->
+                                            if (index < slots.folders && albumFolders != null) {
+                                                CollectionTile(folders[index].asCollectionCard(albumFolders.actions), thumbnailLoader, tile)
+                                            } else {
+                                                val card = albums[index - slots.folders]?.asCollectionCard(onAlbumClick, albumFolders?.actions)
+                                                if (card == null) Spacer(tile) else CollectionTile(card, thumbnailLoader, tile)
+                                            }
                                         }
                                     }
                                 }
@@ -437,6 +482,7 @@ fun CollectionsContent(
             }
         }
     }
+    albumFolders?.dialogs?.invoke()
 }
 
 /** True when nothing in the library feeds the home screen, so it shows a single empty state. */
@@ -455,7 +501,7 @@ internal fun collectionsLibraryEmpty(
         documents == 0L && people == 0L && archive == 0L && trash == 0L && pets == 0L
 
 @Composable
-internal fun AlbumSummary.asCollectionCard(onClick: (AlbumSummary) -> Unit) =
+internal fun AlbumSummary.asCollectionCard(onClick: (AlbumSummary) -> Unit, folders: AlbumFolderActions? = null) =
     CollectionCardSpec(
         key = "album:$key",
         title = name ?: stringResource(R.string.collections_untitled),
@@ -466,8 +512,12 @@ internal fun AlbumSummary.asCollectionCard(onClick: (AlbumSummary) -> Unit) =
                 pluralStringResource(R.plurals.collections_item_count, itemCount.toInt(), itemCount)
             },
         cover = cover,
-        onClick = { onClick(this) },
+        // While albums are being picked a tap toggles; a long press starts or extends the selection.
+        onClick = { if (folders?.selection?.active == true) folders.onToggleAlbum(this) else onClick(this) },
+        onLongClick = folders?.let { { it.onToggleAlbum(this) } },
+        selected = folders?.selection?.takeIf { it.active }?.let { key in it.albums },
     )
+
 private fun LazyListScope.collectionTileRows(
     cards: List<CollectionCardSpec>,
     columns: Int,
@@ -503,7 +553,7 @@ internal fun collectionPreviewTileWidth(available: Dp, columns: Int): Dp =
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun CollectionSectionHeader(id: String, title: String, onSeeAll: (() -> Unit)?) {
+private fun CollectionSectionHeader(id: String, title: String, onSeeAll: (() -> Unit)?, onNewFolder: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().padding(top = GallerySpacing.Sm).heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -526,6 +576,7 @@ private fun CollectionSectionHeader(id: String, title: String, onSeeAll: (() -> 
                     .testTag("collections-see-all-$id"),
             ) { Text(stringResource(R.string.collections_see_all), maxLines = 1) }
         }
+        if (onNewFolder != null) AlbumSectionOverflow(onNewFolder)
     }
 }
 
@@ -595,15 +646,10 @@ private fun ShortcutChip(card: CollectionCardSpec) {
 }
 
 
-/** Square tile: full-bleed cover with a bottom scrim, or an expressive shape when there is no cover. */
+/** Loads one thumbnail for a tile, showing a cached bitmap at once and the loaded one when it arrives. */
 @Composable
-internal fun CollectionTile(
-    card: CollectionCardSpec,
-    thumbnailLoader: ThumbnailLoader?,
-    modifier: Modifier = Modifier,
-    dense: Boolean = false,
-) {
-    val thumbnailRequest = card.cover?.let { ThumbnailRequest(it, 0, 512, 512) }
+internal fun rememberTileBitmap(cover: MediaKey?, thumbnailLoader: ThumbnailLoader?, sizePx: Int = 512): android.graphics.Bitmap? {
+    val thumbnailRequest = cover?.let { ThumbnailRequest(it, 0, sizePx, sizePx) }
     val cachedBitmap =
         remember(thumbnailRequest, thumbnailLoader) {
             thumbnailRequest?.let { request ->
@@ -625,16 +671,40 @@ internal fun CollectionTile(
                     ?.let { value = it }
             }
         }
-    val image = bitmap
+    return bitmap
+}
+
+/** Square tile: full-bleed cover (or a 2x2 mosaic for folders) with a bottom scrim, or an expressive shape when there is no cover. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun CollectionTile(
+    card: CollectionCardSpec,
+    thumbnailLoader: ThumbnailLoader?,
+    modifier: Modifier = Modifier,
+    dense: Boolean = false,
+) {
+    val image = if (card.mosaic.isEmpty()) rememberTileBitmap(card.cover, thumbnailLoader) else null
+    val shape = if (dense) MaterialTheme.shapes.medium else MaterialTheme.shapes.large
+    val selectedLabel = stringResource(R.string.album_folder_selected)
     BoxWithConstraints(
         modifier.aspectRatio(1f)
-            .clip(if (dense) MaterialTheme.shapes.medium else MaterialTheme.shapes.large)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = card.onClick)
-            .semantics { contentDescription = "${card.title}. ${card.body}" }
+            .combinedClickable(onClick = card.onClick, onLongClick = card.onLongClick)
+            .then(if (card.selected == true) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+            .semantics {
+                contentDescription = card.description ?: "${card.title}. ${card.body}"
+                if (card.selected != null) {
+                    this.selected = card.selected
+                    if (card.selected) stateDescription = selectedLabel
+                }
+            }
             .then(card.tag?.let { Modifier.semantics { testTagsAsResourceId = true }.testTag(it) } ?: Modifier),
     ) {
-        val overMedia = image != null
+        val overMedia = image != null || card.mosaic.isNotEmpty()
+        if (card.mosaic.isNotEmpty()) {
+            FolderMosaic(card.mosaic, thumbnailLoader, Modifier.fillMaxSize())
+        }
         if (image != null) {
             Image(
                 bitmap = image.asImageBitmap(),
@@ -642,6 +712,8 @@ internal fun CollectionTile(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        if (overMedia) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
@@ -673,6 +745,51 @@ internal fun CollectionTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (card.folder) {
+            Box(
+                Modifier.align(Alignment.TopStart).padding(8.dp).size(28.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(GalleryIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
+            }
+        }
+        if (card.selected == true) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(GalleryIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+/** Up to four covers: one fills the tile, two to four share a 2x2 grid with empty cells left as a plain surface. */
+@Composable
+private fun FolderMosaic(covers: List<MediaKey>, thumbnailLoader: ThumbnailLoader?, modifier: Modifier = Modifier) {
+    if (covers.size == 1) {
+        MosaicCell(covers[0], thumbnailLoader, modifier)
+        return
+    }
+    val gap = 2.dp
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (row in 0..1) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (column in 0..1) MosaicCell(covers.getOrNull(row * 2 + column), thumbnailLoader, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+    }
+}
+
+@Composable
+private fun MosaicCell(cover: MediaKey?, thumbnailLoader: ThumbnailLoader?, modifier: Modifier) {
+    val bitmap = rememberTileBitmap(cover, thumbnailLoader, sizePx = 256)
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        if (bitmap != null) {
+            Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
 }

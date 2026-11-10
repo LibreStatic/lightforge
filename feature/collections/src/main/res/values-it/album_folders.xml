@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_folder_summary_empty">Vuota</string>
+    <string name="album_folder_new">Nuova cartella</string>
+    <string name="album_folder_new_ellipsis">Nuova cartella…</string>
+    <string name="album_folder_new_in">In: %1$s</string>
+    <string name="album_folder_top_level">Livello principale</string>
+    <string name="album_folder_name_label">Nome della cartella</string>
+    <string name="album_folder_create">Crea</string>
+    <string name="album_folder_cancel">Annulla</string>
+    <string name="album_folder_save">Salva</string>
+    <string name="album_folder_rename">Rinomina</string>
+    <string name="album_folder_rename_title">Rinomina cartella</string>
+    <string name="album_folder_move">Sposta in cartella</string>
+    <string name="album_folder_delete">Elimina cartella</string>
+    <string name="album_folder_delete_title">Eliminare questa cartella?</string>
+    <string name="album_folder_delete_body">Viene rimossa solo la cartella. Gli album e le cartelle al suo interno vengono mantenuti e salgono di un livello; nessuna foto o album viene eliminato.</string>
+    <string name="album_folder_back">Indietro</string>
+    <string name="album_folder_more">Opzioni della cartella</string>
+    <string name="album_folder_section_options">Opzioni degli album</string>
+    <string name="album_folder_empty_title">Questa cartella è vuota</string>
+    <string name="album_folder_empty_hint">Tieni premuti degli album nella schermata Raccolte, poi scegli Sposta in cartella per aggiungerli qui.</string>
+    <string name="album_folder_clear_selection">Annulla selezione</string>
+    <string name="album_folder_selected">Selezionato</string>
+    <string name="album_folder_tile_description">Cartella %1$s. %2$s</string>
+    <string name="album_folder_tile_select_hint">Seleziona</string>
+    <string name="album_folder_picker_title">Sposta in cartella</string>
+    <string name="album_folder_picker_unavailable_self">Impossibile spostare una cartella dentro se stessa</string>
+    <string name="album_folder_picker_unavailable_deep">Troppi livelli</string>
+    <string name="album_folder_picker_level">Livello %1$d</string>
+    <string name="album_folder_error_blank">Inserisci un nome</string>
+    <string name="album_folder_error_too_long">Il nome è troppo lungo</string>
+    <string name="album_folder_error_duplicate">Esiste già una cartella con questo nome</string>
+    <string name="album_folder_error_too_deep">Le cartelle possono essere annidate fino a 8 livelli</string>
+    <string name="album_folder_error_into_itself">Una cartella non può stare dentro se stessa</string>
+    <string name="album_folder_error_failed">Operazione non riuscita. Riprova.</string>
+    <plurals name="album_folder_album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="many">%1$d album</item>
+        <item quantity="other">%1$d album</item>
+    </plurals>
+    <plurals name="album_folder_subfolder_count">
+        <item quantity="one">%1$d cartella</item>
+        <item quantity="many">%1$d cartelle</item>
+        <item quantity="other">%1$d cartelle</item>
+    </plurals>
+    <plurals name="album_folder_selected_count">
+        <item quantity="one">%1$d selezionato</item>
+        <item quantity="many">%1$d selezionati</item>
+        <item quantity="other">%1$d selezionati</item>
+    </plurals>
+</resources>

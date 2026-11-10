@@ -186,6 +186,11 @@ class AlbumFolderRepository(
             .sortedWith(compareByDescending<AlbumSummary> { it.latestSortMillis ?: Long.MIN_VALUE })
     }
 
+    /** Every folder as a flat node list, for pickers that draw the whole tree. */
+    fun observeFolderNodes(): Flow<List<AlbumFolderRules.Node>> = dao.observeAlbumFolders().map { folders ->
+        folders.map { AlbumFolderRules.Node(it.folderId, it.parentFolderId, it.name) }
+    }.distinctUntilChanged()
+
     /** Breadcrumb, root first, ending with [folderId]; empty once the folder is gone. */
     fun observePath(folderId: Long): Flow<List<AlbumFolderRef>> = dao.observeAlbumFolders().map { folders ->
         AlbumFolderRules.path(folderId, folders.map { AlbumFolderRules.Node(it.folderId, it.parentFolderId, it.name) })

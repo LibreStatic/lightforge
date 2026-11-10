@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_folder_summary_empty">Vide</string>
+    <string name="album_folder_new">Nouveau dossier</string>
+    <string name="album_folder_new_ellipsis">Nouveau dossier…</string>
+    <string name="album_folder_new_in">Dans : %1$s</string>
+    <string name="album_folder_top_level">Niveau supérieur</string>
+    <string name="album_folder_name_label">Nom du dossier</string>
+    <string name="album_folder_create">Créer</string>
+    <string name="album_folder_cancel">Annuler</string>
+    <string name="album_folder_save">Enregistrer</string>
+    <string name="album_folder_rename">Renommer</string>
+    <string name="album_folder_rename_title">Renommer le dossier</string>
+    <string name="album_folder_move">Déplacer vers un dossier</string>
+    <string name="album_folder_delete">Supprimer le dossier</string>
+    <string name="album_folder_delete_title">Supprimer ce dossier ?</string>
+    <string name="album_folder_delete_body">Seul le dossier est supprimé. Les albums et dossiers qu’il contient sont conservés et remontent d’un niveau ; aucune photo ni aucun album n’est supprimé.</string>
+    <string name="album_folder_back">Retour</string>
+    <string name="album_folder_more">Options du dossier</string>
+    <string name="album_folder_section_options">Options des albums</string>
+    <string name="album_folder_empty_title">Ce dossier est vide</string>
+    <string name="album_folder_empty_hint">Appuyez longuement sur des albums dans l’écran Collections, puis choisissez Déplacer vers un dossier pour les ajouter ici.</string>
+    <string name="album_folder_clear_selection">Effacer la sélection</string>
+    <string name="album_folder_selected">Sélectionné</string>
+    <string name="album_folder_tile_description">Dossier %1$s. %2$s</string>
+    <string name="album_folder_tile_select_hint">Sélectionner</string>
+    <string name="album_folder_picker_title">Déplacer vers un dossier</string>
+    <string name="album_folder_picker_unavailable_self">Impossible de déplacer un dossier dans lui-même</string>
+    <string name="album_folder_picker_unavailable_deep">Trop de niveaux</string>
+    <string name="album_folder_picker_level">Niveau %1$d</string>
+    <string name="album_folder_error_blank">Saisissez un nom</string>
+    <string name="album_folder_error_too_long">Ce nom est trop long</string>
+    <string name="album_folder_error_duplicate">Un dossier portant ce nom existe déjà ici</string>
+    <string name="album_folder_error_too_deep">Les dossiers peuvent être imbriqués sur 8 niveaux maximum</string>
+    <string name="album_folder_error_into_itself">Un dossier ne peut pas être placé dans lui-même</string>
+    <string name="album_folder_error_failed">Échec de l’opération. Réessayez.</string>
+    <plurals name="album_folder_album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="many">%1$d albums</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="album_folder_subfolder_count">
+        <item quantity="one">%1$d dossier</item>
+        <item quantity="many">%1$d dossiers</item>
+        <item quantity="other">%1$d dossiers</item>
+    </plurals>
+    <plurals name="album_folder_selected_count">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="many">%1$d sélectionnés</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+</resources>

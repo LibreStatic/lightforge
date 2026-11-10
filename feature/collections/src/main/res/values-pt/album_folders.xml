@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_folder_summary_empty">Vazia</string>
+    <string name="album_folder_new">Nova pasta</string>
+    <string name="album_folder_new_ellipsis">Nova pasta…</string>
+    <string name="album_folder_new_in">Em: %1$s</string>
+    <string name="album_folder_top_level">Nível superior</string>
+    <string name="album_folder_name_label">Nome da pasta</string>
+    <string name="album_folder_create">Criar</string>
+    <string name="album_folder_cancel">Cancelar</string>
+    <string name="album_folder_save">Salvar</string>
+    <string name="album_folder_rename">Renomear</string>
+    <string name="album_folder_rename_title">Renomear pasta</string>
+    <string name="album_folder_move">Mover para pasta</string>
+    <string name="album_folder_delete">Excluir pasta</string>
+    <string name="album_folder_delete_title">Excluir esta pasta?</string>
+    <string name="album_folder_delete_body">Apenas a pasta é removida. Os álbuns e as pastas dentro dela são mantidos e sobem um nível; nenhuma foto ou álbum é excluído.</string>
+    <string name="album_folder_back">Voltar</string>
+    <string name="album_folder_more">Opções da pasta</string>
+    <string name="album_folder_section_options">Opções de álbuns</string>
+    <string name="album_folder_empty_title">Esta pasta está vazia</string>
+    <string name="album_folder_empty_hint">Toque e segure álbuns na tela Coleções e escolha Mover para pasta para adicioná-los aqui.</string>
+    <string name="album_folder_clear_selection">Limpar seleção</string>
+    <string name="album_folder_selected">Selecionado</string>
+    <string name="album_folder_tile_description">Pasta %1$s. %2$s</string>
+    <string name="album_folder_tile_select_hint">Selecionar</string>
+    <string name="album_folder_picker_title">Mover para pasta</string>
+    <string name="album_folder_picker_unavailable_self">Não é possível mover uma pasta para dentro dela mesma</string>
+    <string name="album_folder_picker_unavailable_deep">Níveis demais</string>
+    <string name="album_folder_picker_level">Nível %1$d</string>
+    <string name="album_folder_error_blank">Digite um nome</string>
+    <string name="album_folder_error_too_long">Esse nome é longo demais</string>
+    <string name="album_folder_error_duplicate">Já existe uma pasta com esse nome aqui</string>
+    <string name="album_folder_error_too_deep">As pastas podem ser aninhadas em até 8 níveis</string>
+    <string name="album_folder_error_into_itself">Uma pasta não pode ficar dentro dela mesma</string>
+    <string name="album_folder_error_failed">Não deu certo. Tente novamente.</string>
+    <plurals name="album_folder_album_count">
+        <item quantity="one">%1$d álbum</item>
+        <item quantity="many">%1$d álbuns</item>
+        <item quantity="other">%1$d álbuns</item>
+    </plurals>
+    <plurals name="album_folder_subfolder_count">
+        <item quantity="one">%1$d pasta</item>
+        <item quantity="many">%1$d pastas</item>
+        <item quantity="other">%1$d pastas</item>
+    </plurals>
+    <plurals name="album_folder_selected_count">
+        <item quantity="one">%1$d selecionado</item>
+        <item quantity="many">%1$d selecionados</item>
+        <item quantity="other">%1$d selecionados</item>
+    </plurals>
+</resources>

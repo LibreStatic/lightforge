@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_folder_summary_empty">Vacía</string>
+    <string name="album_folder_new">Nueva carpeta</string>
+    <string name="album_folder_new_ellipsis">Nueva carpeta…</string>
+    <string name="album_folder_new_in">En: %1$s</string>
+    <string name="album_folder_top_level">Nivel superior</string>
+    <string name="album_folder_name_label">Nombre de la carpeta</string>
+    <string name="album_folder_create">Crear</string>
+    <string name="album_folder_cancel">Cancelar</string>
+    <string name="album_folder_save">Guardar</string>
+    <string name="album_folder_rename">Cambiar nombre</string>
+    <string name="album_folder_rename_title">Cambiar nombre de la carpeta</string>
+    <string name="album_folder_move">Mover a carpeta</string>
+    <string name="album_folder_delete">Eliminar carpeta</string>
+    <string name="album_folder_delete_title">¿Eliminar esta carpeta?</string>
+    <string name="album_folder_delete_body">Solo se elimina la carpeta. Los álbumes y las carpetas que contiene se conservan y suben un nivel; no se borra ninguna foto ni álbum.</string>
+    <string name="album_folder_back">Atrás</string>
+    <string name="album_folder_more">Opciones de la carpeta</string>
+    <string name="album_folder_section_options">Opciones de álbumes</string>
+    <string name="album_folder_empty_title">Esta carpeta está vacía</string>
+    <string name="album_folder_empty_hint">Mantén pulsados álbumes en la pantalla Colecciones y elige Mover a carpeta para añadirlos aquí.</string>
+    <string name="album_folder_clear_selection">Borrar selección</string>
+    <string name="album_folder_selected">Seleccionado</string>
+    <string name="album_folder_tile_description">Carpeta %1$s. %2$s</string>
+    <string name="album_folder_tile_select_hint">Seleccionar</string>
+    <string name="album_folder_picker_title">Mover a carpeta</string>
+    <string name="album_folder_picker_unavailable_self">No se puede mover una carpeta dentro de sí misma</string>
+    <string name="album_folder_picker_unavailable_deep">Demasiados niveles</string>
+    <string name="album_folder_picker_level">Nivel %1$d</string>
+    <string name="album_folder_error_blank">Escribe un nombre</string>
+    <string name="album_folder_error_too_long">Ese nombre es demasiado largo</string>
+    <string name="album_folder_error_duplicate">Ya existe una carpeta con ese nombre aquí</string>
+    <string name="album_folder_error_too_deep">Las carpetas pueden anidarse hasta 8 niveles</string>
+    <string name="album_folder_error_into_itself">Una carpeta no puede ir dentro de sí misma</string>
+    <string name="album_folder_error_failed">No se pudo completar. Inténtalo de nuevo.</string>
+    <plurals name="album_folder_album_count">
+        <item quantity="one">%1$d álbum</item>
+        <item quantity="many">%1$d álbumes</item>
+        <item quantity="other">%1$d álbumes</item>
+    </plurals>
+    <plurals name="album_folder_subfolder_count">
+        <item quantity="one">%1$d carpeta</item>
+        <item quantity="many">%1$d carpetas</item>
+        <item quantity="other">%1$d carpetas</item>
+    </plurals>
+    <plurals name="album_folder_selected_count">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="many">%1$d seleccionados</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
+</resources>

@@ -32,14 +32,21 @@ fun AllAlbumsContent(
     onAlbumClick: (AlbumSummary) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Folder tiles first, selection and the open folder page; [albums] should then exclude grouped albums. */
+    albumFolders: AlbumFolderSection? = null,
 ) {
+    albumFolders?.page?.let { page -> page(); return }
+    val folders = albumFolders?.folders.orEmpty()
     Column(modifier.fillMaxSize()) {
-        GalleryTopAppBar(
+        if (albumFolders?.actions?.selection?.active == true) {
+            AlbumFolderSelectionBar(albumFolders.actions.selection.count, albumFolders.onClearSelection, albumFolders.onMoveSelection)
+        } else GalleryTopAppBar(
             title = stringResource(R.string.collections_albums_all_title),
             onBack = onBack,
             navigationContentDescription = stringResource(R.string.collections_albums_all_back),
+            actions = { albumFolders?.let { AlbumSectionOverflow(it.onNewFolder) } },
         )
-        if (albums.itemCount == 0) {
+        if (albums.itemCount + folders.size == 0) {
             GalleryEmptyState(
                 title = stringResource(R.string.collections_empty),
                 body = stringResource(R.string.collections_empty_body),
@@ -58,10 +65,14 @@ fun AllAlbumsContent(
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
+                if (albumFolders != null) items(folders, key = { "folder:${it.id}" }) { folder ->
+                    CollectionTile(folder.asCollectionCard(albumFolders.actions), thumbnailLoader)
+                }
                 items(albums.itemCount, key = { index -> albums.peek(index)?.let { "album:${it.key}" } ?: "placeholder:$index" }) { index ->
-                    albums[index]?.asCollectionCard(onAlbumClick)?.let { CollectionTile(it, thumbnailLoader) }
+                    albums[index]?.asCollectionCard(onAlbumClick, albumFolders?.actions)?.let { CollectionTile(it, thumbnailLoader) }
                 }
             }
         }
     }
+    albumFolders?.dialogs?.invoke()
 }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_folder_summary_empty">Empty</string>
+    <string name="album_folder_new">New folder</string>
+    <string name="album_folder_new_ellipsis">New folder…</string>
+    <string name="album_folder_new_in">In: %1$s</string>
+    <string name="album_folder_top_level">Top level</string>
+    <string name="album_folder_name_label">Folder name</string>
+    <string name="album_folder_create">Create</string>
+    <string name="album_folder_cancel">Cancel</string>
+    <string name="album_folder_save">Save</string>
+    <string name="album_folder_rename">Rename</string>
+    <string name="album_folder_rename_title">Rename folder</string>
+    <string name="album_folder_move">Move to folder</string>
+    <string name="album_folder_delete">Delete folder</string>
+    <string name="album_folder_delete_title">Delete this folder?</string>
+    <string name="album_folder_delete_body">Only the folder is removed. The albums and folders inside it are kept and moved up one level, and no photos or albums are deleted.</string>
+    <string name="album_folder_back">Back</string>
+    <string name="album_folder_more">Folder options</string>
+    <string name="album_folder_section_options">Albums options</string>
+    <string name="album_folder_empty_title">This folder is empty</string>
+    <string name="album_folder_empty_hint">Touch and hold albums on the Collections screen, then choose Move to folder to add them here.</string>
+    <string name="album_folder_clear_selection">Clear selection</string>
+    <string name="album_folder_selected">Selected</string>
+    <string name="album_folder_tile_description">Folder %1$s. %2$s</string>
+    <string name="album_folder_tile_select_hint">Select</string>
+    <string name="album_folder_picker_title">Move to folder</string>
+    <string name="album_folder_picker_unavailable_self">Can’t move a folder into itself</string>
+    <string name="album_folder_picker_unavailable_deep">Too many levels</string>
+    <string name="album_folder_picker_level">Level %1$d</string>
+    <string name="album_folder_error_blank">Enter a name</string>
+    <string name="album_folder_error_too_long">That name is too long</string>
+    <string name="album_folder_error_duplicate">A folder with that name already exists here</string>
+    <string name="album_folder_error_too_deep">Folders can be nested up to 8 levels</string>
+    <string name="album_folder_error_into_itself">A folder can’t go inside itself</string>
+    <string name="album_folder_error_failed">That didn’t work. Try again.</string>
+    <plurals name="album_folder_album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="album_folder_subfolder_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <plurals name="album_folder_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+</resources>
