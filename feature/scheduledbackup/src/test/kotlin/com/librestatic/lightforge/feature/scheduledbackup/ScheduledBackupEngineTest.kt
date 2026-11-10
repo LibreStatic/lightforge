@@ -1,0 +1,242 @@
+package com.librestatic.lightforge.feature.scheduledbackup
+
+import com.librestatic.lightforge.core.remotestorage.RemoteCancellation
+import com.librestatic.lightforge.core.remotestorage.RemoteCapabilities
+import com.librestatic.lightforge.core.remotestorage.RemoteConnection
+import com.librestatic.lightforge.core.remotestorage.RemoteConnectionFactory
+import com.librestatic.lightforge.core.remotestorage.RemoteCredentialVault
+import com.librestatic.lightforge.core.remotestorage.RemoteCredentials
+import com.librestatic.lightforge.core.remotestorage.RemoteDigest
+import com.librestatic.lightforge.core.remotestorage.RemoteEntry
+import com.librestatic.lightforge.core.remotestorage.RemoteFailure
+import com.librestatic.lightforge.core.remotestorage.RemoteProfile
+import com.librestatic.lightforge.core.remotestorage.RemoteProtocol
+import com.librestatic.lightforge.core.remotestorage.RemoteStorageException
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private class FakeRemote {
+    val files = mutableMapOf<String, ByteArray>()
+    val created = mutableListOf<String>()
+    val published = mutableListOf<Triple<String, String, RemoteDigest>>()
+    var atomic = true
+    /** Throws on the n-th (1-based) publish call when set. */
+    var publishFailures = mutableMapOf<Int, Exception>()
+    var publishCalls = 0
+    var connectFailure: Exception? = null
+
+    val factory = RemoteConnectionFactory { _, creds, _ ->
+        creds.close()
+        connectFailure?.let { throw it }
+        object : RemoteConnection {
+            override val capabilities = RemoteCapabilities(atomic, false, false)
+            override val identity = "fake"
+            override fun list(limit: Int) = emptyList<RemoteEntry>()
+            override fun stat(name: String): RemoteEntry? =
+                files[name]?.let { RemoteEntry(name, it.size.toLong(), 0, true) }
+            override fun openRead(name: String, offset: Long): InputStream = openRead(name)
+            override fun createExclusive(name: String): OutputStream {
+                check(name !in files)
+                created += name
+                val bos = ByteArrayOutputStream()
+                return object : OutputStream() {
+                    override fun write(b: Int) = bos.write(b)
+                    override fun write(b: ByteArray, off: Int, len: Int) = bos.write(b, off, len)
+                    override fun close() {
+                        files[name] = bos.toByteArray()
+                    }
+                }
+            }
+            override fun publishNoReplace(staging: String, destination: String, expected: RemoteDigest) {
+                publishCalls++
+                publishFailures[publishCalls]?.let { throw it }
+                published += Triple(staging, destination, expected)
+                files[destination] = files.getValue(staging)
+            }
+            override fun close() {}
+        }
+    }
+}
+
+private class FakeSource(val items: List<BackupCandidate>, val data: MutableMap<Long, ByteArray>) :
+    BackupMediaSource {
+    override suspend fun candidates() = items
+    override fun open(candidate: BackupCandidate): InputStream =
+        ByteArrayInputStream(data[candidate.mediaStoreId] ?: throw FileNotFoundException())
+}
+
+private class MemLedgers : UploadLedgerStore {
+    val map = mutableMapOf<String, UploadLedger>()
+    var saves = 0
+    override fun load(profileId: String) = map[profileId] ?: UploadLedger()
+    override fun save(profileId: String, ledger: UploadLedger) {
+        saves++
+        map[profileId] = ledger
+    }
+}
+
+class ScheduledBackupEngineTest {
+    private val profile =
+        RemoteProfile(
+            id = "11111111-1111-1111-1111-111111111111",
+            name = "nas",
+            protocol = RemoteProtocol.SFTP,
+            host = "h",
+            username = "u",
+            root = "/b",
+        )
+    private val schedule = BackupSchedule(enabled = true, frequency = BackupFrequency.Daily, profileId = profile.id)
+    private val remote = FakeRemote()
+    private val ledgers = MemLedgers()
+    private val status = InMemoryBackupStatusStore()
+    private var network = true
+    private var hasCreds = true
+    private val vault =
+        object : RemoteCredentialVault {
+            override fun save(profileId: String, credentials: RemoteCredentials) {}
+            override fun load(profileId: String): RemoteCredentials? =
+                if (hasCreds) RemoteCredentials.Password("pw".toCharArray()) else null
+            override fun delete(profileId: String) {}
+        }
+
+    private fun cand(id: Long, gen: Long = 1, size: Long = 0) =
+        BackupCandidate(id, "external", gen, "p$id.jpg", size, 1, false, "image/jpeg")
+
+    private fun bytesFor(id: Long) = ByteArray(100_000) { (it + id).toByte() }
+
+    private fun engine(items: List<BackupCandidate>, data: MutableMap<Long, ByteArray>? = null): ScheduledBackupEngine {
+        val d = data ?: items.associate { it.mediaStoreId to bytesFor(it.mediaStoreId) }.toMutableMap()
+        return ScheduledBackupEngine(
+            remote.factory, vault, { listOf(profile) }, FakeSource(items, d), ledgers, status,
+            { network }, { 1000L },
+        )
+    }
+
+    private fun run(e: ScheduledBackupEngine, attempt: Int = 0, p: (Int, Int, String?) -> Unit = { _, _, _ -> }) =
+        runBlocking { e.run(schedule, attempt, p) }
+
+    private fun sha(b: ByteArray) =
+        MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    @Test fun firstRunUploadsAllThenSecondRunNothing() {
+        val items = listOf(cand(1), cand(2), cand(3))
+        val e = engine(items)
+        assertEquals(EngineOutcome.Success(3, 0, 300_000), run(e))
+        assertEquals(3, remote.published.size)
+        assertEquals(EngineOutcome.Success(0, 0, 0), run(e))
+        assertEquals(3, remote.published.size)
+    }
+
+    @Test fun changedGenerationUploadsNewVersion() {
+        run(engine(listOf(cand(1, 1))))
+        val out = run(engine(listOf(cand(1, 2)), mutableMapOf(1L to bytesFor(1))))
+        assertEquals(EngineOutcome.Success(1, 0, 100_000), out)
+        assertEquals(2, remote.published.map { it.second }.toSet().size)
+    }
+
+    @Test fun resumeAfterConnectionFailureKeepsProgress() {
+        val items = listOf(cand(1), cand(2), cand(3))
+        remote.publishFailures[2] = RemoteStorageException(RemoteFailure.CONNECTION)
+        assertEquals(EngineOutcome.Retry, run(engine(items)))
+        assertEquals(1, ledgers.load(profile.id).size)
+        assertEquals(BackupRunState.Failed, status.status.value.state)
+        assertEquals(EngineOutcome.Success(2, 0, 200_000), run(engine(items), attempt = 1))
+        assertEquals(3, ledgers.load(profile.id).size)
+    }
+
+    @Test fun existingSameSizeRemoteIsSkipped() {
+        val c = cand(1, size = 100_000)
+        remote.files[remoteName(c)] = bytesFor(1)
+        assertEquals(EngineOutcome.Success(0, 0, 0), run(engine(listOf(c))))
+        assertTrue(remote.created.isEmpty())
+        assertEquals(1, ledgers.load(profile.id).size)
+    }
+
+    @Test fun missingCredentialsNeedsAttention() {
+        hasCreds = false
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Credentials), run(engine(listOf(cand(1)))))
+        assertEquals(BackupRunState.NeedsAttention, status.status.value.state)
+        assertEquals(BackupAttentionReason.Credentials, status.status.value.attention)
+    }
+
+    @Test fun unsupportedCapability() {
+        remote.atomic = false
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Unsupported), run(engine(listOf(cand(1)))))
+    }
+
+    @Test fun networkNotAllowedAndMissingProfile() {
+        network = false
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Permission), run(engine(listOf(cand(1)))))
+        network = true
+        val e = engine(listOf(cand(1)))
+        val out = runBlocking { e.run(schedule.copy(profileId = "other"), 0) }
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Unsupported), out)
+    }
+
+    @Test fun perItemFailuresContinueAndAreCounted() {
+        val items = listOf(cand(1), cand(2), cand(3))
+        remote.publishFailures[1] = IOException("x")
+        val data = mutableMapOf(1L to bytesFor(1), 3L to bytesFor(3)) // 2 is missing from the source
+        val out = run(engine(items, data))
+        assertEquals(EngineOutcome.Success(1, 2, 100_000), out)
+        val s = status.status.value
+        assertEquals(2, s.itemsFailed)
+        assertEquals(2, s.pending)
+        assertEquals(1, ledgers.load(profile.id).size)
+    }
+
+    @Test fun attemptCapGivesUp() {
+        remote.connectFailure = RemoteStorageException(RemoteFailure.CONNECTION)
+        assertEquals(EngineOutcome.Retry, run(engine(listOf(cand(1))), attempt = 0))
+        assertEquals(EngineOutcome.GiveUp, run(engine(listOf(cand(1))), attempt = MAX_ATTEMPTS_PER_WINDOW - 1))
+        assertEquals(BackupRunState.Failed, status.status.value.state)
+    }
+
+    @Test fun authFailureOnItemNeedsAttention() {
+        remote.publishFailures[1] = RemoteStorageException(RemoteFailure.PERMISSION)
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Permission), run(engine(listOf(cand(1)))))
+    }
+
+    @Test fun cancellationMidRunKeepsEarlierItems() {
+        val items = listOf(cand(1), cand(2), cand(3))
+        val e = engine(items)
+        val out = run(e) { done, _, _ -> if (done == 2) e.cancel() }
+        assertEquals(EngineOutcome.Cancelled(2), out)
+        assertEquals(2, ledgers.load(profile.id).size)
+        assertEquals(BackupRunState.Idle, status.status.value.state)
+    }
+
+    @Test fun stagingNameAndDigest() {
+        val c = cand(7)
+        run(engine(listOf(c)))
+        val (staging, dest, digest) = remote.published.single()
+        assertTrue(Regex("\\.lightforge-bk-[0-9a-f-]{36}\\.partial").matches(staging))
+        assertEquals(remoteName(c), dest)
+        assertEquals(RemoteDigest(100_000, sha(bytesFor(7))), digest)
+        assertEquals(listOf(staging), remote.created)
+    }
+
+    @Test fun statusAfterSuccess() {
+        run(engine(listOf(cand(1), cand(2))))
+        val s = status.status.value
+        assertEquals(BackupRunState.Idle, s.state)
+        assertEquals(1000L, s.lastSuccessAt)
+        assertEquals(1000L, s.lastRunAt)
+        assertEquals(2, s.itemsCopied)
+        assertEquals(0, s.itemsFailed)
+        assertEquals(200_000L, s.bytesCopied)
+        assertEquals(0, s.pending)
+        assertNotNull(s.progressTotal)
+        assertEquals(null, s.attention)
+    }
+}
