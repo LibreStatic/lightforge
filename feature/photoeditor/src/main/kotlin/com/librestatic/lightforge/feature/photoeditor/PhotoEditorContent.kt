@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -333,6 +335,8 @@ fun PhotoEditorContent(
     val mediaAspect = (state.gradedPreview ?: state.preview ?: state.originalPreview)
         ?.takeIf { it.height > 0 }?.let { it.width.toFloat() / it.height }
     val layoutChoices = rememberMediaEditorLayoutChoices(layoutPrefs, mediaAspect)
+    val toolsScroll = rememberScrollState()
+    val density = LocalDensity.current
     MediaEditorScaffold(
         // Ctrl+Z / Ctrl+Shift+Z walk the history and Esc leaves the crop draft or the editor.
         modifier = modifier.mediaEditorShortcuts { command ->
@@ -398,6 +402,7 @@ fun PhotoEditorContent(
                 // An erase or cut-out in flight owns the photo: the panel waits for it.
                 inspectorModifier.blockInputWhile(state.isExperimentalProcessing),
                 sideBySide = layout.isSideBySide,
+                scrollState = toolsScroll,
                 // The scaffold draws the tab row itself when the preview sits beside this panel.
                 showTabRow = !layout.toolsInBottomBar,
             )
@@ -417,6 +422,14 @@ fun PhotoEditorContent(
         arrangement = layoutChoices.arrangement,
         arrangementMediaFraction = layoutChoices.mediaFraction,
         onArrangementMediaFractionChange = layoutChoices::setMediaFraction,
+        // A panel taller than its share (Draw > Image and its "Choose image" button) scrolls; the split
+        // bounces when such a tool is picked and a tap on it makes the room.
+        inspectorHiddenExtent = {
+            // maxValue is Int.MAX_VALUE until the panel is measured.
+            val hiddenPx = toolsScroll.maxValue.takeIf { it != Int.MAX_VALUE } ?: 0
+            with(density) { hiddenPx.toDp() }
+        },
+        splitHintKey = selectedTool to draw.state.tool.takeIf { selectedTool == PhotoEditorTool.Draw },
         stackedMediaWeight = 1f,
         // One share for every tab, so the photo keeps its size while people move between tools. It is
         // the share the tallest panels need: the crop panel stacks Rotate/Flip, aspect chips, the
@@ -669,6 +682,7 @@ private fun PhotoTools(
     draw: PhotoDrawController,
     modifier: Modifier,
     sideBySide: Boolean,
+    scrollState: ScrollState,
     showTabRow: Boolean = true,
 ) {
     val tabs = photoEditorTabs(state.isRaw, canOpenWith = actions.onOpenWith != null)
@@ -690,7 +704,7 @@ private fun PhotoTools(
         Column(
             Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = GallerySpacing.Lg),
             verticalArrangement = Arrangement.spacedBy(GallerySpacing.Md),
         ) {

@@ -28,4 +28,5 @@
     <string name="media_editor_fill_preview">Vorschau füllen</string>
     <string name="media_editor_fit_preview">Vorschau einpassen</string>
     <string name="media_editor_resize_panels">Vorschau- und Bearbeitungsbereich skalieren</string>
+    <string name="media_editor_show_all_controls">Alle Steuerelemente anzeigen</string>
 </resources>

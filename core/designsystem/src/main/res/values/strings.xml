@@ -28,4 +28,5 @@
     <string name="media_editor_fill_preview">Fill preview</string>
     <string name="media_editor_fit_preview">Fit preview</string>
     <string name="media_editor_resize_panels">Resize preview and editing panels</string>
+    <string name="media_editor_show_all_controls">Show all controls</string>
 </resources>

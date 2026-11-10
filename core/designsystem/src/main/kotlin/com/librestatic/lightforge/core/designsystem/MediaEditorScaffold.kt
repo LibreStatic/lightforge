@@ -1,6 +1,12 @@
 package com.librestatic.lightforge.core.designsystem
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -37,11 +43,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -56,6 +65,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -67,6 +77,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 
@@ -115,6 +127,11 @@ object MediaEditorLayoutTokens {
     /** Upper bound of the initial preview share when a stacked body fits wide media to its width. */
     const val WideMediaInitialFractionMax = 0.5f
     val ResizeHandleThickness = 24.dp
+
+    /** How far the portrait split moves to hint that it can be dragged, and the timing of that hint. */
+    val SplitHintTravel = 28.dp
+    const val SplitHintDelayMillis = 220L
+    const val SplitHintOutMillis = 160
 
     /** [MediaEditorArrangement.StackedTall] weights: the media gets about 1.2 times the inspector's height. */
     const val StackedTallMediaWeight = 1f
@@ -399,6 +416,9 @@ fun GalleryFoldInfo.toLocal(originX: Dp, originY: Dp, width: Dp, height: Dp): Ga
  * @param arrangementMediaFraction / [onArrangementMediaFractionChange] a controlled split between the
  *   preview and the controls for the portrait arrangements; the caller owns the value. The handle
  *   needs [resizeDescription] too, and the value is clamped by [mediaEditorSplitRange].
+ * @param inspectorHiddenExtent how much of the controls does not fit under the portrait split (they
+ *   scroll). A tap on the handle then gives the controls that much more room, and a change of
+ *   [splitHintKey] while something is hidden bounces the split once to show it can be moved.
  * @param bottomBar the tool bar; drawn full width under the timeline, and only in
  *   [MediaEditorArrangement.Beside] (otherwise the inspector owns it).
  */
@@ -422,6 +442,8 @@ fun MediaEditorScaffold(
     arrangementMediaFraction: Float? = null,
     /** Called while people drag (or step) the portrait split handle. Null hides the handle. */
     onArrangementMediaFractionChange: ((Float) -> Unit)? = null,
+    inspectorHiddenExtent: () -> Dp = { 0.dp },
+    splitHintKey: Any? = null,
 ) {
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -617,11 +639,53 @@ fun MediaEditorScaffold(
                                         defaultMediaEditorSplitFraction(arrangementInUse, bodyWidth, bodyHeight, mediaWeight, inspectorWeight ?: 1f)
                                     }
                                     val mediaSize = Modifier.onSizeChanged { measuredMediaPx = it.height.toFloat() }
-                                    if (stored != null) {
-                                        media(Modifier.fillMaxWidth().height(resizable * stored).then(mediaSize).then(mediaSemantics))
-                                    } else {
-                                        media(Modifier.fillMaxWidth().weight(mediaWeight).then(mediaSize).then(mediaSemantics))
+                                    val scope = rememberCoroutineScope()
+                                    // The hint moves the split without touching the stored share: it holds
+                                    // the share it started from and adds a short, sprung offset.
+                                    val hintOffset = remember { Animatable(0f) }
+                                    var hintBase by remember { mutableStateOf<Float?>(null) }
+                                    val hintFrom by rememberUpdatedState(current)
+                                    val hintFloor by rememberUpdatedState(range.start)
+                                    val hintResizable by rememberUpdatedState(resizable)
+                                    // Only a change of key hints, never the key the editor opened with.
+                                    val hintedKey = remember { arrayOf(splitHintKey) }
+                                    LaunchedEffect(splitHintKey) {
+                                        if (hintedKey[0] == splitHintKey) return@LaunchedEffect
+                                        hintedKey[0] = splitHintKey
+                                        // The new controls need a frame or two to report what they hide.
+                                        delay(tokens.SplitHintDelayMillis)
+                                        val room = hintResizable * (hintFrom - hintFloor)
+                                        val travel = minOf(tokens.SplitHintTravel, inspectorHiddenExtent(), room)
+                                        if (travel < 1.dp) return@LaunchedEffect
+                                        try {
+                                            hintOffset.snapTo(0f)
+                                            hintBase = hintFrom
+                                            hintOffset.animateTo(-travel.value, tween(tokens.SplitHintOutMillis))
+                                            hintOffset.animateTo(
+                                                0f,
+                                                spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow),
+                                            )
+                                        } finally {
+                                            hintBase = null
+                                        }
                                     }
+                                    val heldFraction = hintBase ?: stored
+                                    // One call site, so the preview keeps its state when the split stops
+                                    // following the weights.
+                                    media(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .then(
+                                                if (heldFraction != null) {
+                                                    val offset = if (hintBase != null) hintOffset.value.dp else 0.dp
+                                                    Modifier.height((resizable * heldFraction + offset).coerceAtLeast(0.dp))
+                                                } else {
+                                                    Modifier.weight(mediaWeight)
+                                                },
+                                            )
+                                            .then(mediaSize)
+                                            .then(mediaSemantics),
+                                    )
                                     MediaEditorResizeHandle(
                                         description = resizeDescription!!,
                                         orientation = Orientation.Vertical,
@@ -634,7 +698,24 @@ fun MediaEditorScaffold(
                                         onProgressChange = { progress ->
                                             onArrangementMediaFractionChange!!(range.start + progress * span)
                                         },
-                                        modifier = Modifier.fillMaxWidth().height(tokens.ResizeHandleThickness),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(tokens.ResizeHandleThickness)
+                                            .testTag("media-editor-split-handle"),
+                                        tapLabel = stringResource(R.string.media_editor_show_all_controls),
+                                        onTap = {
+                                            // Just enough for what is hidden; with nothing hidden a tap is a no-op.
+                                            val target = (current - inspectorHiddenExtent() / resizable).coerceIn(range)
+                                            if (target < current) {
+                                                scope.launch {
+                                                    animate(
+                                                        current,
+                                                        target,
+                                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                                    ) { value, _ -> onArrangementMediaFractionChange!!(value) }
+                                                }
+                                            }
+                                        },
                                     )
                                 } else if (resizableStack) {
                                     val tokens = MediaEditorLayoutTokens
@@ -690,11 +771,14 @@ private fun MediaEditorResizeHandle(
     onDragDelta: (Float) -> Unit,
     onProgressChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    tapLabel: String? = null,
+    onTap: (() -> Unit)? = null,
 ) {
     val dragState = rememberDraggableState(onDelta = onDragDelta)
     Box(
         modifier
             .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (onTap != null) Modifier.clickable(onClickLabel = tapLabel, onClick = onTap) else Modifier)
             .draggable(dragState, orientation)
             .semantics {
                 contentDescription = description

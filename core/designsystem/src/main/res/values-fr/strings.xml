@@ -29,4 +29,5 @@
     <string name="media_editor_fill_preview">Remplir l’aperçu</string>
     <string name="media_editor_fit_preview">Ajuster l’aperçu</string>
     <string name="media_editor_resize_panels">Redimensionner les panneaux d’aperçu et de montage</string>
+    <string name="media_editor_show_all_controls">Afficher toutes les commandes</string>
 </resources>

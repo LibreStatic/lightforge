@@ -29,4 +29,5 @@
     <string name="media_editor_fill_preview">Rellenar vista previa</string>
     <string name="media_editor_fit_preview">Ajustar vista previa</string>
     <string name="media_editor_resize_panels">Redimensionar los paneles de vista previa y edición</string>
+    <string name="media_editor_show_all_controls">Mostrar todos los controles</string>
 </resources>
