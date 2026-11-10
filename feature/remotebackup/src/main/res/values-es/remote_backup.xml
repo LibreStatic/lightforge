@@ -33,7 +33,7 @@
     <string name="remote_download">Descargar y verificar</string>
     <string name="remote_history">Historial de transferencias</string>
     <string name="remote_history_empty">Todavía no hay tareas</string>
-    <string name="remote_resume_hint">La preparación del ZIP reinicia si se interrumpe. Las subidas reinician con otro nombre parcial único; los objetos remotos anteriores se conservan para revisión. Las descargas validan el prefijo existente antes de continuar.</string>
+    <string name="remote_resume_hint">Las transferencias interrumpidas se reanudan sin riesgo; no se sobrescribe nada en el servidor.</string>
     <string name="remote_pause">Pausar</string>
     <string name="remote_resume">Reintentar / reanudar</string>
     <string name="remote_review">Revisar archivo</string>

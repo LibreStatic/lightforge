@@ -290,12 +290,11 @@ fun RemoteBackupContent(
                             ": " +
                             profile.username +
                             "@" +
-                            profile.host +
-                            ":" +
-                            profile.port +
-                            " / " +
-                            profile.share +
-                            profile.root
+                            remoteLocationLabel(
+                                profile.host + ":" + profile.port,
+                                profile.share,
+                                profile.root,
+                            )
                     )
                     probe?.identity?.let {
                         Text(it, modifier = Modifier.testTag("remote-connection-identity"))
@@ -325,21 +324,24 @@ fun RemoteBackupContent(
                                 probe!!.residuals.joinToString("\n"),
                             )
                         )
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(R.string.remote_section_backup),
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() },
                     )
-                    ListItem(
-                        onClick = { picker.launch(Unit) },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).testTag("remote-select-sources"),
-                        supportingContent = {
-                            Text(pluralStringResource(R.plurals.remote_selected, sources.size, sources.size))
-                        },
-                    ) {
-                        Text(stringResource(R.string.remote_sources))
-                    }
+                    // The primary button below already starts the picker while nothing is chosen.
+                    if (sources.isNotEmpty())
+                        ListItem(
+                            onClick = { picker.launch(Unit) },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).testTag("remote-select-sources"),
+                            supportingContent = {
+                                Text(pluralStringResource(R.plurals.remote_selected, sources.size, sources.size))
+                            },
+                        ) {
+                            Text(stringResource(R.string.remote_sources))
+                        }
                     if (controller.organizationAvailable)
                         LabelledCheck(
                             organization,
@@ -425,10 +427,11 @@ fun RemoteBackupContent(
                         Text(
                             task.profile.name +
                                 " · " +
-                                task.profile.host +
-                                " / " +
-                                task.profile.share +
-                                task.profile.root
+                                remoteLocationLabel(
+                                    task.profile.host,
+                                    task.profile.share,
+                                    task.profile.root,
+                                )
                         )
                         Text(
                             stringResource(task.status.resource()),
@@ -655,7 +658,7 @@ fun RemoteBackupContent(
                 ) {
                     item {
                         Text(task?.name.orEmpty())
-                        Text(task?.profile?.let { it.host + " / " + it.share + it.root }.orEmpty())
+                        Text(task?.profile?.let { remoteLocationLabel(it.host, it.share, it.root) }.orEmpty())
                         Text(
                             pluralStringResource(
                                 R.plurals.remote_archive_summary,

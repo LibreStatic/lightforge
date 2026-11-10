@@ -215,7 +215,7 @@ class RemoteBackupAppDeviceTest {
                     device.findObject(By.res("remote-connection-identity"))?.text == fixtureProfile(name).trustedHostKey
                 }
                 capture("connection-verified")
-                click(By.res("remote-select-sources"))
+                click(By.res("remote-prepare"))
                 // ACTION_OPEN_DOCUMENT may show the newly created UUID file in Recent.
                 // That is a real provider selection and avoids unnecessary drawer navigation.
                 val recentSource = By.res("android:id/title").text(fileName)

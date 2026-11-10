@@ -23,6 +23,8 @@ android {
 
 dependencies {
     implementation(project(":core:remotestorage"))
+    // Debug only: the Compose Driver previews render the real status card in the header slot.
+    debugImplementation(project(":feature:scheduledbackup"))
     implementation(project(":feature:settings"))
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotlinx.coroutines.test)

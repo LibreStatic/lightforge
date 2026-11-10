@@ -33,7 +33,7 @@
     <string name="remote_download">Herunterladen und prüfen</string>
     <string name="remote_history">Übertragungsverlauf</string>
     <string name="remote_history_empty">Noch keine Übertragungen</string>
-    <string name="remote_resume_hint">ZIP-Vorbereitung startet nach Unterbrechung neu. Uploads beginnen unter neuem Teilnamen; vorherige Remote-Objekte bleiben zur Prüfung erhalten. Downloads prüfen vorhandene Teilinhalte vor dem Fortsetzen.</string>
+    <string name="remote_resume_hint">Unterbrochene Übertragungen werden sicher fortgesetzt; auf dem Server wird nichts überschrieben.</string>
     <string name="remote_pause">Pausieren</string>
     <string name="remote_resume">Erneut versuchen / fortsetzen</string>
     <string name="remote_review">Archiv prüfen</string>

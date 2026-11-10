@@ -33,7 +33,7 @@
     <string name="remote_download">Télécharger et vérifier</string>
     <string name="remote_history">Historique des transferts</string>
     <string name="remote_history_empty">Aucune tâche pour le moment</string>
-    <string name="remote_resume_hint">La préparation ZIP reprend depuis le début. Les envois interrompus redémarrent sous un nouveau nom partiel ; les anciens objets restent à vérifier. Les téléchargements vérifient le préfixe existant avant de continuer.</string>
+    <string name="remote_resume_hint">Les transferts interrompus reprennent en toute sécurité ; rien n\'est écrasé sur le serveur.</string>
     <string name="remote_pause">Pause</string>
     <string name="remote_resume">Réessayer / reprendre</string>
     <string name="remote_review">Vérifier l’archive</string>

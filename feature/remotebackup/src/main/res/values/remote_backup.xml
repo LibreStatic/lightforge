@@ -33,7 +33,7 @@
     <string name="remote_download">Download and verify</string>
     <string name="remote_history">Transfer history</string>
     <string name="remote_history_empty">No transfer tasks yet</string>
-    <string name="remote_resume_hint">ZIP preparation restarts if interrupted. Interrupted uploads restart under a new unique partial name; prior remote objects are retained for review. Downloads validate their existing prefix before continuing.</string>
+    <string name="remote_resume_hint">Interrupted transfers resume safely; nothing on the server is overwritten.</string>
     <string name="remote_pause">Pause</string>
     <string name="remote_resume">Retry / resume</string>
     <string name="remote_review">Review archive</string>
