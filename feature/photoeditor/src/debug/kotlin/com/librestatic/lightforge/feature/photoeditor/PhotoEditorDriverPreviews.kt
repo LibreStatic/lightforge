@@ -21,7 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
+import com.librestatic.lightforge.core.designsystem.InMemoryMediaEditorLayoutStore
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.MediaEditorArrangement
+import com.librestatic.lightforge.core.designsystem.MediaEditorLayoutStore
+import com.librestatic.lightforge.core.designsystem.mediaAspectBucket
 import com.librestatic.lightforge.core.ml.ModelDownloadWait
 import com.librestatic.lightforge.core.model.RawCameraCrop
 import com.librestatic.lightforge.core.model.RawDevelopmentSettings
@@ -42,6 +46,7 @@ import com.librestatic.lightforge.feature.objecteraser.InpaintModelStatus
 fun PhotoEditorPreview() = DriverFrame {
     val photo = remember { fakePhoto() }
     PhotoEditorContent(
+        layoutStore = driverLayoutStore(),
         state = PhotoEditorContentState(preview = photo, originalPreview = photo, isDirty = true, canUndo = true),
         onBack = {},
         onSaveCopy = {},
@@ -56,6 +61,7 @@ fun PhotoEditorPreview() = DriverFrame {
 @Composable
 fun PhotoEditorLoadingPreview() = DriverFrame {
     PhotoEditorContent(
+        layoutStore = driverLayoutStore(),
         state = PhotoEditorContentState(isRendering = true),
         onBack = {},
         onSaveCopy = {},
@@ -97,6 +103,7 @@ fun RawCropToolFullSensorPreview() = DriverFrame {
         )
     }
     PhotoEditorContent(
+        layoutStore = driverLayoutStore(),
         state = PhotoEditorContentState(
             preview = photo, originalPreview = photo, cropSourcePreview = fakePhoto(), cropSourceFullSensor = true,
             isRaw = true, rawMetadata = metadata,
@@ -107,6 +114,61 @@ fun RawCropToolFullSensorPreview() = DriverFrame {
         onUndo = {},
         onRedo = {},
     )
+}
+
+/** A layout store that forgets everything, so previews never read the device's saved choices. */
+@Composable
+private fun driverLayoutStore(
+    arrangement: MediaEditorArrangement? = null,
+    fill: Boolean? = null,
+    aspect: Float? = null,
+): MediaEditorLayoutStore = remember {
+    InMemoryMediaEditorLayoutStore().also { store ->
+        val bucket = mediaAspectBucket(aspect)
+        arrangement?.let { store.saveArrangement(bucket, it) }
+        fill?.let { store.saveFill(bucket, it) }
+    }
+}
+
+/** Portrait photo with the editor preset to the side-by-side arrangement: the tab row sits under both panes. */
+@Preview
+@Composable
+fun PhotoEditorBesidePreview() = DriverFrame {
+    val photo = remember { fakePortraitPhoto() }
+    PhotoEditorContent(
+        state = PhotoEditorContentState(preview = photo, originalPreview = photo, isDirty = true, canUndo = true),
+        layoutStore = driverLayoutStore(MediaEditorArrangement.Beside, aspect = PortraitPhotoAspect),
+        onBack = {},
+        onSaveCopy = {},
+        onApply = {},
+        onUndo = {},
+        onRedo = {},
+    )
+}
+
+/** Landscape photo with the preview filling its pane (cover-cropped), in the stacked arrangement. */
+@Preview
+@Composable
+fun PhotoEditorFillPreview() = DriverFrame {
+    val photo = remember { fakePhoto() }
+    PhotoEditorContent(
+        state = PhotoEditorContentState(preview = photo, originalPreview = photo, isDirty = true, canUndo = true),
+        layoutStore = driverLayoutStore(MediaEditorArrangement.Stacked, fill = true, aspect = 1200f / 900f),
+        onBack = {},
+        onSaveCopy = {},
+        onApply = {},
+        onUndo = {},
+        onRedo = {},
+    )
+}
+
+private const val PortraitPhotoAspect = 900f / 1200f
+
+private fun fakePortraitPhoto(): Bitmap = Bitmap.createBitmap(900, 1200, Bitmap.Config.ARGB_8888).also { bitmap ->
+    val paint = Paint().apply {
+        shader = LinearGradient(0f, 0f, 0f, 1200f, intArrayOf(0xFF1E3A5F.toInt(), 0xFFE07A5F.toInt(), 0xFFF2CC8F.toInt()), null, Shader.TileMode.CLAMP)
+    }
+    Canvas(bitmap).drawRect(0f, 0f, 900f, 1200f, paint)
 }
 
 @Composable
@@ -121,6 +183,7 @@ private fun RawEditorPreview(crop: RawCameraCrop) {
     }
     var settings by remember { mutableStateOf(RawDevelopmentSettings()) }
     PhotoEditorContent(
+        layoutStore = driverLayoutStore(),
         state = PhotoEditorContentState(
             preview = photo, originalPreview = photo, isRaw = true, rawMetadata = metadata, rawSettings = settings,
         ),
@@ -201,6 +264,7 @@ private fun EditorAt(
     val photo = remember { fakePhoto() }
     CompositionLocalProvider(LocalPhotoEditorInitialUi provides initial) {
         PhotoEditorContent(
+            layoutStore = driverLayoutStore(),
             state = state(photo),
             onBack = {},
             onSaveCopy = {},
@@ -220,6 +284,7 @@ fun PhotoEraserProcessingPreview() = DriverFrame {
     var processing by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalPhotoEditorInitialUi provides PhotoEditorInitialUi(tool = PhotoEditorTool.ObjectEraser)) {
         PhotoEditorContent(
+            layoutStore = driverLayoutStore(),
             state = PhotoEditorContentState(preview = photo, originalPreview = photo, canUndo = true, isExperimentalProcessing = processing),
             onBack = {},
             onSaveCopy = {},

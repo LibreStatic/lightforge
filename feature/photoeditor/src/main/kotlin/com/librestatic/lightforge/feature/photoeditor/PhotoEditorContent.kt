@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
@@ -78,6 +79,13 @@ import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.MediaEditorHistory
 import com.librestatic.lightforge.core.designsystem.MediaEditorZoomResetChip
+import com.librestatic.lightforge.core.designsystem.MEDIA_EDITOR_MAX_ZOOM
+import com.librestatic.lightforge.core.designsystem.MediaEditorArrangement
+import com.librestatic.lightforge.core.designsystem.MediaEditorLayoutButtons
+import com.librestatic.lightforge.core.designsystem.MediaEditorLayoutPrefs
+import com.librestatic.lightforge.core.designsystem.MediaEditorLayoutStore
+import com.librestatic.lightforge.core.designsystem.mediaEditorCoverScale
+import com.librestatic.lightforge.core.designsystem.rememberMediaEditorLayoutChoices
 import com.librestatic.lightforge.core.designsystem.mediaEditorZoomGestures
 import com.librestatic.lightforge.core.designsystem.mediaEditorZoomLayer
 import com.librestatic.lightforge.core.designsystem.rememberMediaEditorZoomState
@@ -183,6 +191,8 @@ fun PhotoEditorContent(
     onPickDrawImage: (((PhotoDrawImage) -> Unit) -> Unit)? = null,
     /** Hands the photo to another editor app; the More tab only exists while this is set. */
     onOpenWith: (() -> Unit)? = null,
+    /** Where the preview layout choices are remembered; null keeps them in the editor's own preferences. */
+    layoutStore: MediaEditorLayoutStore? = null,
     modifier: Modifier = Modifier,
 ) {
     // Tool and uncommitted crop survive rotation; the edit history already lives in the view model.
@@ -316,6 +326,13 @@ fun PhotoEditorContent(
         selectedTool = defaultTool
     }
     BackHandler(enabled = cropDraft != null, onBack = ::backFromCropDraft)
+    val context = LocalContext.current
+    val layoutPrefs = layoutStore ?: remember(context) { MediaEditorLayoutPrefs(context, "photo_editor_layout") }
+    // The shape of the edited photo, not of the crop draft's source: the draft changes neither
+    // gradedPreview nor preview, so the bucket and arrangement hold while cropping.
+    val mediaAspect = (state.gradedPreview ?: state.preview ?: state.originalPreview)
+        ?.takeIf { it.height > 0 }?.let { it.width.toFloat() / it.height }
+    val layoutChoices = rememberMediaEditorLayoutChoices(layoutPrefs, mediaAspect)
     MediaEditorScaffold(
         // Ctrl+Z / Ctrl+Shift+Z walk the history and Esc leaves the crop draft or the editor.
         modifier = modifier.mediaEditorShortcuts { command ->
@@ -349,7 +366,14 @@ fun PhotoEditorContent(
             )
         },
         media = { mediaModifier ->
-            PreviewStage(state, cropDraft, cameraFrame, compareOriginal, { compareOriginal = it }, { cropDraft = it }, selectedTool, cropTool, experimental, draw, drawGeometry, mediaModifier)
+            PreviewStage(
+                state, cropDraft, cameraFrame, compareOriginal, { compareOriginal = it }, { cropDraft = it }, selectedTool, cropTool,
+                experimental, draw, drawGeometry,
+                fill = layoutChoices.fill,
+                onFillChange = layoutChoices::setFill,
+                onArrangementChange = layoutChoices::chooseArrangement,
+                modifier = mediaModifier,
+            )
         },
         inspector = { inspectorModifier, layout ->
             PhotoTools(
@@ -374,8 +398,25 @@ fun PhotoEditorContent(
                 // An erase or cut-out in flight owns the photo: the panel waits for it.
                 inspectorModifier.blockInputWhile(state.isExperimentalProcessing),
                 sideBySide = layout.isSideBySide,
+                // The scaffold draws the tab row itself when the preview sits beside this panel.
+                showTabRow = !layout.toolsInBottomBar,
             )
         },
+        bottomBar = { barModifier ->
+            val tabs = photoEditorTabs(state.isRaw, canOpenWith = onOpenWith != null)
+            Surface(
+                modifier = barModifier,
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                PhotoToolNavigation(tabs, selectedTool.tab(), ::selectTab) { searchOpen = true }
+            }
+        },
+        resizeDescription = stringResource(com.librestatic.lightforge.core.designsystem.R.string.media_editor_resize_panels),
+        mediaAspect = mediaAspect,
+        arrangement = layoutChoices.arrangement,
+        arrangementMediaFraction = layoutChoices.mediaFraction,
+        onArrangementMediaFractionChange = layoutChoices::setMediaFraction,
         stackedMediaWeight = 1f,
         // One share for every tab, so the photo keeps its size while people move between tools. It is
         // the share the tallest panels need: the crop panel stacks Rotate/Flip, aspect chips, the
@@ -402,6 +443,9 @@ private fun PreviewStage(
     experimental: ExperimentalToolActions,
     draw: PhotoDrawController,
     drawGeometry: DrawGeometry?,
+    fill: Boolean,
+    onFillChange: (Boolean) -> Unit,
+    onArrangementChange: (MediaEditorArrangement) -> Unit,
     modifier: Modifier,
 ) {
     val zoom = rememberMediaEditorZoomState(state.geometry)
@@ -409,6 +453,21 @@ private fun PreviewStage(
     val zoomEnabled = cropDraft == null
     LaunchedEffect(zoom, zoomEnabled) { if (!zoomEnabled) zoom.resetImmediately() }
     var stageSize by remember { mutableStateOf(IntSize.Zero) }
+    // Filling the stage is the zoom's rest scale, so gestures, overlays and the reset chip follow it.
+    val fillBitmap = state.gradedPreview ?: state.erasePreview ?: state.preview
+    val coverScale = mediaEditorCoverScale(
+        fittedImageBounds(stageSize, fillBitmap?.let { IntSize(it.width, it.height) } ?: IntSize.Zero).size,
+        stageSize.toSize(),
+    )
+    val fillAvailable = zoomEnabled && coverScale >= FillMinCoverScale
+    val restScale = if (fill && fillAvailable) coverScale else 1f
+    val animatedFill = remember(zoom) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(zoom, restScale, zoomEnabled) {
+        // Only the toggle animates: a fresh state and a stage being resized follow at once.
+        val toggled = animatedFill.value != null && animatedFill.value != fill
+        if (fillBitmap != null && stageSize != IntSize.Zero) animatedFill.value = fill
+        zoom.setRestScale(restScale, animate = zoomEnabled && toggled)
+    }
     Box(
         modifier
             .testTag("photo-editor-preview")
@@ -423,6 +482,7 @@ private fun PreviewStage(
                 singleFingerPan = selectedTool != PhotoEditorTool.ObjectEraser && selectedTool != PhotoEditorTool.Draw,
                 doubleTapZoom = selectedTool != PhotoEditorTool.ObjectEraser &&
                     selectedTool != PhotoEditorTool.SubjectClip && selectedTool != PhotoEditorTool.Draw,
+                maxScale = MEDIA_EDITOR_MAX_ZOOM * restScale,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -532,6 +592,15 @@ private fun PreviewStage(
             )
         }
         MediaEditorZoomResetChip(zoom, Modifier.align(Alignment.TopEnd).padding(12.dp))
+        if (cropDraft == null && !state.isExperimentalProcessing) {
+            MediaEditorLayoutButtons(
+                showFill = fillAvailable,
+                fill = fill,
+                onFillChange = onFillChange,
+                onArrangementChange = onArrangementChange,
+                testTagPrefix = "photo-editor",
+            )
+        }
         state.statusMessage?.let { message ->
             // Drawn over the photo, so it carries its own container instead of bare text.
             Surface(
@@ -600,6 +669,7 @@ private fun PhotoTools(
     draw: PhotoDrawController,
     modifier: Modifier,
     sideBySide: Boolean,
+    showTabRow: Boolean = true,
 ) {
     val tabs = photoEditorTabs(state.isRaw, canOpenWith = actions.onOpenWith != null)
     val selectedTab = selectedTool.tab()
@@ -703,7 +773,7 @@ private fun PhotoTools(
             }
         }
 
-        if (!sideBySide) PhotoToolNavigation(tabs, selectedTab, onSelectTab, onSearch)
+        if (!sideBySide && showTabRow) PhotoToolNavigation(tabs, selectedTab, onSelectTab, onSearch)
     }
     }
 }
@@ -973,3 +1043,6 @@ private fun RawExportControls(selected: RawOutputFormat, onSelected: (RawOutputF
 
 /** Share of a stacked body the tool panel takes, against a preview weight of 1. */
 private const val StackedInspectorWeight = 1.5f
+
+/** The smallest cover scale worth a fill toggle: below it the photo already fills its stage. */
+private const val FillMinCoverScale = 1.02f
