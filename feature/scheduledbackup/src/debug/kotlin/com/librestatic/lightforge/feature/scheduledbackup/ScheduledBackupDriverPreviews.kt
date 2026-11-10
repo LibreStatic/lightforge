@@ -46,7 +46,7 @@ private val previewAlbums =
     )
 
 @Composable
-private fun PreviewHost(initial: BackupSchedule, status: BackupStatus, locationMissing: Boolean = false) {
+private fun PreviewHost(initial: BackupSchedule, status: BackupStatus) {
     var schedule by remember { mutableStateOf(initial) }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -56,9 +56,6 @@ private fun PreviewHost(initial: BackupSchedule, status: BackupStatus, locationM
                 profiles = previewProfiles,
                 albums = previewAlbums,
                 onScheduleChange = { schedule = it },
-                onBackUpNow = {},
-                onCancel = {},
-                locationMissing = locationMissing,
                 modifier = Modifier.padding(16.dp),
             )
         }
@@ -108,7 +105,6 @@ fun ScheduledBackupLocationNotePreview() {
             profileId = previewProfiles.first().id,
         ),
         BackupStatus(lastSuccessAt = 1_760_000_000_000, lastRunAt = 1_760_000_000_000, itemsCopied = 42),
-        locationMissing = true,
     )
 }
 
@@ -124,3 +120,75 @@ fun ScheduledBackupPausedPreview() {
         BackupStatus(state = BackupRunState.Interrupted, pending = 120, progressDone = 110, progressTotal = 230),
     )
 }
+
+// BackupStatusCard states (the card owns status and the run actions).
+
+private val dailyToNas =
+    BackupSchedule(enabled = true, frequency = BackupFrequency.Daily, profileId = previewProfiles.first().id)
+private val hour = 3_600_000L
+
+@Composable
+private fun CardHost(
+    status: BackupStatus,
+    schedule: BackupSchedule = dailyToNas,
+    locationMissing: Boolean = false,
+) {
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            BackupStatusCard(
+                schedule = schedule,
+                status = status,
+                profiles = previewProfiles,
+                onBackUpNow = {},
+                onCancel = {},
+                locationMissing = locationMissing,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun BackupStatusCardNeverPreview() = CardHost(BackupStatus())
+
+@Composable
+fun BackupStatusCardUpToDatePreview() =
+    CardHost(
+        BackupStatus(
+            lastSuccessAt = System.currentTimeMillis() - 2 * hour,
+            nextRunAt = System.currentTimeMillis() + 22 * hour,
+            itemsCopied = 42,
+        ),
+        locationMissing = true,
+    )
+
+@Composable
+fun BackupStatusCardPendingPreview() =
+    CardHost(
+        BackupStatus(
+            lastSuccessAt = System.currentTimeMillis() - 26 * hour,
+            nextRunAt = System.currentTimeMillis() + 3 * hour,
+            pending = 37,
+        )
+    )
+
+@Composable
+fun BackupStatusCardRunningPreview() =
+    CardHost(BackupStatus(state = BackupRunState.Running, lastSuccessAt = System.currentTimeMillis() - 26 * hour, progressDone = 17, progressTotal = 230))
+
+@Composable
+fun BackupStatusCardPausedPreview() =
+    CardHost(BackupStatus(state = BackupRunState.Interrupted, pending = 120, lastSuccessAt = System.currentTimeMillis() - 5 * hour))
+
+@Composable
+fun BackupStatusCardAttentionPreview() =
+    CardHost(
+        BackupStatus(
+            state = BackupRunState.NeedsAttention,
+            attention = BackupAttentionReason.Credentials,
+            lastSuccessAt = System.currentTimeMillis() - 50 * hour,
+        )
+    )
+
+@Composable
+fun BackupStatusCardNoServerPreview() = CardHost(BackupStatus(), schedule = BackupSchedule())

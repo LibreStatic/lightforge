@@ -54,4 +54,11 @@
     <string name="sb_notif_paused">Sauvegarde en pause, %1$d restants. Ouvrez Lightforge pour continuer.</string>
     <string name="sb_notif_paused_generic">Sauvegarde en pause. Ouvrez Lightforge pour continuer.</string>
     <string name="sb_notif_paused_timeout">La limite de temps du système pour les transferts en arrière-plan est atteinte. %1$d restants, ouvrez Lightforge pour continuer.</string>
+    <string name="sb_card_no_server">Aucun serveur choisi</string>
+    <string name="sb_card_no_server_detail">Choisissez un serveur dans les réglages ci-dessous. Une fois défini, vos photos pourront y être sauvegardées.</string>
+    <string name="sb_card_up_to_date">À jour</string>
+    <string name="sb_card_pending">En attente de sauvegarde</string>
+    <string name="sb_card_running">Sauvegarde en cours</string>
+    <string name="sb_card_items_pending">%1$d éléments en attente</string>
+    <string name="sb_card_continue">Continuer</string>
 </resources>

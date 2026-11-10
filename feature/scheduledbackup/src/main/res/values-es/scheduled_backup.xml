@@ -54,4 +54,11 @@
     <string name="sb_notif_paused">Copia en pausa, faltan %1$d. Abrí Lightforge para continuar.</string>
     <string name="sb_notif_paused_generic">Copia en pausa. Abrí Lightforge para continuar.</string>
     <string name="sb_notif_paused_timeout">Se alcanzó el límite de tiempo del sistema para transferencias en segundo plano. Faltan %1$d, abrí Lightforge para continuar.</string>
+    <string name="sb_card_no_server">Sin servidor elegido</string>
+    <string name="sb_card_no_server_detail">Elegí un servidor en los ajustes de abajo. Una vez configurado, tus fotos podrán copiarse en él.</string>
+    <string name="sb_card_up_to_date">Todo al día</string>
+    <string name="sb_card_pending">Esperando para copiar</string>
+    <string name="sb_card_running">Copiando</string>
+    <string name="sb_card_items_pending">%1$d elementos pendientes</string>
+    <string name="sb_card_continue">Continuar</string>
 </resources>

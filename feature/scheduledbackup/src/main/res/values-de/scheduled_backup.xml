@@ -54,4 +54,11 @@
     <string name="sb_notif_paused">Sicherung pausiert, %1$d übrig. Öffne Lightforge, um fortzufahren.</string>
     <string name="sb_notif_paused_generic">Sicherung pausiert. Öffne Lightforge, um fortzufahren.</string>
     <string name="sb_notif_paused_timeout">Das Zeitlimit des Systems für Hintergrundübertragungen wurde erreicht. %1$d übrig, öffne Lightforge, um fortzufahren.</string>
+    <string name="sb_card_no_server">Kein Server gewählt</string>
+    <string name="sb_card_no_server_detail">Wähle unten in den Einstellungen einen Server aus. Danach können deine Fotos dort gesichert werden.</string>
+    <string name="sb_card_up_to_date">Auf dem neuesten Stand</string>
+    <string name="sb_card_pending">Wartet auf Sicherung</string>
+    <string name="sb_card_running">Sicherung läuft</string>
+    <string name="sb_card_items_pending">%1$d Elemente ausstehend</string>
+    <string name="sb_card_continue">Fortsetzen</string>
 </resources>

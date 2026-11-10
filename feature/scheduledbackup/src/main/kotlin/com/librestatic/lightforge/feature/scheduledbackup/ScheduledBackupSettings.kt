@@ -1,6 +1,5 @@
 package com.librestatic.lightforge.feature.scheduledbackup
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -45,15 +43,10 @@ fun ScheduledBackupSettings(
     profiles: List<RemoteProfile>,
     albums: List<AlbumOption>,
     onScheduleChange: (BackupSchedule) -> Unit,
-    onBackUpNow: () -> Unit,
-    onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    locationMissing: Boolean = false,
-    onAllowLocation: () -> Unit = {},
 ) {
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     val profile = profiles.firstOrNull { it.id == schedule.profileId }
-    val running = status.state == BackupRunState.Running
     Column(modifier.fillMaxWidth().testTag("scheduled-backup")) {
         Text(
             stringResource(R.string.sb_title),
@@ -91,45 +84,6 @@ fun ScheduledBackupSettings(
         }
         SwitchRow(R.string.sb_battery, schedule.batteryNotLow, "scheduled-backup-battery") {
             onScheduleChange(schedule.copy(batteryNotLow = it))
-        }
-        if (locationMissing) {
-            ListItem(
-                onClick = onAllowLocation,
-                modifier = rowModifier().testTag("scheduled-backup-location"),
-                supportingContent = { Text(stringResource(R.string.sb_location_missing_detail)) },
-                trailingContent = { TextButton(onClick = onAllowLocation) { Text(stringResource(R.string.sb_location_allow)) } },
-            ) {
-                Text(stringResource(R.string.sb_location_missing))
-            }
-        }
-        if (running) {
-            ListItem(
-                onClick = onCancel,
-                modifier = rowModifier().testTag("scheduled-backup-cancel"),
-                supportingContent = { Text(statusSummary(schedule, status)) },
-            ) {
-                Text(stringResource(R.string.sb_stop))
-            }
-        } else {
-            val canRun = profile != null
-            ListItem(
-                onClick = onBackUpNow,
-                enabled = canRun,
-                modifier = rowModifier().testTag("scheduled-backup-now"),
-                supportingContent = {
-                    Text(
-                        if (canRun) statusSummary(schedule, status)
-                        else stringResource(R.string.sb_now_needs_server)
-                    )
-                },
-            ) {
-                Text(
-                    stringResource(
-                        if (status.state == BackupRunState.Interrupted) R.string.sb_now_continue
-                        else R.string.sb_now
-                    )
-                )
-            }
         }
     }
     when (dialog) {
@@ -304,46 +258,7 @@ private fun scopeLabel(scope: BackupScope): String =
     }
 
 @Composable
-private fun statusSummary(schedule: BackupSchedule, status: BackupStatus): String {
-    val context = LocalContext.current
-    fun time(ms: Long) =
-        DateUtils.formatDateTime(
-            context,
-            ms,
-            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
-        )
-    val parts = mutableListOf<String>()
-    when (status.state) {
-        BackupRunState.Running ->
-            return stringResource(R.string.sb_status_running, status.progressDone, status.progressTotal)
-        BackupRunState.NeedsAttention ->
-            parts += stringResource(R.string.sb_status_attention, attentionLabel(status.attention))
-        BackupRunState.Failed -> parts += stringResource(R.string.sb_status_failed)
-        BackupRunState.Interrupted ->
-            parts +=
-                if (status.pending > 0) stringResource(R.string.sb_status_paused, status.pending)
-                else stringResource(R.string.sb_status_paused_plain)
-        BackupRunState.Idle -> Unit
-    }
-    val last = status.lastSuccessAt
-    if (last == null) {
-        if (parts.isEmpty()) parts += stringResource(R.string.sb_status_never)
-    } else {
-        parts += stringResource(R.string.sb_status_last, time(last))
-        parts += stringResource(R.string.sb_status_copied, status.itemsCopied)
-        if (status.itemsFailed > 0) parts += stringResource(R.string.sb_status_failed_items, status.itemsFailed)
-        if (status.pending > 0 && status.state != BackupRunState.Interrupted) parts += stringResource(R.string.sb_status_pending, status.pending)
-    }
-    val plan = schedule.toPeriodicPlan()
-    if (plan != null && status.state != BackupRunState.NeedsAttention) {
-        val next = status.nextRunAt
-        if (next != null) parts += stringResource(R.string.sb_status_next, time(next))
-    }
-    return parts.joinToString(" · ")
-}
-
-@Composable
-private fun attentionLabel(reason: BackupAttentionReason?): String =
+internal fun attentionLabel(reason: BackupAttentionReason?): String =
     stringResource(
         when (reason) {
             BackupAttentionReason.Credentials -> R.string.sb_attention_credentials

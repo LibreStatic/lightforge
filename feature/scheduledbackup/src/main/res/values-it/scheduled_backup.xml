@@ -54,4 +54,11 @@
     <string name="sb_notif_paused">Backup in pausa, ne mancano %1$d. Apri Lightforge per continuare.</string>
     <string name="sb_notif_paused_generic">Backup in pausa. Apri Lightforge per continuare.</string>
     <string name="sb_notif_paused_timeout">Raggiunto il limite di tempo del sistema per i trasferimenti in background. Ne mancano %1$d, apri Lightforge per continuare.</string>
+    <string name="sb_card_no_server">Nessun server scelto</string>
+    <string name="sb_card_no_server_detail">Scegli un server nelle impostazioni qui sotto. Una volta impostato, le tue foto potranno essere copiate su di esso.</string>
+    <string name="sb_card_up_to_date">Aggiornato</string>
+    <string name="sb_card_pending">In attesa di backup</string>
+    <string name="sb_card_running">Backup in corso</string>
+    <string name="sb_card_items_pending">%1$d elementi in sospeso</string>
+    <string name="sb_card_continue">Continua</string>
 </resources>
