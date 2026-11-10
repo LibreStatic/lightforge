@@ -374,4 +374,7 @@
     <string name="settings_slideshow_hdr_photos_summary">Usa la mappa di guadagno delle foto Ultra HDR durante le presentazioni</string>
     <string name="settings_private_album_shortcut">Scorciatoia all’album privato</string>
     <string name="settings_private_album_shortcut_supporting">Aggiunge una scorciatoia che apre l’album privato. Lo sblocco viene comunque richiesto. Il nome rivela che l’album esiste, quindi è disattivata per impostazione predefinita.</string>
+    <string name="settings_card_import">Importazione</string>
+    <string name="settings_import_offer_on_connect">Proponi l’importazione al collegamento di una fotocamera</string>
+    <string name="settings_import_offer_on_connect_supporting">Mostra una notifica quando una fotocamera o un telefono viene collegato via USB. Si limita a proporre; nulla viene copiato finché non scegli. Disattivata per impostazione predefinita.</string>
 </resources>

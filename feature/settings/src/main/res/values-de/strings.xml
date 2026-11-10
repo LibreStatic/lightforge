@@ -367,4 +367,7 @@
     <string name="settings_slideshow_hdr_photos_summary">Gain Map von Ultra-HDR-Fotos während Diashows verwenden</string>
     <string name="settings_private_album_shortcut">Verknüpfung zum privaten Album</string>
     <string name="settings_private_album_shortcut_supporting">Fügt eine Verknüpfung hinzu, die das private Album öffnet. Das Entsperren wird weiterhin verlangt. Der Name verrät, dass das Album existiert, deshalb ist sie standardmäßig aus.</string>
+    <string name="settings_card_import">Import</string>
+    <string name="settings_import_offer_on_connect">Import anbieten, wenn eine Kamera verbunden wird</string>
+    <string name="settings_import_offer_on_connect_supporting">Zeigt eine Benachrichtigung, sobald eine Kamera oder ein Telefon per USB angeschlossen wird. Sie bietet nur an; ohne deine Auswahl wird nichts kopiert. Standardmäßig aus.</string>
 </resources>

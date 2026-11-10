@@ -374,4 +374,7 @@
     <string name="settings_slideshow_hdr_photos_summary">Utiliser la carte de gain des photos Ultra HDR pendant les diaporamas</string>
     <string name="settings_private_album_shortcut">Raccourci vers l’album privé</string>
     <string name="settings_private_album_shortcut_supporting">Ajoute un raccourci qui ouvre l’album privé. Le déverrouillage reste demandé. Son nom révèle l’existence de l’album, il est donc désactivé par défaut.</string>
+    <string name="settings_card_import">Importation</string>
+    <string name="settings_import_offer_on_connect">Proposer d’importer à la connexion d’un appareil photo</string>
+    <string name="settings_import_offer_on_connect_supporting">Affiche une notification quand un appareil photo ou un téléphone est branché en USB. Elle ne fait que proposer ; rien n’est copié sans votre choix. Désactivé par défaut.</string>
 </resources>

@@ -1130,6 +1130,14 @@ private fun LibrarySection(
             onClick = onOpenFolders,
         )
     }
+    SettingsCard(stringResource(R.string.settings_card_import)) {
+        SettingsSwitchRow(
+            label = stringResource(R.string.settings_import_offer_on_connect),
+            checked = settings.library.offerImportOnCameraConnect,
+            supporting = stringResource(R.string.settings_import_offer_on_connect_supporting),
+            modifier = Modifier.testTag("settings-import-offer-on-connect"),
+        ) { on -> onSettingsChange { current -> current.copy(library = current.library.copy(offerImportOnCameraConnect = on)) } }
+    }
     if (sortDialogVisible) {
         SettingsSingleChoiceDialog(
             title = stringResource(R.string.settings_library_sort),

@@ -344,6 +344,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                             it.enumOrDefault(LibraryFilter.All).takeIf { kind -> kind != LibraryFilter.All }
                         },
                         groupBurstsAutomatically = p[Keys.GroupBursts] ?: true,
+                        offerImportOnCameraConnect = p[Keys.OfferImportOnCameraConnect] ?: false,
                         grouping =
                             p[Keys.LibraryGrouping]?.enumOrDefault(LibraryGrouping.Day)
                                 ?: LibraryGrouping.Day,
@@ -502,6 +503,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.LibraryExtraFilters] = s.library.extraFilters.mapTo(linkedSetOf()) { it.name }
         p[Keys.LibraryGrouping] = s.library.grouping.name
         p[Keys.GroupBursts] = s.library.groupBurstsAutomatically
+        p[Keys.OfferImportOnCameraConnect] = s.library.offerImportOnCameraConnect
         p[Keys.CollectionOrder] = s.library.collectionOrder.joinToString(",")
         p[Keys.HiddenCollections] = s.library.hiddenCollections.sorted().joinToString(",")
         p[Keys.FolderMode] = s.library.folderSelectionMode.name
@@ -602,6 +604,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("extraFilters", JSONArray(library.extraFilters.map { it.name }))
                     put("grouping", library.grouping.name)
                     put("groupBurstsAutomatically", library.groupBurstsAutomatically)
+                    put("offerImportOnCameraConnect", library.offerImportOnCameraConnect)
                     put("collectionOrder", library.collectionOrder.joinToString(","))
                     put("hiddenCollections", library.hiddenCollections.sorted().joinToString(","))
                     put("folderSelectionMode", library.folderSelectionMode.name)
@@ -765,6 +768,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     },
                     grouping = l.optString("grouping").enumOrDefault(LibraryGrouping.Day),
                     groupBurstsAutomatically = l.bool("groupBurstsAutomatically", true),
+                    offerImportOnCameraConnect = l.bool("offerImportOnCameraConnect", false),
                     collectionOrder = CollectionLayoutPolicy.decode(l.optString("collectionOrder", "")),
                     hiddenCollections = CollectionLayoutPolicy.decode(l.optString("hiddenCollections", "")).toSet(),
                     folderSelectionMode =
@@ -921,6 +925,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val LibraryExtraFilters = stringSetPreferencesKey("library.extra_filters")
         val LibraryGrouping = stringPreferencesKey("library.grouping")
         val GroupBursts = booleanPreferencesKey("library.groupBursts")
+        val OfferImportOnCameraConnect = booleanPreferencesKey("library.offerImportOnCameraConnect")
         val CollectionOrder = stringPreferencesKey("library.collectionOrder")
         val HiddenCollections = stringPreferencesKey("library.hiddenCollections")
         val FolderMode = stringPreferencesKey("library.folder_mode")

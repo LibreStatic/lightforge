@@ -374,4 +374,7 @@
     <string name="settings_slideshow_hdr_photos_summary">Usar el mapa de ganancia de las fotos Ultra HDR durante las presentaciones</string>
     <string name="settings_private_album_shortcut">Acceso directo al álbum privado</string>
     <string name="settings_private_album_shortcut_supporting">Añade un acceso directo que abre el álbum privado. Sigue pidiendo desbloqueo. Su nombre revela que el álbum existe, por eso está desactivado por defecto.</string>
+    <string name="settings_card_import">Importar</string>
+    <string name="settings_import_offer_on_connect">Ofrecer importar al conectar una cámara</string>
+    <string name="settings_import_offer_on_connect_supporting">Muestra una notificación al conectar una cámara o un teléfono por USB. Solo ofrece; no se copia nada hasta que lo elijas. Desactivado por defecto.</string>
 </resources>

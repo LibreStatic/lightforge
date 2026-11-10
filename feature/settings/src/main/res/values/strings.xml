@@ -373,4 +373,7 @@
     <string name="settings_slideshow_hdr_photos_summary">Use the gain map of Ultra HDR photos during slideshows</string>
     <string name="settings_private_album_shortcut">Private album shortcut</string>
     <string name="settings_private_album_shortcut_supporting">Add a launcher shortcut that opens the private album. It still asks you to unlock. Its name shows the album exists, so it is off by default.</string>
+    <string name="settings_card_import">Import</string>
+    <string name="settings_import_offer_on_connect">Offer to import when a camera is connected</string>
+    <string name="settings_import_offer_on_connect_supporting">Shows a notification when a camera or phone is plugged in over USB. It only offers; nothing is copied until you choose. Off by default.</string>
 </resources>

@@ -277,4 +277,17 @@ class AdvancedStorageSettingsTest {
         repo.importJson(exported)
         assertTrue(repo.settings.first().security.privateAlbumShortcut)
     }
+
+    @Test
+    fun `offer import on camera connect defaults off and round trips through storage and export`() = test { repo ->
+        assertFalse(repo.settings.first().library.offerImportOnCameraConnect)
+        repo.update { it.copy(library = it.library.copy(offerImportOnCameraConnect = true)) }
+        assertTrue(repo.settings.first().library.offerImportOnCameraConnect)
+        val exported = repo.exportJson()
+        assertTrue(exported.getJSONObject("library").getBoolean("offerImportOnCameraConnect"))
+        repo.reset()
+        assertFalse(repo.settings.first().library.offerImportOnCameraConnect)
+        repo.importJson(exported)
+        assertTrue(repo.settings.first().library.offerImportOnCameraConnect)
+    }
 }

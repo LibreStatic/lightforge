@@ -54,6 +54,8 @@ data class LibrarySettings(
     val albumSidePanelOpen: Boolean? = null,
     /** Camera bursts (name and timestamp based) become saved stacks on their own. */
     val groupBurstsAutomatically: Boolean = true,
+    /** Posts a "Import photos" notification when a camera is plugged in; off by default. */
+    val offerImportOnCameraConnect: Boolean = false,
 )
 
 sealed interface FolderSelectionTarget : Serializable {
