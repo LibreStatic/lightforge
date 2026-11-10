@@ -158,6 +158,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -312,6 +313,10 @@ fun ViewerContent(
     var chromeShown by rememberSaveable(media.viewerId) { mutableStateOf(true) }
     // Picture-in-picture shows the bare video; the chrome comes back when the window expands.
     val chromeVisible = chromeShown && !inPip
+    // The tap handler outlives recompositions, so it reads the live value through this.
+    val currentChromeVisible by rememberUpdatedState(chromeVisible)
+    // A sheet or dialog takes the window focus. The chrome waits for it instead of hiding underneath.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
     var menuExpanded by remember { mutableStateOf(false) }
     var contentZoomed by remember(media.viewerId) { mutableStateOf(false) }
     val qrCodes = rememberViewerQrCodes(media, photoState, qrSource)
@@ -576,6 +581,7 @@ fun ViewerContent(
         videoIsPlaying,
         chromeVisible,
         menuExpanded,
+        windowFocused,
         chromeInteractionGeneration,
     ) {
         if (chromeVisible) chromeAutoHiding = false
@@ -585,7 +591,7 @@ fun ViewerContent(
             chromeShown = true
             return@LaunchedEffect
         }
-        if (chromeVisible && !menuExpanded) {
+        if (chromeVisible && !menuExpanded && windowFocused) {
             delay(VIDEO_CHROME_TIMEOUT_MILLIS)
             chromeAutoHiding = true
             delay(VIDEO_CHROME_AUTO_HIDE_FADE_MILLIS.toLong())
@@ -886,7 +892,7 @@ fun ViewerContent(
 
                         override fun onTap(position: Offset, zone: ViewerZone) {
                             // A tap during the auto-hide fade keeps the chrome instead of hiding it.
-                            if (chromeAutoHiding && chromeVisible) chromeInteractionGeneration++ else chromeShown = !chromeShown
+                            if (chromeAutoHiding && currentChromeVisible) chromeInteractionGeneration++ else chromeShown = !chromeShown
                             onContentTap()
                         }
 
