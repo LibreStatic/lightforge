@@ -20,6 +20,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +51,7 @@ import com.librestatic.lightforge.core.model.DrawPoint
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
 /** A picture chosen for an image layer, with its pixel size (the layer keeps the aspect ratio). */
@@ -163,13 +166,20 @@ internal fun rememberDrawnPreview(base: Bitmap?, layers: List<DrawLayer>, geomet
     val context = LocalContext.current
     val loader = remember(context) { CachingDrawBitmapLoader(ContentResolverDrawBitmapLoader(context.contentResolver)) }
     if (base == null || !enabled || layers.isEmpty() || geometry == null) return base
-    val drawn by produceState<Bitmap?>(null, base, layers, geometry) {
-        value = withContext(Dispatchers.Default) {
-            runCatching {
-                val target = base.copy(Bitmap.Config.ARGB_8888, true) ?: return@runCatching null
-                DrawLayerRasterizer.draw(target, layers, previewDrawGeometry(geometry, base.width, base.height), imageLoader = loader)
-                target
-            }.getOrNull()
+    val request = rememberUpdatedState(Triple(base, layers, geometry))
+    // A stroke in flight changes the layers faster than they rasterize. Each render runs to the end and the requests
+    // that arrive meanwhile collapse into the newest one, so the stroke shows while the finger is still moving.
+    val drawn by produceState<Bitmap?>(null) {
+        snapshotFlow { request.value }.conflate().collect { (frame, frameLayers, frameGeometry) ->
+            value = withContext(Dispatchers.Default) {
+                runCatching {
+                    val target = frame.copy(Bitmap.Config.ARGB_8888, true) ?: return@runCatching null
+                    DrawLayerRasterizer.draw(
+                        target, frameLayers, previewDrawGeometry(frameGeometry, frame.width, frame.height), imageLoader = loader,
+                    )
+                    target
+                }.getOrNull()
+            }
         }
     }
     return drawn ?: base
