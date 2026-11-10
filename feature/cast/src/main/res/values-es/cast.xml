@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cast_title">Transmitir al televisor</string>
+    <string name="cast_searching">Buscando televisores y altavoces…</string>
+    <string name="cast_searching_hint">El teléfono y el televisor deben estar en la misma red Wi-Fi.</string>
+    <string name="cast_devices_found">Dispositivos disponibles</string>
+    <string name="cast_none_found">No se encontraron dispositivos</string>
+    <string name="cast_none_found_hint">Comprueba que el televisor esté encendido, conectado a esta red Wi-Fi y que DLNA o compartir contenido esté activado.</string>
+    <string name="cast_retry">Buscar de nuevo</string>
+    <string name="cast_wifi_off">Wi-Fi no conectado</string>
+    <string name="cast_wifi_off_hint">Transmitir solo funciona por Wi-Fi. Conéctate a la misma red que el televisor.</string>
+    <string name="cast_open_wifi_settings">Ajustes de Wi-Fi</string>
+    <string name="cast_permission_needed">Se necesita acceso a la red local</string>
+    <string name="cast_permission_hint">Permite que Lightforge encuentre dispositivos en tu red local para poder transmitir.</string>
+    <string name="cast_grant_permission">Permitir</string>
+    <string name="cast_error_title">La transmisión se detuvo</string>
+    <string name="cast_error_unsupported">Este dispositivo no puede reproducir este formato.</string>
+    <string name="cast_error_unreachable">No se pudo conectar con el dispositivo. Comprueba que esté encendido y en la misma red Wi-Fi.</string>
+    <string name="cast_error_transcode">No se pudo convertir este archivo a un formato que el dispositivo pueda reproducir.</string>
+    <string name="cast_error_renderer">El dispositivo informó de un problema y detuvo la transmisión.</string>
+    <string name="cast_error_protocol">El dispositivo respondió de forma inesperada.</string>
+    <string name="cast_error_unknown">Algo salió mal al transmitir.</string>
+    <string name="cast_error_details">Detalles: %1$s</string>
+    <string name="cast_slideshow">Transmitir como presentación</string>
+    <string name="cast_slideshow_photos_only">Solo fotos</string>
+    <string name="cast_slideshow_interval">Cambiar de foto cada</string>
+    <string name="cast_slideshow_seconds">%1$d s</string>
+    <string name="cast_casting_to">Transmitiendo a %1$s</string>
+    <string name="cast_preparing">Preparando…</string>
+    <string name="cast_play">Reproducir</string>
+    <string name="cast_pause">Pausar</string>
+    <string name="cast_next">Siguiente</string>
+    <string name="cast_previous">Anterior</string>
+    <string name="cast_stop">Detener transmisión</string>
+    <string name="cast_volume">Volumen</string>
+    <string name="cast_position">Posición</string>
+    <string name="cast_queue_position">%1$d de %2$d</string>
+    <string name="cast_close">Cerrar</string>
+    <string name="cast_notification_channel_name">Transmitir al televisor</string>
+    <string name="cast_notification_channel_description">Muestra lo que se reproduce en tu televisor y permite controlarlo.</string>
+    <string name="cast_notification_text">Transmitiendo a %1$s</string>
+    <string name="cast_device_unknown_model">Dispositivo DLNA</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cast_title">Auf den Fernseher übertragen</string>
+    <string name="cast_searching">Suche nach Fernsehern und Lautsprechern…</string>
+    <string name="cast_searching_hint">Smartphone und Fernseher müssen im selben WLAN sein.</string>
+    <string name="cast_devices_found">Verfügbare Geräte</string>
+    <string name="cast_none_found">Keine Geräte gefunden</string>
+    <string name="cast_none_found_hint">Prüfen Sie, ob der Fernseher eingeschaltet und mit diesem WLAN verbunden ist und ob DLNA oder Medienfreigabe aktiviert ist.</string>
+    <string name="cast_retry">Erneut suchen</string>
+    <string name="cast_wifi_off">WLAN nicht verbunden</string>
+    <string name="cast_wifi_off_hint">Übertragen funktioniert nur über WLAN. Verbinden Sie sich mit dem Netzwerk des Fernsehers.</string>
+    <string name="cast_open_wifi_settings">WLAN-Einstellungen</string>
+    <string name="cast_permission_needed">Zugriff auf das lokale Netzwerk erforderlich</string>
+    <string name="cast_permission_hint">Erlauben Sie Lightforge, Geräte in Ihrem lokalen Netzwerk zu finden, um übertragen zu können.</string>
+    <string name="cast_grant_permission">Erlauben</string>
+    <string name="cast_error_title">Übertragung beendet</string>
+    <string name="cast_error_unsupported">Dieses Gerät kann dieses Format nicht abspielen.</string>
+    <string name="cast_error_unreachable">Das Gerät ist nicht erreichbar. Prüfen Sie, ob es eingeschaltet und im selben WLAN ist.</string>
+    <string name="cast_error_transcode">Diese Datei konnte nicht in ein Format umgewandelt werden, das das Gerät abspielen kann.</string>
+    <string name="cast_error_renderer">Das Gerät hat ein Problem gemeldet und die Übertragung beendet.</string>
+    <string name="cast_error_protocol">Das Gerät hat unerwartet geantwortet.</string>
+    <string name="cast_error_unknown">Bei der Übertragung ist etwas schiefgelaufen.</string>
+    <string name="cast_error_details">Details: %1$s</string>
+    <string name="cast_slideshow">Als Diashow übertragen</string>
+    <string name="cast_slideshow_photos_only">Nur Fotos</string>
+    <string name="cast_slideshow_interval">Foto wechseln alle</string>
+    <string name="cast_slideshow_seconds">%1$d s</string>
+    <string name="cast_casting_to">Übertragung auf %1$s</string>
+    <string name="cast_preparing">Wird vorbereitet…</string>
+    <string name="cast_play">Wiedergabe</string>
+    <string name="cast_pause">Pause</string>
+    <string name="cast_next">Weiter</string>
+    <string name="cast_previous">Zurück</string>
+    <string name="cast_stop">Übertragung beenden</string>
+    <string name="cast_volume">Lautstärke</string>
+    <string name="cast_position">Position</string>
+    <string name="cast_queue_position">%1$d von %2$d</string>
+    <string name="cast_close">Schließen</string>
+    <string name="cast_notification_channel_name">Auf den Fernseher übertragen</string>
+    <string name="cast_notification_channel_description">Zeigt, was auf Ihrem Fernseher läuft, und lässt Sie es steuern.</string>
+    <string name="cast_notification_text">Übertragung auf %1$s</string>
+    <string name="cast_device_unknown_model">DLNA-Gerät</string>
+</resources>

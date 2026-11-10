@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cast_title">Trasmetti alla TV</string>
+    <string name="cast_searching">Ricerca di TV e altoparlanti…</string>
+    <string name="cast_searching_hint">Il telefono e la TV devono essere sulla stessa rete Wi-Fi.</string>
+    <string name="cast_devices_found">Dispositivi disponibili</string>
+    <string name="cast_none_found">Nessun dispositivo trovato</string>
+    <string name="cast_none_found_hint">Controlla che la TV sia accesa, collegata a questa rete Wi-Fi e che DLNA o la condivisione dei contenuti sia attiva.</string>
+    <string name="cast_retry">Cerca di nuovo</string>
+    <string name="cast_wifi_off">Wi-Fi non connesso</string>
+    <string name="cast_wifi_off_hint">La trasmissione funziona solo via Wi-Fi. Collegati alla stessa rete della TV.</string>
+    <string name="cast_open_wifi_settings">Impostazioni Wi-Fi</string>
+    <string name="cast_permission_needed">Serve l\'accesso alla rete locale</string>
+    <string name="cast_permission_hint">Consenti a Lightforge di trovare i dispositivi sulla rete locale per poter trasmettere.</string>
+    <string name="cast_grant_permission">Consenti</string>
+    <string name="cast_error_title">Trasmissione interrotta</string>
+    <string name="cast_error_unsupported">Questo dispositivo non può riprodurre questo formato.</string>
+    <string name="cast_error_unreachable">Impossibile raggiungere il dispositivo. Controlla che sia acceso e sulla stessa rete Wi-Fi.</string>
+    <string name="cast_error_transcode">Impossibile convertire questo file in un formato riproducibile dal dispositivo.</string>
+    <string name="cast_error_renderer">Il dispositivo ha segnalato un problema e ha interrotto la trasmissione.</string>
+    <string name="cast_error_protocol">Il dispositivo ha risposto in modo inatteso.</string>
+    <string name="cast_error_unknown">Si è verificato un problema durante la trasmissione.</string>
+    <string name="cast_error_details">Dettagli: %1$s</string>
+    <string name="cast_slideshow">Trasmetti come presentazione</string>
+    <string name="cast_slideshow_photos_only">Solo foto</string>
+    <string name="cast_slideshow_interval">Cambia foto ogni</string>
+    <string name="cast_slideshow_seconds">%1$d s</string>
+    <string name="cast_casting_to">Trasmissione su %1$s</string>
+    <string name="cast_preparing">Preparazione…</string>
+    <string name="cast_play">Riproduci</string>
+    <string name="cast_pause">Pausa</string>
+    <string name="cast_next">Avanti</string>
+    <string name="cast_previous">Indietro</string>
+    <string name="cast_stop">Interrompi trasmissione</string>
+    <string name="cast_volume">Volume</string>
+    <string name="cast_position">Posizione</string>
+    <string name="cast_queue_position">%1$d di %2$d</string>
+    <string name="cast_close">Chiudi</string>
+    <string name="cast_notification_channel_name">Trasmetti alla TV</string>
+    <string name="cast_notification_channel_description">Mostra cosa è in riproduzione sulla TV e permette di controllarlo.</string>
+    <string name="cast_notification_text">Trasmissione su %1$s</string>
+    <string name="cast_device_unknown_model">Dispositivo DLNA</string>
+</resources>

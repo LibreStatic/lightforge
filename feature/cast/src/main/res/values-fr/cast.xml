@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cast_title">Diffuser sur la TV</string>
+    <string name="cast_searching">Recherche de téléviseurs et d\'enceintes…</string>
+    <string name="cast_searching_hint">Votre téléphone et le téléviseur doivent être sur le même réseau Wi-Fi.</string>
+    <string name="cast_devices_found">Appareils disponibles</string>
+    <string name="cast_none_found">Aucun appareil trouvé</string>
+    <string name="cast_none_found_hint">Vérifiez que le téléviseur est allumé, connecté à ce réseau Wi-Fi et que DLNA ou le partage de médias est activé.</string>
+    <string name="cast_retry">Rechercher à nouveau</string>
+    <string name="cast_wifi_off">Wi-Fi non connecté</string>
+    <string name="cast_wifi_off_hint">La diffusion ne fonctionne qu\'en Wi-Fi. Connectez-vous au même réseau que votre téléviseur.</string>
+    <string name="cast_open_wifi_settings">Paramètres Wi-Fi</string>
+    <string name="cast_permission_needed">Accès au réseau local requis</string>
+    <string name="cast_permission_hint">Autorisez Lightforge à trouver des appareils sur votre réseau local pour pouvoir diffuser.</string>
+    <string name="cast_grant_permission">Autoriser</string>
+    <string name="cast_error_title">Diffusion interrompue</string>
+    <string name="cast_error_unsupported">Cet appareil ne peut pas lire ce format.</string>
+    <string name="cast_error_unreachable">L\'appareil est injoignable. Vérifiez qu\'il est allumé et sur le même réseau Wi-Fi.</string>
+    <string name="cast_error_transcode">Ce fichier n\'a pas pu être converti dans un format lisible par l\'appareil.</string>
+    <string name="cast_error_renderer">L\'appareil a signalé un problème et a arrêté la diffusion.</string>
+    <string name="cast_error_protocol">L\'appareil a répondu de manière inattendue.</string>
+    <string name="cast_error_unknown">Un problème est survenu pendant la diffusion.</string>
+    <string name="cast_error_details">Détails : %1$s</string>
+    <string name="cast_slideshow">Diffuser en diaporama</string>
+    <string name="cast_slideshow_photos_only">Photos uniquement</string>
+    <string name="cast_slideshow_interval">Changer de photo toutes les</string>
+    <string name="cast_slideshow_seconds">%1$d s</string>
+    <string name="cast_casting_to">Diffusion vers %1$s</string>
+    <string name="cast_preparing">Préparation…</string>
+    <string name="cast_play">Lecture</string>
+    <string name="cast_pause">Pause</string>
+    <string name="cast_next">Suivant</string>
+    <string name="cast_previous">Précédent</string>
+    <string name="cast_stop">Arrêter la diffusion</string>
+    <string name="cast_volume">Volume</string>
+    <string name="cast_position">Position</string>
+    <string name="cast_queue_position">%1$d sur %2$d</string>
+    <string name="cast_close">Fermer</string>
+    <string name="cast_notification_channel_name">Diffuser sur la TV</string>
+    <string name="cast_notification_channel_description">Affiche ce qui est lu sur votre téléviseur et permet de le contrôler.</string>
+    <string name="cast_notification_text">Diffusion vers %1$s</string>
+    <string name="cast_device_unknown_model">Appareil DLNA</string>
+</resources>
