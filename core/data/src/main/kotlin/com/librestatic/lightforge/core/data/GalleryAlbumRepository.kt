@@ -4,6 +4,8 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
+import androidx.room.withTransaction
+import com.librestatic.lightforge.core.database.AlbumFolderMemberEntity
 import com.librestatic.lightforge.core.database.AlbumMediaFilter
 import com.librestatic.lightforge.core.database.AlbumPagingSource
 import com.librestatic.lightforge.core.database.AlbumSort
@@ -112,7 +114,10 @@ class GalleryAlbumRepository(
 
     suspend fun deleteVirtualAlbum(albumId: Long): Boolean {
         require(albumId > 0)
-        return dao.deleteVirtualAlbum(albumId) == 1
+        return database.withTransaction {
+            dao.deleteAlbumFolderMember(AlbumFolderMemberEntity.Virtual, "", albumId)
+            dao.deleteVirtualAlbum(albumId) == 1
+        }
     }
 
     /** Adds references only; MediaStore rows and files are never moved or renamed. */
