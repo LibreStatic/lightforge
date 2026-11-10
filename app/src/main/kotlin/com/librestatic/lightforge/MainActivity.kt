@@ -104,8 +104,8 @@ class MainActivity : FragmentActivity() {
             intent.getBooleanExtra(BENCHMARK_ML_LOAD_EXTRA, false)
         usesProductionRuntime = !performanceBuild ||
             intent.getBooleanExtra(PRODUCTION_TIMELINE_EXTRA, false)
-        // A recreated activity replays its launch intent; a folder shortcut must not reopen the folder then.
-        val replayedShortcut = savedInstanceState != null && intent.action == ACTION_OPEN_FOLDER
+        // A recreated activity replays its launch intent; a folder or destination shortcut must not reopen then.
+        val replayedShortcut = savedInstanceState != null && intent.action in ReplayedActions
         if (usesProductionRuntime && !replayedShortcut) galleryViewModel.openExternal(intent)
         if (benchmarkMlLoad) galleryViewModel.startBenchmarkMlLoad()
         val benchmarkItemCount = if (performanceBuild) {
@@ -236,3 +236,5 @@ internal fun LibraryEngineState.toUiState(): LibraryUiState = when (this) {
 
 /** Top-level content of the activity; switching from the wizard to the gallery is animated. */
 private enum class RootScreen { Pending, Onboarding, Gallery }
+
+private val ReplayedActions = setOf(ACTION_OPEN_FOLDER, ACTION_OPEN_DESTINATION)

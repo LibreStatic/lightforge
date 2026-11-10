@@ -3300,7 +3300,20 @@ class GalleryViewModel @Inject constructor(
         mutablePendingFolderShortcut.value = null
     }
 
+    private val mutablePendingSystemDestination = MutableStateFlow<SystemDestination?>(null)
+
+    /** A screen a shortcut, the Quick Settings tile or a widget asked to open; see [consumeSystemDestination]. */
+    internal val pendingSystemDestination = mutablePendingSystemDestination.asStateFlow()
+
+    fun consumeSystemDestination() {
+        mutablePendingSystemDestination.value = null
+    }
+
     fun openExternal(intent: Intent): Boolean {
+        intent.systemDestination()?.let {
+            mutablePendingSystemDestination.value = it
+            return true
+        }
         intent.folderShortcutLocation()?.let {
             mutablePendingFolderShortcut.value = it
             return true

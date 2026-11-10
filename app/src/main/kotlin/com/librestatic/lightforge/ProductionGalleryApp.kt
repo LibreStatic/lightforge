@@ -3691,6 +3691,7 @@ internal fun ProductionGalleryApp(
             viewModel.consumeFolderShortcut()
         }
     }
+    SystemEntryRoute(viewModel) { target, tab -> tab?.let { rootTab = it }; route = target }
     BackHandler(enabled = albumCoverWorking) { /* The pending write owns its album until completion. */ }
     AdvancedOperationsHost(
         viewModel = viewModel,
