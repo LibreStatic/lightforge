@@ -28,6 +28,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -369,6 +371,12 @@ private fun VideoOutputSummaryCard(
                 TextButton(
                     onClick = onReset,
                     enabled = !state.output.isDefault,
+                    // The default colors are primary and onSurface, which are not paired with this
+                    // container and can vanish against it in dynamic color themes.
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = LocalContentColor.current,
+                        disabledContentColor = LocalContentColor.current.copy(alpha = 0.6f),
+                    ),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("video-output-reset"),
                 ) { Text(stringResource(R.string.video_editor_output_reset)) }
             }
