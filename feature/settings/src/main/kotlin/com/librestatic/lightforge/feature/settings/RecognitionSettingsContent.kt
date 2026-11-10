@@ -1302,6 +1302,20 @@ private fun PlaybackSection(
             onSettingsChange { current -> current.copy(playback = current.playback.copy(maximumBrightness = it)) }
         }
         SettingsSwitchRow(
+            stringResource(R.string.settings_viewer_hdr_photos),
+            settings.playback.viewerHdrPhotos,
+            supporting = stringResource(R.string.settings_viewer_hdr_photos_summary),
+        ) {
+            onSettingsChange { current -> current.copy(playback = current.playback.copy(viewerHdrPhotos = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_slideshow_hdr_photos),
+            settings.slideshow.hdrPhotos,
+            supporting = stringResource(R.string.settings_slideshow_hdr_photos_summary),
+        ) {
+            onSettingsChange { current -> current.copy(slideshow = current.slideshow.copy(hdrPhotos = it)) }
+        }
+        SettingsSwitchRow(
             stringResource(R.string.settings_slideshow_mirror),
             settings.slideshow.mirrorToSharedView,
             supporting = stringResource(R.string.settings_slideshow_mirror_summary),

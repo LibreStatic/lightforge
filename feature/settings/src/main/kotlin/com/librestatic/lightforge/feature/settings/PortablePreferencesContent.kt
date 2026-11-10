@@ -364,6 +364,8 @@ private fun fieldLabel(field: PortablePreferenceField): Int =
         PortablePreferenceField.SlideshowKeepScreenOn -> R.string.portable_preferences_field_slideshow_keep_screen_on
         PortablePreferenceField.SlideshowRepeat -> R.string.portable_preferences_field_slideshow_repeat
         PortablePreferenceField.SlideshowMirror -> R.string.settings_slideshow_mirror
+        PortablePreferenceField.ViewerHdrPhotos -> R.string.settings_viewer_hdr_photos
+        PortablePreferenceField.SlideshowHdrPhotos -> R.string.settings_slideshow_hdr_photos
         PortablePreferenceField.DoubleTap -> R.string.portable_preferences_field_doubletap
         PortablePreferenceField.Pinch -> R.string.portable_preferences_field_pinch
         PortablePreferenceField.SwipeDown -> R.string.portable_preferences_field_swipedown

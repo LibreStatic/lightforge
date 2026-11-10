@@ -358,4 +358,8 @@
     <string name="settings_save_search_history_supporting">Behält letzte Suchanfragen auf diesem Gerät. Beim Ausschalten werden sie gelöscht.</string>
     <string name="settings_slideshow_mirror">Diashow auf dem Außendisplay oder als Face to Face spiegeln</string>
     <string name="settings_slideshow_mirror_summary">Diashows auf dem Außendisplay oder als Face to Face zeigen</string>
+    <string name="settings_viewer_hdr_photos">HDR-Fotos in HDR anzeigen</string>
+    <string name="settings_viewer_hdr_photos_summary">Hebt Lichter von Ultra-HDR-Fotos auf HDR-fähigen Displays an</string>
+    <string name="settings_slideshow_hdr_photos">HDR-Fotos in Diashows anzeigen</string>
+    <string name="settings_slideshow_hdr_photos_summary">Gain Map von Ultra-HDR-Fotos während Diashows verwenden</string>
 </resources>

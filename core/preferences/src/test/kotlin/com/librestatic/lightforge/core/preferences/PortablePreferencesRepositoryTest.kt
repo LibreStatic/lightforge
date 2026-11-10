@@ -269,9 +269,26 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun hdrPhotoFlagsDefaultAndRoundTrip() = test { repo, _ ->
+        val defaults = repo.settings.first()
+        assertEquals(true, defaults.playback.viewerHdrPhotos)
+        assertEquals(false, defaults.slideshow.hdrPhotos)
+        repo.update {
+            it.copy(
+                playback = it.playback.copy(viewerHdrPhotos = false),
+                slideshow = it.slideshow.copy(hdrPhotos = true),
+            )
+        }
+        assertEquals(false, repo.settings.first().playback.viewerHdrPhotos)
+        assertEquals(true, repo.settings.first().slideshow.hdrPhotos)
+        assertEquals(false, repo.exportJson().getJSONObject("playback").getBoolean("viewerHdrPhotos"))
+        assertEquals(true, repo.exportJson().getJSONObject("slideshow").getBoolean("hdrPhotos"))
+    }
+
+    @Test
     fun slideshowOptionsTravelInThePlaybackGroup() = test { repo, _ ->
         val bytes = payload(
-            """{"slideshow":{"intervalSeconds":30,"shuffle":true,"transition":"KenBurns","includeVideos":false,"keepScreenOn":false,"repeat":false,"mirrorToSharedView":true}}"""
+            """{"slideshow":{"intervalSeconds":30,"shuffle":true,"transition":"KenBurns","includeVideos":false,"keepScreenOn":false,"repeat":false,"mirrorToSharedView":true,"hdrPhotos":true}}"""
         )
         val review = repo.review(bytes, UUID.randomUUID().toString())
         assertEquals(setOf(PortablePreferenceGroup.Playback), review.availableGroups)
@@ -286,6 +303,7 @@ class PortablePreferencesRepositoryTest {
                 keepScreenOn = false,
                 repeat = false,
                 mirrorToSharedView = true,
+                hdrPhotos = true,
             ),
             repo.settings.first().slideshow,
         )

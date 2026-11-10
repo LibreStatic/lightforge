@@ -364,4 +364,8 @@
     <string name="settings_save_search_history_supporting">Keep recent searches on this device. Turning it off deletes them.</string>
     <string name="settings_slideshow_mirror">Mirror slideshow on outer screen or face to face</string>
     <string name="settings_slideshow_mirror_summary">Show slideshows on the outer screen or face to face</string>
+    <string name="settings_viewer_hdr_photos">Show HDR photos in HDR</string>
+    <string name="settings_viewer_hdr_photos_summary">Brighten highlights of Ultra HDR photos on HDR-capable screens</string>
+    <string name="settings_slideshow_hdr_photos">Show HDR photos in slideshows</string>
+    <string name="settings_slideshow_hdr_photos_summary">Use the gain map of Ultra HDR photos during slideshows</string>
 </resources>

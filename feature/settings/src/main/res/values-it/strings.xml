@@ -365,4 +365,8 @@
     <string name="settings_save_search_history_supporting">Conserva le ricerche recenti su questo dispositivo. Disattivandola vengono eliminate.</string>
     <string name="settings_slideshow_mirror">Riproduci la presentazione sullo schermo esterno o faccia a faccia</string>
     <string name="settings_slideshow_mirror_summary">Mostra le presentazioni sullo schermo esterno o faccia a faccia</string>
+    <string name="settings_viewer_hdr_photos">Mostra le foto HDR in HDR</string>
+    <string name="settings_viewer_hdr_photos_summary">Esalta le alte luci delle foto Ultra HDR sugli schermi compatibili con HDR</string>
+    <string name="settings_slideshow_hdr_photos">Mostra le foto HDR nelle presentazioni</string>
+    <string name="settings_slideshow_hdr_photos_summary">Usa la mappa di guadagno delle foto Ultra HDR durante le presentazioni</string>
 </resources>
