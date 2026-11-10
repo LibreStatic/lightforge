@@ -66,7 +66,7 @@ fun mediaFileTypeLabel(displayName: String?, isVideo: Boolean): String? {
     }
     return when (extension) {
         "jpg", "jpeg", "jpe" -> null
-        "gif", "png", "webp", "avif", "bmp" -> extension.uppercase()
+        "gif", "png", "webp", "avif", "jxl", "bmp" -> extension.uppercase()
         "heic", "heif" -> "HEIC"
         "tif", "tiff" -> "TIFF"
         in RawFormats.extensions -> "RAW"

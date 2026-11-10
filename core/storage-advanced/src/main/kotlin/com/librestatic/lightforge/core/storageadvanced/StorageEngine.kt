@@ -759,7 +759,7 @@ internal class StorageEngine(
         const val NOMEDIA = ".nomedia"
 
         private val MEDIA_EXTENSIONS = setOf(
-            "jpg", "jpeg", "jpe", "png", "gif", "webp", "heic", "heif", "avif", "bmp", "wbmp", "dng", "cr2", "cr3",
+            "jpg", "jpeg", "jpe", "png", "gif", "webp", "heic", "heif", "avif", "jxl", "bmp", "wbmp", "dng", "cr2", "cr3",
             "nef", "arw", "orf", "rw2", "raf", "pef", "srw", "mp4", "m4v", "mkv", "webm", "3gp", "3g2", "mov", "avi",
             "mpg", "mpeg", "flv", "wmv", "ogv",
         )

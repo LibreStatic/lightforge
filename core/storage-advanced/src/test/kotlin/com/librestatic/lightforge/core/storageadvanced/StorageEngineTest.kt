@@ -809,4 +809,10 @@ class StorageEngineTest {
         assertTrue(engine().deleteDirectory(folder.path) is AdvancedResult.Failed)
         assertTrue(folder.exists())
     }
+
+    @Test fun jpegXlFilesAreRecognisedAsMedia() {
+        assertTrue(StorageEngine.isMediaName("photo.jxl"))
+        assertTrue(StorageEngine.isMediaName("PHOTO.JXL"))
+        assertFalse(StorageEngine.isMediaName("notes.jx"))
+    }
 }

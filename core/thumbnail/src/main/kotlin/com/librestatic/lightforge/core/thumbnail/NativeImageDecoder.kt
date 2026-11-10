@@ -35,6 +35,7 @@ class NativeImageDecoder private constructor(
     constructor(context: Context) : this(context.contentResolver, VideoThumbnailFallback(context))
 
     private val heifFallback = HeifFallbackDecoder(resolver)
+    private val jxlFallback = JxlFallbackDecoder(resolver)
 
     /**
      * MediaProvider rejects some valid HEIFs (e.g. iOS HDR gain-map HEICs); those fall back to an
@@ -44,6 +45,7 @@ class NativeImageDecoder private constructor(
     fun thumbnail(uri: Uri, size: Size, signal: CancellationSignal): Bitmap {
         val key = uri.toString()
         if (key in rawFallbackThumbnailUris) return rawThumbnail(uri, size)
+        if (key in jxlFallbackThumbnailUris) return jxlFallback.decodeThumbnail(uri, size, signal)
         if (videoFallback != null && key in videoFallbackThumbnailUris) {
             return videoFallback.decodeThumbnail(uri, size, signal)
         }
@@ -74,6 +76,21 @@ class NativeImageDecoder private constructor(
             if (fallback != null) {
                 failedThumbnailUris[key] = true
                 return fallback
+            }
+            val jxl = try {
+                if (jxlFallback.isJxl(uri)) jxlFallback.decodeThumbnail(uri, size, signal) else null
+            } catch (e: OperationCanceledException) {
+                throw e
+            } catch (e: IOException) {
+                original.addSuppressed(e)
+                null
+            } catch (e: RuntimeException) {
+                original.addSuppressed(e)
+                null
+            }
+            if (jxl != null) {
+                jxlFallbackThumbnailUris[key] = true
+                return jxl
             }
             if (videoFallback != null && videoFallback.isVideo(uri)) {
                 val video = try {
@@ -202,10 +219,14 @@ class NativeImageDecoder private constructor(
         false
     }
 
-    /** HEIF fallback for the viewer; its orientation comes from irot/imir, so EXIF is not applied. */
+    /**
+     * HEIF and JPEG XL fallbacks for the viewer; their orientation comes from irot/imir and the
+     * codestream, so EXIF is not applied.
+     */
     private fun heifPreview(uri: Uri, targetWidth: Int, targetHeight: Int, original: IOException): Bitmap {
         try {
             if (heifFallback.isHeif(uri)) return heifFallback.decodePrimary(uri, targetWidth, targetHeight)
+            if (jxlFallback.isJxl(uri)) return jxlFallback.decodePrimary(uri, targetWidth, targetHeight)
         } catch (e: OperationCanceledException) {
             throw e
         } catch (e: IOException) {
@@ -364,6 +385,13 @@ private val failedThumbnailUris: MutableMap<String, Boolean> = java.util.Collect
 
 /** Camera RAW URIs whose platform thumbnail fails (Skia "invalid scale"); they go straight to the sampled decode. */
 private val rawFallbackThumbnailUris: MutableMap<String, Boolean> = java.util.Collections.synchronizedMap(
+    object : LinkedHashMap<String, Boolean>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>): Boolean = size > 256
+    },
+)
+
+/** JPEG XL URIs the platform cannot thumbnail; they go straight to libjxl. */
+private val jxlFallbackThumbnailUris: MutableMap<String, Boolean> = java.util.Collections.synchronizedMap(
     object : LinkedHashMap<String, Boolean>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>): Boolean = size > 256
     },

@@ -402,6 +402,7 @@ object DetailsFormatting {
         "image/heic-sequence" to "HEIC",
         "image/heif-sequence" to "HEIF",
         "image/avif" to "AVIF",
+        "image/jxl" to "JPEG XL",
         "image/bmp" to "BMP",
         "image/x-ms-bmp" to "BMP",
         "image/tiff" to "TIFF",

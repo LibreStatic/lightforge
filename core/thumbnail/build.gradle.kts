@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:mediastore"))
     implementation(project(":core:legacy-video"))
+    implementation(project(":core:jxl"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.media3.inspector)
