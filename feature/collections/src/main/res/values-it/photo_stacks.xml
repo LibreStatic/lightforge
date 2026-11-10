@@ -42,4 +42,7 @@
     <string name="stacks_collection_hint">Esamina foto simili, scegli una copertina e conserva i gruppi su questo dispositivo.</string>
     <string name="stacks_missing_title">Questa pila non è disponibile</string>
     <string name="stacks_more">Altre opzioni</string>
+    <string name="stacks_group_bursts">Raggruppa automaticamente le raffiche</string>
+    <string name="stacks_group_bursts_body">Le raffiche della fotocamera vengono impilate in base al nome del file. Le tue pile non vengono mai modificate.</string>
+    <string name="stacks_burst">Raffica</string>
 </resources>

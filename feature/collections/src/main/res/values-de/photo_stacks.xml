@@ -42,4 +42,7 @@
     <string name="stacks_collection_hint">Ähnliche Fotos prüfen, ein Titelbild wählen und Gruppen auf diesem Gerät behalten.</string>
     <string name="stacks_missing_title">Dieser Stapel ist nicht verfügbar</string>
     <string name="stacks_more">Weitere Optionen</string>
+    <string name="stacks_group_bursts">Serienbilder automatisch gruppieren</string>
+    <string name="stacks_group_bursts_body">Serienbilder der Kamera werden anhand ihrer Dateinamen gestapelt. Eigene Stapel bleiben unverändert.</string>
+    <string name="stacks_burst">Serienbild</string>
 </resources>

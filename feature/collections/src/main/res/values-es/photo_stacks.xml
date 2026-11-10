@@ -42,4 +42,7 @@
     <string name="stacks_collection_hint">Revisa fotos similares, elige una portada y conserva los grupos en este dispositivo.</string>
     <string name="stacks_missing_title">Esta pila no está disponible</string>
     <string name="stacks_more">Más opciones</string>
+    <string name="stacks_group_bursts">Agrupar ráfagas automáticamente</string>
+    <string name="stacks_group_bursts_body">Las ráfagas de la cámara se apilan según el nombre de archivo. Tus propias pilas nunca se modifican.</string>
+    <string name="stacks_burst">Ráfaga</string>
 </resources>

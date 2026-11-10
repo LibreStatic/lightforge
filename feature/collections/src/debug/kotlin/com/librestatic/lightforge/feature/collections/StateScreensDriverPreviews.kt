@@ -20,6 +20,7 @@ import com.librestatic.lightforge.core.database.DocumentArchiveRuleEntity
 import com.librestatic.lightforge.core.database.DocumentAnnotationEntity
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.MediaItemEntity
+import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.thumbnail.fakeThumbnailLoader
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 
@@ -108,6 +109,43 @@ fun DocumentsPopulatedPreview() {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
             DocumentsContent(repository, thumbnailLoader = remember { fakeThumbnailLoader() }, onPdf = {}, onPdfStudio = {}, onBack = {})
+        }
+    }
+}
+
+/** Saved stacks where the library sync grouped Pixel-style bursts: "Burst" label and the automatic-grouping switch. */
+@Composable
+fun PhotoStacksBurstPreview() {
+    val database = emptyDatabase()
+    var seeded by remember(database) { mutableStateOf(false) }
+    var groupBursts by remember { mutableStateOf(true) }
+    val repository = remember(database) { GalleryPhotoStackRepository(database) }
+    LaunchedEffect(database) {
+        val names = listOf(
+            "00000IMG_00000_BURST20260101123456789.jpg", "00001IMG_00001_BURST20260101123456789.jpg",
+            "00002IMG_00002_BURST20260101123456789_COVER.jpg", "IMG_20260102_090000_BURST001.jpg",
+            "IMG_20260102_090000_BURST002.jpg", "IMG_20260103_100000.jpg", "IMG_20260103_100001.jpg",
+        )
+        val rows = names.mapIndexed { i, name ->
+            val id = i + 1L
+            MediaItemEntity(
+                "external_primary", id, 1, "image/jpeg", name, 2_400_000, 4000, 3000, 0, 0,
+                1_760_000_000_000L - id * 1000L, id, id, 1_760_000_000_000L - id * 1000L, 1, 1,
+                1, "Camera", "DCIM/Camera/", false, false, true, 1,
+            )
+        }
+        database.libraryDao().upsertMediaRows(rows)
+        repository.syncBursts(true)
+        repository.create(listOf(MediaKey("external_primary", 6), MediaKey("external_primary", 7)), title = "Beach")
+        seeded = true
+    }
+    if (!seeded) return
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            PhotoStacksContent(
+                repository, thumbnailLoader = remember { fakeThumbnailLoader() }, onBack = {}, onAnalysis = {},
+                groupBursts = groupBursts, onGroupBurstsChange = { groupBursts = it },
+            )
         }
     }
 }

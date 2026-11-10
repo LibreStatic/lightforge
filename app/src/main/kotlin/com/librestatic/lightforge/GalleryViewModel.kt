@@ -856,6 +856,14 @@ class GalleryViewModel @Inject constructor(
         active?.let { com.librestatic.lightforge.core.data.GalleryPhotoStackRepository(it.database) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val burstStackSync = BurstStackSync(viewModelScope, photoStackRepository, gallerySettingsRepository)
+
+    fun setGroupBurstsAutomatically(enabled: Boolean) {
+        viewModelScope.launch {
+            gallerySettingsRepository.update { it.copy(library = it.library.copy(groupBurstsAutomatically = enabled)) }
+        }
+    }
+
     suspend fun createSelectedPhotoStack(): String? {
         val selected = mutableSelection.value as? SelectionSpec.Explicit ?: return null
         if (selected.keys.size < 2 || selectedPdfSources().isEmpty()) return null
@@ -8557,6 +8565,7 @@ class GalleryViewModel @Inject constructor(
             }
             if (completed) mutableEngineState.value = LibraryEngineState.Ready
             if (completed) startMediaDetails(active)
+            if (completed && (requiresSearchRebuild || reconcileUnobservedChanges || changedItems > 0)) burstStackSync.requestSync()
             // The timeline is already usable, so failing maintenance is logged instead of
             // replacing it with the library error screen; the next refresh retries.
             if (completed) try { withContext(Dispatchers.IO) {

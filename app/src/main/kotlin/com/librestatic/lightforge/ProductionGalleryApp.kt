@@ -2812,8 +2812,8 @@ internal fun ProductionGalleryApp(
                     )
                 }
                 SurfaceRoute.Stacks -> photoStackRepository?.let { repository ->
-                    com.librestatic.lightforge.feature.collections.PhotoStacksContent(
-                        repository = repository, thumbnailLoader = thumbnails, initialStackId = initialStackId,
+                    BurstAwarePhotoStacks(
+                        viewModel, repository, thumbnails, initialStackId,
                         onBack = { initialStackId = null; route = SurfaceRoute.Root },
                         onAnalysis = { route = SurfaceRoute.Settings },
                     )

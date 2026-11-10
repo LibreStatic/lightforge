@@ -42,4 +42,7 @@
     <string name="stacks_collection_hint">Examinez les photos similaires, choisissez une couverture et conservez les groupes sur cet appareil.</string>
     <string name="stacks_missing_title">Cette pile n\'est pas disponible</string>
     <string name="stacks_more">Plus d’options</string>
+    <string name="stacks_group_bursts">Grouper les rafales automatiquement</string>
+    <string name="stacks_group_bursts_body">Les rafales de l\'appareil photo sont empilées d\'après leur nom de fichier. Vos propres piles ne sont jamais modifiées.</string>
+    <string name="stacks_burst">Rafale</string>
 </resources>

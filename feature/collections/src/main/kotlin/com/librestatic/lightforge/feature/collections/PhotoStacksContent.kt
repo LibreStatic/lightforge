@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +54,9 @@ fun PhotoStacksContent(
     onBack: () -> Unit,
     onAnalysis: () -> Unit,
     initialStackId: String? = null,
+    /** Null hides the burst switch; otherwise it shows "Group bursts automatically" with this state. */
+    groupBursts: Boolean? = null,
+    onGroupBurstsChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var stackId by rememberSaveable { mutableStateOf(initialStackId) }
@@ -329,6 +333,21 @@ fun PhotoStacksContent(
                         else R.string.stacks_create_hint
                     )
                 )
+                if (tab == 0 && groupBursts != null)
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(
+                            value = groupBursts,
+                            role = androidx.compose.ui.semantics.Role.Switch,
+                            onValueChange = onGroupBurstsChange,
+                        ).testTag("group-bursts-toggle"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.stacks_group_bursts), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.stacks_group_bursts_body), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = groupBursts, onCheckedChange = null)
+                    }
                 if (tab == 1)
                     TextButton(onClick = onAnalysis, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.stacks_analysis))
@@ -407,6 +426,12 @@ fun PhotoStacksContent(
                                                     row.totalCount,
                                                 )
                                             )
+                                            if (row.stack.origin == PhotoStackOriginBurst)
+                                                Text(
+                                                    stringResource(R.string.stacks_burst),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
                                         }
                                     }
                                 }

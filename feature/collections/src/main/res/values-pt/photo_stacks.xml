@@ -42,4 +42,7 @@
     <string name="stacks_collection_hint">Revise fotos semelhantes, escolha uma capa e mantenha os grupos neste dispositivo.</string>
     <string name="stacks_missing_title">Esta pilha não está disponível</string>
     <string name="stacks_more">Mais opções</string>
+    <string name="stacks_group_bursts">Agrupar rajadas automaticamente</string>
+    <string name="stacks_group_bursts_body">As rajadas da câmera são empilhadas pelo nome do arquivo. Suas próprias pilhas nunca são alteradas.</string>
+    <string name="stacks_burst">Rajada</string>
 </resources>

@@ -42,4 +42,7 @@
     <string name="stacks_collection_hint">Review similar photos, choose a cover and keep your groups on this device.</string>
     <string name="stacks_missing_title">This stack isn\'t available</string>
     <string name="stacks_more">More options</string>
+    <string name="stacks_group_bursts">Group bursts automatically</string>
+    <string name="stacks_group_bursts_body">Camera bursts are stacked from their file names. Your own stacks are never changed.</string>
+    <string name="stacks_burst">Burst</string>
 </resources>
