@@ -71,6 +71,7 @@ internal data class PhotoEditorInitialUi(
     val cropTool: PhotoCropTool = PhotoCropTool.Crop,
     val looksTab: PhotoLooksTab = PhotoLooksTab.Filters,
     val searchOpen: Boolean = false,
+    val drawTool: PhotoDrawTool? = null,
 )
 
 internal val LocalPhotoEditorInitialUi = compositionLocalOf { PhotoEditorInitialUi() }
@@ -81,6 +82,7 @@ internal fun tabLabel(tab: PhotoEditorTab): String = when (tab) {
     PhotoEditorTab.Crop -> stringResource(R.string.photo_editor_crop)
     PhotoEditorTab.Adjust -> stringResource(R.string.photo_editor_adjust)
     PhotoEditorTab.Actions -> stringResource(R.string.photo_editor_tab_actions)
+    PhotoEditorTab.Draw -> stringResource(R.string.photo_editor_tab_draw)
     PhotoEditorTab.Filters -> stringResource(R.string.photo_editor_filters)
     PhotoEditorTab.More -> stringResource(R.string.photo_editor_tab_more)
     PhotoEditorTab.Raw -> stringResource(R.string.photo_editor_raw_title)
@@ -93,6 +95,7 @@ internal val PhotoEditorTab.icon: ImageVector
         PhotoEditorTab.Crop -> GalleryIcons.Crop
         PhotoEditorTab.Adjust -> GalleryIcons.Tune
         PhotoEditorTab.Actions -> GalleryIcons.Cleanup
+        PhotoEditorTab.Draw -> GalleryIcons.Draw
         PhotoEditorTab.Filters -> GalleryIcons.Palette
         PhotoEditorTab.More -> GalleryIcons.More
         PhotoEditorTab.Raw -> GalleryIcons.AdjustExposure

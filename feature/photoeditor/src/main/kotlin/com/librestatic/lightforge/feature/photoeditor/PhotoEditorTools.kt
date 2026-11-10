@@ -8,16 +8,17 @@ import java.text.Normalizer
 import java.util.Locale
 
 /** What the inspector shows. Eraser and cut-out are sub-tools of the Actions tab. */
-internal enum class PhotoEditorTool { Automatic, Crop, Adjust, Filters, ObjectEraser, SubjectClip, More, Raw, Export }
+internal enum class PhotoEditorTool { Automatic, Crop, Adjust, Filters, ObjectEraser, SubjectClip, Draw, More, Raw, Export }
 
 /** The pill tabs. */
-internal enum class PhotoEditorTab { Automatic, Crop, Adjust, Actions, Filters, More, Raw, Export }
+internal enum class PhotoEditorTab { Automatic, Crop, Adjust, Actions, Draw, Filters, More, Raw, Export }
 
 internal fun PhotoEditorTool.tab(): PhotoEditorTab = when (this) {
     PhotoEditorTool.Automatic -> PhotoEditorTab.Automatic
     PhotoEditorTool.Crop -> PhotoEditorTab.Crop
     PhotoEditorTool.Adjust -> PhotoEditorTab.Adjust
     PhotoEditorTool.Filters -> PhotoEditorTab.Filters
+    PhotoEditorTool.Draw -> PhotoEditorTab.Draw
     PhotoEditorTool.ObjectEraser, PhotoEditorTool.SubjectClip -> PhotoEditorTab.Actions
     PhotoEditorTool.More -> PhotoEditorTab.More
     PhotoEditorTool.Raw -> PhotoEditorTab.Raw
@@ -29,6 +30,7 @@ internal fun PhotoEditorTab.firstTool(): PhotoEditorTool = when (this) {
     PhotoEditorTab.Crop -> PhotoEditorTool.Crop
     PhotoEditorTab.Adjust -> PhotoEditorTool.Adjust
     PhotoEditorTab.Actions -> PhotoEditorTool.ObjectEraser
+    PhotoEditorTab.Draw -> PhotoEditorTool.Draw
     PhotoEditorTab.Filters -> PhotoEditorTool.Filters
     PhotoEditorTab.More -> PhotoEditorTool.More
     PhotoEditorTab.Raw -> PhotoEditorTool.Raw
@@ -45,6 +47,7 @@ internal fun photoEditorTabs(isRaw: Boolean, canOpenWith: Boolean): List<PhotoEd
             PhotoEditorTab.Crop,
             PhotoEditorTab.Adjust,
             PhotoEditorTab.Actions,
+            PhotoEditorTab.Draw,
             PhotoEditorTab.Filters,
             PhotoEditorTab.More.takeIf { canOpenWith },
         )
@@ -137,6 +140,7 @@ internal data class PhotoToolDestination(
     val adjustTile: PhotoAdjustTile? = null,
     val cropTool: PhotoCropTool? = null,
     val looksTab: PhotoLooksTab? = null,
+    val drawTool: PhotoDrawTool? = null,
 )
 
 /** A searchable tool; its localized name is [labelRes]. */
@@ -162,6 +166,9 @@ internal fun photoToolEntries(isRaw: Boolean, canOpenWith: Boolean): List<PhotoT
     }
     add(PhotoToolEntry(R.string.photo_editor_object_eraser, PhotoToolDestination(PhotoEditorTool.ObjectEraser), GalleryIcons.Cleanup))
     add(PhotoToolEntry(R.string.photo_editor_subject_clip, PhotoToolDestination(PhotoEditorTool.SubjectClip), GalleryIcons.CenterFocusStrong))
+    PhotoDrawTool.entries.forEach {
+        add(PhotoToolEntry(it.labelRes, PhotoToolDestination(PhotoEditorTool.Draw, drawTool = it), it.icon))
+    }
     add(PhotoToolEntry(R.string.photo_editor_filters, PhotoToolDestination(PhotoEditorTool.Filters, looksTab = PhotoLooksTab.Filters), GalleryIcons.Palette))
     add(PhotoToolEntry(R.string.photo_editor_looks_mine, PhotoToolDestination(PhotoEditorTool.Filters, looksTab = PhotoLooksTab.Mine), GalleryIcons.Heart))
     if (canOpenWith) {
@@ -194,3 +201,38 @@ internal fun filterToolEntries(
         (needle.length >= 3 && name.contains(needle)) || queryWords.all { word -> nameWords.any { it.startsWith(word) } }
     }
 }
+
+@get:StringRes
+internal val PhotoDrawTool.labelRes: Int
+    get() = when (this) {
+        PhotoDrawTool.Pen -> R.string.photo_editor_draw_pen
+        PhotoDrawTool.Highlighter -> R.string.photo_editor_draw_highlighter
+        PhotoDrawTool.Eraser -> R.string.photo_editor_draw_eraser
+        PhotoDrawTool.Line -> R.string.photo_editor_draw_line
+        PhotoDrawTool.Arrow -> R.string.photo_editor_draw_arrow
+        PhotoDrawTool.Rectangle -> R.string.photo_editor_draw_rectangle
+        PhotoDrawTool.Oval -> R.string.photo_editor_draw_oval
+        PhotoDrawTool.BlurBrush -> R.string.photo_editor_draw_blur_brush
+        PhotoDrawTool.PixelateBrush -> R.string.photo_editor_draw_pixelate_brush
+        PhotoDrawTool.BlurRegion -> R.string.photo_editor_draw_blur_region
+        PhotoDrawTool.PixelateRegion -> R.string.photo_editor_draw_pixelate_region
+        PhotoDrawTool.Image -> R.string.photo_editor_draw_image
+        PhotoDrawTool.Text -> R.string.photo_editor_draw_text
+        PhotoDrawTool.Emoji -> R.string.photo_editor_draw_emoji
+    }
+
+internal val PhotoDrawTool.icon: ImageVector
+    get() = when (this) {
+        PhotoDrawTool.Pen -> GalleryIcons.Brush
+        PhotoDrawTool.Highlighter -> GalleryIcons.Highlighter
+        PhotoDrawTool.Eraser -> GalleryIcons.Cleanup
+        PhotoDrawTool.Line -> GalleryIcons.Line
+        PhotoDrawTool.Arrow -> GalleryIcons.Arrow
+        PhotoDrawTool.Rectangle -> GalleryIcons.Rectangle
+        PhotoDrawTool.Oval -> GalleryIcons.Unchecked
+        PhotoDrawTool.BlurBrush, PhotoDrawTool.BlurRegion -> GalleryIcons.Blur
+        PhotoDrawTool.PixelateBrush, PhotoDrawTool.PixelateRegion -> GalleryIcons.Mosaic
+        PhotoDrawTool.Image -> GalleryIcons.AddPhotoAlternate
+        PhotoDrawTool.Text -> GalleryIcons.TextFields
+        PhotoDrawTool.Emoji -> GalleryIcons.Emoji
+    }

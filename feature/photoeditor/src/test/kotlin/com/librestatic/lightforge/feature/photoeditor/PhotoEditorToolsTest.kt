@@ -34,6 +34,20 @@ class PhotoEditorToolsTest {
         R.string.photo_editor_filters to "Filtros",
         R.string.photo_editor_looks_mine to "Mis filtros",
         R.string.photo_editor_open_with to "Abrir con",
+        R.string.photo_editor_draw_pen to "Lápiz",
+        R.string.photo_editor_draw_highlighter to "Resaltador",
+        R.string.photo_editor_draw_eraser to "Goma",
+        R.string.photo_editor_draw_line to "Línea",
+        R.string.photo_editor_draw_arrow to "Flecha",
+        R.string.photo_editor_draw_rectangle to "Rectángulo",
+        R.string.photo_editor_draw_oval to "Óvalo",
+        R.string.photo_editor_draw_blur_brush to "Pincel de desenfoque",
+        R.string.photo_editor_draw_pixelate_brush to "Pincel de pixelado",
+        R.string.photo_editor_draw_blur_region to "Área de desenfoque",
+        R.string.photo_editor_draw_pixelate_region to "Área de pixelado",
+        R.string.photo_editor_draw_image to "Imagen",
+        R.string.photo_editor_draw_text to "Texto",
+        R.string.photo_editor_draw_emoji to "Sticker de emoji",
     )
     private val entries = photoToolEntries(isRaw = false, canOpenWith = true)
 
@@ -117,5 +131,23 @@ class PhotoEditorToolsTest {
         assertEquals(PhotoEditorTab.Actions, PhotoEditorTool.SubjectClip.tab())
         assertEquals(PhotoEditorTool.ObjectEraser, PhotoEditorTab.Actions.firstTool())
         PhotoEditorTab.entries.forEach { assertEquals(it, it.firstTool().tab()) }
+    }
+
+    @Test
+    fun drawTabSitsBetweenActionsAndFiltersAndOffersEveryDrawTool() {
+        val tabs = photoEditorTabs(false, canOpenWith = true)
+        assertEquals(
+            listOf(
+                PhotoEditorTab.Automatic, PhotoEditorTab.Crop, PhotoEditorTab.Adjust, PhotoEditorTab.Actions,
+                PhotoEditorTab.Draw, PhotoEditorTab.Filters, PhotoEditorTab.More,
+            ),
+            tabs,
+        )
+        assertEquals(PhotoEditorTab.Draw, PhotoEditorTool.Draw.tab())
+        assertEquals(PhotoEditorTool.Draw, PhotoEditorTab.Draw.firstTool())
+        assertEquals(PhotoDrawTool.entries, entries.mapNotNull { it.destination.drawTool })
+        assertTrue(entries.filter { it.destination.drawTool != null }.all { it.destination.tool == PhotoEditorTool.Draw })
+        assertFalse(photoEditorTabs(true, canOpenWith = true).contains(PhotoEditorTab.Draw))
+        assertEquals(listOf("Pincel de desenfoque", "Área de desenfoque"), search("desenfoque"))
     }
 }

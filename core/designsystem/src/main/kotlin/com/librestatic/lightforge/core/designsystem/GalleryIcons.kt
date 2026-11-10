@@ -58,6 +58,15 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Highlight
+import androidx.compose.material.icons.rounded.HorizontalRule
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Grid4x4
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Pets
@@ -353,6 +362,17 @@ val GalleryIconAdjustLuminance: ImageVector get() = Icons.Rounded.Brightness5
 val GalleryIconAdjustPivot: ImageVector get() = Icons.Rounded.Adjust
 val GalleryIconAdjustIntensity: ImageVector get() = Icons.Rounded.Opacity
 
+// Photo editor Draw tab.
+val GalleryIconDraw: ImageVector get() = Icons.Rounded.Draw
+val GalleryIconBrush: ImageVector get() = Icons.Rounded.Brush
+val GalleryIconHighlighter: ImageVector get() = Icons.Rounded.Highlight
+val GalleryIconLine: ImageVector get() = Icons.Rounded.HorizontalRule
+val GalleryIconArrow: ImageVector get() = Icons.Rounded.NorthEast
+val GalleryIconRectangle: ImageVector get() = Icons.Rounded.CropSquare
+val GalleryIconBlur: ImageVector get() = Icons.Rounded.BlurOn
+val GalleryIconMosaic: ImageVector get() = Icons.Rounded.Grid4x4
+val GalleryIconEmoji: ImageVector get() = Icons.Rounded.EmojiEmotions
+
 /**
  * Standard gallery icon composable with Material 3 defaults:
  * 22dp size (matches CSS svg width/height: 22px), 1.9 stroke-width equivalent.
@@ -510,4 +530,13 @@ object GalleryIcons {
     val AdjustLuminance get() = GalleryIconAdjustLuminance
     val AdjustPivot get() = GalleryIconAdjustPivot
     val AdjustIntensity get() = GalleryIconAdjustIntensity
+    val Draw get() = GalleryIconDraw
+    val Brush get() = GalleryIconBrush
+    val Highlighter get() = GalleryIconHighlighter
+    val Line get() = GalleryIconLine
+    val Arrow get() = GalleryIconArrow
+    val Rectangle get() = GalleryIconRectangle
+    val Blur get() = GalleryIconBlur
+    val Mosaic get() = GalleryIconMosaic
+    val Emoji get() = GalleryIconEmoji
 }

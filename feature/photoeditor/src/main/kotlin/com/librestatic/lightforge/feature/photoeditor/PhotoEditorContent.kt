@@ -66,6 +66,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.size
 import com.librestatic.lightforge.core.model.EditOperation
+import com.librestatic.lightforge.core.model.DrawLayer
+import com.librestatic.lightforge.core.editing.image.DrawGeometry
 import com.librestatic.lightforge.core.model.cameraFrame
 import com.librestatic.lightforge.core.editing.image.PhotoAutoEnhancementSuggestions
 import com.librestatic.lightforge.core.model.RawDevelopmentSettings
@@ -138,6 +140,8 @@ data class PhotoEditorContentState(
     val autoStraightenDegrees: Float? = null,
     /** The committed perspective correction, or null for none. */
     val perspective: EditOperation.Perspective? = null,
+    /** The recipe's Draw layers, in paint order; the editor draws them over the graded preview. */
+    val drawLayers: List<DrawLayer> = emptyList(),
 )
 
 @Composable
@@ -175,6 +179,8 @@ fun PhotoEditorContent(
     onRenameCustomLook: (id: String, name: String) -> Unit = { _, _ -> },
     onDeleteCustomLook: (id: String) -> Unit = {},
     onAutoStraighten: () -> Unit = {},
+    /** Opens the host's image picker and reports the chosen picture back; null hides the Draw tab's image tool. */
+    onPickDrawImage: (((PhotoDrawImage) -> Unit) -> Unit)? = null,
     /** Hands the photo to another editor app; the More tab only exists while this is set. */
     onOpenWith: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -209,6 +215,20 @@ fun PhotoEditorContent(
         onAutoStraighten = onAutoStraighten,
         onOpenWith = onOpenWith,
     )
+    // The Draw tab. Layers live in the host's history; the controller carries the tool, style and selection.
+    val currentDrawLayers by rememberUpdatedState(state.drawLayers)
+    val currentOnApply by rememberUpdatedState(onApply)
+    val draw = remember {
+        PhotoDrawController({ currentDrawLayers }, { layers -> currentOnApply(EditOperation.Draw(layers)) })
+            .also { controller -> initialUi.drawTool?.let(controller::selectTool) }
+    }
+    val drawGeometry = remember(state.originalPreview, state.geometry) {
+        state.originalPreview?.let { runCatching { DrawGeometry.forOperations(it.width, it.height, state.geometry) }.getOrNull() }
+    }
+    draw.frame = remember(drawGeometry) { drawGeometry?.let(::drawFrameOf) }
+    draw.pickImage = onPickDrawImage
+    // The recipe has caught up with a finished gesture: stop showing its in-flight copy.
+    LaunchedEffect(state.drawLayers) { draw.cancelPreview() }
     // Brush dabs not yet applied; applied dabs live in the view model with the erased preview.
     var eraseStrokes by remember { mutableStateOf<List<PhotoPoint>>(emptyList()) }
     // Pending dabs are in edited-image coordinates: re-project them when crop/rotate/flip change.
@@ -272,6 +292,7 @@ fun PhotoEditorContent(
         destination.adjustTile?.let { adjustTile = it }
         destination.cropTool?.let { cropTool = it }
         destination.looksTab?.let { looksTab = it }
+        destination.drawTool?.let(draw::selectTool)
         selectTool(destination.tool)
         searchOpen = false
     }
@@ -328,7 +349,7 @@ fun PhotoEditorContent(
             )
         },
         media = { mediaModifier ->
-            PreviewStage(state, cropDraft, cameraFrame, compareOriginal, { compareOriginal = it }, { cropDraft = it }, selectedTool, cropTool, experimental, mediaModifier)
+            PreviewStage(state, cropDraft, cameraFrame, compareOriginal, { compareOriginal = it }, { cropDraft = it }, selectedTool, cropTool, experimental, draw, drawGeometry, mediaModifier)
         },
         inspector = { inspectorModifier, layout ->
             PhotoTools(
@@ -349,6 +370,7 @@ fun PhotoEditorContent(
                 onApplyAutoSuggestion,
                 onRawOutputFormatChange,
                 experimental,
+                draw,
                 // An erase or cut-out in flight owns the photo: the panel waits for it.
                 inspectorModifier.blockInputWhile(state.isExperimentalProcessing),
                 sideBySide = layout.isSideBySide,
@@ -378,6 +400,8 @@ private fun PreviewStage(
     selectedTool: PhotoEditorTool,
     cropTool: PhotoCropTool,
     experimental: ExperimentalToolActions,
+    draw: PhotoDrawController,
+    drawGeometry: DrawGeometry?,
     modifier: Modifier,
 ) {
     val zoom = rememberMediaEditorZoomState(state.geometry)
@@ -396,14 +420,15 @@ private fun PreviewStage(
                 zoom,
                 enabled = zoomEnabled,
                 // One finger paints with the eraser, so only two fingers move the photo there.
-                singleFingerPan = selectedTool != PhotoEditorTool.ObjectEraser,
+                singleFingerPan = selectedTool != PhotoEditorTool.ObjectEraser && selectedTool != PhotoEditorTool.Draw,
                 doubleTapZoom = selectedTool != PhotoEditorTool.ObjectEraser &&
-                    selectedTool != PhotoEditorTool.SubjectClip,
+                    selectedTool != PhotoEditorTool.SubjectClip && selectedTool != PhotoEditorTool.Draw,
             ),
         contentAlignment = Alignment.Center,
     ) {
         val erasing = selectedTool == PhotoEditorTool.ObjectEraser && cropDraft == null
         val clipping = selectedTool == PhotoEditorTool.SubjectClip && cropDraft == null
+        val drawing = selectedTool == PhotoEditorTool.Draw && cropDraft == null
         val generating = erasing && state.isExperimentalProcessing
         // Blur the photo while the eraser works so the marked shape stands out (no-op before Android 12).
         val blur by animateDpAsState(if (generating) 12.dp else 0.dp, label = "erase-blur")
@@ -413,6 +438,8 @@ private fun PreviewStage(
             clipping && state.subjectClipPreview != null -> state.subjectClipPreview
             else -> state.gradedPreview ?: state.erasePreview ?: state.preview
         }
+        // Draw layers go over the graded photo with the exporter's own rasterizer, so the preview matches the file.
+        val shown = rememberDrawnPreview(preview, draw.layers, drawGeometry, enabled = cropDraft == null && !compareOriginal && !clipping)
         SideEffect {
             val bitmapSize = preview?.let { IntSize(it.width, it.height) } ?: IntSize.Zero
             zoom.updateSizes(fittedImageBounds(stageSize, bitmapSize).size, stageSize.toSize())
@@ -421,15 +448,15 @@ private fun PreviewStage(
             val description = stringResource(R.string.photo_editor_preview_description)
             Box(Modifier.fillMaxSize().mediaEditorZoomLayer(zoom)) {
             Image(
-                bitmap = preview.asImageBitmap(),
+                bitmap = (shown ?: preview).asImageBitmap(),
                 contentDescription = description,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer(rotationZ = cropDraft?.straightenDegrees ?: 0f)
                     .then(if (blur > 0.dp) Modifier.blur(blur) else Modifier)
-                    .pointerInput(state.originalPreview, cropDraft, erasing, clipping) {
-                    if (cropDraft != null || state.originalPreview == null || erasing || clipping) return@pointerInput
+                    .pointerInput(state.originalPreview, cropDraft, erasing, clipping, drawing) {
+                    if (cropDraft != null || state.originalPreview == null || erasing || clipping || drawing) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         onCompareOriginalChange(true)
@@ -472,6 +499,9 @@ private fun PreviewStage(
                         PerspectiveQuadOutline(IntSize(preview.width, preview.height), it.perspective, Modifier.fillMaxSize())
                     }
                 }
+            }
+            if (drawing) {
+                PhotoDrawOverlay(draw, IntSize(preview.width, preview.height), Modifier.fillMaxSize())
             }
             if (erasing || clipping) {
                 ExperimentalPreviewOverlay(
@@ -567,6 +597,7 @@ private fun PhotoTools(
     onApplyAutoSuggestion: (EditOperation.Tone?) -> Unit,
     onRawOutputFormatChange: (RawOutputFormat) -> Unit,
     experimental: ExperimentalToolActions,
+    draw: PhotoDrawController,
     modifier: Modifier,
     sideBySide: Boolean,
 ) {
@@ -631,6 +662,7 @@ private fun PhotoTools(
                     ActionsTools(selectedTool, onSelectTool)
                     SubjectClipControls(state, experimental)
                 }
+                PhotoEditorTool.Draw -> PhotoDrawControls(draw)
                 PhotoEditorTool.More -> MoreControls(actions.onOpenWith)
                 PhotoEditorTool.Raw -> RawControls(
                     state.rawSettings,

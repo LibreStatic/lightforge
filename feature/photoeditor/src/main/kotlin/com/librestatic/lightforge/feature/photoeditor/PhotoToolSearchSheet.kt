@@ -39,7 +39,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 
 internal fun PhotoToolDestination.searchKey(): String =
-    listOfNotNull(tool.name.lowercase(), adjustTile?.token, cropTool?.token, looksTab?.name?.lowercase()).joinToString("-")
+    listOfNotNull(tool.name.lowercase(), adjustTile?.token, cropTool?.token, looksTab?.name?.lowercase(), drawTool?.token).joinToString("-")
 
 /** Bottom sheet with a text field that filters every tool by its localized name; a tap navigates to it. */
 @OptIn(ExperimentalMaterial3Api::class)

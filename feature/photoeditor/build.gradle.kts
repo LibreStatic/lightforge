@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:editing-image"))
+    implementation(project(":core:annotation"))
     implementation(project(":core:navigation"))
     implementation(project(":feature:objecteraser"))
     implementation(project(":core:ml"))
