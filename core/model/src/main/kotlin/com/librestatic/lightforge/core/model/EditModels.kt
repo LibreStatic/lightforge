@@ -125,6 +125,18 @@ sealed interface EditOperation : java.io.Serializable {
             )
         }
     }
+
+    /**
+     * The photo editor's Draw layers, in paint order (later layers on top), anchored to the
+     * uncropped upright source (see [DrawLayer]). Rendered after the colour grade, so Redact layers
+     * blur or pixelate graded pixels. One Draw slot per recipe; an empty list drops it.
+     */
+    data class Draw(val layers: List<DrawLayer>) : EditOperation {
+        init {
+            require(layers.size <= DrawLayer.MaxLayers)
+            require(layers.map(DrawLayer::id).toSet().size == layers.size) { "Duplicate layer id" }
+        }
+    }
 }
 
 enum class AdjustKey(val token: String) {
@@ -245,6 +257,7 @@ data class EditHistory(
             }
             is EditOperation.Perspective -> placePerspective(operation.takeUnless { it.isIdentity })
             is EditOperation.Rotate, is EditOperation.Flip -> insertGeometry(operation)
+            is EditOperation.Draw -> replaceSlot<EditOperation.Draw>(operation.takeUnless { it.layers.isEmpty() })
         }
         if (operations == present.operations) return this
         return copy(
@@ -522,6 +535,7 @@ object EditOperationCodec {
         is EditOperation.Look -> "look,1,${operation.id},${operation.intensity}"
         is EditOperation.Perspective -> "perspective,1," +
             operation.corners.joinToString(",") { "${it.x},${it.y}" }
+        is EditOperation.Draw -> "draw,1," + DrawLayerCodec.encode(operation.layers)
         is EditOperation.RawDevelop -> buildString {
             val value = operation.settings
             append("raw,1,")
@@ -557,6 +571,10 @@ object EditOperationCodec {
                 EditOperation.Perspective(
                     List(4) { NormalizedPoint(parts[2 + it * 2].toFloat(), parts[3 + it * 2].toFloat()) },
                 )
+            }
+            "draw" -> {
+                require(parts.size == 3 && parts[1] == "1") { "Bad draw: $encoded" }
+                EditOperation.Draw(DrawLayerCodec.decode(parts[2]))
             }
             "raw" -> EditOperation.RawDevelop(
                 RawDevelopmentSettings(
