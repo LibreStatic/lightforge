@@ -51,6 +51,8 @@ class GalleryImportWorker(context: Context, parameters: WorkerParameters) : Coro
         val label = request.source.label
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.cancel(ResultId)
+        // This is unique work, so nothing else is staging files now.
+        ImportFiles.clearStaging(context)
         ImportRunStore.publish(ImportProgressUiState.Running(label, ImportProgress(0, request.keys.size, "", 0, 0)))
         runCatching { setForeground(foreground(label, 0, request.keys.size)) }
         val destination = request.destination?.let { sanitizeDestination(it, label) }
@@ -85,7 +87,7 @@ class GalleryImportWorker(context: Context, parameters: WorkerParameters) : Coro
             } catch (_: SecurityException) {
                 return ImportResult.SourceLost(0, request.keys.size)
             }
-            val sink = MediaStoreImportSink(context.contentResolver, File(context.cacheDir, "import-stage"), spaceProbe)
+            val sink = MediaStoreImportSink(context.contentResolver, ImportFiles.stageDir(context), spaceProbe)
             val engine = ImportEngine(
                 opened.source, sink, FileImportLedgerStore(ImportFiles.ledgerFile(context)), spaceProbe,
             )

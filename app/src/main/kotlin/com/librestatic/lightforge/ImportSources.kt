@@ -26,6 +26,21 @@ internal fun isImportInterface(usbClass: Int, subclass: Int, protocol: Int, name
     (usbClass == UsbConstants.USB_CLASS_STILL_IMAGE && subclass == 1 && protocol == 1) ||
         (usbClass == 0xFF && subclass == 0xFF && protocol == 0 && name == "MTP")
 
+/**
+ * True when a device with these ids is the camera [specId] names (see [ImportSources.cameraId]). The
+ * serial number is unreadable until the user allows the device, so a null [serial] matches on vendor and
+ * product alone.
+ */
+internal fun cameraIdMatches(specId: String, vendorId: Int, productId: Int, serial: String?): Boolean {
+    val base = "mtp:%04x:%04x".format(vendorId, productId)
+    val known = serial?.takeIf { it.isNotBlank() }
+    return when {
+        specId == base -> true
+        known == null -> specId.startsWith("$base:")
+        else -> specId == "$base:$known"
+    }
+}
+
 internal object ImportSources {
     fun cameras(context: Context): List<UsbDevice> =
         context.getSystemService(UsbManager::class.java)?.deviceList.orEmpty().values
@@ -46,6 +61,17 @@ internal object ImportSources {
         return "mtp:%04x:%04x".format(device.vendorId, device.productId) + (serial?.let { ":$it" } ?: "")
     }
 
+    /**
+     * The attached device for [spec]. The USB name changes every time the camera is plugged in, so a
+     * camera that was re-plugged is found by its id.
+     */
+    fun attachedCamera(context: Context, spec: ImportSourceSpec.Camera): UsbDevice? {
+        fun UsbDevice.matches() =
+            cameraIdMatches(spec.id, vendorId, productId, runCatching { serialNumber }.getOrNull())
+        val usb = context.getSystemService(UsbManager::class.java) ?: return null
+        return usb.deviceList[spec.usbName]?.takeIf { it.matches() } ?: cameras(context).firstOrNull { it.matches() }
+    }
+
     fun cameraSpec(device: UsbDevice) = ImportSourceSpec.Camera(cameraId(device), cameraLabel(device), device.deviceName)
 
     fun folderSpec(context: Context, treeUri: Uri): ImportSourceSpec.Folder {
@@ -64,7 +90,7 @@ internal object ImportSources {
         )
         is ImportSourceSpec.Camera -> {
             val usb = context.getSystemService(UsbManager::class.java) ?: throw IOException("No USB host")
-            val device = usb.deviceList[spec.usbName] ?: throw IOException("Device not attached")
+            val device = attachedCamera(context, spec) ?: throw IOException("Device not attached")
             if (!usb.hasPermission(device)) throw IOException("No permission for the device")
             val connection = usb.openDevice(device) ?: throw IOException("Cannot open the device")
             val api = try {
@@ -73,7 +99,7 @@ internal object ImportSources {
                 connection.close()
                 throw e
             }
-            val source = MtpImportSource(api, File(context.cacheDir, "import-mtp"), spec.id, spec.label)
+            val source = MtpImportSource(api, ImportFiles.mtpDir(context), spec.id, spec.label)
             OpenedImportSource(source) { runCatching { api.close() }; runCatching { connection.close() } }
         }
     }

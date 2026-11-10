@@ -98,7 +98,26 @@ internal object ImportFiles {
     fun readRequest(context: Context): ImportRequest? =
         requestFile(context).takeIf { it.isFile }?.let { runCatching { ImportRequest.parse(it.readText()) }.getOrNull() }
 
+    /** Where the sink stages a file before it is published. */
+    fun stageDir(context: Context) = File(context.cacheDir, "import-stage")
+
+    /** Where a camera object is received before it is read as a stream. */
+    fun mtpDir(context: Context) = File(context.cacheDir, "import-mtp")
+
+    /**
+     * Removes staging files a killed process left behind (they can be whole videos). Only call it when no
+     * import is running.
+     */
+    fun clearStaging(context: Context) {
+        for (dir in listOf(stageDir(context), mtpDir(context))) clearDirectory(dir)
+    }
+
     fun clearRequest(context: Context) {
         requestFile(context).delete()
     }
+}
+
+/** Deletes what is inside [dir], keeping the directory. */
+internal fun clearDirectory(dir: File) {
+    dir.listFiles()?.forEach { it.deleteRecursively() }
 }

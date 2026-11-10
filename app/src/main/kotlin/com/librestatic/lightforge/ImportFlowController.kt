@@ -214,7 +214,15 @@ internal class ImportFlowController(private val context: Context, private val sc
             return
         }
         stage = ImportStage.Progress
-        GalleryImportWorker.enqueue(context, request)
+        job?.cancel()
+        job = scope.launch {
+            // A re-plugged camera needs the user's permission again, and the worker cannot ask for it.
+            // When it is missing or refused the worker reports the source as lost.
+            (request.source as? ImportSourceSpec.Camera)
+                ?.let { ImportSources.attachedCamera(context, it) }
+                ?.let { requestUsbPermission(context, it) }
+            GalleryImportWorker.enqueue(context, request)
+        }
     }
 
     fun cancelImport() {
