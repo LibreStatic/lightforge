@@ -254,4 +254,10 @@
     <string name="video_editor_output_codec_set">Codec: %1$s, escolhido nas configurações de saída.</string>
     <string name="video_editor_dismiss_message">Dispensar mensagem</string>
     <string name="video_editor_save_frame">Salvar quadro</string>
+    <string name="video_editor_change_layout">Alterar disposição</string>
+    <string name="video_editor_layout_stacked">Empilhado</string>
+    <string name="video_editor_layout_stacked_tall">Empilhado, vídeo maior</string>
+    <string name="video_editor_layout_beside">Lado a lado</string>
+    <string name="video_editor_fill_preview">Preencher pré-visualização</string>
+    <string name="video_editor_fit_preview">Ajustar pré-visualização</string>
 </resources>

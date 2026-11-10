@@ -233,6 +233,51 @@ private val WideState = CctvState.copy(
     outputSource = CctvSource.copy(width = 1920, height = 1080, frameRate = 30f, nominalFrameRate = 30f, durationMs = 24_000),
 )
 
+/**
+ * Whole editor for a 9:21 phone clip (1080×2520) in a portrait window: it opens beside the panel,
+ * and the layout switch cycles the other arrangements. Driver:
+ * `start VideoEditorTallSourcePreview`, then `click tag=video-editor-layout-switch`.
+ */
+@Preview(widthDp = 412, heightDp = 915)
+@Composable
+fun VideoEditorTallSourcePreview() = DriverFrame {
+    LayoutChoiceEditor(sessionId = "driver-video-editor-tall-source", width = 1080, height = 2520)
+}
+
+/** Whole editor for a 9:16 phone clip (1080×1920) in a portrait window: it opens stacked with a larger video. */
+@Preview(widthDp = 412, heightDp = 915)
+@Composable
+fun VideoEditorPortraitSourcePreview() = DriverFrame {
+    LayoutChoiceEditor(sessionId = "driver-video-editor-portrait-source", width = 1080, height = 1920)
+}
+
+/** The real editor with an in-memory layout store, so nothing is written to the device preferences. */
+@Composable
+private fun LayoutChoiceEditor(sessionId: String, width: Int, height: Int) {
+    var state by remember {
+        mutableStateOf(
+            WideState.copy(outputSource = CctvSource.copy(width = width, height = height, frameRate = 30f, nominalFrameRate = 30f)),
+        )
+    }
+    val layoutStore = remember { InMemoryVideoEditorLayoutStore() }
+    VideoEditorContent(
+        sessionId = sessionId,
+        state = state,
+        controller = null,
+        onBack = {},
+        onSaveCopy = {},
+        onSpeedChange = { state = state.copy(speed = it) },
+        onOriginalVolumeChange = { state = state.copy(originalAudioVolume = it) },
+        onChooseMusic = {},
+        onRemoveMusic = {},
+        onSeek = {},
+        onTrimChange = { start, end -> state = state.copy(trimStartMillis = start, trimEndMillis = end) },
+        onColorGradeChange = { state = state.copy(colorGrade = it) },
+        onOutputSettingsChange = { state = state.copy(output = it) },
+        layoutStore = layoutStore,
+    )
+}
+
 @Composable
 private fun DriverFrame(content: @Composable () -> Unit) {
     LightforgeTheme { Surface(Modifier.fillMaxSize(), content = content) }

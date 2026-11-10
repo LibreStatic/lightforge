@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +44,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -88,6 +90,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -95,6 +98,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -117,7 +121,14 @@ import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgress
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryMonoTypography
+import com.librestatic.lightforge.core.designsystem.LocalMediaEditorLayout
+import com.librestatic.lightforge.core.designsystem.MEDIA_EDITOR_MAX_ZOOM
+import com.librestatic.lightforge.core.designsystem.MediaEditorArrangement
 import com.librestatic.lightforge.core.designsystem.MediaEditorHistory
+import com.librestatic.lightforge.core.designsystem.mediaAspectBucket
+import com.librestatic.lightforge.core.designsystem.mediaEditorCoverScale
+import com.librestatic.lightforge.core.designsystem.nextMediaEditorArrangement
+import com.librestatic.lightforge.core.designsystem.preferredMediaEditorArrangement
 import com.librestatic.lightforge.core.designsystem.MediaEditorZoomResetChip
 import com.librestatic.lightforge.core.designsystem.mediaEditorZoomGestures
 import com.librestatic.lightforge.core.designsystem.mediaEditorZoomLayer
@@ -311,6 +322,8 @@ fun VideoEditorContent(
     /** Saves the paused frame as a still; the position is in source time (the controller plays the source). */
     onSaveFrame: (positionMs: Long) -> Unit = {},
     foldInfo: GalleryFoldInfo? = null,
+    /** Where the preview layout choices are remembered; null keeps them in the editor's own preferences. */
+    layoutStore: VideoEditorLayoutStore? = null,
     modifier: Modifier = Modifier,
 ) {
     require(sessionId.isNotBlank())
@@ -343,6 +356,14 @@ fun VideoEditorContent(
         onCancelAnnotationTracking,
     )
     val context = LocalContext.current
+    val layoutPrefs = layoutStore ?: remember(context) { VideoEditorLayoutPrefs(context) }
+    // The editor opens on the arrangement that suits the video, then on whatever was last picked for
+    // videos of that shape. Choices are only written when the person makes them.
+    val sourceAspect = state.sourceDisplayAspect()
+    val aspectBucket = mediaAspectBucket(sourceAspect)
+    var chosenArrangement by remember(layoutPrefs, aspectBucket) { mutableStateOf(layoutPrefs.arrangement(aspectBucket)) }
+    var fillPreview by remember(layoutPrefs, aspectBucket) { mutableStateOf(layoutPrefs.fill(aspectBucket) ?: false) }
+    val arrangement = chosenArrangement ?: preferredMediaEditorArrangement(sourceAspect)
     val musicController = remember(sessionId, state.selectedMusicUri) {
         state.selectedMusicUri?.let { uri ->
             VideoViewerController(context, initialLooping = true).also {
@@ -634,7 +655,15 @@ fun VideoEditorContent(
         resizeDescription = stringResource(R.string.video_editor_resize_panels),
         stackedMediaWeight = 0.55f,
         stackedInspectorWeight = 1f,
-        mediaAspect = state.sourceDisplayAspect(),
+        mediaAspect = sourceAspect,
+        arrangement = arrangement,
+        bottomBar = { barModifier ->
+            VideoEditorToolBar(
+                selected = VideoEditorTool.fromIndex(selectedTab),
+                onSelect = { selectedTab = it.index },
+                modifier = barModifier,
+            )
+        },
         topBar = {
             MediaEditorTopBar(
                 title = stringResource(R.string.video_editor_title),
@@ -673,6 +702,15 @@ fun VideoEditorContent(
                     annotationActions.erase(points, previewPositionMillis)
                 },
                 onSaveFrame = { onSaveFrame(controller?.currentPositionMillis() ?: previewPositionMillis) },
+                fill = fillPreview,
+                onFillChange = {
+                    fillPreview = it
+                    layoutPrefs.saveFill(aspectBucket, it)
+                },
+                onArrangementChange = {
+                    chosenArrangement = it
+                    layoutPrefs.saveArrangement(aspectBucket, it)
+                },
                 modifier = previewModifier,
             )
         },
@@ -704,6 +742,7 @@ fun VideoEditorContent(
                 VideoEditingPanel(
                     state = state,
                     sideBySide = layout.isSideBySide,
+                    showToolBar = !layout.toolsInBottomBar,
                     cropEditing = cropEditing,
                     onCropEditingChange = { cropEditing = it },
                     thumbnailFrame = filmstripFrames.middleFrame(),
@@ -795,6 +834,7 @@ private fun editedTimelinePosition(
 private fun VideoEditingPanel(
     state: VideoEditorContentState,
     sideBySide: Boolean,
+    showToolBar: Boolean,
     cropEditing: Boolean,
     onCropEditingChange: (Boolean) -> Unit,
     thumbnailFrame: android.graphics.Bitmap?,
@@ -870,7 +910,8 @@ private fun VideoEditingPanel(
             annotationActions = annotationActions,
             modifier = Modifier.weight(1f),
         )
-        if (!sideBySide) {
+        // The scaffold draws the bar itself when the preview sits beside this panel.
+        if (!sideBySide && showToolBar) {
             VideoEditorToolBar(
                 selected = VideoEditorTool.fromIndex(selectedTab),
                 onSelect = { onTabChange(it.index) },
@@ -893,16 +934,33 @@ private fun VideoPreview(
     onAddAnnotation: (VideoAnnotationLayer) -> Unit,
     onEraseAnnotations: (List<AnnotationPoint>) -> Unit,
     onSaveFrame: () -> Unit,
+    fill: Boolean,
+    onFillChange: (Boolean) -> Unit,
+    onArrangementChange: (MediaEditorArrangement) -> Unit,
     modifier: Modifier,
 ) {
-    // A new controller or geometry (rotate, flip, crop applied) starts over at 1x.
+    // A new controller or geometry (rotate, flip, crop applied) starts over at its rest scale.
     val zoom = rememberMediaEditorZoomState(controller, state.geometry)
     // The crop handles live in unzoomed stage space, so cropping always works at 1x.
     val zoomEnabled = !cropActive
     LaunchedEffect(zoom, zoomEnabled) { if (!zoomEnabled) zoom.resetImmediately() }
     var contentSize by remember { mutableStateOf(IntSize.Zero) }
+    var stageSize by remember { mutableStateOf(IntSize.Zero) }
+    // What "fill" covers: the whole output frame when one is forced, otherwise the video surface.
+    var fillContentSize by remember { mutableStateOf(IntSize.Zero) }
+    // Expanding the content is the zoom's rest scale, so overlays, gestures and resets all follow it.
+    val coverScale = mediaEditorCoverScale(fillContentSize.toSize(), stageSize.toSize())
+    val fillAvailable = zoomEnabled && coverScale >= FillMinCoverScale
+    val restScale = if (fill && fillAvailable) coverScale else 1f
+    val restScaleSeen = remember(zoom) { mutableStateOf(false) }
+    LaunchedEffect(zoom, restScale, zoomEnabled) {
+        // The first scale for a fresh state is applied at once; later changes (the toggle) animate.
+        zoom.setRestScale(restScale, animate = zoomEnabled && restScaleSeen.value)
+        if (fillContentSize != IntSize.Zero && stageSize != IntSize.Zero) restScaleSeen.value = true
+    }
     Box(
         modifier
+            .onSizeChanged { stageSize = it }
             .testTag(VideoEditorPreviewTag)
             .semantics {
                 isTraversalGroup = true
@@ -916,6 +974,12 @@ private fun VideoPreview(
             Text(
                 stringResource(R.string.video_editor_preview_unavailable),
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+            VideoPreviewLayoutButtons(
+                showFill = fillAvailable,
+                fill = fill,
+                onFillChange = onFillChange,
+                onArrangementChange = onArrangementChange,
             )
             return
         }
@@ -939,6 +1003,7 @@ private fun VideoPreview(
                         // One finger draws annotations, so only two fingers move the video there.
                         singleFingerPan = !annotationsActive,
                         doubleTapZoom = !annotationsActive,
+                        maxScale = MEDIA_EDITOR_MAX_ZOOM * restScale,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -983,6 +1048,12 @@ private fun VideoPreview(
                     Modifier.padding(horizontal = 24.dp).then(baseSurfaceModifier)
                 } else {
                     baseSurfaceModifier
+                }
+                val density = LocalDensity.current
+                SideEffect {
+                    fillContentSize = outputBoxes
+                        ?.let { IntSize((it.frameWidth * density.density).roundToInt(), (it.frameHeight * density.density).roundToInt()) }
+                        ?: contentSize
                 }
                 outputBoxes?.let { VideoOutputPadBars(it) }
                 if (plainPlayback) {
@@ -1131,6 +1202,12 @@ private fun VideoPreview(
                     .padding(horizontal = GallerySpacing.Md, vertical = GallerySpacing.Sm),
             )
         }
+        VideoPreviewLayoutButtons(
+            showFill = fillAvailable,
+            fill = fill,
+            onFillChange = onFillChange,
+            onArrangementChange = onArrangementChange,
+        )
         if (compareEnabled) {
             CompareOriginalButton(
                 onCompareChange = onCompareChange,
@@ -1144,6 +1221,63 @@ private fun VideoPreview(
             }
         }
     }
+}
+
+/**
+ * The preview's layout controls, grouped in its top-start corner: one button cycling the editor's
+ * arrangements (hidden when there is no choice) and the expand/collapse content toggle.
+ */
+@Composable
+private fun BoxScope.VideoPreviewLayoutButtons(
+    showFill: Boolean,
+    fill: Boolean,
+    onFillChange: (Boolean) -> Unit,
+    onArrangementChange: (MediaEditorArrangement) -> Unit,
+) {
+    val layout = LocalMediaEditorLayout.current
+    val arrangements = layout?.arrangements.orEmpty()
+    val next = nextMediaEditorArrangement(layout?.arrangement, arrangements)
+    val switchTo = next.takeIf { arrangements.size > 1 }
+    if (switchTo == null && !showFill) return
+    Column(
+        Modifier.align(Alignment.TopStart).padding(GallerySpacing.Sm),
+        verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
+    ) {
+        if (switchTo != null) {
+            val currentName = stringResource(layout?.arrangement.label())
+            FilledTonalIconButton(
+                onClick = { onArrangementChange(switchTo) },
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier
+                    .testTag("video-editor-layout-switch")
+                    .semantics { stateDescription = currentName },
+            ) {
+                Icon(GalleryIcons.SplitScreen, contentDescription = stringResource(R.string.video_editor_change_layout))
+            }
+        }
+        if (showFill) {
+            FilledTonalIconToggleButton(
+                checked = fill,
+                onCheckedChange = onFillChange,
+                shapes = IconButtonDefaults.toggleableShapes(),
+                modifier = Modifier.testTag("video-editor-fill-toggle"),
+            ) {
+                Icon(
+                    if (fill) GalleryIcons.CollapseContent else GalleryIcons.ExpandContent,
+                    contentDescription = stringResource(
+                        if (fill) R.string.video_editor_fit_preview else R.string.video_editor_fill_preview,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@StringRes
+private fun MediaEditorArrangement?.label(): Int = when (this) {
+    MediaEditorArrangement.StackedTall -> R.string.video_editor_layout_stacked_tall
+    MediaEditorArrangement.Beside -> R.string.video_editor_layout_beside
+    MediaEditorArrangement.Stacked, null -> R.string.video_editor_layout_stacked
 }
 
 /** Shows the original while pressed: hold to compare, release to return to the graded video. */
@@ -1174,6 +1308,8 @@ private fun CompareOriginalButton(onCompareChange: (Boolean) -> Unit, modifier: 
 
 internal val WideColorControlsBreakpoint = 480.dp
 internal val WideLogWheelsBreakpoint = 600.dp
+/** Filling is offered once it would enlarge the picture by at least this much. */
+private const val FillMinCoverScale = 1.02f
 private const val VideoEditorPreviewTag = "video-editor-preview"
 private const val VideoEditorPanelTag = "video-editor-panel"
 private const val VideoExportSheetTag = "video-export-sheet"

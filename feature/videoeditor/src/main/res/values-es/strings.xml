@@ -254,4 +254,10 @@
     <string name="video_editor_output_codec_set">Códec: %1$s, elegido en Ajustes de salida.</string>
     <string name="video_editor_dismiss_message">Descartar mensaje</string>
     <string name="video_editor_save_frame">Guardar fotograma</string>
+    <string name="video_editor_change_layout">Cambiar disposición</string>
+    <string name="video_editor_layout_stacked">Apilado</string>
+    <string name="video_editor_layout_stacked_tall">Apilado, video más grande</string>
+    <string name="video_editor_layout_beside">De costado</string>
+    <string name="video_editor_fill_preview">Rellenar vista previa</string>
+    <string name="video_editor_fit_preview">Ajustar vista previa</string>
 </resources>

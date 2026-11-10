@@ -116,11 +116,20 @@ internal fun SpeedControls(
         val compactButtons = singleRow && !fullLabelsFit
         val markInLabel = if (singleRow && !fullLabelsFit) markInShort else markInFull
         val markOutLabel = if (singleRow && !fullLabelsFit) markOutShort else markOutFull
-        val chipColumns = if (contentWidth >= chipsWidth) BasePlaybackSpeeds.size else 3
+        val chipColumns = when {
+            contentWidth >= chipsWidth -> BasePlaybackSpeeds.size
+            contentWidth >= chipWidths.max() * 3 + GallerySpacing.Sm * 2 -> 3
+            // A narrow inspector (preview beside it) cannot hold three equal columns.
+            else -> 2
+        }
         val chipWeights = if (singleRow) chipWidths.map { it.value } else List(BasePlaybackSpeeds.size) { 1f }
         val speedChips: @Composable () -> Unit = { SpeedChipGrid(state.speed, chipColumns, chipWeights, onSpeedChange) }
         val markButtons: @Composable () -> Unit = {
-            Row(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+            // Wraps in a narrow inspector (preview beside it) instead of clipping the second button.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
+                verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
+            ) {
                 MarkButton(
                     label = markInLabel,
                     description = markInFull,
@@ -384,7 +393,7 @@ internal fun AudioControls(
 ) {
     val muted = state.originalAudioVolume <= 0f
     val audioDescription = stringResource(R.string.video_editor_audio_description)
-    Column(modifier.fillMaxSize().padding(GallerySpacing.Md)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GallerySpacing.Md)) {
         VolumeCard(
             title = stringResource(R.string.video_editor_original_audio),
             volume = state.originalAudioVolume,
@@ -429,7 +438,10 @@ internal fun MusicControls(
                 onToggleMute = {},
                 leadingIcon = GalleryIcons.Music,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
+                verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
+            ) {
                 OutlinedButton(onClick = onChooseMusic, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.video_editor_replace_music))
                 }
