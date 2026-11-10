@@ -1,26 +1,26 @@
 package com.librestatic.lightforge.feature.videoeditor
 
-import com.librestatic.lightforge.core.editing.video.NormalizedPoint
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationKeyframe
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationLayer
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationShape
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationTrackingMode
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationTransform
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VideoAnnotationRetimeTest {
     private fun layer(mode: VideoAnnotationTrackingMode, vararg keyframes: VideoAnnotationKeyframe) =
         VideoAnnotationLayer(
-            shape = VideoAnnotationShape.Rectangle,
-            points = listOf(NormalizedPoint(0.1f, 0.1f), NormalizedPoint(0.3f, 0.3f)),
+            shape = AnnotationShape.Rectangle,
+            points = listOf(AnnotationPoint(0.1f, 0.1f), AnnotationPoint(0.3f, 0.3f)),
             startMillis = 0,
             endMillis = 10_000,
             trackingMode = mode,
             keyframes = keyframes.toList(),
         )
 
-    private fun at(x: Float) = VideoAnnotationTransform(translationX = x)
+    private fun at(x: Float) = AnnotationTransform(translationX = x)
 
     @Test
     fun fixedLayerKeepsItsPositionWhenStartMoves() {

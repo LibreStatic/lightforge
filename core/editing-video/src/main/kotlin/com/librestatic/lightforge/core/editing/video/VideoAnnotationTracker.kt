@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.core.editing.video
 
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.RectF
@@ -80,7 +82,7 @@ class VideoAnnotationTracker(private val context: Context) {
                     stateByDirection[direction] = match.bounds
                     output += VideoAnnotationKeyframe(
                         timeMillis = time,
-                        transform = VideoAnnotationTransform(
+                        transform = AnnotationTransform(
                             translationX = match.bounds.centerX() - authoredBounds.centerX(),
                             translationY = match.bounds.centerY() - authoredBounds.centerY(),
                             scaleX = match.bounds.width() / authoredBounds.width().coerceAtLeast(0.001f),
@@ -146,11 +148,11 @@ class VideoAnnotationTracker(private val context: Context) {
         ((color shr 16 and 0xFF) * 54 + (color shr 8 and 0xFF) * 183 + (color and 0xFF) * 19) / 256
     }
 
-    private fun normalizedBounds(points: List<NormalizedPoint>): RectF {
-        val left = points.minOf(NormalizedPoint::x)
-        val top = points.minOf(NormalizedPoint::y)
-        val right = points.maxOf(NormalizedPoint::x)
-        val bottom = points.maxOf(NormalizedPoint::y)
+    private fun normalizedBounds(points: List<AnnotationPoint>): RectF {
+        val left = points.minOf(AnnotationPoint::x)
+        val top = points.minOf(AnnotationPoint::y)
+        val right = points.maxOf(AnnotationPoint::x)
+        val bottom = points.maxOf(AnnotationPoint::y)
         return RectF(left, top, right.coerceAtLeast(left + 0.02f), bottom.coerceAtLeast(top + 0.02f))
     }
 

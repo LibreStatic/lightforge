@@ -1,5 +1,8 @@
 package com.librestatic.lightforge.core.editing.video
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,8 +32,8 @@ class VideoEditRecipeTrimTest {
 
     @Test
     fun trimPreservesInterpolatedTransformsAtNewAnnotationBoundaries() {
-        val startTransform = VideoAnnotationTransform(translationX = 0f, scaleX = 1f, scaleY = 1f)
-        val endTransform = VideoAnnotationTransform(translationX = 1f, scaleX = 3f, scaleY = 3f)
+        val startTransform = AnnotationTransform(translationX = 0f, scaleX = 1f, scaleY = 1f)
+        val endTransform = AnnotationTransform(translationX = 1f, scaleX = 3f, scaleY = 3f)
         val layer = layer(
             id = "tracked",
             startMillis = 0,
@@ -58,7 +61,7 @@ class VideoEditRecipeTrimTest {
 
     @Test
     fun trimKeepsFixedAnnotationTransformWhenItsOriginalKeyframeIsRemoved() {
-        val transform = VideoAnnotationTransform(translationY = 0.4f, rotationDegrees = 20f)
+        val transform = AnnotationTransform(translationY = 0.4f, rotationDegrees = 20f)
         val layer = layer(
             id = "fixed",
             startMillis = 1_000,
@@ -85,8 +88,8 @@ class VideoEditRecipeTrimTest {
         keyframes: List<VideoAnnotationKeyframe> = emptyList(),
     ) = VideoAnnotationLayer(
         id = id,
-        shape = VideoAnnotationShape.Line,
-        points = listOf(NormalizedPoint(0.1f, 0.1f), NormalizedPoint(0.9f, 0.9f)),
+        shape = AnnotationShape.Line,
+        points = listOf(AnnotationPoint(0.1f, 0.1f), AnnotationPoint(0.9f, 0.9f)),
         startMillis = startMillis,
         endMillis = endMillis,
         trackingMode = trackingMode,

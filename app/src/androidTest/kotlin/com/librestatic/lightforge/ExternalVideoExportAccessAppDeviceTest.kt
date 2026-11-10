@@ -1,5 +1,7 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -12,9 +14,7 @@ import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import com.librestatic.lightforge.core.editing.video.NormalizedPoint
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationLayer
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationShape
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -133,8 +133,8 @@ class ExternalVideoExportAccessAppDeviceTest {
             assertTrue(duration >= 2_500)
             val start = duration / 5
             val end = duration * 4 / 5
-            val layer = VideoAnnotationLayer(shape = VideoAnnotationShape.Rectangle,
-                points = listOf(NormalizedPoint(.2f, .2f), NormalizedPoint(.7f, .7f)), startMillis = start, endMillis = end)
+            val layer = VideoAnnotationLayer(shape = AnnotationShape.Rectangle,
+                points = listOf(AnnotationPoint(.2f, .2f), AnnotationPoint(.7f, .7f)), startMillis = start, endMillis = end)
             main { vm.setVideoTrim(start, end); vm.addVideoAnnotation(layer) }
             val edited = checkNotNull(vm.videoEditor.value)
             val recipe = edited.recipe

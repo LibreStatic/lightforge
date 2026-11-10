@@ -1,4 +1,4 @@
-package com.librestatic.lightforge.core.editing.video
+package com.librestatic.lightforge.core.annotation
 
 import android.graphics.Path
 import android.graphics.RectF
@@ -8,11 +8,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Builds the outline of an annotation shape; shared by the export rasterizer and the live drag preview. */
-object VideoAnnotationGeometry {
+object AnnotationGeometry {
     /** Outline of [shape] for the dragged [points], scaled to a [width] x [height] pixel frame. */
-    fun path(shape: VideoAnnotationShape, points: List<NormalizedPoint>, width: Float, height: Float): Path {
-        fun NormalizedPoint.xPx() = x * width
-        fun NormalizedPoint.yPx() = y * height
+    fun path(shape: AnnotationShape, points: List<AnnotationPoint>, width: Float, height: Float): Path {
+        fun AnnotationPoint.xPx() = x * width
+        fun AnnotationPoint.yPx() = y * height
         val first = points.first()
         val last = points.last()
         val rect = RectF(
@@ -23,24 +23,24 @@ object VideoAnnotationGeometry {
         )
         return Path().apply {
             when (shape) {
-                VideoAnnotationShape.Freehand -> {
+                AnnotationShape.Freehand -> {
                     moveTo(first.xPx(), first.yPx())
                     points.drop(1).forEach { lineTo(it.xPx(), it.yPx()) }
                 }
-                VideoAnnotationShape.Line, VideoAnnotationShape.Arrow -> {
+                AnnotationShape.Line, AnnotationShape.Arrow -> {
                     moveTo(first.xPx(), first.yPx()); lineTo(last.xPx(), last.yPx())
                 }
-                VideoAnnotationShape.Rectangle -> addRect(rect, Path.Direction.CW)
-                VideoAnnotationShape.Oval -> addOval(rect, Path.Direction.CW)
-                VideoAnnotationShape.Triangle -> triangle(rect)
-                VideoAnnotationShape.Star -> star(rect)
-                VideoAnnotationShape.SpeechBubble -> speechBubble(rect)
+                AnnotationShape.Rectangle -> addRect(rect, Path.Direction.CW)
+                AnnotationShape.Oval -> addOval(rect, Path.Direction.CW)
+                AnnotationShape.Triangle -> triangle(rect)
+                AnnotationShape.Star -> star(rect)
+                AnnotationShape.SpeechBubble -> speechBubble(rect)
             }
         }
     }
 
     /** The two barbs of an arrow's head at the last point, [headLength] pixels long. */
-    fun arrowHead(points: List<NormalizedPoint>, headLength: Float, width: Float, height: Float): Path {
+    fun arrowHead(points: List<AnnotationPoint>, headLength: Float, width: Float, height: Float): Path {
         val start = points.first()
         val end = points.last()
         val angle = atan2((end.y - start.y) * height, (end.x - start.x) * width)

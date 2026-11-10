@@ -21,6 +21,7 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    api(project(":core:annotation"))
     implementation(project(":core:frame-interpolation"))
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.exoplayer)

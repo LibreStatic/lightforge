@@ -1,5 +1,9 @@
 package com.librestatic.lightforge.core.editing.video
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationStyle
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -60,8 +64,8 @@ internal object VideoAnnotationCodec {
         val layerCount = input.readInt().also { require(it in 0..MaxLayers) }
         List(layerCount) {
             val id = input.readUTF()
-            val shape = enumAt<VideoAnnotationShape>(input.readInt())
-            val style = VideoAnnotationStyle(
+            val shape = enumAt<AnnotationShape>(input.readInt())
+            val style = AnnotationStyle(
                 appearance = enumAt(input.readInt()),
                 colorArgb = input.readInt(),
                 strokeWidth = input.readFloat(),
@@ -73,12 +77,12 @@ internal object VideoAnnotationCodec {
             val endMillis = input.readLong()
             val tracking = enumAt<VideoAnnotationTrackingMode>(input.readInt())
             val pointCount = input.readInt().also { require(it in 1..MaxPointsPerLayer) }
-            val points = List(pointCount) { NormalizedPoint(input.readFloat(), input.readFloat()) }
+            val points = List(pointCount) { AnnotationPoint(input.readFloat(), input.readFloat()) }
             val keyframeCount = input.readInt().also { require(it in 0..MaxKeyframesPerLayer) }
             val keyframes = List(keyframeCount) {
                 VideoAnnotationKeyframe(
                     timeMillis = input.readLong(),
-                    transform = VideoAnnotationTransform(
+                    transform = AnnotationTransform(
                         translationX = input.readFloat(),
                         translationY = input.readFloat(),
                         scaleX = input.readFloat(),

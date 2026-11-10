@@ -1,5 +1,7 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import com.librestatic.lightforge.core.thumbnail.isViewerAnimated
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -174,8 +176,6 @@ import com.librestatic.lightforge.core.editing.video.VideoAnnotationKeyframe
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationTrackingMode
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationTracker
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationTrackingResult
-import com.librestatic.lightforge.core.editing.video.NormalizedPoint
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationShape
 import com.librestatic.lightforge.core.editing.video.withTrimRange
 import com.librestatic.lightforge.core.database.VideoEditRecipeEntity
 import com.librestatic.lightforge.core.database.VideoPlaybackPositionEntity
@@ -6683,19 +6683,19 @@ class GalleryViewModel @Inject constructor(
         commitVideoAnnotations(session.recipe.annotations.map { if (it.id == layer.id) layer else it }, layer.id, coalesceId = layer.id)
     }
 
-    fun eraseVideoAnnotations(points: List<NormalizedPoint>, timeMillis: Long) {
+    fun eraseVideoAnnotations(points: List<AnnotationPoint>, timeMillis: Long) {
         if (points.isEmpty()) return
         val session = mutableVideoEditor.value ?: return
         val updated = session.recipe.annotations.flatMap { layer ->
             if (timeMillis !in layer.startMillis until layer.endMillis) return@flatMap listOf(layer)
-            if (layer.shape != VideoAnnotationShape.Freehand) {
-                val left = layer.points.minOf(NormalizedPoint::x) - AnnotationEraserRadius
-                val right = layer.points.maxOf(NormalizedPoint::x) + AnnotationEraserRadius
-                val top = layer.points.minOf(NormalizedPoint::y) - AnnotationEraserRadius
-                val bottom = layer.points.maxOf(NormalizedPoint::y) + AnnotationEraserRadius
+            if (layer.shape != AnnotationShape.Freehand) {
+                val left = layer.points.minOf(AnnotationPoint::x) - AnnotationEraserRadius
+                val right = layer.points.maxOf(AnnotationPoint::x) + AnnotationEraserRadius
+                val top = layer.points.minOf(AnnotationPoint::y) - AnnotationEraserRadius
+                val bottom = layer.points.maxOf(AnnotationPoint::y) + AnnotationEraserRadius
                 if (points.any { it.x in left..right && it.y in top..bottom }) emptyList() else listOf(layer)
             } else {
-                val groups = mutableListOf<MutableList<NormalizedPoint>>()
+                val groups = mutableListOf<MutableList<AnnotationPoint>>()
                 layer.points.forEach { layerPoint ->
                     val erased = points.any { eraserPoint ->
                         val dx = layerPoint.x - eraserPoint.x

@@ -1,18 +1,21 @@
 package com.librestatic.lightforge.core.editing.video
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VideoAnnotationLayerTest {
     private fun layer() = VideoAnnotationLayer(
-        shape = VideoAnnotationShape.Rectangle,
-        points = listOf(NormalizedPoint(0.1f, 0.1f), NormalizedPoint(0.5f, 0.5f)),
+        shape = AnnotationShape.Rectangle,
+        points = listOf(AnnotationPoint(0.1f, 0.1f), AnnotationPoint(0.5f, 0.5f)),
         startMillis = 0,
         endMillis = 10_000,
         trackingMode = VideoAnnotationTrackingMode.Keyframes,
         keyframes = listOf(
-            VideoAnnotationKeyframe(1_000, VideoAnnotationTransform(translationX = 0.1f)),
-            VideoAnnotationKeyframe(3_000, VideoAnnotationTransform(translationX = 0.3f)),
+            VideoAnnotationKeyframe(1_000, AnnotationTransform(translationX = 0.1f)),
+            VideoAnnotationKeyframe(3_000, AnnotationTransform(translationX = 0.3f)),
         ),
     )
 

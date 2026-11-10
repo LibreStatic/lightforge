@@ -1,5 +1,10 @@
 package com.librestatic.lightforge.core.editing.video
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationAppearance
+import com.librestatic.lightforge.core.annotation.AnnotationStyle
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -55,10 +60,10 @@ class VideoEditRecipeCodecTest {
             annotations = listOf(
                 VideoAnnotationLayer(
                     id = "annotation-1",
-                    shape = VideoAnnotationShape.Star,
-                    points = listOf(NormalizedPoint(0.2f, 0.25f), NormalizedPoint(0.6f, 0.7f)),
-                    style = VideoAnnotationStyle(
-                        appearance = VideoAnnotationAppearance.Mosaic,
+                    shape = AnnotationShape.Star,
+                    points = listOf(AnnotationPoint(0.2f, 0.25f), AnnotationPoint(0.6f, 0.7f)),
+                    style = AnnotationStyle(
+                        appearance = AnnotationAppearance.Mosaic,
                         colorArgb = 0xFF123456.toInt(),
                         strokeWidth = 0.02f,
                         opacity = 0.8f,
@@ -69,10 +74,10 @@ class VideoEditRecipeCodecTest {
                     endMillis = 9_000,
                     trackingMode = VideoAnnotationTrackingMode.Automatic,
                     keyframes = listOf(
-                        VideoAnnotationKeyframe(700, VideoAnnotationTransform()),
+                        VideoAnnotationKeyframe(700, AnnotationTransform()),
                         VideoAnnotationKeyframe(
                             9_000,
-                            VideoAnnotationTransform(0.1f, -0.1f, 1.2f, 0.9f, 15f),
+                            AnnotationTransform(0.1f, -0.1f, 1.2f, 0.9f, 15f),
                             confidence = 0.82f,
                         ),
                     ),
@@ -204,14 +209,14 @@ class VideoEditRecipeCodecTest {
     @Test
     fun interpolatesAnnotationKeyframesAcrossShortestRotation() {
         val layer = VideoAnnotationLayer(
-            shape = VideoAnnotationShape.Rectangle,
-            points = listOf(NormalizedPoint(0.1f, 0.1f), NormalizedPoint(0.3f, 0.3f)),
+            shape = AnnotationShape.Rectangle,
+            points = listOf(AnnotationPoint(0.1f, 0.1f), AnnotationPoint(0.3f, 0.3f)),
             startMillis = 0,
             endMillis = 1_001,
             trackingMode = VideoAnnotationTrackingMode.Keyframes,
             keyframes = listOf(
-                VideoAnnotationKeyframe(0, VideoAnnotationTransform(rotationDegrees = 170f)),
-                VideoAnnotationKeyframe(1_000, VideoAnnotationTransform(translationX = 0.2f, rotationDegrees = -170f)),
+                VideoAnnotationKeyframe(0, AnnotationTransform(rotationDegrees = 170f)),
+                VideoAnnotationKeyframe(1_000, AnnotationTransform(translationX = 0.2f, rotationDegrees = -170f)),
             ),
         )
 

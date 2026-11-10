@@ -37,6 +37,7 @@ include(
     ":core:search",
     ":core:ml",
     ":core:selection",
+    ":core:annotation",
     ":core:editing-image",
     ":core:raw",
     ":core:jxl",

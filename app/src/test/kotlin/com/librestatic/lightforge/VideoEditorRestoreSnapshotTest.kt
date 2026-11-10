@@ -1,5 +1,8 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import com.librestatic.lightforge.core.editing.video.*
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
@@ -13,12 +16,12 @@ class VideoEditorRestoreSnapshotTest {
     private val id = "655ff1b7-a6e4-4e99-8759-2f492d4f903d"
     private val job = "ad8c20dd-f592-4ef0-aa35-e9058201072a"
     private fun layer(id: String = "layer-1", end: Long = 8_000) = VideoAnnotationLayer(
-        id = id, shape = VideoAnnotationShape.Rectangle,
-        points = listOf(NormalizedPoint(.1f, .2f), NormalizedPoint(.6f, .8f)),
+        id = id, shape = AnnotationShape.Rectangle,
+        points = listOf(AnnotationPoint(.1f, .2f), AnnotationPoint(.6f, .8f)),
         startMillis = 1_000, endMillis = end,
         trackingMode = VideoAnnotationTrackingMode.Keyframes,
-        keyframes = listOf(VideoAnnotationKeyframe(1_000, VideoAnnotationTransform()),
-            VideoAnnotationKeyframe(end, VideoAnnotationTransform(translationX = .2f))),
+        keyframes = listOf(VideoAnnotationKeyframe(1_000, AnnotationTransform()),
+            VideoAnnotationKeyframe(end, AnnotationTransform(translationX = .2f))),
     )
     private fun recipe() = VideoEditRecipe(startMillis = 500, endMillis = 9_000, speed = 1.5f,
         geometry = VideoGeometry(left = .1f, rotationDegrees = 90f),
@@ -143,7 +146,7 @@ class VideoEditorRestoreSnapshotTest {
         try { (value.undoAnnotations as MutableList<String>).clear(); fail("Mutable history") }
         catch (_: UnsupportedOperationException) { }
         val decoded = VideoEditorRestoreSnapshot.decodeAnnotationsExact(value.undoAnnotations.single())
-        try { (decoded.single().points as MutableList<NormalizedPoint>).clear(); fail("Mutable points") }
+        try { (decoded.single().points as MutableList<AnnotationPoint>).clear(); fail("Mutable points") }
         catch (_: UnsupportedOperationException) { }
     }
 }

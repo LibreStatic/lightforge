@@ -1,5 +1,9 @@
 package com.librestatic.lightforge.core.editing.video
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationAppearance
+import com.librestatic.lightforge.core.annotation.AnnotationStyle
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import android.content.Context
 import android.content.ContentValues
 import android.graphics.Color
@@ -163,20 +167,20 @@ class Media3ExportDeviceTest {
                         endMillis = 1_000,
                         annotations = listOf(
                             VideoAnnotationLayer(
-                                shape = VideoAnnotationShape.Freehand,
+                                shape = AnnotationShape.Freehand,
                                 points = listOf(
-                                    NormalizedPoint(0.1f, 0.1f),
-                                    NormalizedPoint(0.5f, 0.5f),
-                                    NormalizedPoint(0.9f, 0.2f),
+                                    AnnotationPoint(0.1f, 0.1f),
+                                    AnnotationPoint(0.5f, 0.5f),
+                                    AnnotationPoint(0.9f, 0.2f),
                                 ),
                                 startMillis = 0,
                                 endMillis = 1_000,
                             ),
                             VideoAnnotationLayer(
-                                shape = VideoAnnotationShape.Rectangle,
-                                points = listOf(NormalizedPoint(0.25f, 0.25f), NormalizedPoint(0.6f, 0.6f)),
-                                style = VideoAnnotationStyle(
-                                    appearance = VideoAnnotationAppearance.Mosaic,
+                                shape = AnnotationShape.Rectangle,
+                                points = listOf(AnnotationPoint(0.25f, 0.25f), AnnotationPoint(0.6f, 0.6f)),
+                                style = AnnotationStyle(
+                                    appearance = AnnotationAppearance.Mosaic,
                                     intensity = 0.8f,
                                 ),
                                 startMillis = 250,

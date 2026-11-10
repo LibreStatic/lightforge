@@ -1,5 +1,8 @@
 package com.librestatic.lightforge.feature.videoeditor
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationAppearance
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import android.view.SurfaceView
 import android.view.TextureView
 import android.net.Uri
@@ -157,7 +160,6 @@ import com.librestatic.lightforge.core.editing.video.SlowMotionSegment
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationEffect
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationLayer
 import com.librestatic.lightforge.core.editing.video.VideoExportPhase
-import com.librestatic.lightforge.core.editing.video.NormalizedPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -252,7 +254,7 @@ data class VideoEditorContentState(
 private data class VideoAnnotationActions(
     val add: (VideoAnnotationLayer) -> Unit,
     val update: (VideoAnnotationLayer) -> Unit,
-    val erase: (List<NormalizedPoint>, Long) -> Unit,
+    val erase: (List<AnnotationPoint>, Long) -> Unit,
     val select: (String?) -> Unit,
     val delete: (String) -> Unit,
     val move: (String, Int) -> Unit,
@@ -293,7 +295,7 @@ fun VideoEditorContent(
     onDeleteSlowMotionSegment: (String) -> Unit = {},
     onAddAnnotation: (VideoAnnotationLayer) -> Unit = {},
     onUpdateAnnotation: (VideoAnnotationLayer) -> Unit = {},
-    onEraseAnnotations: (List<NormalizedPoint>, Long) -> Unit = { _, _ -> },
+    onEraseAnnotations: (List<AnnotationPoint>, Long) -> Unit = { _, _ -> },
     onSelectAnnotation: (String?) -> Unit = {},
     onDeleteAnnotation: (String) -> Unit = {},
     onMoveAnnotation: (String, Int) -> Unit = { _, _ -> },
@@ -750,8 +752,8 @@ private val VideoAnnotationToolStateSaver = listSaver(
     },
     restore = { values ->
         VideoAnnotationToolState(
-            shape = com.librestatic.lightforge.core.editing.video.VideoAnnotationShape.valueOf(values[0] as String),
-            appearance = com.librestatic.lightforge.core.editing.video.VideoAnnotationAppearance.valueOf(values[1] as String),
+            shape = com.librestatic.lightforge.core.annotation.AnnotationShape.valueOf(values[0] as String),
+            appearance = com.librestatic.lightforge.core.annotation.AnnotationAppearance.valueOf(values[1] as String),
             color = Color(values[2] as Int),
             strokeWidth = values[3] as Float,
             opacity = values[4] as Float,
@@ -889,7 +891,7 @@ private fun VideoPreview(
     cropActive: Boolean,
     onGeometryChange: (VideoGeometry) -> Unit,
     onAddAnnotation: (VideoAnnotationLayer) -> Unit,
-    onEraseAnnotations: (List<NormalizedPoint>) -> Unit,
+    onEraseAnnotations: (List<AnnotationPoint>) -> Unit,
     onSaveFrame: () -> Unit,
     modifier: Modifier,
 ) {

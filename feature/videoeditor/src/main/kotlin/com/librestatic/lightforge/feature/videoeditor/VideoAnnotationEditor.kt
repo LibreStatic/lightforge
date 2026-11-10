@@ -1,5 +1,12 @@
 package com.librestatic.lightforge.feature.videoeditor
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationAppearance
+import com.librestatic.lightforge.core.annotation.AnnotationStyle
+import com.librestatic.lightforge.core.annotation.AnnotationTransform
+import com.librestatic.lightforge.core.annotation.AnnotationGeometry
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
+import com.librestatic.lightforge.core.annotation.densifyEraserPath
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -52,18 +59,13 @@ import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
-import com.librestatic.lightforge.core.editing.video.NormalizedPoint
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationAppearance
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationGeometry
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationLayer
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationKeyframe
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationShape
-import com.librestatic.lightforge.core.editing.video.VideoAnnotationStyle
 import com.librestatic.lightforge.core.editing.video.VideoAnnotationTrackingMode
 
 internal data class VideoAnnotationToolState(
-    val shape: VideoAnnotationShape = VideoAnnotationShape.Freehand,
-    val appearance: VideoAnnotationAppearance = VideoAnnotationAppearance.Pen,
+    val shape: AnnotationShape = AnnotationShape.Freehand,
+    val appearance: AnnotationAppearance = AnnotationAppearance.Pen,
     val color: Color = Color(0xFFFF3B30),
     val strokeWidth: Float = 0.012f,
     val opacity: Float = 1f,
@@ -71,28 +73,6 @@ internal data class VideoAnnotationToolState(
     val intensity: Float = 0.55f,
     val eraser: Boolean = false,
 )
-
-/**
- * Fills in points along each eraser segment. Touch samples can be far apart on a quick swipe, and the
- * eraser only tests points, so thin strokes between two samples would otherwise be missed.
- */
-internal fun densifyEraserPath(points: List<NormalizedPoint>, maxStep: Float = 0.012f): List<NormalizedPoint> {
-    if (points.size < 2) return points
-    val result = ArrayList<NormalizedPoint>(points.size)
-    result += points.first()
-    for (index in 1 until points.size) {
-        val from = points[index - 1]
-        val to = points[index]
-        val dx = to.x - from.x
-        val dy = to.y - from.y
-        val steps = kotlin.math.ceil(kotlin.math.hypot(dx, dy) / maxStep).toInt().coerceIn(1, 400)
-        for (step in 1..steps) {
-            val t = step / steps.toFloat()
-            result += NormalizedPoint(from.x + dx * t, from.y + dy * t)
-        }
-    }
-    return result
-}
 
 @Composable
 internal fun VideoAnnotationGestureLayer(
@@ -103,7 +83,7 @@ internal fun VideoAnnotationGestureLayer(
     selectedLayer: VideoAnnotationLayer?,
     currentMillis: Long,
     onAdd: (VideoAnnotationLayer) -> Unit,
-    onErase: (List<NormalizedPoint>) -> Unit,
+    onErase: (List<AnnotationPoint>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var points by remember(enabled, tool) { mutableStateOf<List<Offset>>(emptyList()) }
@@ -112,7 +92,7 @@ internal fun VideoAnnotationGestureLayer(
             onDragStart = { points = listOf(it) },
             onDrag = { change, _ ->
                 change.consume()
-                points = if (tool.shape == VideoAnnotationShape.Freehand) points + change.position
+                points = if (tool.shape == AnnotationShape.Freehand) points + change.position
                 else listOf(points.firstOrNull() ?: change.position, change.position)
             },
             onDragCancel = { points = emptyList() },
@@ -121,14 +101,14 @@ internal fun VideoAnnotationGestureLayer(
                 points = emptyList()
                 if (captured.size >= 2 && size.width > 0 && size.height > 0 && endMillis > startMillis) {
                     val normalized = captured.map { point ->
-                        NormalizedPoint(point.x / size.width, point.y / size.height)
+                        AnnotationPoint(point.x / size.width, point.y / size.height)
                     }
                     if (tool.eraser) {
                         onErase(densifyEraserPath(normalized))
                     } else onAdd(VideoAnnotationLayer(
                         shape = tool.shape,
                         points = normalized,
-                        style = VideoAnnotationStyle(
+                        style = AnnotationStyle(
                             appearance = tool.appearance,
                             colorArgb = tool.color.toArgb(),
                             strokeWidth = tool.strokeWidth,
@@ -150,10 +130,10 @@ internal fun VideoAnnotationGestureLayer(
     Canvas(modifier.fillMaxSize().then(input)) {
         selectedLayer?.takeIf { currentMillis in it.startMillis until it.endMillis }?.let { layer ->
             val transform = layer.transformAt(currentMillis)
-            val left = layer.points.minOf(NormalizedPoint::x) * size.width
-            val top = layer.points.minOf(NormalizedPoint::y) * size.height
-            val width = (layer.points.maxOf(NormalizedPoint::x) - layer.points.minOf(NormalizedPoint::x)) * size.width
-            val height = (layer.points.maxOf(NormalizedPoint::y) - layer.points.minOf(NormalizedPoint::y)) * size.height
+            val left = layer.points.minOf(AnnotationPoint::x) * size.width
+            val top = layer.points.minOf(AnnotationPoint::y) * size.height
+            val width = (layer.points.maxOf(AnnotationPoint::x) - layer.points.minOf(AnnotationPoint::x)) * size.width
+            val height = (layer.points.maxOf(AnnotationPoint::y) - layer.points.minOf(AnnotationPoint::y)) * size.height
             val center = Offset(
                 left + width / 2f + transform.translationX * size.width,
                 top + height / 2f + transform.translationY * size.height,
@@ -172,26 +152,26 @@ internal fun VideoAnnotationGestureLayer(
             }
         }
         if (points.size < 2) return@Canvas
-        val dragged = points.map { NormalizedPoint(it.x / size.width, it.y / size.height) }
+        val dragged = points.map { AnnotationPoint(it.x / size.width, it.y / size.height) }
             .takeIf { list -> list.all { it.x in -1f..2f && it.y in -1f..2f } }
             ?: return@Canvas
-        val shapePath = VideoAnnotationGeometry.path(tool.shape, dragged, size.width, size.height)
-        val arrowHead = if (tool.shape == VideoAnnotationShape.Arrow && !tool.eraser) {
-            VideoAnnotationGeometry.arrowHead(
+        val shapePath = AnnotationGeometry.path(tool.shape, dragged, size.width, size.height)
+        val arrowHead = if (tool.shape == AnnotationShape.Arrow && !tool.eraser) {
+            AnnotationGeometry.arrowHead(
                 dragged, tool.strokeWidth * minOf(size.width, size.height) * 5f, size.width, size.height,
             )
         } else null
         val previewColor = if (tool.eraser) eraserPreviewColor else when (tool.appearance) {
-            VideoAnnotationAppearance.Blur -> redactionPreviewColor
-            VideoAnnotationAppearance.Mosaic -> mosaicPreviewColor
-            VideoAnnotationAppearance.Highlighter -> tool.color.copy(alpha = tool.opacity * 0.38f)
-            VideoAnnotationAppearance.Pen -> tool.color.copy(alpha = tool.opacity)
+            AnnotationAppearance.Blur -> redactionPreviewColor
+            AnnotationAppearance.Mosaic -> mosaicPreviewColor
+            AnnotationAppearance.Highlighter -> tool.color.copy(alpha = tool.opacity * 0.38f)
+            AnnotationAppearance.Pen -> tool.color.copy(alpha = tool.opacity)
         }
-        val filled = !tool.eraser && tool.shape != VideoAnnotationShape.Line &&
-            tool.shape != VideoAnnotationShape.Arrow && (
-            (tool.filled && tool.appearance in setOf(VideoAnnotationAppearance.Pen, VideoAnnotationAppearance.Highlighter)) ||
-                (tool.appearance in setOf(VideoAnnotationAppearance.Blur, VideoAnnotationAppearance.Mosaic) &&
-                    tool.shape != VideoAnnotationShape.Freehand)
+        val filled = !tool.eraser && tool.shape != AnnotationShape.Line &&
+            tool.shape != AnnotationShape.Arrow && (
+            (tool.filled && tool.appearance in setOf(AnnotationAppearance.Pen, AnnotationAppearance.Highlighter)) ||
+                (tool.appearance in setOf(AnnotationAppearance.Blur, AnnotationAppearance.Mosaic) &&
+                    tool.shape != AnnotationShape.Freehand)
             )
         val previewPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = if (filled) android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE
@@ -234,7 +214,7 @@ internal fun VideoAnnotationControls(
         verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
     ) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VideoAnnotationAppearance.entries.forEach { appearance ->
+            AnnotationAppearance.entries.forEach { appearance ->
                 FilterChip(
                     colors = editorFilterChipColors(),
                     selected = !tool.eraser && tool.appearance == appearance,
@@ -250,7 +230,7 @@ internal fun VideoAnnotationControls(
             )
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VideoAnnotationShape.entries.forEach { shape ->
+            AnnotationShape.entries.forEach { shape ->
                 FilterChip(
                     colors = editorFilterChipColors(),
                     selected = tool.shape == shape,
@@ -259,7 +239,7 @@ internal fun VideoAnnotationControls(
                 )
             }
         }
-        if (tool.appearance in setOf(VideoAnnotationAppearance.Pen, VideoAnnotationAppearance.Highlighter)) {
+        if (tool.appearance in setOf(AnnotationAppearance.Pen, AnnotationAppearance.Highlighter)) {
             // Seven 44 dp swatches with 4 dp gaps fit one row on a 360 dp phone instead of wrapping.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -385,7 +365,7 @@ internal fun VideoAnnotationControls(
                 }
             }
             val transform = layer.transformAt(currentMillis)
-            fun updateTransform(updated: com.librestatic.lightforge.core.editing.video.VideoAnnotationTransform) {
+            fun updateTransform(updated: com.librestatic.lightforge.core.annotation.AnnotationTransform) {
                 val safeTime = if (layer.trackingMode == VideoAnnotationTrackingMode.Fixed) {
                     layer.startMillis
                 } else currentMillis.coerceIn(layer.startMillis, layer.endMillis)
@@ -478,7 +458,7 @@ internal fun VideoAnnotationLayer.retimed(start: Long, end: Long): VideoAnnotati
             keyframes = listOf(VideoAnnotationKeyframe(start, keyframes.first().transform)),
         )
     }
-    fun valueAt(time: Long): com.librestatic.lightforge.core.editing.video.VideoAnnotationTransform =
+    fun valueAt(time: Long): com.librestatic.lightforge.core.annotation.AnnotationTransform =
         if (time >= keyframes.last().timeMillis) keyframes.last().transform else transformAt(time)
     val inside = keyframes.filter { it.timeMillis in start..end }.toMutableList()
     if (keyframes.first().timeMillis < start && inside.none { it.timeMillis == start }) {
@@ -490,22 +470,22 @@ internal fun VideoAnnotationLayer.retimed(start: Long, end: Long): VideoAnnotati
     return copy(startMillis = start, endMillis = end, keyframes = inside)
 }
 
-private fun VideoAnnotationAppearance.labelResource() = when (this) {
-    VideoAnnotationAppearance.Pen -> R.string.video_editor_annotation_pen
-    VideoAnnotationAppearance.Highlighter -> R.string.video_editor_annotation_highlighter
-    VideoAnnotationAppearance.Blur -> R.string.video_editor_annotation_blur
-    VideoAnnotationAppearance.Mosaic -> R.string.video_editor_annotation_mosaic
+private fun AnnotationAppearance.labelResource() = when (this) {
+    AnnotationAppearance.Pen -> R.string.video_editor_annotation_pen
+    AnnotationAppearance.Highlighter -> R.string.video_editor_annotation_highlighter
+    AnnotationAppearance.Blur -> R.string.video_editor_annotation_blur
+    AnnotationAppearance.Mosaic -> R.string.video_editor_annotation_mosaic
 }
 
-private fun VideoAnnotationShape.labelResource() = when (this) {
-    VideoAnnotationShape.Freehand -> R.string.video_editor_annotation_freehand
-    VideoAnnotationShape.Line -> R.string.video_editor_annotation_line
-    VideoAnnotationShape.Arrow -> R.string.video_editor_annotation_arrow
-    VideoAnnotationShape.Rectangle -> R.string.video_editor_annotation_rectangle
-    VideoAnnotationShape.Oval -> R.string.video_editor_annotation_oval
-    VideoAnnotationShape.Triangle -> R.string.video_editor_annotation_triangle
-    VideoAnnotationShape.Star -> R.string.video_editor_annotation_star
-    VideoAnnotationShape.SpeechBubble -> R.string.video_editor_annotation_bubble
+private fun AnnotationShape.labelResource() = when (this) {
+    AnnotationShape.Freehand -> R.string.video_editor_annotation_freehand
+    AnnotationShape.Line -> R.string.video_editor_annotation_line
+    AnnotationShape.Arrow -> R.string.video_editor_annotation_arrow
+    AnnotationShape.Rectangle -> R.string.video_editor_annotation_rectangle
+    AnnotationShape.Oval -> R.string.video_editor_annotation_oval
+    AnnotationShape.Triangle -> R.string.video_editor_annotation_triangle
+    AnnotationShape.Star -> R.string.video_editor_annotation_star
+    AnnotationShape.SpeechBubble -> R.string.video_editor_annotation_bubble
 }
 
 private fun VideoAnnotationTrackingMode.labelResource() = when (this) {

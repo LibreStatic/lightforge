@@ -1,5 +1,7 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.annotation.AnnotationShape
+import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import com.librestatic.lightforge.core.editing.video.*
 import java.io.ByteArrayOutputStream
 import java.io.ObjectInputStream
@@ -17,7 +19,7 @@ class ExternalVideoEditorRestoreSnapshotTest {
         "Reviewed video.mp4", 1920, 1080, 10_000, 145922,
         "ca9dc6afcd80d25b6d70c9057312e8584b9a59c1ac642d8beff3c1a50fa82861")
     private fun layer(id: String = "annotation-1", end: Long = 8_000) = VideoAnnotationLayer(id = id,
-        shape = VideoAnnotationShape.Rectangle, points = listOf(NormalizedPoint(.1f, .2f), NormalizedPoint(.7f, .8f)),
+        shape = AnnotationShape.Rectangle, points = listOf(AnnotationPoint(.1f, .2f), AnnotationPoint(.7f, .8f)),
         startMillis = 1_000, endMillis = end)
     private fun recipe() = VideoEditRecipe(startMillis = 500, endMillis = 9_000, speed = 1.5f,
         geometry = VideoGeometry(left = .1f, rotationDegrees = 90f), originalAudioVolume = .4f,
