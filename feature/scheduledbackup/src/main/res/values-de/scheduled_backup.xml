@@ -45,4 +45,13 @@
     <string name="sb_notif_done_failed">%1$d Elemente gesichert, %2$d fehlgeschlagen</string>
     <string name="sb_notif_attention_title">Sicherung erfordert Aufmerksamkeit</string>
     <string name="sb_notif_attention_text">%1$s</string>
+    <string name="sb_location_missing">Fotos werden ohne Standort kopiert</string>
+    <string name="sb_location_missing_detail">Erlaube den Zugriff auf den Standort deiner Fotos, damit die Originale mit GPS gesichert werden.</string>
+    <string name="sb_location_allow">Erlauben</string>
+    <string name="sb_now_continue">Jetzt ausführen</string>
+    <string name="sb_status_paused">Pausiert, %1$d übrig</string>
+    <string name="sb_status_paused_plain">Pausiert</string>
+    <string name="sb_notif_paused">Sicherung pausiert, %1$d übrig. Öffne Lightforge, um fortzufahren.</string>
+    <string name="sb_notif_paused_generic">Sicherung pausiert. Öffne Lightforge, um fortzufahren.</string>
+    <string name="sb_notif_paused_timeout">Das Zeitlimit des Systems für Hintergrundübertragungen wurde erreicht. %1$d übrig, öffne Lightforge, um fortzufahren.</string>
 </resources>

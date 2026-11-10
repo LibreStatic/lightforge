@@ -46,7 +46,7 @@ private val previewAlbums =
     )
 
 @Composable
-private fun PreviewHost(initial: BackupSchedule, status: BackupStatus) {
+private fun PreviewHost(initial: BackupSchedule, status: BackupStatus, locationMissing: Boolean = false) {
     var schedule by remember { mutableStateOf(initial) }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -58,6 +58,7 @@ private fun PreviewHost(initial: BackupSchedule, status: BackupStatus) {
                 onScheduleChange = { schedule = it },
                 onBackUpNow = {},
                 onCancel = {},
+                locationMissing = locationMissing,
                 modifier = Modifier.padding(16.dp),
             )
         }
@@ -94,5 +95,32 @@ fun ScheduledBackupRunningPreview() {
             profileId = previewProfiles.first().id,
         ),
         BackupStatus(state = BackupRunState.Running, progressDone = 17, progressTotal = 230),
+    )
+}
+
+/** Automatic backup on, but photos are copied without their location until it is allowed. */
+@Composable
+fun ScheduledBackupLocationNotePreview() {
+    PreviewHost(
+        BackupSchedule(
+            enabled = true,
+            frequency = BackupFrequency.Daily,
+            profileId = previewProfiles.first().id,
+        ),
+        BackupStatus(lastSuccessAt = 1_760_000_000_000, lastRunAt = 1_760_000_000_000, itemsCopied = 42),
+        locationMissing = true,
+    )
+}
+
+/** A backup the system stopped part-way: "Paused, n left" and a continue row. */
+@Composable
+fun ScheduledBackupPausedPreview() {
+    PreviewHost(
+        BackupSchedule(
+            enabled = true,
+            frequency = BackupFrequency.Daily,
+            profileId = previewProfiles.first().id,
+        ),
+        BackupStatus(state = BackupRunState.Interrupted, pending = 120, progressDone = 110, progressTotal = 230),
     )
 }

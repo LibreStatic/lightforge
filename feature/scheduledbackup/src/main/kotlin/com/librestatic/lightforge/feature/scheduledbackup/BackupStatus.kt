@@ -14,6 +14,9 @@ enum class BackupRunState {
     Running,
     Failed,
     NeedsAttention,
+
+    /** Stopped by the system (time limit, constraints); [BackupStatus.pending] items were left. */
+    Interrupted,
 }
 
 enum class BackupAttentionReason {

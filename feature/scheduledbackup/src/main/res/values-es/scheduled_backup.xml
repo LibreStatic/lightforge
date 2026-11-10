@@ -45,4 +45,13 @@
     <string name="sb_notif_done_failed">Se copiaron %1$d elementos, %2$d con error</string>
     <string name="sb_notif_attention_title">La copia necesita atención</string>
     <string name="sb_notif_attention_text">%1$s</string>
+    <string name="sb_location_missing">Las fotos se copian sin su ubicación</string>
+    <string name="sb_location_missing_detail">Permití el acceso a la ubicación de tus fotos para respaldar los originales con GPS.</string>
+    <string name="sb_location_allow">Permitir</string>
+    <string name="sb_now_continue">Ejecutar ahora</string>
+    <string name="sb_status_paused">En pausa, faltan %1$d</string>
+    <string name="sb_status_paused_plain">En pausa</string>
+    <string name="sb_notif_paused">Copia en pausa, faltan %1$d. Abrí Lightforge para continuar.</string>
+    <string name="sb_notif_paused_generic">Copia en pausa. Abrí Lightforge para continuar.</string>
+    <string name="sb_notif_paused_timeout">Se alcanzó el límite de tiempo del sistema para transferencias en segundo plano. Faltan %1$d, abrí Lightforge para continuar.</string>
 </resources>

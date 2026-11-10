@@ -45,4 +45,13 @@
     <string name="sb_notif_done_failed">%1$d éléments sauvegardés, %2$d en échec</string>
     <string name="sb_notif_attention_title">La sauvegarde nécessite votre attention</string>
     <string name="sb_notif_attention_text">%1$s</string>
+    <string name="sb_location_missing">Les photos sont copiées sans leur position</string>
+    <string name="sb_location_missing_detail">Autorisez l\'accès à la position de vos photos pour sauvegarder les originaux avec le GPS.</string>
+    <string name="sb_location_allow">Autoriser</string>
+    <string name="sb_now_continue">Lancer maintenant</string>
+    <string name="sb_status_paused">En pause, %1$d restants</string>
+    <string name="sb_status_paused_plain">En pause</string>
+    <string name="sb_notif_paused">Sauvegarde en pause, %1$d restants. Ouvrez Lightforge pour continuer.</string>
+    <string name="sb_notif_paused_generic">Sauvegarde en pause. Ouvrez Lightforge pour continuer.</string>
+    <string name="sb_notif_paused_timeout">La limite de temps du système pour les transferts en arrière-plan est atteinte. %1$d restants, ouvrez Lightforge pour continuer.</string>
 </resources>

@@ -45,4 +45,13 @@
     <string name="sb_notif_done_failed">%1$d elementi copiati, %2$d non riusciti</string>
     <string name="sb_notif_attention_title">Il backup richiede attenzione</string>
     <string name="sb_notif_attention_text">%1$s</string>
+    <string name="sb_location_missing">Le foto vengono copiate senza la posizione</string>
+    <string name="sb_location_missing_detail">Consenti l\'accesso alla posizione delle foto per eseguire il backup degli originali con GPS.</string>
+    <string name="sb_location_allow">Consenti</string>
+    <string name="sb_now_continue">Esegui ora</string>
+    <string name="sb_status_paused">In pausa, ne mancano %1$d</string>
+    <string name="sb_status_paused_plain">In pausa</string>
+    <string name="sb_notif_paused">Backup in pausa, ne mancano %1$d. Apri Lightforge per continuare.</string>
+    <string name="sb_notif_paused_generic">Backup in pausa. Apri Lightforge per continuare.</string>
+    <string name="sb_notif_paused_timeout">Raggiunto il limite di tempo del sistema per i trasferimenti in background. Ne mancano %1$d, apri Lightforge per continuare.</string>
 </resources>

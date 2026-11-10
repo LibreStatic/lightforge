@@ -48,6 +48,8 @@ fun ScheduledBackupSettings(
     onBackUpNow: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    locationMissing: Boolean = false,
+    onAllowLocation: () -> Unit = {},
 ) {
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     val profile = profiles.firstOrNull { it.id == schedule.profileId }
@@ -90,6 +92,16 @@ fun ScheduledBackupSettings(
         SwitchRow(R.string.sb_battery, schedule.batteryNotLow, "scheduled-backup-battery") {
             onScheduleChange(schedule.copy(batteryNotLow = it))
         }
+        if (locationMissing) {
+            ListItem(
+                onClick = onAllowLocation,
+                modifier = rowModifier().testTag("scheduled-backup-location"),
+                supportingContent = { Text(stringResource(R.string.sb_location_missing_detail)) },
+                trailingContent = { TextButton(onClick = onAllowLocation) { Text(stringResource(R.string.sb_location_allow)) } },
+            ) {
+                Text(stringResource(R.string.sb_location_missing))
+            }
+        }
         if (running) {
             ListItem(
                 onClick = onCancel,
@@ -111,7 +123,12 @@ fun ScheduledBackupSettings(
                     )
                 },
             ) {
-                Text(stringResource(R.string.sb_now))
+                Text(
+                    stringResource(
+                        if (status.state == BackupRunState.Interrupted) R.string.sb_now_continue
+                        else R.string.sb_now
+                    )
+                )
             }
         }
     }
@@ -302,6 +319,10 @@ private fun statusSummary(schedule: BackupSchedule, status: BackupStatus): Strin
         BackupRunState.NeedsAttention ->
             parts += stringResource(R.string.sb_status_attention, attentionLabel(status.attention))
         BackupRunState.Failed -> parts += stringResource(R.string.sb_status_failed)
+        BackupRunState.Interrupted ->
+            parts +=
+                if (status.pending > 0) stringResource(R.string.sb_status_paused, status.pending)
+                else stringResource(R.string.sb_status_paused_plain)
         BackupRunState.Idle -> Unit
     }
     val last = status.lastSuccessAt
@@ -311,11 +332,11 @@ private fun statusSummary(schedule: BackupSchedule, status: BackupStatus): Strin
         parts += stringResource(R.string.sb_status_last, time(last))
         parts += stringResource(R.string.sb_status_copied, status.itemsCopied)
         if (status.itemsFailed > 0) parts += stringResource(R.string.sb_status_failed_items, status.itemsFailed)
-        if (status.pending > 0) parts += stringResource(R.string.sb_status_pending, status.pending)
+        if (status.pending > 0 && status.state != BackupRunState.Interrupted) parts += stringResource(R.string.sb_status_pending, status.pending)
     }
     val plan = schedule.toPeriodicPlan()
     if (plan != null && status.state != BackupRunState.NeedsAttention) {
-        val next = status.nextRunAt ?: nextRunEstimate(status.lastRunAt, plan, System.currentTimeMillis())
+        val next = status.nextRunAt
         if (next != null) parts += stringResource(R.string.sb_status_next, time(next))
     }
     return parts.joinToString(" · ")

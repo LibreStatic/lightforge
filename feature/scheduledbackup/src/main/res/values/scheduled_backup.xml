@@ -45,4 +45,13 @@
     <string name="sb_notif_done_failed">Backed up %1$d items, %2$d failed</string>
     <string name="sb_notif_attention_title">Backup needs attention</string>
     <string name="sb_notif_attention_text">%1$s</string>
+    <string name="sb_location_missing">Photos are being copied without their location</string>
+    <string name="sb_location_missing_detail">Allow access to the location of your photos so the originals, with GPS, are backed up.</string>
+    <string name="sb_location_allow">Allow</string>
+    <string name="sb_now_continue">Run now</string>
+    <string name="sb_status_paused">Paused, %1$d left</string>
+    <string name="sb_status_paused_plain">Paused</string>
+    <string name="sb_notif_paused">Backup paused, %1$d left. Open Lightforge to continue.</string>
+    <string name="sb_notif_paused_generic">Backup paused. Open Lightforge to continue.</string>
+    <string name="sb_notif_paused_timeout">The system\'s time limit for background transfers was reached. %1$d left, open Lightforge to continue.</string>
 </resources>
