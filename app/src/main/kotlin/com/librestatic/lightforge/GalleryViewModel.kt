@@ -1193,6 +1193,10 @@ class GalleryViewModel @Inject constructor(
     val momentRepository = runtime.map { it?.moments }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Album folders for [AlbumFolderViewModel]; built on the active database, null until it is open. */
+    val albumFolderRepository: Flow<com.librestatic.lightforge.core.data.AlbumFolderRepository?> =
+        runtime.map { it?.database?.let { db -> com.librestatic.lightforge.core.data.AlbumFolderRepository(db) } }
+
     private val momentTitleGazetteer by lazy {
         com.librestatic.lightforge.feature.places.OfflineGazetteer(com.librestatic.lightforge.feature.places.BundledGazetteer.load())
     }

@@ -1754,6 +1754,7 @@ internal fun ProductionGalleryApp(
                 onCleanupClick = { route = SurfaceRoute.Cleanup },
                 showFavorites = true,
                 momentPlaceLabels = momentPlaceLabels,
+                albumFolders = rememberAlbumFolderSection(::openAlbumFromList, thumbnails),
             )
         }
         val baseContent: @Composable (ScreenMotionKey) -> Unit = { activeKey ->

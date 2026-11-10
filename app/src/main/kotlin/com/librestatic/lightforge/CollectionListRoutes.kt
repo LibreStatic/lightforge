@@ -18,7 +18,9 @@ internal fun AllAlbumsRoute(
     onAlbumClick: (AlbumSummary) -> Unit,
     onBack: () -> Unit,
 ) {
-    AllAlbumsContent(albums, thumbnailLoader, onAlbumClick = onAlbumClick, onBack = onBack)
+    val folders = rememberAlbumFolderSection(onAlbumClick, thumbnailLoader, appliesTopInset = true)
+    // The ungrouped list replaces the full one so albums in folders are not listed twice.
+    AllAlbumsContent(folders.virtualAlbums, thumbnailLoader, onAlbumClick = onAlbumClick, onBack = onBack, albumFolders = folders)
 }
 
 /** Memories browser; moved here to keep ProductionGalleryApp under the JVM method-size limit. */
