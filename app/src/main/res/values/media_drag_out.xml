@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="media_drag_out_capped">
+        <item quantity="one">Only the first %d item was dragged</item>
+        <item quantity="other">Only the first %d items were dragged</item>
+    </plurals>
+    <plurals name="media_drag_out_failed">
+        <item quantity="one">%d item couldn\'t be prepared</item>
+        <item quantity="other">%d items couldn\'t be prepared</item>
+    </plurals>
+    <plurals name="media_drag_out_private">
+        <item quantity="one">%d private item was left out</item>
+        <item quantity="other">%d private items were left out</item>
+    </plurals>
+</resources>

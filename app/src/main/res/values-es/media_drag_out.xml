@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="media_drag_out_capped">
+        <item quantity="one">Solo se arrastró %d elemento</item>
+        <item quantity="many">Solo se arrastraron los primeros %d elementos</item>
+        <item quantity="other">Solo se arrastraron los primeros %d elementos</item>
+    </plurals>
+    <plurals name="media_drag_out_failed">
+        <item quantity="one">No se pudo preparar %d elemento</item>
+        <item quantity="many">No se pudieron preparar %d elementos</item>
+        <item quantity="other">No se pudieron preparar %d elementos</item>
+    </plurals>
+    <plurals name="media_drag_out_private">
+        <item quantity="one">Se dejó fuera %d elemento privado</item>
+        <item quantity="many">Se dejaron fuera %d elementos privados</item>
+        <item quantity="other">Se dejaron fuera %d elementos privados</item>
+    </plurals>
+</resources>

@@ -4064,6 +4064,11 @@ class GalleryViewModel @Inject constructor(
         mutableVirtualCropPrompt.value = null
     }
 
+    /** Says what a drag out of the app left out, through the same Toast as a failed share. */
+    internal fun reportDragOutNotice(message: String) {
+        mutableShareError.tryEmit(message)
+    }
+
     /**
      * What a drag out of the tile of [key] carries: the whole selection when the tile is selected (bounded like
      * a share), otherwise just that item. Null when the selection is over the share limit.
