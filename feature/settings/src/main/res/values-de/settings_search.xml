@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search">Einstellungen durchsuchen</string>
+    <string name="settings_search_clear">Suche löschen</string>
+    <string name="settings_search_empty">Keine Einstellungen gefunden</string>
+    <string name="settings_search_empty_body">Versuche es mit einem anderen Wort oder lösche die Suche, um alle Einstellungen zu sehen.</string>
+    <plurals name="settings_search_matches">
+        <item quantity="one">%d passende Einstellung</item>
+        <item quantity="other">%d passende Einstellungen</item>
+    </plurals>
+</resources>

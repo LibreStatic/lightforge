@@ -77,6 +77,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.state.ToggleableState
 import com.librestatic.lightforge.core.preferences.AppearanceSettings
@@ -184,7 +185,7 @@ data class SemanticModelSettingsUiState(
 )
 
 /** Nested settings destinations. [Root] lists categories; every other value is a detail page. */
-private enum class SettingsPage { Root, Library, LibraryFolders, Playback, Gestures, Thumbnails, Appearance, Operations, Security, Backup, AiAnalysis, Warnings, StorageAccess }
+internal enum class SettingsPage { Root, Library, LibraryFolders, Playback, Gestures, Thumbnails, Appearance, Operations, Security, Backup, AiAnalysis, Warnings, StorageAccess }
 
 /** The QR codes analysis switch and its state; the row is omitted where the host passes none. */
 data class QrCodeSwitch(val enabled: Boolean, val onChange: (Boolean) -> Unit)
@@ -260,6 +261,25 @@ fun RecognitionSettingsContent(
             onStorageAccessOpened()
         }
     }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Label of the row a search result opened a page for.
+    var searchTarget by remember { mutableStateOf<String?>(null) }
+    val resources = LocalResources.current
+    // A page opened from the results covers them; going back returns to the search.
+    val searching = page == SettingsPage.Root && query.isNotBlank()
+    val unavailable = unavailableStorageSettings(storageAccess?.state) + buildSet {
+        if (storageAccess?.state?.advancedSupported != true || !settings.security.appLockEnabled) add(R.string.settings_protect_hidden_items)
+        if (onLocalSharing == null) add(R.string.local_sharing_entry)
+        if (onOwnSync == null) add(R.string.own_sync_entry)
+        if (onOfflinePlaces == null) add(R.string.offline_places_entry)
+        if (onRemoteBackup == null) add(R.string.remote_backup_entry)
+        if (onLocalBackup == null) add(R.string.local_backup_title)
+        if (qrCodeSwitch == null) add(R.string.local_analysis_qr)
+        if (!peopleAnalysisEnabled) addAll(listOf(R.string.face_analysis_all, R.string.face_analysis_delete))
+        if (!petCollectionsEnabled) addAll(listOf(R.string.pet_hide_dog, R.string.pet_hide_cat, R.string.pet_restore))
+        if (!petCollectionsEnabled || onPetIdentity == null) add(R.string.pet_identity_entry)
+    }
+    val matches = rememberSettingsMatches(if (searching) query else "", unavailable)
     var folderVolume by rememberSaveable { mutableStateOf<String?>(null) }
     var folderPath by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -279,19 +299,20 @@ fun RecognitionSettingsContent(
     }
 
     // Two panes always show a category, so Root falls back to the first one.
-    val visiblePage = if (twoPane && page == SettingsPage.Root) SettingsPage.Library else page
+    val visiblePage = if (twoPane && page == SettingsPage.Root && !searching) SettingsPage.Library else page
 
     BackHandler {
-        when (visiblePage) {
-            SettingsPage.LibraryFolders -> leaveFolderLevel()
-            SettingsPage.Root -> onBack()
-            else -> if (twoPane) onBack() else page = SettingsPage.Root
+        when {
+            visiblePage == SettingsPage.LibraryFolders -> leaveFolderLevel()
+            page != SettingsPage.Root && (!twoPane || query.isNotBlank()) -> page = SettingsPage.Root
+            query.isNotEmpty() -> query = ""
+            else -> onBack()
         }
     }
 
-    val detail: @Composable () -> Unit = {
+    val detail: @Composable (SettingsPage) -> Unit = { shownPage ->
         // Root is only reachable in single-pane mode, where it is rendered by the caller.
-        when (visiblePage) {
+        when (shownPage) {
             SettingsPage.Root -> Unit
             SettingsPage.Library -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Collections, title = stringResource(R.string.settings_library), onBack = { page = SettingsPage.Root }) {
                 LibrarySection(settings, folderOptions, onSettingsChange) {
@@ -382,13 +403,46 @@ fun RecognitionSettingsContent(
         SettingsCategoryList(
             settings = settings,
             aiConsentGranted = peopleAnalysisEnabled || contentAnalysisEnabled || petCollectionsEnabled,
-            onOpen = { page = it },
+            onOpen = {
+                query = ""
+                searchTarget = null
+                page = it
+            },
+            matches = matches,
             onOpenAbout = onOpenAbout,
             storageAccessSummary = storageAccess?.state?.takeIf { it.hasContent }?.categorySummary(),
             selectedPage = if (twoPane) visiblePage else null,
             modifier = listModifier,
         )
     }
+
+    val results: @Composable () -> Unit = {
+        SettingsSearchResults(
+            matches = matches,
+            onOpen = {
+                searchTarget = resources.getString(it.title)
+                page = it.page
+            },
+            onOpenAbout = onOpenAbout,
+            page = detail,
+        )
+    }
+    val openPage: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalSettingsTarget provides searchTarget) { detail(visiblePage) }
+    }
+    val searchField: @Composable () -> Unit = {
+        SettingsSearchField(
+            query = query,
+            onQueryChange = {
+                query = it
+                searchTarget = null
+                // Typing over an open page (two panes) goes back to the results.
+                if (it.isNotBlank()) page = SettingsPage.Root
+            },
+            modifier = Modifier.padding(horizontal = GallerySpacing.Xl),
+        )
+    }
+    val leaveRoot = { if (query.isNotEmpty()) query = "" else onBack() }
 
     Box(modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.TopCenter) {
         if (twoPane) {
@@ -402,20 +456,22 @@ fun RecognitionSettingsContent(
             Row(
                 Modifier.fillMaxSize().onGloballyPositioned { originX = with(density) { it.positionInWindow().x.toDp() } },
             ) {
-                SettingsRootPage(onBack, Modifier.width(listWidth).fillMaxHeight()) { categoryList(Modifier) }
+                SettingsRootPage(leaveRoot, searchField, Modifier.width(listWidth).fillMaxHeight()) { categoryList(Modifier) }
                 if (hingeListWidth != null && hinge != null) Spacer(Modifier.width(hinge.hingeWidth))
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                     Column(Modifier.fillMaxSize().widthIn(max = ReadableContentMaxWidth)) {
-                        CompositionLocalProvider(LocalSettingsCards provides true) { detail() }
+                        CompositionLocalProvider(LocalSettingsCards provides true) { if (searching) results() else openPage() }
                     }
                 }
             }
         } else {
             Column(Modifier.fillMaxSize().widthIn(max = ReadableContentMaxWidth)) {
                 if (visiblePage == SettingsPage.Root) {
-                    SettingsRootPage(onBack) { categoryList(Modifier.widthIn(max = ReadableContentMaxWidth)) }
+                    SettingsRootPage(leaveRoot, searchField) {
+                        if (searching) results() else categoryList(Modifier.widthIn(max = ReadableContentMaxWidth))
+                    }
                 } else {
-                    detail()
+                    openPage()
                 }
             }
         }
@@ -436,9 +492,10 @@ fun RecognitionSettingsContent(
 }
 
 @Composable
-private fun SettingsRootPage(onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun SettingsRootPage(onBack: () -> Unit, searchField: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier.fillMaxSize()) {
         SettingsHeader(stringResource(R.string.settings_title), onBack)
+        searchField()
         content()
     }
 }
@@ -451,6 +508,8 @@ private fun SettingsCategoryList(
     onOpenAbout: () -> Unit,
     storageAccessSummary: String? = null,
     selectedPage: SettingsPage? = null,
+    /** Search results by page; the rows of a two-pane list say how many each page holds. */
+    matches: Map<SettingsPage, List<SettingsSearchEntry>> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val sortLabel = stringResource(when (settings.library.sort) {
@@ -485,7 +544,7 @@ private fun SettingsCategoryList(
         verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xl),
     ) {
         SettingsCategoryGroup(stringResource(R.string.settings_group_viewing)) {
-            SettingsCategoryRow(GalleryIcons.Collections, stringResource(R.string.settings_library), "$sortLabel · $filterLabel", 0, 4, selected = selected(SettingsPage.Library), chevron = !twoPane) { onOpen(SettingsPage.Library) }
+            SettingsCategoryRow(GalleryIcons.Collections, stringResource(R.string.settings_library), "$sortLabel · $filterLabel", 0, 4, selected = selected(SettingsPage.Library), chevron = !twoPane, matches = matches[SettingsPage.Library]?.size ?: 0) { onOpen(SettingsPage.Library) }
             SettingsCategoryRow(
                 GalleryIcons.Play,
                 stringResource(R.string.settings_playback),
@@ -495,17 +554,18 @@ private fun SettingsCategoryList(
                 Modifier.testTag("settings_playback_row"),
                 selected = selected(SettingsPage.Playback),
                 chevron = !twoPane,
+                matches = matches[SettingsPage.Playback]?.size ?: 0,
             ) { onOpen(SettingsPage.Playback) }
-            SettingsCategoryRow(GalleryIcons.Tune, stringResource(R.string.settings_gestures), gesturesSummary, 2, 4, selected = selected(SettingsPage.Gestures), chevron = !twoPane) { onOpen(SettingsPage.Gestures) }
-            SettingsCategoryRow(GalleryIcons.Image, stringResource(R.string.settings_thumbnails), thumbnailsSummary, 3, 4, selected = selected(SettingsPage.Thumbnails), chevron = !twoPane) { onOpen(SettingsPage.Thumbnails) }
+            SettingsCategoryRow(GalleryIcons.Tune, stringResource(R.string.settings_gestures), gesturesSummary, 2, 4, selected = selected(SettingsPage.Gestures), chevron = !twoPane, matches = matches[SettingsPage.Gestures]?.size ?: 0) { onOpen(SettingsPage.Gestures) }
+            SettingsCategoryRow(GalleryIcons.Image, stringResource(R.string.settings_thumbnails), thumbnailsSummary, 3, 4, selected = selected(SettingsPage.Thumbnails), chevron = !twoPane, matches = matches[SettingsPage.Thumbnails]?.size ?: 0) { onOpen(SettingsPage.Thumbnails) }
         }
         SettingsCategoryGroup(stringResource(R.string.settings_group_management)) {
-            SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_operations), operationsSummary, 0, managementRows, selected = selected(SettingsPage.Operations), chevron = !twoPane) { onOpen(SettingsPage.Operations) }
-            SettingsCategoryRow(GalleryIcons.Lock, stringResource(R.string.settings_security), if (securityOn) onLabel else offLabel, 1, managementRows, selected = selected(SettingsPage.Security), chevron = !twoPane) { onOpen(SettingsPage.Security) }
-            SettingsCategoryRow(GalleryIcons.Warning, stringResource(R.string.settings_warnings), warningsSummary, 2, managementRows, selected = selected(SettingsPage.Warnings), chevron = !twoPane) { onOpen(SettingsPage.Warnings) }
-            SettingsCategoryRow(GalleryIcons.Download, stringResource(R.string.settings_backup), null, 3, managementRows, selected = selected(SettingsPage.Backup), chevron = !twoPane) { onOpen(SettingsPage.Backup) }
+            SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_operations), operationsSummary, 0, managementRows, selected = selected(SettingsPage.Operations), chevron = !twoPane, matches = matches[SettingsPage.Operations]?.size ?: 0) { onOpen(SettingsPage.Operations) }
+            SettingsCategoryRow(GalleryIcons.Lock, stringResource(R.string.settings_security), if (securityOn) onLabel else offLabel, 1, managementRows, selected = selected(SettingsPage.Security), chevron = !twoPane, matches = matches[SettingsPage.Security]?.size ?: 0) { onOpen(SettingsPage.Security) }
+            SettingsCategoryRow(GalleryIcons.Warning, stringResource(R.string.settings_warnings), warningsSummary, 2, managementRows, selected = selected(SettingsPage.Warnings), chevron = !twoPane, matches = matches[SettingsPage.Warnings]?.size ?: 0) { onOpen(SettingsPage.Warnings) }
+            SettingsCategoryRow(GalleryIcons.Download, stringResource(R.string.settings_backup), null, 3, managementRows, selected = selected(SettingsPage.Backup), chevron = !twoPane, matches = matches[SettingsPage.Backup]?.size ?: 0) { onOpen(SettingsPage.Backup) }
             if (storageAccessSummary != null) {
-                SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_storage_access), storageAccessSummary, 4, managementRows, Modifier.testTag("settings_storage_access_row"), selected = selected(SettingsPage.StorageAccess), chevron = !twoPane) { onOpen(SettingsPage.StorageAccess) }
+                SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_storage_access), storageAccessSummary, 4, managementRows, Modifier.testTag("settings_storage_access_row"), selected = selected(SettingsPage.StorageAccess), chevron = !twoPane, matches = matches[SettingsPage.StorageAccess]?.size ?: 0) { onOpen(SettingsPage.StorageAccess) }
             }
         }
         SettingsCategoryGroup(stringResource(R.string.settings_appearance)) {
@@ -518,25 +578,31 @@ private fun SettingsCategoryList(
                 Modifier.testTag("settings_appearance_row"),
                 selected = selected(SettingsPage.Appearance),
                 chevron = !twoPane,
+                matches = matches[SettingsPage.Appearance]?.size ?: 0,
             ) { onOpen(SettingsPage.Appearance) }
         }
         AppLanguageGroup(chevron = !twoPane)
         SettingsCategoryGroup(stringResource(R.string.settings_group_intelligence)) {
-            SettingsCategoryRow(GalleryIcons.AutoAwesome, stringResource(R.string.settings_page_ai), if (aiConsentGranted) onLabel else offLabel, 0, 1, selected = selected(SettingsPage.AiAnalysis), chevron = !twoPane) { onOpen(SettingsPage.AiAnalysis) }
+            SettingsCategoryRow(GalleryIcons.AutoAwesome, stringResource(R.string.settings_page_ai), if (aiConsentGranted) onLabel else offLabel, 0, 1, selected = selected(SettingsPage.AiAnalysis), chevron = !twoPane, matches = matches[SettingsPage.AiAnalysis]?.size ?: 0) { onOpen(SettingsPage.AiAnalysis) }
         }
-        SettingsCategoryGroup(stringResource(R.string.settings_group_about)) {
-            SettingsCategoryRow(
-                GalleryIcons.Info,
-                stringResource(R.string.settings_about),
-                stringResource(R.string.settings_about_summary),
-                0,
-                1,
-                Modifier.testTag("settings_about_row"),
-                chevron = !twoPane,
-                onClick = onOpenAbout,
-            )
-        }
+        SettingsAboutGroup(chevron = !twoPane, onOpenAbout)
         SettingsListEnd()
+    }
+}
+
+@Composable
+internal fun SettingsAboutGroup(chevron: Boolean, onOpenAbout: () -> Unit) {
+    SettingsCategoryGroup(stringResource(R.string.settings_group_about)) {
+        SettingsCategoryRow(
+            GalleryIcons.Info,
+            stringResource(R.string.settings_about),
+            stringResource(R.string.settings_about_summary),
+            0,
+            1,
+            Modifier.testTag("settings_about_row"),
+            chevron = chevron,
+            onClick = onOpenAbout,
+        )
     }
 }
 
@@ -545,7 +611,7 @@ private fun SettingsCategoryList(
  * bar, and its last row can still be scrolled clear of it and of any floating bottom controls.
  */
 @Composable
-private fun SettingsListEnd() {
+internal fun SettingsListEnd() {
     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     Spacer(Modifier.height(galleryBottomContentPadding()))
 }
@@ -567,7 +633,7 @@ private val AppLanguageLabels = listOf(
  * store it in [LegacyAppLanguage], which `MainActivity` applies in `attachBaseContext`.
  */
 @Composable
-private fun AppLanguageGroup(chevron: Boolean = true) {
+internal fun AppLanguageGroup(chevron: Boolean = true) {
     val context = LocalContext.current
     val current = remember(context) {
         val language = if (LegacyAppLanguage.isNeeded) {
@@ -609,7 +675,7 @@ private fun AppLanguageGroup(chevron: Boolean = true) {
 }
 
 @Composable
-private fun SettingsCategoryGroup(title: String, content: @Composable () -> Unit) {
+internal fun SettingsCategoryGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xs)) {
         Text(
             title,
@@ -631,6 +697,7 @@ private fun SettingsCategoryRow(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     chevron: Boolean = true,
+    matches: Int = 0,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -647,7 +714,19 @@ private fun SettingsCategoryRow(
             Icon(icon, contentDescription = null, tint = if (selected) colors.onPrimary else colors.onSecondaryContainer)
         }
     }
-    val trailing: (@Composable () -> Unit)? = if (chevron) {
+    val trailing: (@Composable () -> Unit)? = if (matches > 0) {
+        {
+            val description = pluralStringResource(R.plurals.settings_search_matches, matches, matches)
+            Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = CircleShape) {
+                Text(
+                    NumberFormat.getInstance().format(matches),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = GallerySpacing.Sm, vertical = GallerySpacing.Xs)
+                        .semantics { contentDescription = description },
+                )
+            }
+        }
+    } else if (chevron) {
         {
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -703,6 +782,11 @@ private fun SettingsSubPage(
     illustration: ImageVector? = null,
     content: @Composable () -> Unit,
 ) {
+    // Search results draw only the page's matching rows, inside their own scroll container.
+    if (LocalSettingsFilter.current != null) {
+        content()
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         // The category list already provides navigation in two panes, so the detail gets a large
         // title instead of a top bar with a back arrow.
@@ -743,6 +827,10 @@ private fun SettingsSubPage(
  */
 @Composable
 internal fun SettingsCard(title: String? = null, content: @Composable () -> Unit) {
+    if (LocalSettingsFilter.current != null) {
+        content()
+        return
+    }
     if (!LocalSettingsCards.current) {
         content()
         return
@@ -1534,7 +1622,7 @@ private fun AppearanceSection(
         )
         if (minimalist) {
             // Minimalist Black has no light variant: say so instead of offering a dead choice.
-            ListItem(
+            if (settingsRowVisible(stringResource(R.string.settings_theme_mode))) ListItem(
                 modifier = Modifier.clip(MaterialTheme.shapes.large).heightIn(min = settingsRowMinHeight()),
                 colors = if (LocalSettingsCards.current) {
                     ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -2065,7 +2153,7 @@ private fun BackupSection(
  * [destructive] row colors its headline with the error role.
  */
 @Composable
-private fun SettingsActionRow(
+internal fun SettingsActionRow(
     icon: ImageVector,
     label: String,
     modifier: Modifier = Modifier,
@@ -2073,9 +2161,10 @@ private fun SettingsActionRow(
     destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (!settingsRowVisible(label)) return
     ListItem(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).heightIn(min = settingsRowMinHeight()),
+        modifier = modifier.settingsSearchTarget(label).fillMaxWidth().clip(MaterialTheme.shapes.large).heightIn(min = settingsRowMinHeight()),
         colors = if (LocalSettingsCards.current) {
             ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         } else ListItemDefaults.colors(),
@@ -2143,12 +2232,14 @@ private fun AiAnalysisSection(
     // Children stay tappable while the master is off (tapping one turns the master back on),
     // but read as disabled so the master's state is obvious.
     val childModifier = Modifier.alpha(if (localAnalysisEnabled) 1f else DisabledChildAlpha)
-    if (showHeader) Text(
+    // Among search results only the matching rows are drawn, without the page's explanations.
+    val searchResult = LocalSettingsFilter.current != null
+    if (showHeader && !searchResult) Text(
         stringResource(R.string.face_analysis_title),
         style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier.semantics { heading() },
     )
-    Text(stringResource(R.string.local_analysis_privacy), style = MaterialTheme.typography.bodyLarge)
+    if (!searchResult) Text(stringResource(R.string.local_analysis_privacy), style = MaterialTheme.typography.bodyLarge)
     SettingsValueRow(
         stringResource(R.string.local_analysis_minimum_battery),
         stringResource(
@@ -2168,7 +2259,7 @@ private fun AiAnalysisSection(
             )
         }
     }
-    Text(
+    if (!searchResult) Text(
         stringResource(R.string.local_analysis_minimum_battery_summary),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2182,7 +2273,7 @@ private fun AiAnalysisSection(
             current.copy(analysis = current.analysis.copy(modelDownloadsOnMobileData = allowed))
         }
     }
-    Text(
+    if (!searchResult) Text(
         stringResource(R.string.model_downloads_mobile_data_summary),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2197,60 +2288,68 @@ private fun AiAnalysisSection(
             current.copy(analysis = current.analysis.copy(showLibraryStatus = shown))
         }
     }
+    val featureSwitches: @Composable () -> Unit = {
+        SettingsSwitchRow(
+            stringResource(R.string.local_analysis_master),
+            localAnalysisEnabled,
+            modifier = Modifier.testTag("local_analysis_master_switch"),
+            onCheckedChange = onAllAnalysisEnabledChange,
+        )
+        if (!searchResult) Text(
+            stringResource(R.string.local_analysis_master_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!searchResult) Text(stringResource(R.string.local_analysis_features), style = MaterialTheme.typography.titleLarge)
+        SettingsSwitchRow(
+            stringResource(R.string.local_analysis_people),
+            peopleAnalysisEnabled,
+            modifier = childModifier.testTag("people_analysis_switch"),
+            onCheckedChange = onPeopleAnalysisEnabledChange,
+        )
+        if (!searchResult) Text(stringResource(R.string.local_analysis_people_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+        SettingsSwitchRow(
+            stringResource(R.string.local_analysis_content),
+            contentAnalysisEnabled,
+            modifier = childModifier.testTag("content_analysis_switch"),
+            onCheckedChange = onContentAnalysisEnabledChange,
+        )
+        if (!searchResult) Text(stringResource(R.string.local_analysis_content_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+        SettingsSwitchRow(
+            stringResource(R.string.local_analysis_cleanup),
+            cleanupAnalysisEnabled,
+            modifier = childModifier.testTag("cleanup_analysis_switch"),
+            onCheckedChange = onCleanupAnalysisEnabledChange,
+        )
+        if (!searchResult) Text(stringResource(R.string.local_analysis_cleanup_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+        qrCodeSwitch?.let { qr ->
+            SettingsSwitchRow(
+                stringResource(R.string.local_analysis_qr),
+                qr.enabled,
+                modifier = childModifier.testTag("qr_analysis_switch"),
+                onCheckedChange = qr.onChange,
+            )
+            if (!searchResult) Text(stringResource(R.string.local_analysis_qr_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+        }
+        SettingsSwitchRow(
+            petCollectionsLabel,
+            petCollectionsEnabled,
+            modifier = childModifier.testTag("pet_collections_switch"),
+            onCheckedChange = onPetCollectionsEnabledChange,
+        )
+        if (!searchResult) Text(stringResource(R.string.pet_collections_no_identity), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+    }
+    if (searchResult) {
+        featureSwitches()
+        // The rest of the page (smart search files, progress, results) is reached by opening it.
+        return
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(20.dp),
     ) {
         Column(Modifier.padding(GallerySpacing.Lg), verticalArrangement = Arrangement.spacedBy(GallerySpacing.Md)) {
-            SettingsSwitchRow(
-                stringResource(R.string.local_analysis_master),
-                localAnalysisEnabled,
-                modifier = Modifier.testTag("local_analysis_master_switch"),
-                onCheckedChange = onAllAnalysisEnabledChange,
-            )
-            Text(
-                stringResource(R.string.local_analysis_master_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(stringResource(R.string.local_analysis_features), style = MaterialTheme.typography.titleLarge)
-            SettingsSwitchRow(
-                stringResource(R.string.local_analysis_people),
-                peopleAnalysisEnabled,
-                modifier = childModifier.testTag("people_analysis_switch"),
-                onCheckedChange = onPeopleAnalysisEnabledChange,
-            )
-            Text(stringResource(R.string.local_analysis_people_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
-            SettingsSwitchRow(
-                stringResource(R.string.local_analysis_content),
-                contentAnalysisEnabled,
-                modifier = childModifier.testTag("content_analysis_switch"),
-                onCheckedChange = onContentAnalysisEnabledChange,
-            )
-            Text(stringResource(R.string.local_analysis_content_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
-            SettingsSwitchRow(
-                stringResource(R.string.local_analysis_cleanup),
-                cleanupAnalysisEnabled,
-                modifier = childModifier.testTag("cleanup_analysis_switch"),
-                onCheckedChange = onCleanupAnalysisEnabledChange,
-            )
-            Text(stringResource(R.string.local_analysis_cleanup_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
-            qrCodeSwitch?.let { qr ->
-                SettingsSwitchRow(
-                    stringResource(R.string.local_analysis_qr),
-                    qr.enabled,
-                    modifier = childModifier.testTag("qr_analysis_switch"),
-                    onCheckedChange = qr.onChange,
-                )
-                Text(stringResource(R.string.local_analysis_qr_summary), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
-            }
-            SettingsSwitchRow(
-                petCollectionsLabel,
-                petCollectionsEnabled,
-                modifier = childModifier.testTag("pet_collections_switch"),
-                onCheckedChange = onPetCollectionsEnabledChange,
-            )
-            Text(stringResource(R.string.pet_collections_no_identity), style = MaterialTheme.typography.bodySmall, modifier = childModifier)
+            featureSwitches()
         }
     }
     SemanticModelsSection(
@@ -2503,6 +2602,7 @@ internal fun SettingsSwitchRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (!settingsRowVisible(label)) return
     ListItem(
         colors = ListItemDefaults.colors(
             // The switch already communicates the state. Keeping the row on a
@@ -2519,7 +2619,7 @@ internal fun SettingsSwitchRow(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).heightIn(min = settingsRowMinHeight()),
+        modifier = modifier.settingsSearchTarget(label).fillMaxWidth().clip(MaterialTheme.shapes.large).heightIn(min = settingsRowMinHeight()),
         supportingContent = supporting?.let { { Text(it) } },
         trailingContent = {
             Switch(
@@ -2547,6 +2647,7 @@ private fun SettingsValueRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    if (!settingsRowVisible(label)) return
     val cards = LocalSettingsCards.current
     ListItem(
         onClick = onClick,
