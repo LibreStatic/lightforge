@@ -189,7 +189,7 @@ class PublicVideoHomeAppDeviceTest {
             step { check(grantsBefore == resolver.persistedUriPermissions.map { Triple(it.uri.toString(), it.isReadPermission, it.isWritePermission) }.toSet()) }
             step { if (receipt.getJSONArray("files").length() == 0) anchorFiles(dir, receipt) }
             receipt.put("phase", if (failure == null) "verified-retained" else "failed-retained")
-            step { save(id, receipt) }; step { db.close() }
+            step { save(id, receipt) }
         }
         failure?.let { throw it } // Retain exact UUID files/row for same-UUID explicit cleanup on failure.
         cleanup(id, receipt)
@@ -223,9 +223,8 @@ class PublicVideoHomeAppDeviceTest {
                     receipt.getLong("sourceSize").toString(), receipt.getLong("generationAdded").toString(), receipt.getLong("generationModified").toString())) == 1)
             resolver.query(uri, arrayOf("_id"), null, null, null)!!.use { check(it.count == 0) }
             val db = GalleryDatabaseFactory.open(context)
-            try { db.libraryDao().deleteVideoPlaybackPosition("external_primary", ContentUris.parseId(uri))
-                db.libraryDao().deleteMedia("external_primary", ContentUris.parseId(uri))
-            } finally { db.close() }
+            db.libraryDao().deleteVideoPlaybackPosition("external_primary", ContentUris.parseId(uri))
+            db.libraryDao().deleteMedia("external_primary", ContentUris.parseId(uri))
         }
         val files = receipt.getJSONArray("files")
         repeat(files.length()) { index ->

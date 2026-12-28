@@ -80,7 +80,7 @@ class CreationGifAppDeviceTest {
             val tags = sources.map { "media_external_primary_${ContentUris.parseId(it)}" }
             awaitTag(tags[0]); find(By.res(tags[0])).longClick()
             tags.drop(1).forEach(::click)
-            find(By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more))).click()
+            find(By.res("gallery_selection_more")).click()
             click("selection-create-gif")
             awaitTag("creation-gif-preview")
             click("creation-gif-seconds-1")
@@ -113,7 +113,7 @@ class CreationGifAppDeviceTest {
             device.pressBack(); awaitTag("timeline_grid")
             // A new creation is not an implicit resume of A: use a different source identity.
             click(tags[0]) // Deselect RED from retained RGB selection, leaving GREEN,BLUE.
-            find(By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more))).click()
+            find(By.res("gallery_selection_more")).click()
             click("selection-create-gif")
             awaitTag("creation-gif-preview")
             assertEquals(context.getString(com.librestatic.lightforge.feature.collage.R.string.creation_gif_position, 1, 2), find(By.res("creation-gif-position")).text)
@@ -138,15 +138,17 @@ class CreationGifAppDeviceTest {
             File(evidence, "second-output.gif").writeBytes(secondBytes)
             capture("second-creation")
             device.pressBack(); awaitTag("timeline_grid")
+            // The navigation bar comes back once nothing is selected.
+            click("selection-count-clear")
             // The physical album contains only this test's three sources.
             find(By.text(context.getString(R.string.nav_collections))).click()
             find(By.text(name)).click()
-            val photo = By.desc(context.getString(com.librestatic.lightforge.feature.album.R.string.album_photo))
+            val photo = By.descStartsWith(context.getString(com.librestatic.lightforge.feature.album.R.string.album_photo) + ",")
             assertTrue(device.wait(Until.hasObject(photo), 15000))
             assertEquals(3, device.findObjects(photo).size)
             device.findObjects(photo)[0].longClick()
             device.findObjects(photo)[1].click()
-            find(By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more))).click()
+            find(By.res("gallery_selection_more")).click()
             click("selection-create-gif")
             awaitTag("creation-gif-preview")
             device.pressBack()
@@ -166,7 +168,6 @@ class CreationGifAppDeviceTest {
                 resolver.delete(uri, null, null)
                 db.openHelper.writableDatabase.execSQL("DELETE FROM media_items WHERE volumeName=? AND mediaStoreId=?", arrayOf<Any>("external_primary", ContentUris.parseId(uri)))
             }
-            db.close()
         }
     }
 }

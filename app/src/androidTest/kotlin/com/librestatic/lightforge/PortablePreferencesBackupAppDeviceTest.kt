@@ -132,16 +132,12 @@ class PortablePreferencesBackupAppDeviceTest {
         }
         fun receiptCount(): Long {
             val database = GalleryDatabaseFactory.open(context)
-            try {
-                return database.openHelper.readableDatabase
-                    .query("SELECT COUNT(*) FROM gallery_restore_receipts")
-                    .use {
-                        check(it.moveToFirst())
-                        it.getLong(0)
-                    }
-            } finally {
-                database.close()
-            }
+            return database.openHelper.readableDatabase
+                .query("SELECT COUNT(*) FROM gallery_restore_receipts")
+                .use {
+                    check(it.moveToFirst())
+                    it.getLong(0)
+                }
         }
         try {
             val initial = runBlocking { repository.settings.first() }
@@ -265,7 +261,8 @@ class PortablePreferencesBackupAppDeviceTest {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                 try {
-                    action(description = label(com.librestatic.lightforge.feature.photos.R.string.open_settings))
+                    action(description = label(com.librestatic.lightforge.feature.photos.R.string.photos_more_options))
+                    textAction(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings)
                     textAction(com.librestatic.lightforge.feature.settings.R.string.settings_backup)
                     textAction(com.librestatic.lightforge.feature.settings.R.string.local_backup_title)
                     await("backup-ready") {
@@ -279,15 +276,24 @@ class PortablePreferencesBackupAppDeviceTest {
                     }
                     textAction(com.librestatic.lightforge.feature.settings.R.string.local_backup_open)
                     val document = By.res("android:id/title").text(archiveName)
+                    // The list of files redraws while it loads: look again when the entry was replaced.
+                    fun open(selector: BySelector) =
+                        await("documents-$selector", 10000) {
+                            try {
+                                device.findObject(selector)?.click() != null
+                            } catch (_: StaleObjectException) {
+                                false
+                            }
+                        }
                     if (!device.wait(Until.hasObject(document), 1500)) {
                         // The source picker is real DocumentsUI, not a fixture URI grant.
                         device.wait(Until.findObject(By.desc("Show roots")), 5000)?.click()
                         val downloads = By.res("android:id/title").text("Downloads")
-                        checkNotNull(device.wait(Until.findObject(downloads), 5000)).click()
+                        open(downloads)
                         val folder = By.res("android:id/title").text(owner)
-                        checkNotNull(device.wait(Until.findObject(folder), 5000)).click()
+                        open(folder)
                     }
-                    checkNotNull(device.wait(Until.findObject(document), 5000)).click()
+                    open(document)
                     reveal(By.text(archiveName), "archive-reviewed")
                     val receiptsBefore = receiptCount()
                     beforeApply = runBlocking { repository.settings.first() }

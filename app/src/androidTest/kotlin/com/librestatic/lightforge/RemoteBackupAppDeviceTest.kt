@@ -184,7 +184,8 @@ class RemoteBackupAppDeviceTest {
             val originalBytes = resolver.openInputStream(source!!)!!.use { it.readBytes() }
             val originalSha = sha(originalBytes)
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings)))
+                click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options)))
+                click(By.text(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings)))
                 click(label(com.librestatic.lightforge.feature.settings.R.string.settings_backup))
                 click(label(com.librestatic.lightforge.feature.settings.R.string.remote_backup_entry))
                 awaitRemoteRoute()

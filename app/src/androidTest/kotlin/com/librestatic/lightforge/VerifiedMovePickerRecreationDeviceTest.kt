@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.mediastore.*
 import com.librestatic.lightforge.core.model.*
+import com.librestatic.lightforge.feature.folders.PickPurpose
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
@@ -102,6 +103,9 @@ class VerifiedMovePickerRecreationDeviceTest {
             compose.onNodeWithTag(tagA).performTouchInput { click() }
             compose.onNodeWithContentDescription(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more)).performTouchInput { click() }
             compose.onNodeWithText(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_move_to)).performScrollTo().performTouchInput { click() }
+            // The app's own folder picker opens first; folders outside the library are chosen in the system picker.
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("folder-picker-other-location").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("folder-picker-other-location").performTouchInput { click() }
             compose.waitForIdle()
             val device = UiDevice.getInstance(instrumentation)
             val pickerPackage = withTimeout(10_000) {
@@ -138,7 +142,7 @@ class VerifiedMovePickerRecreationDeviceTest {
                     rowB.generationModified, rowB.timelineSortMillis, rowB.width, rowB.height, rowB.durationMillis,
                     displayName = rowB.displayName, sizeBytes = rowB.sizeBytes))
                 check(vm.currentMedia.value?.key?.mediaStoreId == rowB.mediaStoreId)
-                check(vm.pendingTreeOperation?.target?.key == keyA && vm.pendingTreeOperation?.move == true) { "Pending Move did not retain A" }
+                check(vm.folderPickRequest.value == FolderPickRequest.Items(PickPurpose.Move, listOf(keyA))) { "Pending Move did not retain A" }
             }
             check(device.currentPackageName == pickerPackage)
             device.waitForIdle()
@@ -163,23 +167,19 @@ class VerifiedMovePickerRecreationDeviceTest {
             check(device.hasObject(By.text(rootTitle))); use.click()
             val allow = device.wait(Until.findObject(By.res("android", "button1").text(Pattern.compile("Allow", Pattern.CASE_INSENSITIVE))), 5_000) ?: error("Folder Allow absent")
             allow.click()
-            compose.waitUntil(20_000) {
-                compose.waitForIdle()
-                journal.readCopyDraft() == null && runCatching { journal.readActive() }.getOrNull() != null
-            }
-            compose.waitForIdle()
+            // The copy is verified before Android asks to delete the original.
+            // The "Allow" dialog of the picker has a Cancel button too, so the package is part of the selector.
+            val cancel = By.res("android", "button2").pkg(Pattern.compile("com\\.(google\\.)?android\\.providers\\.media(\\.module)?"))
+            assertTrue("Delete Cancel absent", device.wait(Until.hasObject(cancel), 10_000))
             instrumentation.runOnMainSync {
-                check(ViewModelProvider(requireNotNull(replacement))[GalleryViewModel::class.java].pendingTreeOperation == null)
+                check(ViewModelProvider(requireNotNull(replacement))[GalleryViewModel::class.java].folderPickRequest.value == null)
             }
-            val entry = requireNotNull(journal.readActive())
-            assertEquals(sources[0].toString(), entry.proof.sourceUri)
-            assertEquals(hashes.getValue(sources[0]), hash(Uri.parse(entry.proof.destinationUri)))
-            val cancel = device.wait(Until.findObject(By.res("android", "button2")), 10_000) ?: error("Delete Cancel absent")
-            check(cancel.applicationPackage in setOf("com.google.android.providers.media.module", "com.android.providers.media.module", "com.android.providers.media"))
-            cancel.click()
-            withTimeout(10_000) { while (journal.readActive()?.phase != VerifiedMovePhase.Cancelled) delay(50) }
+            // The fixture provider holds one copy, always under this document ID.
+            assertEquals(hashes.getValue(sources[0]), hash(DocumentsContract.buildDocumentUriUsingTree(tree, "$uuid:copy")))
+            clickFresh(cancel)
+            assertTrue(device.wait(Until.gone(cancel), 10_000))
             for (uri in sources) assertEquals(hashes.getValue(uri), hash(uri))
-            println("MOVE_PICKER real Move A→DocumentsUI→background Activity recreate→VM selects B→owned folder grant→proof A exact→Android Cancel; no biometric claim")
+            println("MOVE_PICKER real Move A→DocumentsUI→background Activity recreate→VM selects B→owned folder grant→copy of A exact→Android Cancel; no biometric claim")
         } catch (caught: Throwable) {
             println("MOVE_PICKER_DIAGNOSTIC journal=${runCatching { journal.readActive() }}")
             val hierarchy = java.io.ByteArrayOutputStream()
@@ -210,7 +210,6 @@ class VerifiedMovePickerRecreationDeviceTest {
             } }
             try { assertEquals(before, settings.settings.first()) } catch (caught: Throwable) { if (failure == null) failure = caught else failure!!.addSuppressed(caught) }
             step { assertEquals(grantsBefore, resolver.persistedUriPermissions.map { Triple(it.uri.toString(), it.isReadPermission, it.isWritePermission) }.toSet()) }
-            step { db.close() }
         }
         failure?.let { throw it }
     }

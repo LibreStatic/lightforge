@@ -64,8 +64,9 @@ class LocalBackupTasksAppDeviceTest {
                 // Real localized accessibility labels, not English literals or coordinates, select
                 // them.
                 click(
-                    By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings))
+                    By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options))
                 )
+                click(label(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings))
                 await(settings)
                 steps += "Settings"
                 click(label(com.librestatic.lightforge.feature.settings.R.string.settings_backup))
@@ -88,8 +89,11 @@ class LocalBackupTasksAppDeviceTest {
                 await(tasksAction) // The Tasks entry returns on the backup parent screen.
                 steps += "Back to Local backup"
                 click(tasksBack)
-                await(settings)
                 assertTrue(device.wait(Until.gone(tasksAction), 15_000))
+                // Local backup sits in the "Backup and restore" page of Settings.
+                await(label(com.librestatic.lightforge.feature.settings.R.string.settings_backup))
+                device.pressBack()
+                await(settings)
                 steps += "Back to Settings"
                 capture("returned-settings")
                 File(evidence, "result.txt")

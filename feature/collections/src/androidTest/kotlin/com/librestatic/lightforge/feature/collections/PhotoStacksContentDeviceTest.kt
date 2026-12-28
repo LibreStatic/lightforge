@@ -139,7 +139,7 @@ class PhotoStacksContentDeviceTest {
                                 {},
                                 {},
                                 id,
-                                Modifier.width(width.dp).height(640.dp),
+                                modifier = Modifier.width(width.dp).height(640.dp),
                             )
                     }
                 }

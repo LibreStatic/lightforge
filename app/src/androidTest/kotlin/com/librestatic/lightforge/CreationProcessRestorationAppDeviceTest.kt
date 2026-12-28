@@ -110,14 +110,13 @@ class CreationProcessRestorationAppDeviceTest {
             }
             if (motionFixture != null) {
                 val db = com.librestatic.lightforge.core.database.GalleryDatabaseFactory.open(context)
-                try { check(db.motionKeyFrameDao().get("external_primary", rows.getJSONObject(0).getLong("_id")) == null) }
-                finally { db.close() }
+                check(db.motionKeyFrameDao().get("external_primary", rows.getJSONObject(0).getLong("_id")) == null)
                 record.put("byteSize", motionFixture.bytes.size)
                     .put("videoOffset", motionFixture.videoOffset).put("videoLength", motionFixture.videoLength)
                     .put("motionLabel", context.getString(com.librestatic.lightforge.feature.motionphotos.R.string.motion_title))
                     .put("playLabel", context.getString(com.librestatic.lightforge.feature.motionphotos.R.string.motion_play))
                     .put("expectedFrame4TimeLabel", context.getString(com.librestatic.lightforge.feature.motionphotos.R.string.motion_time,
-                        ((motionFixture.durationUs - 1) * 4 / 5) / 1000, motionFixture.durationUs / 1000))
+                        ((motionFixture.durationUs - 1) * 4 / 5) / 1_000_000.0, motionFixture.durationUs / 1_000_000.0))
                     .put("viewerMoreLabel", context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more))
                     .put("viewerDetailsLabel", context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_details))
                     .put("viewerPhotoLabel", context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_photo_description))
@@ -141,13 +140,11 @@ class CreationProcessRestorationAppDeviceTest {
             }
             if (!motion && !video) {
                 val db = com.librestatic.lightforge.core.database.GalleryDatabaseFactory.open(context)
-                try {
-                    db.withTransaction {
-                        check(manualFixtureMomentIds(db, uuid, rows).isEmpty()) {
-                            "Manual fixture title or sources already belong to a memory"
-                        }
+                db.withTransaction {
+                    check(manualFixtureMomentIds(db, uuid, rows).isEmpty()) {
+                        "Manual fixture title or sources already belong to a memory"
                     }
-                } finally { db.close() }
+                }
                 record.put("manualPhoto1Label", context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 1, 2))
                     .put("manualPhoto2Label", context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 2, 2))
                     .put("baselineManualMemoryAbsent", true)
@@ -251,14 +248,12 @@ class CreationProcessRestorationAppDeviceTest {
         }
         verifyCurrentSource()
         val db = com.librestatic.lightforge.core.database.GalleryDatabaseFactory.open(context)
-        try {
-            db.withTransaction {
-                val media = checkNotNull(db.libraryDao().media("external_primary", id))
-                check(media.isAccessible && !media.isTrashed && media.mediaType == 1 &&
-                    media.generationModified == row.getLong("generation_modified") && media.generationAdded == row.getLong("generation_added"))
-                check(db.motionKeyFrameDao().get("external_primary", id) == null) { "A draft unexpectedly persisted a cover" }
-            }
-        } finally { db.close() }
+        db.withTransaction {
+            val media = checkNotNull(db.libraryDao().media("external_primary", id))
+            check(media.isAccessible && !media.isTrashed && media.mediaType == 1 &&
+                media.generationModified == row.getLong("generation_modified") && media.generationAdded == row.getLong("generation_added"))
+            check(db.motionKeyFrameDao().get("external_primary", id) == null) { "A draft unexpectedly persisted a cover" }
+        }
         verifyCurrentSource()
         val result = JSONObject().put("fixtureUuid", uuid).put("mediaId", id).put("baselineKeyFrameAbsent", true)
             .put("keyFrameRowsVerified", true).put("sourceCurrent", true).put("status", "PASS").toString()
@@ -402,10 +397,8 @@ class CreationProcessRestorationAppDeviceTest {
         require(expectation == null || expectation == "absent")
         val db = com.librestatic.lightforge.core.database.GalleryDatabaseFactory.open(context)
         if (expectation == "absent") {
-            try {
-                db.withTransaction { check(manualFixtureMomentIds(db, uuid, rows).isEmpty()) }
-                verifyCurrentSources()
-            } finally { db.close() }
+            db.withTransaction { check(manualFixtureMomentIds(db, uuid, rows).isEmpty()) }
+            verifyCurrentSources()
             if (armed) {
                 check(!File(directory, "manual-commit-gate.json").exists())
                 cleanupExactGateFiles()
@@ -417,77 +410,75 @@ class CreationProcessRestorationAppDeviceTest {
             return@runBlocking
         }
         val momentId: String
-        try {
-            momentId = db.withTransaction {
-                val dao = db.momentDao()
-                val attributable = manualFixtureMomentIds(db, uuid, rows)
-                check(attributable.size == 1) { "Expected exactly one attributable manual memory" }
-                val id = attributable.single()
-                check(UUID.fromString(id).toString() == id)
-                val moment = checkNotNull(dao.moment(id))
-                val commitGate = if (armed) readGateFile("manual-commit-gate.json").also { gate ->
-                    check(arm != null && gate.length() == 8 && gate.getString("fixtureUuid") == uuid && gate.getString("draftId") == id &&
-                        gate.getString("requestFingerprint") == fingerprint && gate.getString("phase") == "AFTER_ROOM_COMMIT")
-                    check(UUID.fromString(gate.getString("token")).toString() == gate.getString("token"))
-                    check(gate.getInt("pid") > 1 && gate.getInt("uid") == record.getInt("uid") && gate.getLong("deadlineElapsedRealtimeMillis") > 0)
-                    check(pendingStore.read() == null) { "Memory was not acknowledged by the visible restored UI" }
-                    check(!File(directory, "manual-commit-outcome.json").exists() && !File(directory, "manual-commit-release.json").exists())
-                } else null
-                check(moment.origin == "MANUAL" && moment.state == "SAVED" && moment.title == title &&
-                    moment.titleMode == "USER" && moment.isUserEdited && moment.includeSpecialMedia && moment.algorithmVersion == fingerprint)
-                val current = ids.mapIndexed { index, sourceId ->
-                    val row = rows.getJSONObject(index)
-                    checkNotNull(db.libraryDao().media("external_primary", sourceId)).also { media ->
-                        check(media.isAccessible && !media.isTrashed && media.mediaType == 1 &&
-                            media.generationModified == row.getLong("generation_modified") && media.generationAdded == row.getLong("generation_added"))
-                    }
+        momentId = db.withTransaction {
+            val dao = db.momentDao()
+            val attributable = manualFixtureMomentIds(db, uuid, rows)
+            check(attributable.size == 1) { "Expected exactly one attributable manual memory" }
+            val id = attributable.single()
+            check(UUID.fromString(id).toString() == id)
+            val moment = checkNotNull(dao.moment(id))
+            val commitGate = if (armed) readGateFile("manual-commit-gate.json").also { gate ->
+                check(arm != null && gate.length() == 8 && gate.getString("fixtureUuid") == uuid && gate.getString("draftId") == id &&
+                    gate.getString("requestFingerprint") == fingerprint && gate.getString("phase") == "AFTER_ROOM_COMMIT")
+                check(UUID.fromString(gate.getString("token")).toString() == gate.getString("token"))
+                check(gate.getInt("pid") > 1 && gate.getInt("uid") == record.getInt("uid") && gate.getLong("deadlineElapsedRealtimeMillis") > 0)
+                check(pendingStore.read() == null) { "Memory was not acknowledged by the visible restored UI" }
+                check(!File(directory, "manual-commit-outcome.json").exists() && !File(directory, "manual-commit-release.json").exists())
+            } else null
+            check(moment.origin == "MANUAL" && moment.state == "SAVED" && moment.title == title &&
+                moment.titleMode == "USER" && moment.isUserEdited && moment.includeSpecialMedia && moment.algorithmVersion == fingerprint)
+            val current = ids.mapIndexed { index, sourceId ->
+                val row = rows.getJSONObject(index)
+                checkNotNull(db.libraryDao().media("external_primary", sourceId)).also { media ->
+                    check(media.isAccessible && !media.isTrashed && media.mediaType == 1 &&
+                        media.generationModified == row.getLong("generation_modified") && media.generationAdded == row.getLong("generation_added"))
                 }
-                check(moment.startMillis == current.minOf { it.timelineSortMillis } && moment.endMillis == current.maxOf { it.timelineSortMillis })
-                val members = dao.allMembers(id)
-                check(members.size == 2)
-                members.forEachIndexed { ordinal, member ->
-                    val expected = rows.getJSONObject(1 - ordinal)
-                    check(member.momentId == id && member.ordinal == ordinal && member.volumeName == "external_primary" &&
-                        member.mediaStoreId == expected.getLong("_id") && member.generationModifiedAtSelection == expected.getLong("generation_modified") &&
-                        member.origin == "MANUAL" && member.score == 1f)
+            }
+            check(moment.startMillis == current.minOf { it.timelineSortMillis } && moment.endMillis == current.maxOf { it.timelineSortMillis })
+            val members = dao.allMembers(id)
+            check(members.size == 2)
+            members.forEachIndexed { ordinal, member ->
+                val expected = rows.getJSONObject(1 - ordinal)
+                check(member.momentId == id && member.ordinal == ordinal && member.volumeName == "external_primary" &&
+                    member.mediaStoreId == expected.getLong("_id") && member.generationModifiedAtSelection == expected.getLong("generation_modified") &&
+                    member.origin == "MANUAL" && member.score == 1f)
+            }
+            val cover = db.openHelper.readableDatabase.query(
+                "SELECT volumeName,mediaStoreId,isUserSelected FROM moment_covers WHERE momentId=?", arrayOf(id),
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                check(cursor.getString(0) == "external_primary" && cursor.getLong(1) == ids[1] && cursor.getLong(2) == 1L)
+                val value = JSONObject().put("volumeName", cursor.getString(0)).put("mediaStoreId", cursor.getLong(1)).put("isUserSelected", true)
+                check(!cursor.moveToNext()); value
+            }
+            // Additional annotations would be unreviewed data; do not remove them through cascading cleanup.
+            for (table in listOf("moment_participant_state", "moment_participants", "moment_discovery_seen")) {
+                db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table WHERE momentId=?", arrayOf(id)).use { cursor ->
+                    check(cursor.moveToFirst() && cursor.getLong(0) == 0L) { "Manual fixture acquired additional annotations" }
                 }
-                val cover = db.openHelper.readableDatabase.query(
-                    "SELECT volumeName,mediaStoreId,isUserSelected FROM moment_covers WHERE momentId=?", arrayOf(id),
-                ).use { cursor ->
-                    check(cursor.moveToFirst())
-                    check(cursor.getString(0) == "external_primary" && cursor.getLong(1) == ids[1] && cursor.getLong(2) == 1L)
-                    val value = JSONObject().put("volumeName", cursor.getString(0)).put("mediaStoreId", cursor.getLong(1)).put("isUserSelected", true)
-                    check(!cursor.moveToNext()); value
-                }
-                // Additional annotations would be unreviewed data; do not remove them through cascading cleanup.
-                for (table in listOf("moment_participant_state", "moment_participants", "moment_discovery_seen")) {
-                    db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table WHERE momentId=?", arrayOf(id)).use { cursor ->
-                        check(cursor.moveToFirst() && cursor.getLong(0) == 0L) { "Manual fixture acquired additional annotations" }
-                    }
-                }
-                verifyCurrentSources()
-                val evidence = JSONObject().put("fixtureUuid", uuid).put("momentId", id).put("requestFingerprint", fingerprint)
-                    .put("title", moment.title).put("origin", moment.origin).put("state", moment.state).put("titleMode", moment.titleMode)
-                    .put("isUserEdited", moment.isUserEdited).put("includeSpecialMedia", moment.includeSpecialMedia)
-                    .put("startMillis", moment.startMillis).put("endMillis", moment.endMillis)
-                    .put("createdAtMillis", moment.createdAtMillis).put("updatedAtMillis", moment.updatedAtMillis)
-                    .put("members", JSONArray().apply { members.forEach { member -> put(JSONObject().put("momentId", member.momentId)
-                        .put("ordinal", member.ordinal).put("volumeName", member.volumeName).put("mediaStoreId", member.mediaStoreId)
-                        .put("generationModifiedAtSelection", member.generationModifiedAtSelection).put("origin", member.origin).put("score", member.score)) } })
-                    .put("cover", cover).put("sourceSnapshots", rows).put("sourcesCurrent", true).put("status", "VERIFIED_BEFORE_DELETE")
-                if (commitGate != null) evidence.put("commitGate", commitGate).put("pendingJournalAbsent", true)
-                persistEvidence("manual-memory-predelete.json", evidence)
-                check(dao.delete(id) == 1) // Same transaction, only the UUID whose full contents were just verified.
-                check(dao.moment(id) == null && dao.allMembers(id).isEmpty())
-                db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM moment_covers WHERE momentId=?", arrayOf(id)).use {
-                    check(it.moveToFirst() && it.getLong(0) == 0L)
-                }
-                check(manualFixtureMomentIds(db, uuid, rows).isEmpty())
-                id
             }
             verifyCurrentSources()
-            db.withTransaction { check(db.momentDao().moment(momentId) == null && manualFixtureMomentIds(db, uuid, rows).isEmpty()) }
-        } finally { db.close() }
+            val evidence = JSONObject().put("fixtureUuid", uuid).put("momentId", id).put("requestFingerprint", fingerprint)
+                .put("title", moment.title).put("origin", moment.origin).put("state", moment.state).put("titleMode", moment.titleMode)
+                .put("isUserEdited", moment.isUserEdited).put("includeSpecialMedia", moment.includeSpecialMedia)
+                .put("startMillis", moment.startMillis).put("endMillis", moment.endMillis)
+                .put("createdAtMillis", moment.createdAtMillis).put("updatedAtMillis", moment.updatedAtMillis)
+                .put("members", JSONArray().apply { members.forEach { member -> put(JSONObject().put("momentId", member.momentId)
+                    .put("ordinal", member.ordinal).put("volumeName", member.volumeName).put("mediaStoreId", member.mediaStoreId)
+                    .put("generationModifiedAtSelection", member.generationModifiedAtSelection).put("origin", member.origin).put("score", member.score)) } })
+                .put("cover", cover).put("sourceSnapshots", rows).put("sourcesCurrent", true).put("status", "VERIFIED_BEFORE_DELETE")
+            if (commitGate != null) evidence.put("commitGate", commitGate).put("pendingJournalAbsent", true)
+            persistEvidence("manual-memory-predelete.json", evidence)
+            check(dao.delete(id) == 1) // Same transaction, only the UUID whose full contents were just verified.
+            check(dao.moment(id) == null && dao.allMembers(id).isEmpty())
+            db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM moment_covers WHERE momentId=?", arrayOf(id)).use {
+                check(it.moveToFirst() && it.getLong(0) == 0L)
+            }
+            check(manualFixtureMomentIds(db, uuid, rows).isEmpty())
+            id
+        }
+        verifyCurrentSources()
+        db.withTransaction { check(db.momentDao().moment(momentId) == null && manualFixtureMomentIds(db, uuid, rows).isEmpty()) }
         cleanupExactGateFiles()
         verifyCurrentSources()
         val result = JSONObject().put("fixtureUuid", uuid).put("momentId", momentId).put("requestFingerprint", fingerprint)

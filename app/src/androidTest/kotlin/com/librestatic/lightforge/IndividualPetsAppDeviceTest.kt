@@ -76,7 +76,8 @@ class IndividualPetsAppDeviceTest {
             tag(value)
         }
         fun openPets() {
-            click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings)))
+            click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options)))
+            click(By.text(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings)))
             await("Settings route") { device.hasObject(By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_title))) }
             click(By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_page_ai)))
             await("Local analysis settings") { device.hasObject(By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_page_ai))) }
@@ -198,7 +199,7 @@ class IndividualPetsAppDeviceTest {
             var cleanup:Throwable?=null
             fun clean(action:()->Unit) { try { action() } catch(failure:Throwable) { if(cleanup==null) cleanup=failure else cleanup!!.addSuppressed(failure) } }
             sources.forEach { uri -> clean { resolver.delete(uri,null,null) } }
-            clean { clearOwnedPetNamespace() };clean { database.close() };clean { pack.delete() }
+            clean { clearOwnedPetNamespace() };clean { pack.delete() }
             cleanup?.let { if(primary!=null) primary!!.addSuppressed(it) else throw it }
         }
     }

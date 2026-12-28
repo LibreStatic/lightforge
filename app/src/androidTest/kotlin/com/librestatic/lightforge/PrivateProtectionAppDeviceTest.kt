@@ -723,11 +723,9 @@ class PrivateProtectionAppDeviceTest {
             val libraryFile = context.getDatabasePath(com.librestatic.lightforge.core.database.GalleryDatabaseFactory.DatabaseName)
             if (libraryFile.exists()) {
                 val library = com.librestatic.lightforge.core.database.GalleryDatabaseFactory.open(context)
-                try {
-                    library.openHelper.writableDatabase.execSQL(
-                        "DELETE FROM media_items WHERE volumeName='external_primary' AND mediaStoreId=? AND displayName=? AND relativePath=?",
-                        arrayOf<Any>(ContentUris.parseId(uri), source.getString("name"), source.getString("relativePath")))
-                } finally { library.close() }
+                library.openHelper.writableDatabase.execSQL(
+                    "DELETE FROM media_items WHERE volumeName='external_primary' AND mediaStoreId=? AND displayName=? AND relativePath=?",
+                    arrayOf<Any>(ContentUris.parseId(uri), source.getString("name"), source.getString("relativePath")))
             }
         }
         check(fixedFiles().none { it.exists() } && !containers.exists() && !sourceRoot.exists())

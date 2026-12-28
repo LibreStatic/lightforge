@@ -263,7 +263,8 @@ class LocalSharingAppDeviceTest {
         device
             .findObject(By.res("com.android.permissioncontroller:id/permission_allow_button"))
             ?.click()
-        click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings)))
+        click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options)))
+        click(By.text(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings)))
         click(By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_backup)))
         click(
             By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.local_sharing_entry))
@@ -550,8 +551,6 @@ class LocalSharingAppDeviceTest {
                     }
                 } catch (cleanup: Throwable) {
                     if (failure != null) failure.addSuppressed(cleanup) else throw cleanup
-                } finally {
-                    database.close()
                 }
             }
         }

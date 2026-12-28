@@ -209,9 +209,9 @@ class MotionPhotoAppDeviceTest {
             click(tile)
             val motionLabel =
                 context.getString(com.librestatic.lightforge.feature.motionphotos.R.string.motion_title)
-            assertTrue(device.wait(Until.hasObject(By.text(motionLabel)), 15000))
+            assertTrue(device.wait(Until.hasObject(By.desc(motionLabel)), 15000))
             awaitColor("viewer-original", true)
-            find(By.text(motionLabel)).click()
+            find(By.desc(motionLabel)).click()
             awaitTag("motion-frame-5")
             click("motion-frame-4")
             click("motion-set-key-frame")
@@ -241,7 +241,7 @@ class MotionPhotoAppDeviceTest {
             decodedFrame.recycle()
             capture("key-frame-saved").recycle()
             device.pressBack()
-            assertTrue(device.wait(Until.hasObject(By.text(motionLabel)), 15000))
+            assertTrue(device.wait(Until.hasObject(By.desc(motionLabel)), 15000))
             val viewerChanged = awaitColor("viewer-changed", false)
             // The running Activity is recreated deliberately, not restarted after an observation
             // timeout.
@@ -253,20 +253,16 @@ class MotionPhotoAppDeviceTest {
                     .recreate()
             }
             device.waitForIdle()
-            assertTrue(device.wait(Until.hasObject(By.text(motionLabel)), 20000))
+            assertTrue(device.wait(Until.hasObject(By.desc(motionLabel)), 20000))
             awaitColor("viewer-recreated", false)
             val reopened = GalleryDatabaseFactory.open(context)
-            try {
-                assertEquals(selected, reopened.motionKeyFrameDao().get("external_primary", id))
-            } finally {
-                reopened.close()
-            }
+            assertEquals(selected, reopened.motionKeyFrameDao().get("external_primary", id))
             device.pressBack()
             awaitTag("timeline_grid")
             val photosChanged = awaitColor("photos-changed", false, tile)
             click(tile)
-            assertTrue(device.wait(Until.hasObject(By.text(motionLabel)), 15000))
-            find(By.text(motionLabel)).click()
+            assertTrue(device.wait(Until.hasObject(By.desc(motionLabel)), 15000))
+            find(By.desc(motionLabel)).click()
             awaitTag("motion-frame-5")
             click("motion-reset-key-frame")
             withTimeout(15000) {
@@ -277,7 +273,7 @@ class MotionPhotoAppDeviceTest {
             }
             assertFalse(durableFrame.exists())
             device.pressBack()
-            assertTrue(device.wait(Until.hasObject(By.text(motionLabel)), 15000))
+            assertTrue(device.wait(Until.hasObject(By.desc(motionLabel)), 15000))
             awaitColor("viewer-reset", true)
             device.pressBack()
             awaitTag("timeline_grid")
@@ -330,7 +326,6 @@ class MotionPhotoAppDeviceTest {
                 )
             }
             durableFrame?.delete()
-            db.close()
         }
     }
 }

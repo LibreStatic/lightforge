@@ -143,7 +143,8 @@ class OwnSyncAppDeviceTest {
         device
             .findObject(By.res("com.android.permissioncontroller:id/permission_allow_button"))
             ?.click()
-        click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings)))
+        click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options)))
+        click(By.text(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings)))
         click(By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_backup)))
         click(By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.own_sync_entry)))
         assertTrue(device.wait(Until.hasObject(By.res("own-sync-screen")), 20000))
@@ -208,7 +209,6 @@ class OwnSyncAppDeviceTest {
                 )
             } finally {
                 profiles.close()
-                database.close()
             }
             val scenario =
                 ActivityScenario.launch<MainActivity>(

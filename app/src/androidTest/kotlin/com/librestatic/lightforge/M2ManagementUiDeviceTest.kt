@@ -44,18 +44,19 @@ class M2ManagementUiDeviceTest {
         val mediaX = bounds.left + bounds.width() / 6
         val mediaY = bounds.top + bounds.width() / 3
         device.executeShellCommand("input swipe $mediaX $mediaY $mediaX $mediaY 800")
-        val more = context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more)
-        assertTrue(device.wait(Until.hasObject(By.desc(more)), 5_000))
-        device.findObject(By.desc(more)).click()
+        // The Photos header has its own "More options"; this is the one of the selection.
+        val more = By.res("gallery_selection_more")
+        assertTrue(device.wait(Until.hasObject(more), 5_000))
+        device.findObject(more).click()
         assertTrue(device.wait(Until.hasObject(By.text(selectAll)), 5_000))
         device.findObject(By.text(selectAll)).click()
-        assertTrue(device.wait(Until.hasObject(By.text(moveToTrash)), 5_000))
-        assertTrue(device.hasObject(By.text(moveToTrash)))
-        assertTrue(device.hasObject(By.text(context.getString(R.string.selection_add_album))))
+        assertTrue(device.wait(Until.hasObject(By.desc(moveToTrash)), 5_000))
+        assertTrue(device.hasObject(By.desc(moveToTrash)))
+        assertTrue(device.hasObject(By.desc(context.getString(R.string.selection_add_album))))
 
         assertTrue(device.hasObject(By.desc(context.getString(R.string.selection_clear))))
 
-        device.findObject(By.text(moveToTrash)).click()
+        device.findObject(By.desc(moveToTrash)).click()
         assertTrue(device.wait(Until.hasObject(By.res("android", "button2")), 5_000))
         device.findObject(By.res("android", "button2")).click()
         assertTrue(
@@ -75,8 +76,8 @@ class M2ManagementUiDeviceTest {
         )
 
         val detailsAction = context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_details)
-        assertTrue(device.wait(Until.hasObject(By.text(detailsAction)), 5_000))
-        device.findObject(By.text(detailsAction)).click()
+        assertTrue(device.wait(Until.hasObject(By.desc(detailsAction)), 5_000))
+        device.findObject(By.desc(detailsAction)).click()
 
         val detailsTitle = context.getString(com.librestatic.lightforge.feature.details.R.string.details_title)
         assertTrue(device.wait(Until.hasObject(By.text(detailsTitle)), 5_000))

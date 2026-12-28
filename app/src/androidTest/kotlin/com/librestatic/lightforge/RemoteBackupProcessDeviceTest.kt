@@ -178,7 +178,6 @@ class RemoteBackupProcessDeviceTest {
                 withTimeout(180000) { while (true) delay(1000) }
             } finally {
                 controller.close()
-                database.close()
             }
         }
 
@@ -278,7 +277,6 @@ class RemoteBackupProcessDeviceTest {
                 // evidence.
             } finally {
                 controller.close()
-                database.close()
                 scenario.close()
             }
         }

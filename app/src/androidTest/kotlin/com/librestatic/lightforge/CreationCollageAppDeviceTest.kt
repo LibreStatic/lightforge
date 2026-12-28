@@ -141,13 +141,12 @@ class CreationCollageAppDeviceTest {
             val tags = sources.map { "media_external_primary_${ContentUris.parseId(it)}" }
             awaitTag(tags[0]); find(By.res(tags[0])).longClick()
             tags.drop(1).forEach(::click)
-            fun openCreateSheet() {
-                val label = context.getString(R.string.nav_create)
-                val control = device.findObject(By.desc(label)) ?: find(By.text(label))
-                control.click(); click("create-collage")
+            fun openCollage() {
+                // While photos are selected the navigation bar is hidden, so the collage starts in the selection menu.
+                find(By.res("gallery_selection_more")).click(); click("selection-create-collage")
                 awaitTag("creation-collage-screen")
             }
-            openCreateSheet()
+            openCollage()
             awaitTag("creation-collage-preview")
             click("creation-collage-template-Strip4")
             if (!focused) {
@@ -193,7 +192,7 @@ class CreationCollageAppDeviceTest {
             if (!focused) {
             device.pressBack(); awaitTag("timeline_grid")
             click(tags[0]) // New source selection is GREEN,BLUE,YELLOW, never the old draft/result.
-            openCreateSheet(); awaitTag("creation-collage-preview")
+            openCollage(); awaitTag("creation-collage-preview")
             assertTrue(find(By.res("creation-collage-template-Grid3")).isChecked)
             assertFalse(device.hasObject(By.res("creation-collage-saved")))
             assertFirstPhoto(1)
@@ -205,29 +204,27 @@ class CreationCollageAppDeviceTest {
         } catch (failure: Throwable) {
             capture("failure"); File(evidence, "failure.txt").writeText(failure.stackTraceToString()); throw failure
         } finally {
-            try {
-                val registered = createdOutputs.map(ContentUris::parseId).toSet()
-                val unrecorded = outputs() - before - registered
-                fun cleanupEvidence(status: String, remaining: Set<Long>) {
-                    File(evidence, "cleanup.json").writeText(org.json.JSONObject()
-                        .put("status", status)
-                        .put("registeredOutputIds", org.json.JSONArray(registered.sorted()))
-                        .put("unattributedOutputIdsRetained", org.json.JSONArray(unrecorded.sorted()))
-                        .put("remainingOutputIds", org.json.JSONArray(remaining.sorted()))
-                        .put("ownedSourceUris", org.json.JSONArray(sources.map(Uri::toString)))
-                        .toString())
-                }
-                cleanupEvidence("STARTED", outputs() - before)
-                // A new row in the package's output directory does not establish fixture ownership.
-                // In particular, an interrupted export must not adopt an unrelated concurrent row.
-                createdOutputs.distinct().forEach { resolver.delete(it, null, null) }
-                sources.forEach { uri ->
-                    resolver.delete(uri, null, null)
-                    db.openHelper.writableDatabase.execSQL("DELETE FROM media_items WHERE volumeName=? AND mediaStoreId=?", arrayOf<Any>("external_primary", ContentUris.parseId(uri)))
-                }
-                val remaining = outputs() - before
-                cleanupEvidence(if (remaining.isEmpty()) "COMPLETE" else "PARTIAL_OUTPUTS_RETAINED", remaining)
-            } finally { db.close() }
+            val registered = createdOutputs.map(ContentUris::parseId).toSet()
+            val unrecorded = outputs() - before - registered
+            fun cleanupEvidence(status: String, remaining: Set<Long>) {
+                File(evidence, "cleanup.json").writeText(org.json.JSONObject()
+                    .put("status", status)
+                    .put("registeredOutputIds", org.json.JSONArray(registered.sorted()))
+                    .put("unattributedOutputIdsRetained", org.json.JSONArray(unrecorded.sorted()))
+                    .put("remainingOutputIds", org.json.JSONArray(remaining.sorted()))
+                    .put("ownedSourceUris", org.json.JSONArray(sources.map(Uri::toString)))
+                    .toString())
+            }
+            cleanupEvidence("STARTED", outputs() - before)
+            // A new row in the package's output directory does not establish fixture ownership.
+            // In particular, an interrupted export must not adopt an unrelated concurrent row.
+            createdOutputs.distinct().forEach { resolver.delete(it, null, null) }
+            sources.forEach { uri ->
+                resolver.delete(uri, null, null)
+                db.openHelper.writableDatabase.execSQL("DELETE FROM media_items WHERE volumeName=? AND mediaStoreId=?", arrayOf<Any>("external_primary", ContentUris.parseId(uri)))
+            }
+            val remaining = outputs() - before
+            cleanupEvidence(if (remaining.isEmpty()) "COMPLETE" else "PARTIAL_OUTPUTS_RETAINED", remaining)
         }
     }
 }

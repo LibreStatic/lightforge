@@ -81,7 +81,8 @@ class LocalModelsAppDeviceTest {
         }
         fun label(id: Int) = By.text(context.getString(id))
         fun openModels() {
-            click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings)))
+            click(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options)))
+            click(By.text(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings)))
             await("Settings route, before scrolling") { device.hasObject(label(com.librestatic.lightforge.feature.settings.R.string.settings_title)) }
             click(label(com.librestatic.lightforge.feature.settings.R.string.settings_page_ai))
             await("Local analysis subpage, before scrolling") { device.hasObject(label(com.librestatic.lightforge.feature.settings.R.string.settings_page_ai)) }
@@ -90,7 +91,7 @@ class LocalModelsAppDeviceTest {
             device.pressBack()
             await("Settings root") { device.hasObject(label(com.librestatic.lightforge.feature.settings.R.string.settings_title)) }
             device.pressBack()
-            await("Photos root") { device.hasObject(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings))) }
+            await("Photos root") { device.hasObject(By.desc(context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options))) }
         }
         fun navigateRoot(vararg labelIds: Int) {
             val selector = By.text(Pattern.compile(labelIds.joinToString("|") { Pattern.quote(context.getString(it)) }))
@@ -152,17 +153,15 @@ class LocalModelsAppDeviceTest {
         fun removeOwnedBalancedFixture(step: String) {
             check(context.packageName == "com.librestatic.lightforge.pdfacceptance" && descriptor.id == "tinyclip-balanced")
             val cleanupDatabase = GalleryDatabaseFactory.open(context)
-            try {
-                SemanticModelManager(context, cleanupDatabase).use { manager ->
-                    manager.deleteModel(descriptor.id)
-                    await("Owned Balanced fixture removed: $step") {
-                        prefs.getString("active_model", null) != descriptor.id &&
-                            prefs.getString("pending_model", null) != descriptor.id &&
-                            !File(context.filesDir, "semantic-models/${descriptor.id}-${descriptor.version}").exists() &&
-                            runBlocking { cleanupDatabase.semanticDao().indexes().none { it.modelId == descriptor.id } }
-                    }
+            SemanticModelManager(context, cleanupDatabase).use { manager ->
+                manager.deleteModel(descriptor.id)
+                await("Owned Balanced fixture removed: $step") {
+                    prefs.getString("active_model", null) != descriptor.id &&
+                        prefs.getString("pending_model", null) != descriptor.id &&
+                        !File(context.filesDir, "semantic-models/${descriptor.id}-${descriptor.version}").exists() &&
+                        runBlocking { cleanupDatabase.semanticDao().indexes().none { it.modelId == descriptor.id } }
                 }
-            } finally { cleanupDatabase.close() }
+            }
             File(evidence, "$step.json").writeText(JSONObject().put("removedOwnedModel", descriptor.id)
                 .put("package", context.packageName).put("status", "PASS").toString(2))
         }
@@ -192,60 +191,58 @@ class LocalModelsAppDeviceTest {
                 originalHashes += expectedSha
             }
             val database = GalleryDatabaseFactory.open(context)
-            try {
-                ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)).use { scenario ->
-                    try {
-                        val keys = sources.map { "external_primary:${it.lastPathSegment}" }
-                        await("Production scanner sees owned corpus", 90_000) { runBlocking { database.semanticDao().mediaForEncodedKeys(keys).size == 3 } }
-                        openModels()
-                        click(By.res("semantic_model_use_${descriptor.id}"))
-                        if (SemanticModelSelector.compatibility(descriptor, profile) == SemanticModelCompatibility.Supported) {
-                            click(By.res("semantic_model_override_confirm"))
+            ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)).use { scenario ->
+                try {
+                    val keys = sources.map { "external_primary:${it.lastPathSegment}" }
+                    await("Production scanner sees owned corpus", 90_000) { runBlocking { database.semanticDao().mediaForEncodedKeys(keys).size == 3 } }
+                    openModels()
+                    click(By.res("semantic_model_use_${descriptor.id}"))
+                    if (SemanticModelSelector.compatibility(descriptor, profile) == SemanticModelCompatibility.Supported) {
+                        click(By.res("semantic_model_override_confirm"))
+                    }
+                    await("Real native full-library index active", 300_000) {
+                        val id = prefs.getString("active_index", null)
+                        id != null && prefs.getString("active_model", null) == descriptor.id &&
+                            runBlocking { database.semanticDao().index(id)?.status == "active" &&
+                                database.semanticDao().embeddingPage(id, 0, 20_000).count { "${it.volumeName}:${it.mediaStoreId}" in keys && it.quantizedVector.any { byte -> byte != 0.toByte() } } == 3 }
+                    }
+                    val indexId = requireNotNull(prefs.getString("active_index", null))
+                    capture("activated")
+                    closeSettings()
+                    search(scenario, "una hamburguesa", displayNames[1])
+                    scenario.recreate()
+                    await("Recreated Search input") { device.hasObject(By.clazz("android.widget.EditText")) }
+                    assertEquals(indexId, prefs.getString("active_index", null))
+                    search(scenario, "a photo of a hamburger", displayNames[1])
+                    // Assert semantic provenance and rank independently of keyword/OCR fusion.
+                    SemanticModelManager(context, database).use { manager ->
+                        SemanticSearchEngine(context, database, manager).use { engine ->
+                            val hits = runBlocking { engine.search("a photo of a hamburger") }
+                            val own = hits.filter { it.displayName in displayNames }
+                            assertEquals(displayNames[1], own.first().displayName)
+                            assertTrue(own.first().debug.matchedProperties.contains("semanticEmbedding"))
                         }
-                        await("Real native full-library index active", 300_000) {
-                            val id = prefs.getString("active_index", null)
-                            id != null && prefs.getString("active_model", null) == descriptor.id &&
-                                runBlocking { database.semanticDao().index(id)?.status == "active" &&
-                                    database.semanticDao().embeddingPage(id, 0, 20_000).count { "${it.volumeName}:${it.mediaStoreId}" in keys && it.quantizedVector.any { byte -> byte != 0.toByte() } } == 3 }
-                        }
-                        val indexId = requireNotNull(prefs.getString("active_index", null))
-                        capture("activated")
-                        closeSettings()
-                        search(scenario, "una hamburguesa", displayNames[1])
-                        scenario.recreate()
-                        await("Recreated Search input") { device.hasObject(By.clazz("android.widget.EditText")) }
-                        assertEquals(indexId, prefs.getString("active_index", null))
-                        search(scenario, "a photo of a hamburger", displayNames[1])
-                        // Assert semantic provenance and rank independently of keyword/OCR fusion.
-                        SemanticModelManager(context, database).use { manager ->
-                            SemanticSearchEngine(context, database, manager).use { engine ->
-                                val hits = runBlocking { engine.search("a photo of a hamburger") }
-                                val own = hits.filter { it.displayName in displayNames }
-                                assertEquals(displayNames[1], own.first().displayName)
-                                assertTrue(own.first().debug.matchedProperties.contains("semanticEmbedding"))
-                            }
-                        }
-                        navigateRoot(R.string.nav_photos)
-                        openModels()
-                        click(By.res("semantic_model_delete_${descriptor.id}"))
-                        click(By.res("semantic_model_delete_confirm"))
-                        await("Deleted active index, native package and preference") {
-                            prefs.getString("active_index", null) == null &&
-                                !File(context.filesDir, "semantic-models/${descriptor.id}-${descriptor.version}").exists() &&
-                                runBlocking { database.semanticDao().indexes().none { it.modelId == descriptor.id } }
-                        }
-                        sources.forEachIndexed { index, uri -> assertEquals(originalHashes[index], sha(requireNotNull(resolver.openInputStream(uri)).use { it.readBytes() })) }
-                        assertEquals(descriptor.packageSha256, sha(archive.readBytes()))
-                        capture("deleted-originals-intact")
-                        File(evidence, "result.json").writeText(JSONObject().put("status", "PASS")
-                            .put("model", descriptor.id).put("packageSha256", descriptor.packageSha256)
-                            .put("ramMiB", profile.totalRamMb).put("abis", JSONArray(profile.supportedAbis))
-                            .put("activeIndexBeforeDelete", indexId).put("originalHashes", JSONArray(originalHashes))
-                            .put("realQueries", JSONArray(listOf("una hamburguesa", "a photo of a hamburger")))
-                            .put("recreationPersisted", true).put("deleted", true).toString(2))
-                    } catch (failure: Throwable) { capture("failure-before-scenario-close"); throw failure }
-                }
-            } finally { database.close() }
+                    }
+                    navigateRoot(R.string.nav_photos)
+                    openModels()
+                    click(By.res("semantic_model_delete_${descriptor.id}"))
+                    click(By.res("semantic_model_delete_confirm"))
+                    await("Deleted active index, native package and preference") {
+                        prefs.getString("active_index", null) == null &&
+                            !File(context.filesDir, "semantic-models/${descriptor.id}-${descriptor.version}").exists() &&
+                            runBlocking { database.semanticDao().indexes().none { it.modelId == descriptor.id } }
+                    }
+                    sources.forEachIndexed { index, uri -> assertEquals(originalHashes[index], sha(requireNotNull(resolver.openInputStream(uri)).use { it.readBytes() })) }
+                    assertEquals(descriptor.packageSha256, sha(archive.readBytes()))
+                    capture("deleted-originals-intact")
+                    File(evidence, "result.json").writeText(JSONObject().put("status", "PASS")
+                        .put("model", descriptor.id).put("packageSha256", descriptor.packageSha256)
+                        .put("ramMiB", profile.totalRamMb).put("abis", JSONArray(profile.supportedAbis))
+                        .put("activeIndexBeforeDelete", indexId).put("originalHashes", JSONArray(originalHashes))
+                        .put("realQueries", JSONArray(listOf("una hamburguesa", "a photo of a hamburger")))
+                        .put("recreationPersisted", true).put("deleted", true).toString(2))
+                } catch (failure: Throwable) { capture("failure-before-scenario-close"); throw failure }
+            }
         } catch (failure: Throwable) {
             primaryFailure = failure
             throw failure

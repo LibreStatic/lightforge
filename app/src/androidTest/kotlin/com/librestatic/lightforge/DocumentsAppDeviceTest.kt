@@ -145,11 +145,8 @@ class DocumentsAppDeviceTest {
                     10_000,
                 )
             )
-            device
-                .findObject(
-                    By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more))
-                )
-                .click()
+            // The Photos header has its own "More options"; this is the one of the selection.
+            device.findObject(By.res("gallery_selection_more")).click()
             click(context.getString(com.librestatic.lightforge.feature.collections.R.string.documents_organize))
             withTimeout(15_000) {
                 while (
@@ -163,7 +160,10 @@ class DocumentsAppDeviceTest {
             }
             assertTrue(device.wait(Until.hasObject(By.res("documents-screen")), 15_000))
             capture("documents-library")
-            scrollTo("$label-0.png")
+            val document = By.descStartsWith("$label-0.png")
+            assertTrue(device.wait(Until.hasObject(document), 15_000))
+            device.findObject(document).click()
+            device.waitForIdle()
             click(context.getString(com.librestatic.lightforge.feature.collections.R.string.documents_receipts))
             withTimeout(10_000) {
                 while (
@@ -239,7 +239,6 @@ class DocumentsAppDeviceTest {
                 context.contentResolver.delete(uri, null, null)
                 gallery.libraryDao().deleteMedia("external_primary", ContentUris.parseId(uri))
             }
-            gallery.close()
         }
     }
 }

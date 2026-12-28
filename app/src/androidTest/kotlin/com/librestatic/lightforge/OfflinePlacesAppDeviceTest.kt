@@ -82,16 +82,22 @@ class OfflinePlacesAppDeviceTest {
             )
         }
         fun find(selector: BySelector, direction: Direction = Direction.DOWN): UiObject2 {
-            val end = SystemClock.elapsedRealtime() + 20000
+            val end = SystemClock.elapsedRealtime() + 60000
             var travel = direction
+            var refused = 0
             while (SystemClock.elapsedRealtime() < end) {
                 try {
                     device.wait(Until.findObject(selector), 750)?.let {
                         if (!it.visibleBounds.isEmpty) return it
                     }
                     if (device.hasObject(By.res("places-screen"))) {
-                        if (!scrollPlaces(travel))
+                        // The list also refuses to scroll for a moment while it is still moving; turn around
+                        // only at its end.
+                        if (scrollPlaces(travel)) refused = 0
+                        else if (++refused == 3) {
+                            refused = 0
                             travel = if (travel == Direction.UP) Direction.DOWN else Direction.UP
+                        }
                     } else {
                         device
                             .findObjects(By.scrollable(true))
@@ -256,9 +262,10 @@ class OfflinePlacesAppDeviceTest {
                     if (device.wait(Until.hasObject(decline), 1500)) click(decline)
                     click(
                         By.desc(
-                            context.getString(com.librestatic.lightforge.feature.photos.R.string.open_settings)
+                            context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_more_options)
                         )
                     )
+                    click(label(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings))
                     click(label(com.librestatic.lightforge.feature.settings.R.string.settings_backup))
                     click(label(com.librestatic.lightforge.feature.settings.R.string.offline_places_entry))
                     assertTrue(device.wait(Until.hasObject(By.res("places-screen")), 15000))
@@ -342,28 +349,24 @@ class OfflinePlacesAppDeviceTest {
                     // Background indexing, not a direct call to metadata.exifDetails and not a
                     // seeded DAO.
                     val db = GalleryDatabaseFactory.open(context)
-                    try {
-                        waitFor("gallery-indexed", 60000) {
-                            runBlocking {
-                                db.libraryDao()
-                                    .media("external_primary", ContentUris.parseId(photoUri)) !=
-                                    null
-                            }
+                    waitFor("gallery-indexed", 60000) {
+                        runBlocking {
+                            db.libraryDao()
+                                .media("external_primary", ContentUris.parseId(photoUri)) !=
+                                null
                         }
-                        click(By.res("places-location-refresh"), Direction.UP)
-                        waitFor("real-exif-indexed", 60000) {
-                            runBlocking {
-                                db.libraryDao()
-                                    .exif("external_primary", ContentUris.parseId(photoUri))
-                                    ?.let {
-                                        it.latitude != null &&
-                                            it.longitude != null &&
-                                            it.locationReadWithPermission
-                                    } == true
-                            }
+                    }
+                    click(By.res("places-location-refresh"), Direction.UP)
+                    waitFor("real-exif-indexed", 60000) {
+                        runBlocking {
+                            db.libraryDao()
+                                .exif("external_primary", ContentUris.parseId(photoUri))
+                                ?.let {
+                                    it.latitude != null &&
+                                        it.longitude != null &&
+                                        it.locationReadWithPermission
+                                } == true
                         }
-                    } finally {
-                        db.close()
                     }
                     click(By.res("places-year-2026"), Direction.UP)
                     waitFor("year-2026-selected") {
