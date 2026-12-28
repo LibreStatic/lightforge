@@ -2,6 +2,7 @@ package com.librestatic.lightforge.core.designsystem
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -188,18 +191,38 @@ fun GalleryEmptyState(
 )
 
 /**
- * Empty message for a small section inside a larger screen or dialog, where a full
- * [GalleryEmptyState] would be oversized: centered `bodyMedium` text in the muted content color.
+ * Empty message for a small section inside a larger screen, sheet or dialog, where a full
+ * [GalleryEmptyState] would be oversized: a small tonal icon plate beside `bodyMedium`
+ * text in the muted content color. Pick an [icon] that names what will appear in the section.
  */
 @Composable
-fun GalleryInlineEmpty(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = modifier.fillMaxWidth().padding(vertical = GallerySpacing.Lg, horizontal = GallerySpacing.Md),
-    )
+fun GalleryInlineEmpty(
+    text: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = GalleryIcons.Image,
+) {
+        // A row, not a stack: several empty sections on one page stay short and easy to scan.
+        Row(
+            modifier = modifier.fillMaxWidth().padding(vertical = GallerySpacing.Md),
+            horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Decorative: the text beside it already says everything TalkBack needs.
+            Surface(
+                modifier = Modifier.size(40.dp).clearAndSetSemantics {},
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            }
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
 }
 
 /** Work in progress with no content yet. Long waits should say what is happening in [body]. */

@@ -48,6 +48,11 @@ data class ThumbnailTileSettings(
     val markFavorites: Boolean = true,
     val showFileType: Boolean = true,
     val animateMedia: Boolean = false,
+    /** The detailed view: the file name and a second line under each tile. Off is the plain look of Photos. */
+    val showDetails: Boolean = false,
+    /** The column count chosen for Photos; null follows the width. */
+    val preferredColumns: Int? = null,
+    val cropToFill: Boolean = true,
 )
 
 val LocalThumbnailTileSettings = staticCompositionLocalOf { ThumbnailTileSettings() }
