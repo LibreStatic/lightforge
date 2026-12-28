@@ -8,18 +8,15 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -41,20 +38,46 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.librestatic.lightforge.core.designsystem.GalleryProgressIndicator
-import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 
 /**
  * A local, non-destructive video draft. The caller supplies a visibility-checked, ordered snapshot.
  */
 @UnstableApi
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun MemoryVideoContent(
     title: String,
     sources: List<MemoryVideoSource>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current.applicationContext
+    MemoryVideoScreen(
+        title, sources, onBack, modifier,
+        loadImage = { source, width, height -> decodeMemoryPhoto(context, source, width, height) },
+        export = { request, onProgress -> MemoryVideoExporter(context).export(request) { onProgress(it) } },
+    )
+}
+
+/** Loads a photo of the video to fit the given size in pixels; null when it cannot be read. */
+internal typealias MemoryVideoImageLoader = suspend (source: MemoryVideoSource, width: Int, height: Int) -> ImageBitmap?
+
+internal typealias MemoryVideoExport = suspend (request: MemoryVideoRequest, onProgress: (MemoryVideoProgress) -> Unit) -> Uri
+
+private const val TickMillis = 100L
+
+/**
+ * [MemoryVideoContent] with its photos and its export coming from outside, so it renders without a
+ * library. One screen in three steps: choosing how the video goes, creating it, and having it.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+internal fun MemoryVideoScreen(
+    title: String,
+    sources: List<MemoryVideoSource>,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    loadImage: MemoryVideoImageLoader,
+    export: MemoryVideoExport,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -72,8 +95,11 @@ fun MemoryVideoContent(
     var music by rememberSaveable { mutableStateOf<String?>(null) }
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     var failure by rememberSaveable { mutableStateOf(false) }
+    var openFailure by rememberSaveable { mutableStateOf(false) }
     var cancelled by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
+    // How long the current photo has been on screen.
+    var shownMillis by remember { mutableLongStateOf(0L) }
     var progress by remember { mutableStateOf<MemoryVideoProgress?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
@@ -88,10 +114,16 @@ fun MemoryVideoContent(
             job?.cancelAndJoin()
             order = sources.indices.toList()
             current = 0
+            shownMillis = 0L
             music = null
             result = null
             savedIdentity = identity
         }
+    }
+    fun show(photo: Int) {
+        playing = false
+        shownMillis = 0L
+        current = photo.coerceIn(0, order.lastIndex.coerceAtLeast(0))
     }
     fun back() {
         if (busy) confirmExit = true else onBack()
@@ -113,12 +145,16 @@ fun MemoryVideoContent(
         }
     LaunchedEffect(playing, seconds, order) {
         while (playing && order.isNotEmpty()) {
-            delay(seconds * 1_000L)
-            current = (current + 1) % order.size
+            delay(TickMillis)
+            shownMillis += TickMillis
+            if (shownMillis >= seconds * 1_000L) {
+                shownMillis = 0L
+                current = (current + 1) % order.size
+            }
         }
     }
     val previewPlayer = remember { arrayOfNulls<MediaPlayer>(1) }
-    val previewPosition by rememberUpdatedState(index * seconds * 1_000L)
+    val previewPosition by rememberUpdatedState(index * seconds * 1_000L + shownMillis)
     LaunchedEffect(index, seconds, playing) {
         if (playing)
             runCatching {
@@ -155,6 +191,36 @@ fun MemoryVideoContent(
             player?.release()
         }
     }
+    fun create() {
+        playing = false
+        failure = false
+        cancelled = false
+        result = null
+        progress = MemoryVideoProgress(MemoryVideoPhase.Preparing, 0)
+        val request = MemoryVideoRequest(order.map { sources[it] }, seconds, music?.let(Uri::parse))
+        job =
+            scope.launch {
+                try {
+                    val published =
+                        export(request) { update ->
+                            scope.launch { if (job?.isActive == true) progress = update }
+                        }
+                    result = published.toString()
+                } catch (_: TimeoutCancellationException) {
+                    failure = true
+                } catch (cancel: CancellationException) {
+                    cancelled = true
+                    throw cancel
+                } catch (_: Exception) {
+                    failure = true
+                } finally {
+                    progress = null
+                    job = null
+                }
+            }
+    }
+    val finished = result?.takeIf { sameSources && !busy }
+    val summary = stringResource(R.string.memory_video_summary, order.size * seconds)
     Surface(
         modifier.fillMaxSize().testTag("memory-video-screen").semantics {
             testTagsAsResourceId = true
@@ -163,324 +229,59 @@ fun MemoryVideoContent(
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         Box(contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+            Column(Modifier.widthIn(max = 1_200.dp).fillMaxSize()) {
                 GalleryTopAppBar(
-                    title = stringResource(R.string.memory_video_title),
+                    title = stringResource(if (finished != null) R.string.memory_video_ready else R.string.memory_video_title),
                     onBack = ::back,
                     navigationContentDescription = stringResource(R.string.memory_video_back),
                 )
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(title, style = MaterialTheme.typography.titleLarge)
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        MemoryVideoImage(selected, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                    }
-                    Text(
-                        stringResource(
-                            R.string.memory_video_position,
-                            if (order.isEmpty()) 0 else index + 1,
-                            order.size,
-                        ),
-                        Modifier.testTag("memory-video-position"),
+                val state = progress
+                when {
+                    state != null -> MemoryVideoCreating(title, selected, summary, state, loadImage, Modifier.weight(1f), onCancel = { job?.cancel() })
+                    finished != null -> MemoryVideoReady(
+                        title, order.firstOrNull()?.let(sources::getOrNull), summary, openFailure, loadImage, Modifier.weight(1f),
+                        onOpen = { openFailure = !context.openMemoryVideo(finished) },
+                        onShare = { openFailure = !context.shareMemoryVideo(finished) },
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
+                    else -> MemoryVideoSetup(
+                        title = title,
+                        photos = if (sameSources) order.mapNotNull(sources::getOrNull) else emptyList(),
+                        selected = selected,
+                        index = index,
+                        seconds = seconds,
+                        shownMillis = shownMillis,
+                        playing = playing,
+                        valid = valid,
+                        hasMusic = music != null,
+                        failure = failure,
+                        cancelled = cancelled,
+                        summary = summary,
+                        loadImage = loadImage,
+                        modifier = Modifier.weight(1f),
+                        onShow = ::show,
+                        onPlay = { playing = !playing },
+                        onMove = { from, to ->
+                            if (from in order.indices && to in order.indices && from != to) {
+                                val shown = order.getOrNull(index)
                                 playing = false
-                                current = (index - 1).coerceAtLeast(0)
-                            },
-                            enabled = !busy && index > 0,
-                            modifier = Modifier.testTag("memory-video-previous"),
-                        ) {
-                            Text(stringResource(R.string.memory_video_previous))
-                        }
-                        Button(
-                            onClick = { playing = !playing },
-                            enabled = !busy && valid,
-                            modifier = Modifier.testTag("memory-video-play"),
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (playing) R.string.memory_video_pause
-                                    else R.string.memory_video_play
-                                )
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                playing = false
-                                current = (index + 1).coerceAtMost(order.lastIndex)
-                            },
-                            enabled = !busy && index < order.lastIndex,
-                            modifier = Modifier.testTag("memory-video-next"),
-                        ) {
-                            Text(stringResource(R.string.memory_video_next))
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.memory_video_order),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                playing = false
-                                order =
-                                    order.toMutableList().apply { add(index - 1, removeAt(index)) }
-                                current = index - 1
-                            },
-                            enabled = !busy && index > 0,
-                            modifier = Modifier.testTag("memory-video-earlier"),
-                        ) {
-                            Text(stringResource(R.string.memory_video_earlier))
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                playing = false
-                                order =
-                                    order.toMutableList().apply { add(index + 1, removeAt(index)) }
-                                current = index + 1
-                            },
-                            enabled = !busy && index < order.lastIndex,
-                            modifier = Modifier.testTag("memory-video-later"),
-                        ) {
-                            Text(stringResource(R.string.memory_video_later))
-                        }
-                        TextButton(
-                            onClick = {
-                                playing = false
-                                order = sources.indices.toList()
-                                current = 0
-                            },
-                            enabled = !busy,
-                        ) {
-                            Text(stringResource(R.string.memory_video_reset_order))
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.memory_video_duration),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MemoryVideoRequest.SupportedSecondsPerPhoto.forEach { value ->
-                            FilterChip(
-                                colors = editorFilterChipColors(),
-                                selected = seconds == value,
-                                onClick = { seconds = value },
-                                enabled = !busy,
-                                label = {
-                                    Text(stringResource(R.string.memory_video_seconds, value))
-                                },
-                                modifier = Modifier.testTag("memory-video-seconds-$value"),
-                            )
-                        }
-                    }
-                    Text(stringResource(R.string.memory_video_summary, order.size * seconds))
-                    Text(
-                        stringResource(R.string.memory_video_music),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(
-                            if (music == null) R.string.memory_video_no_music
-                            else R.string.memory_video_music_selected
-                        )
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                playing = false
-                                audioPicker.launch(arrayOf("audio/*"))
-                            },
-                            enabled = !busy,
-                            modifier = Modifier.testTag("memory-video-pick-music"),
-                        ) {
-                            Text(stringResource(R.string.memory_video_choose_music))
-                        }
-                        if (music != null)
-                            TextButton(
-                                onClick = {
-                                    music = null
-                                    playing = false
-                                },
-                                enabled = !busy,
-                            ) {
-                                Text(stringResource(R.string.memory_video_remove_music))
+                                order = order.toMutableList().apply { add(to, removeAt(from)) }
+                                // The preview stays on the photo it was showing.
+                                current = order.indexOf(shown).coerceAtLeast(0)
+                                shownMillis = 0L
                             }
-                    }
-                    Text(
-                        stringResource(R.string.memory_video_local_note),
-                        style = MaterialTheme.typography.bodySmall,
+                        },
+                        reordered = order != sources.indices.toList(),
+                        onResetOrder = { order = sources.indices.toList(); show(0) },
+                        onSeconds = { seconds = it; shownMillis = 0L },
+                        onPickMusic = { playing = false; audioPicker.launch(arrayOf("audio/*")) },
+                        onRemoveMusic = { music = null; playing = false },
+                        onCreate = ::create,
                     )
-                    if (!valid) Text(stringResource(R.string.memory_video_limit))
-                    if (failure)
-                        Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            shape = MaterialTheme.shapes.medium,
-                        ) {
-                            Text(
-                                stringResource(R.string.memory_video_failure),
-                                Modifier.padding(12.dp).testTag("memory-video-error"),
-                            )
-                        }
-                    if (cancelled)
-                        Text(
-                            stringResource(R.string.memory_video_cancelled),
-                            Modifier.testTag("memory-video-cancelled"),
-                        )
-                    progress?.let { state ->
-                        Text(
-                            stringResource(
-                                when (state.phase) {
-                                    MemoryVideoPhase.Preparing -> R.string.memory_video_preparing
-                                    MemoryVideoPhase.Encoding -> R.string.memory_video_encoding
-                                    MemoryVideoPhase.Publishing -> R.string.memory_video_publishing
-                                }
-                            ),
-                            Modifier.testTag("memory-video-progress"),
-                        )
-                        state.percent?.let {
-                            GalleryProgressIndicator(
-                                progress = { it / 100f },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        } ?: GalleryIndeterminateProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        OutlinedButton(
-                            onClick = { job?.cancel() },
-                            Modifier.testTag("memory-video-cancel"),
-                        ) {
-                            Text(stringResource(R.string.memory_video_cancel))
-                        }
-                    }
-                    if (!busy)
-                        Button(
-                            onClick = {
-                                playing = false
-                                failure = false
-                                cancelled = false
-                                result = null
-                                progress = MemoryVideoProgress(MemoryVideoPhase.Preparing, 0)
-                                val request =
-                                    MemoryVideoRequest(
-                                        order.map { sources[it] },
-                                        seconds,
-                                        music?.let(Uri::parse),
-                                    )
-                                job =
-                                    scope.launch {
-                                        try {
-                                            val published =
-                                                MemoryVideoExporter(context.applicationContext)
-                                                    .export(request) { update ->
-                                                        scope.launch {
-                                                            if (job?.isActive == true)
-                                                                progress = update
-                                                        }
-                                                    }
-                                            result = published.toString()
-                                        } catch (_: TimeoutCancellationException) {
-                                            failure = true
-                                        } catch (cancel: CancellationException) {
-                                            cancelled = true
-                                            throw cancel
-                                        } catch (_: Exception) {
-                                            failure = true
-                                        } finally {
-                                            progress = null
-                                            job = null
-                                        }
-                                    }
-                            },
-                            enabled = valid,
-                            modifier = Modifier.fillMaxWidth().testTag("memory-video-export"),
-                        ) {
-                            Text(stringResource(R.string.memory_video_export))
-                        }
-                    result
-                        ?.takeIf { sameSources }
-                        ?.let { value ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                shape = MaterialTheme.shapes.medium,
-                            ) {
-                                Column(
-                                    Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.memory_video_saved),
-                                        Modifier.testTag("memory-video-saved"),
-                                    )
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TextButton(
-                                            colors =
-                                                ButtonDefaults.textButtonColors(
-                                                    contentColor = LocalContentColor.current
-                                                ),
-                                            onClick = {
-                                                runCatching {
-                                                        context.startActivity(
-                                                            Intent(Intent.ACTION_VIEW)
-                                                                .setDataAndType(
-                                                                    Uri.parse(value),
-                                                                    "video/mp4",
-                                                                )
-                                                                .addFlags(
-                                                                    Intent
-                                                                        .FLAG_GRANT_READ_URI_PERMISSION
-                                                                )
-                                                        )
-                                                    }
-                                                    .onFailure { failure = true }
-                                            },
-                                        ) {
-                                            Text(stringResource(R.string.memory_video_open))
-                                        }
-                                        TextButton(
-                                            colors =
-                                                ButtonDefaults.textButtonColors(
-                                                    contentColor = LocalContentColor.current
-                                                ),
-                                            onClick = {
-                                                runCatching {
-                                                        context.startActivity(
-                                                            Intent.createChooser(
-                                                                Intent(Intent.ACTION_SEND)
-                                                                    .setType("video/mp4")
-                                                                    .putExtra(
-                                                                        Intent.EXTRA_STREAM,
-                                                                        Uri.parse(value),
-                                                                    )
-                                                                    .addFlags(
-                                                                        Intent
-                                                                            .FLAG_GRANT_READ_URI_PERMISSION
-                                                                    ),
-                                                                null,
-                                                            )
-                                                        )
-                                                    }
-                                                    .onFailure { failure = true }
-                                            },
-                                        ) {
-                                            Text(stringResource(R.string.memory_video_share))
-                                        }
-                                    }
-                                }
-                            }
-                        }
                 }
             }
         }
     }
-    if (confirmExit)
+    if (confirmExit && busy)
         AlertDialog(
             onDismissRequest = { confirmExit = false },
             title = { Text(stringResource(R.string.memory_video_cancel_title)) },
@@ -501,46 +302,46 @@ fun MemoryVideoContent(
                 }
             },
         )
+    // The question goes away with what it asks about.
+    LaunchedEffect(busy) { if (!busy) confirmExit = false }
 }
 
-@Composable
-private fun MemoryVideoImage(source: MemoryVideoSource?, modifier: Modifier) {
-    val resolver = LocalContext.current.contentResolver
-    var bitmap by remember(source) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(source) {
-        bitmap =
-            withContext(Dispatchers.IO) {
-                source?.let {
-                    runCatching {
-                            ImageDecoder.decodeBitmap(
-                                ImageDecoder.createSource(resolver, it.uri)
-                            ) { decoder, info, _ ->
-                                val scale =
-                                    minOf(960f / info.size.width, 540f / info.size.height, 1f)
-                                decoder.setTargetSize(
-                                    (info.size.width * scale).toInt().coerceAtLeast(1),
-                                    (info.size.height * scale).toInt().coerceAtLeast(1),
-                                )
-                                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                            }
-                        }
-                        .getOrNull()
+private fun Context.openMemoryVideo(video: String): Boolean = runCatching {
+    startActivity(
+        Intent(Intent.ACTION_VIEW)
+            .setDataAndType(Uri.parse(video), "video/mp4")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    )
+}.isSuccess
+
+private fun Context.shareMemoryVideo(video: String): Boolean = runCatching {
+    startActivity(
+        Intent.createChooser(
+            Intent(Intent.ACTION_SEND)
+                .setType("video/mp4")
+                .putExtra(Intent.EXTRA_STREAM, Uri.parse(video))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            null,
+        )
+    )
+}.isSuccess
+
+/** Bitmap memory is bounded to the size shown. */
+private suspend fun decodeMemoryPhoto(context: Context, source: MemoryVideoSource, width: Int, height: Int): ImageBitmap? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, source.uri)) { decoder, info, _ ->
+                    val scale = minOf(width.toFloat() / info.size.width, height.toFloat() / info.size.height, 1f)
+                    decoder.setTargetSize(
+                        (info.size.width * scale).toInt().coerceAtLeast(1),
+                        (info.size.height * scale).toInt().coerceAtLeast(1),
+                    )
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 }
             }
+            .getOrNull()
+            ?.asImageBitmap()
     }
-    // Bitmap memory is bounded to the displayed preview; Compose may retain a submitted bitmap for
-    // a frame.
-    Box(modifier, contentAlignment = Alignment.Center) {
-        bitmap?.let {
-            Image(
-                it.asImageBitmap(),
-                stringResource(R.string.memory_video_preview),
-                Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
-            )
-        } ?: Text(stringResource(R.string.memory_video_unavailable), Modifier.padding(16.dp))
-    }
-}
 
 /** Keeps the document picker on providers advertising local content. */
 internal class MemoryVideoLocalAudioContract : ActivityResultContracts.OpenDocument() {

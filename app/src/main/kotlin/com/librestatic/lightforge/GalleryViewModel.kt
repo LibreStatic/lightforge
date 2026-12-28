@@ -1467,7 +1467,13 @@ class GalleryViewModel @Inject constructor(
         val sources: List<TimelineMedia>,
         val originSelection: CreationSelectionSnapshot?,
         val originSelectionRevision: Long?,
-    )
+        /** Title, order and choices so far. Unfolding the device rebuilds the screen, not this. */
+        val edits: com.librestatic.lightforge.feature.collections.ManualMomentEdits =
+            com.librestatic.lightforge.feature.collections.ManualMomentEdits(),
+    ) {
+        /** Screenshots and documents, which only enter the memory when the person includes them. */
+        val specialKeys: Set<MediaKey> = draft.sources.filter { it.requiresSpecialMedia }.mapTo(mutableSetOf()) { it.key }
+    }
     private var pendingRestoredManualMoment = restoredCreationState?.manualMoment
     private val restoredManualOriginRevision = selectionRevision
     private val mutableManualMomentSessionId = MutableStateFlow(pendingRestoredManualMoment?.id)
@@ -1571,14 +1577,14 @@ class GalleryViewModel @Inject constructor(
             val id = withContext(Dispatchers.IO) {
                 check(manualMomentPendingStore.read() == request)
                 val repo = com.librestatic.lightforge.core.data.ManualMomentRepository(active.database)
-                when (repo.committedStatus(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia)) {
+                when (repo.committedStatus(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia, request.cover)) {
                     com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Committed -> request.draft.id
                     com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Conflict -> error("Conflicting pending manual request")
                     com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Missing -> {
                         verifyManualMomentProviderSources(request)
                         check(runtime.value === active && permission == access.value)
                         manualMomentPendingStore.put(request) // Re-fsync a previous publication whose acknowledgement failed.
-                        repo.create(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia)
+                        repo.create(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia, request.cover)
                             .also { ManualMomentCommitProbe.afterCommit(getApplication(), request) }
                     }
                 }
@@ -1683,19 +1689,10 @@ class GalleryViewModel @Inject constructor(
         val prepared = withContext(Dispatchers.IO) {
             val repository = com.librestatic.lightforge.core.data.ManualMomentRepository(active.database)
             val draft = repository.prepare(keys)
-            val reader = com.librestatic.lightforge.core.mediastore.MediaStoreReader(getApplication<Application>().contentResolver)
-            val sources = draft.sources.map { snapshot ->
-                val row = active.database.libraryDao().media(snapshot.key.volumeName, snapshot.key.mediaStoreId)
-                    ?: return@withContext null
-                val actual = reader.readOne(snapshot.key) ?: return@withContext null
-                if (!SelectionMemoryVideoPreparation.matchesCurrentPhoto(snapshot.key, row, actual) ||
-                    row.generationAdded != snapshot.generationAdded || row.generationModified != snapshot.generationModified)
-                    return@withContext null
-                TimelineMedia(snapshot.key, MediaKind.Image, row.generationModified, row.timelineSortMillis,
-                    row.width, row.height, row.durationMillis, isFavorite = row.isFavorite,
-                    displayName = row.displayName, sizeBytes = row.sizeBytes)
-            }
-            ManualMomentSession(draft, sources, origin, if (origin != null) revision else null)
+            val sources = draft.sources.map { currentManualMomentPhoto(active, it) ?: return@withContext null }
+            ManualMomentSession(draft, sources, origin, if (origin != null) revision else null,
+                com.librestatic.lightforge.feature.collections.handPickedMemoryEdits(
+                    special = origin != null && draft.sources.any { it.requiresSpecialMedia }))
         } ?: return false
         if (!manualMomentEpoch.isCurrent(epoch) || runtime.value !== active || permission != access.value ||
             (documentKeys == null && (selected != mutableSelection.value || revision != selectionRevision))) return false
@@ -1704,6 +1701,65 @@ class GalleryViewModel @Inject constructor(
         mutableManualMomentSessionId.value = prepared.draft.id
         saveCreationState()
         return true
+    }
+
+    /** The photo as the library and the device have it now, or null when they no longer agree on it. */
+    private suspend fun currentManualMomentPhoto(
+        active: GalleryRuntime,
+        snapshot: com.librestatic.lightforge.core.data.ManualMomentSource,
+    ): TimelineMedia? {
+        val row = active.database.libraryDao().media(snapshot.key.volumeName, snapshot.key.mediaStoreId) ?: return null
+        val actual = com.librestatic.lightforge.core.mediastore.MediaStoreReader(getApplication<Application>().contentResolver)
+            .readOne(snapshot.key) ?: return null
+        if (!SelectionMemoryVideoPreparation.matchesCurrentPhoto(snapshot.key, row, actual) ||
+            row.generationAdded != snapshot.generationAdded || row.generationModified != snapshot.generationModified) return null
+        return TimelineMedia(snapshot.key, MediaKind.Image, row.generationModified, row.timelineSortMillis,
+            row.width, row.height, row.durationMillis, isFavorite = row.isFavorite,
+            displayName = row.displayName, sizeBytes = row.sizeBytes)
+    }
+
+    /**
+     * Adds photos to the memory being reviewed, which stays the same draft with its title, order and
+     * cover. Photos taken out before leave the draft for good, so they do not count for the limit.
+     */
+    internal suspend fun addToManualMoment(keys: List<MediaKey>): MemoryAddNotice? {
+        val session = mutableManualMomentSession.value ?: return null
+        val active = runtime.value ?: return null
+        if (mutableManualMomentBusy.value) return null
+        val permission = access.value
+        val current = session.edits.keys(session.draft.sources.map { it.key })
+        val fresh = keys.distinct() - current.toSet()
+        if (fresh.isEmpty()) return null
+        mutableManualMomentBusy.value = true
+        try {
+            val room = com.librestatic.lightforge.core.data.ManualMomentRepository.MaxPhotos - current.size
+            val (accepted, limited) = withContext(Dispatchers.IO) {
+                val repository = com.librestatic.lightforge.core.data.ManualMomentRepository(active.database)
+                val eligible = repository.eligible(fresh)
+                val chosen = eligible.take(room.coerceAtLeast(0))
+                val photos = if (chosen.isEmpty()) emptyList()
+                    else repository.prepare(chosen).sources.mapNotNull { source -> currentManualMomentPhoto(active, source)?.let { source to it } }
+                photos to (chosen.size < eligible.size)
+            }
+            if (runtime.value !== active || permission != access.value || mutableManualMomentSession.value !== session) return null
+            if (accepted.isNotEmpty()) {
+                val kept = current.toSet()
+                mutableManualMomentSession.value = session.copy(
+                    draft = session.draft.copy(sources = session.draft.sources.filter { it.key in kept } + accepted.map { it.first }),
+                    sources = session.sources.filter { it.key in kept } + accepted.map { it.second },
+                )
+                session.edits.append(current, accepted.map { it.first.key }, special = accepted.any { it.first.requiresSpecialMedia })
+                mutableManualMomentError.value = false
+                saveCreationState()
+            }
+            return when {
+                limited -> MemoryAddNotice.Limit
+                accepted.size < fresh.size -> MemoryAddNotice.Unavailable
+                else -> null
+            }
+        } catch (cancelled: CancellationException) { throw cancelled
+        } catch (_: Exception) { return MemoryAddNotice.Unavailable
+        } finally { mutableManualMomentBusy.value = false }
     }
 
     private fun ownsManualOrigin(origin: CreationSelectionSnapshot?, revision: Long?): Boolean =
@@ -1746,7 +1802,7 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    suspend fun createManualMoment(title: String, orderedKeys: List<MediaKey>, includeSpecialMedia: Boolean): String? {
+    suspend fun createManualMoment(title: String, orderedKeys: List<MediaKey>, includeSpecialMedia: Boolean, cover: MediaKey): String? {
         if (mutableManualMomentBusy.value || manualMomentRecoveryChecking) return null
         if (mutableManualMomentPendingCreate.value != null || manualMomentJournalUnavailable) {
             checkManualMomentRecovery()
@@ -1758,19 +1814,19 @@ class GalleryViewModel @Inject constructor(
         mutableManualMomentBusy.value = true
         mutableManualMomentError.value = false
         return try {
-            val request = ManualMomentCreateRequest.capture(session.draft, title, orderedKeys, includeSpecialMedia)
+            val request = ManualMomentCreateRequest.capture(session.draft, title, orderedKeys, includeSpecialMedia, cover)
             // Publish in-memory ownership before suspension: cancellation cannot hide a durable intent and admit a new draft.
             mutableManualMomentPendingCreate.value = request
             val id = withContext(Dispatchers.IO) {
                 check(manualMomentPendingStore.read() == null) { "Resolve the existing pending Save first" }
                 val repo = com.librestatic.lightforge.core.data.ManualMomentRepository(active.database)
-                val status = repo.committedStatus(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia)
+                val status = repo.committedStatus(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia, request.cover)
                 check(status != com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Conflict)
                 if (status == com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Missing) verifyManualMomentProviderSources(request)
                 check(runtime.value === active && permission == access.value && mutableManualMomentSession.value === session)
                 manualMomentPendingStore.put(request) // Durably publish the reviewed intent BEFORE any Room write.
                 if (status == com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Committed) request.draft.id
-                else repo.create(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia)
+                else repo.create(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia, request.cover)
                     .also { ManualMomentCommitProbe.afterCommit(getApplication(), request) }
             }
             mutableManualMomentPendingCreate.value = request
@@ -1962,6 +2018,16 @@ class GalleryViewModel @Inject constructor(
             if (current == null || id == null) flowOf<MomentEntity?>(null)
             else current.moments.observeMoment(id).map { it?.takeUnless { row -> row.state == "DISMISSED" } }.onStart { emit(null) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val selectedMomentCover = combine(runtime, mutableSelectedMomentId) { current, id -> current to id }
+        .flatMapLatest { (current, id) ->
+            if (current == null || id == null) flowOf<MediaKey?>(null)
+            else current.moments.observeCover(id).onStart { emit(null) }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Opens and saves the editor of a saved memory; null while the library is not open. */
+    fun momentEditor(): com.librestatic.lightforge.core.data.MomentEditRepository? =
+        runtime.value?.let { com.librestatic.lightforge.core.data.MomentEditRepository(it.database) }
+
     private val participantsReload = MutableStateFlow(0L)
     private val mutableParticipantsLoadFailed = MutableStateFlow(false)
     val participantsLoadFailed = mutableParticipantsLoadFailed.asStateFlow()
@@ -8176,26 +8242,13 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    suspend fun renameMoment(title: String) {
-        selectedMoment.value?.let { runtime.value?.moments?.rename(it.momentId, title) }
-    }
-
-    suspend fun reorderMoment(orderedKeys: List<MediaKey>) {
-        selectedMoment.value?.let { runtime.value?.moments?.reorderVisible(it.momentId, orderedKeys) }
-    }
-
-    suspend fun setMomentCover(ordinal: Int) {
-        val moment = selectedMoment.value ?: return
-        val target = momentMembers.value.firstOrNull { it.member.ordinal == ordinal } ?: return
-        runtime.value?.moments?.setCover(moment.momentId, target.key)
-    }
-
     val momentMembers = combine(runtime, mutableSelectedMomentId) { current, id -> current to id }
         .flatMapLatest { (current, id) ->
             if (current == null || id == null) flowOf(emptyList<MomentMemberUi>())
             else current.moments.observeMembers(id).map { rows ->
                 rows.map { row -> MomentMemberUi(row.member,
-                    MediaKey(row.media.volumeName, row.media.mediaStoreId), row.media.generationModified) }
+                    MediaKey(row.media.volumeName, row.media.mediaStoreId), row.media.generationModified,
+                    displayName = row.media.displayName, isFavorite = row.media.isFavorite) }
             }.onStart { emit(emptyList()) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

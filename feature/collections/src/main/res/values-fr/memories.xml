@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memories_add">Ajouter</string>
+    <string name="memories_cover_choose_body">Touchez la photo que vous voulez voir en premier.</string>
+    <string name="memories_cover_apply">Choisir la couverture</string>
+    <string name="memories_close">Fermer</string>
+    <string name="memories_more">Plus d’options</string>
+    <string name="memories_play">Lire</string>
+    <string name="memories_play_again">Relire</string>
+    <string name="memories_pause">Pause</string>
+    <string name="memories_story_hint">Touchez pour avancer</string>
+    <string name="memories_photos">Photos</string>
+    <string name="memories_edit">Modifier le souvenir</string>
+    <string name="memories_make_video">Créer une vidéo</string>
+    <string name="memories_delete">Supprimer le souvenir</string>
+    <string name="memories_delete_named">« %1$s » sera supprimé.</string>
+    <string name="memories_save_changes">Enregistrer</string>
+    <string name="memories_people">Personnes</string>
+    <string name="memories_people_empty_title">Aucune personne à afficher</string>
+    <string name="memories_people_empty_body">Vous pouvez garder ce souvenir sans personnes.</string>
+    <string name="memories_discard_title">Abandonner les modifications ?</string>
+    <string name="memories_discard_body">Le souvenir reste comme avant.</string>
+    <string name="memories_discard">Abandonner</string>
+    <string name="memories_keep_editing">Continuer</string>
+    <string name="memories_edit_error">Impossible d’enregistrer les modifications. Certaines photos ont peut-être été déplacées ou supprimées. Réessayez.</string>
+    <string name="memories_add_limit">Un souvenir peut contenir jusqu’à 120 photos. Certaines n’ont pas été ajoutées.</string>
+    <string name="memories_add_unavailable">Certaines photos ne peuvent pas être utilisées dans les souvenirs et n’ont pas été ajoutées.</string>
+    <string name="memories_suggested_body">Ils se mettent à jour avec vos nouvelles photos.</string>
+    <string name="memories_none_saved">Vous n’avez pas encore enregistré de souvenirs.</string>
+    <string name="memories_hide_intro">Choisissez ce que vous ne voulez pas voir dans vos souvenirs.</string>
+    <string name="memories_hide_originals">Vos photos d’origine ne changent pas.</string>
+    <string name="memories_hide_add_date">Ajouter une date</string>
+    <string name="memories_hide_add_person">Ajouter une personne</string>
+    <string name="memories_hide_allow">Autoriser à nouveau</string>
+    <string name="memories_hide_date">Date masquée</string>
+    <string name="memories_hide_person">Personne masquée</string>
+    <string name="memories_hide_no_dates">Aucune date masquée</string>
+    <string name="memories_hide_no_people">Aucune personne masquée</string>
+    <string name="memories_hide_local">Uniquement sur votre téléphone</string>
+    <string name="memories_hide_local_body">Vous pouvez autoriser à nouveau des dates ou des personnes à tout moment.</string>
+    <plurals name="memories_delete_photos">
+        <item quantity="one">Votre %1$d photo d’origine ne sera pas supprimée.</item>
+        <item quantity="many">Vos %1$d photos d’origine ne seront pas supprimées.</item>
+        <item quantity="other">Vos %1$d photos d’origine ne seront pas supprimées.</item>
+    </plurals>
+    <plurals name="memories_people_automatic">
+        <item quantity="one">Automatique · %1$d personne</item>
+        <item quantity="many">Automatique · %1$d personnes</item>
+        <item quantity="other">Automatique · %1$d personnes</item>
+    </plurals>
+    <plurals name="memories_people_manual">
+        <item quantity="one">Choisies par vous · %1$d personne</item>
+        <item quantity="many">Choisies par vous · %1$d personnes</item>
+        <item quantity="other">Choisies par vous · %1$d personnes</item>
+    </plurals>
+    <plurals name="memories_count">
+        <item quantity="one">%1$d souvenir</item>
+        <item quantity="many">%1$d souvenirs</item>
+        <item quantity="other">%1$d souvenirs</item>
+    </plurals>
+</resources>

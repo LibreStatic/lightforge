@@ -92,6 +92,12 @@ interface MomentDao {
 
     @Upsert suspend fun upsertCover(cover: MomentCoverEntity)
 
+    @Query("SELECT * FROM moment_covers WHERE momentId=:momentId")
+    fun observeCover(momentId: String): Flow<MomentCoverEntity?>
+
+    @Query("SELECT * FROM moment_covers WHERE momentId=:momentId")
+    suspend fun cover(momentId: String): MomentCoverEntity?
+
     @Query("DELETE FROM moment_covers WHERE momentId=:momentId")
     suspend fun deleteCover(momentId: String): Int
 

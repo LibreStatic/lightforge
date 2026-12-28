@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memories_add">Hinzufügen</string>
+    <string name="memories_cover_choose_body">Tippe auf das Foto, das du zuerst sehen möchtest.</string>
+    <string name="memories_cover_apply">Titelbild auswählen</string>
+    <string name="memories_close">Schließen</string>
+    <string name="memories_more">Weitere Optionen</string>
+    <string name="memories_play">Abspielen</string>
+    <string name="memories_play_again">Noch einmal abspielen</string>
+    <string name="memories_pause">Pause</string>
+    <string name="memories_story_hint">Tippe für das nächste Foto</string>
+    <string name="memories_photos">Fotos</string>
+    <string name="memories_edit">Erinnerung bearbeiten</string>
+    <string name="memories_make_video">Video erstellen</string>
+    <string name="memories_delete">Erinnerung löschen</string>
+    <string name="memories_delete_named">„%1$s“ wird gelöscht.</string>
+    <string name="memories_save_changes">Änderungen speichern</string>
+    <string name="memories_people">Personen</string>
+    <string name="memories_people_empty_title">Keine Personen vorhanden</string>
+    <string name="memories_people_empty_body">Du kannst die Erinnerung auch ohne Personen behalten.</string>
+    <string name="memories_discard_title">Änderungen verwerfen?</string>
+    <string name="memories_discard_body">Die Erinnerung bleibt, wie sie war.</string>
+    <string name="memories_discard">Verwerfen</string>
+    <string name="memories_keep_editing">Weiter bearbeiten</string>
+    <string name="memories_edit_error">Die Änderungen konnten nicht gespeichert werden. Vielleicht wurden Fotos verschoben oder gelöscht. Versuche es noch einmal.</string>
+    <string name="memories_add_limit">Eine Erinnerung kann bis zu 120 Fotos enthalten. Einige wurden nicht hinzugefügt.</string>
+    <string name="memories_add_unavailable">Einige Fotos können nicht in Erinnerungen verwendet werden und wurden nicht hinzugefügt.</string>
+    <string name="memories_suggested_body">Sie werden mit deinen neuen Fotos aktualisiert.</string>
+    <string name="memories_none_saved">Du hast noch keine Erinnerungen gespeichert.</string>
+    <string name="memories_hide_intro">Wähle aus, was du in deinen Erinnerungen nicht sehen möchtest.</string>
+    <string name="memories_hide_originals">Deine Originalfotos bleiben unverändert.</string>
+    <string name="memories_hide_add_date">Datum hinzufügen</string>
+    <string name="memories_hide_add_person">Person hinzufügen</string>
+    <string name="memories_hide_allow">Wieder erlauben</string>
+    <string name="memories_hide_date">Ausgeblendetes Datum</string>
+    <string name="memories_hide_person">Ausgeblendete Person</string>
+    <string name="memories_hide_no_dates">Keine ausgeblendeten Daten</string>
+    <string name="memories_hide_no_people">Keine ausgeblendeten Personen</string>
+    <string name="memories_hide_local">Nur auf deinem Handy</string>
+    <string name="memories_hide_local_body">Du kannst Daten oder Personen jederzeit wieder erlauben.</string>
+    <plurals name="memories_delete_photos">
+        <item quantity="one">Dein Originalfoto wird nicht gelöscht.</item>
+        <item quantity="other">Deine %1$d Originalfotos werden nicht gelöscht.</item>
+    </plurals>
+    <plurals name="memories_people_automatic">
+        <item quantity="one">Automatisch · %1$d Person</item>
+        <item quantity="other">Automatisch · %1$d Personen</item>
+    </plurals>
+    <plurals name="memories_people_manual">
+        <item quantity="one">Von dir ausgewählt · %1$d Person</item>
+        <item quantity="other">Von dir ausgewählt · %1$d Personen</item>
+    </plurals>
+    <plurals name="memories_count">
+        <item quantity="one">%1$d Erinnerung</item>
+        <item quantity="other">%1$d Erinnerungen</item>
+    </plurals>
+</resources>

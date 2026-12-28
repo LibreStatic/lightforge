@@ -57,7 +57,7 @@ class MomentAutomaticTitleContentDeviceTest {
             compose.setContent {
                 val current by moments.collectAsState(initial = moment)
                 LightforgeTheme {
-                    MomentContent(current ?: moment, emptyList(), null, "", "", {}, {}, {}, {}, {}, {},
+                    MomentContent(current ?: moment, emptyList(), null, "", {}, {}, {}, {},
                         momentPlaceLabels = labels)
                 }
             }

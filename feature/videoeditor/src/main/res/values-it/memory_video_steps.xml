@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_order_hint">Tieni premuta una foto e trascinala.</string>
+    <string name="memory_video_change_music">Cambia</string>
+    <string name="memory_video_creating">Creazione del video…</string>
+    <string name="memory_video_originals">Le tue foto originali non cambiano.</string>
+    <string name="memory_video_leaving">Se esci da questa schermata, viene annullato.</string>
+    <string name="memory_video_ready">Video pronto</string>
+    <string name="memory_video_ready_heading">Il tuo video è pronto!</string>
+    <string name="memory_video_saved_phone">Salvato sul tuo telefono</string>
+    <string name="memory_video_open_failed">Impossibile aprire il video. Cercalo nella galleria.</string>
+</resources>

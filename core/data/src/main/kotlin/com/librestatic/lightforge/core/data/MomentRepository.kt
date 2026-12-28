@@ -99,6 +99,10 @@ class MomentRepository(
 
     fun observeMoment(momentId: String): Flow<MomentEntity?> = dao.observeMoment(momentId)
 
+    /** The photo chosen for the cover, which may be hidden now: callers fall back to the first visible one. */
+    fun observeCover(momentId: String): Flow<MediaKey?> =
+        dao.observeCover(momentId).map { it?.let { cover -> MediaKey(cover.volumeName, cover.mediaStoreId) } }
+
     fun observeMembers(momentId: String): Flow<List<MomentMemberRow>> =
         dao.observeMembers(momentId).map { members(momentId) }
 

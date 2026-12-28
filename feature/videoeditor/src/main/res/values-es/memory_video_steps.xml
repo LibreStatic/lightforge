@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_order_hint">Mantén presionada una foto y arrástrala.</string>
+    <string name="memory_video_change_music">Cambiar</string>
+    <string name="memory_video_creating">Creando video…</string>
+    <string name="memory_video_originals">Tus fotos originales no cambian.</string>
+    <string name="memory_video_leaving">Si sales de esta pantalla, se cancela.</string>
+    <string name="memory_video_ready">Video listo</string>
+    <string name="memory_video_ready_heading">¡Video listo!</string>
+    <string name="memory_video_saved_phone">Guardado en tu teléfono</string>
+    <string name="memory_video_open_failed">No se pudo abrir el video. Búscalo en tu galería.</string>
+</resources>

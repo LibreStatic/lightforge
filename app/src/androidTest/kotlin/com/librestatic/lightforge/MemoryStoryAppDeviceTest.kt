@@ -55,13 +55,13 @@ class MemoryStoryAppDeviceTest {
             error("Missing memory control $selector")
         }
         fun click(tag: String) {
-            find(By.res(tag)).click()
+            // A menu that is still opening replaces its nodes: look for the target again.
+            for (attempt in 0..4) {
+                try { find(By.res(tag)).click(); break } catch (stale: StaleObjectException) { if (attempt == 4) throw stale }
+            }
             device.waitForIdle()
         }
         fun position(n: Int, total: Int) {
-            val container = device.findObject(By.res("moment-list"))
-            container?.scroll(Direction.UP, 1f)
-            device.waitForIdle()
             find(By.res("moment-position"))
             assertTrue(
                 "Expected memory position $n/$total",
@@ -171,9 +171,13 @@ class MemoryStoryAppDeviceTest {
                 )
             find(By.text(context.getString(R.string.nav_collections))).click()
             device.waitForIdle()
-            find(By.text(title)).click()
-            device.waitForIdle()
-            position(1, 3)
+            // The list is still taking the new photos in, so the card can be replaced under the tap.
+            repeat(5) {
+                if (!device.hasObject(By.res("moment-screen")))
+                    try { find(By.text(title)).click() } catch (_: StaleObjectException) {}
+                device.wait(Until.hasObject(By.res("moment-screen")), 2_000)
+            }
+            find(By.res("moment-screen"))
             capture("opened")
             val exclusions = MemoryExclusionRepository(db)
             val days =
@@ -190,6 +194,7 @@ class MemoryStoryAppDeviceTest {
             assertEquals(3, db.momentDao().allMembers(id).size)
             assertTrue(exclusions.removeDate(hiddenDates.ruleId))
             ownedDateRule = null
+            click("moment-photo-0")
             position(1, 3)
             capture("date-rule-restored")
 
@@ -199,12 +204,18 @@ class MemoryStoryAppDeviceTest {
                 rows.map { it.mediaStoreId },
                 db.momentDao().allMembers(id).map { it.mediaStoreId },
             )
-            click("moment-move-later")
+            click("moment-story-close")
+            click("moment-edit")
+            val moved = "${rows[1].volumeName}:${rows[1].mediaStoreId}"
+            click("manual-moment-source-$moved")
+            click("manual-moment-down-$moved")
+            click("manual-moment-save")
             withTimeout(15000) {
                 while (
                     db.momentDao().allMembers(id).last().mediaStoreId != rows[1].mediaStoreId
                 ) delay(50)
             }
+            click("moment-photo-2")
             position(3, 3)
             val renamed = "$title renamed"
             db.momentDao().rename(id, renamed, System.currentTimeMillis())
@@ -225,6 +236,8 @@ class MemoryStoryAppDeviceTest {
                 )
             )
             capture("restored")
+            click("moment-story-close")
+            click("moment-more")
             click("moment-delete")
             assertNotNull(db.momentDao().moment(id))
             click("moment-delete-confirm")
@@ -245,7 +258,7 @@ class MemoryStoryAppDeviceTest {
                 context.contentResolver.delete(it, null, null)
                 db.libraryDao().deleteMedia("external_primary", ContentUris.parseId(it))
             }
-            db.close()
+            // The app shares this database and keeps using it, so it stays open.
         }
     }
 }

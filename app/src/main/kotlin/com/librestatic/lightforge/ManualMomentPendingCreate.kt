@@ -29,12 +29,15 @@ data class ManualMomentCreateRequest(
     val title: String,
     val orderedKeys: List<MediaKey>,
     val includeSpecialMedia: Boolean,
+    /** The chosen cover; null when it is the first photo. */
+    val cover: MediaKey? = null,
 ) {
     companion object {
         fun capture(draft: ManualMomentDraft, title: String, orderedKeys: List<MediaKey>,
-            includeSpecialMedia: Boolean): ManualMomentCreateRequest = validatedCopy(ManualMomentCreateRequest(
+            includeSpecialMedia: Boolean, cover: MediaKey? = null): ManualMomentCreateRequest = validatedCopy(ManualMomentCreateRequest(
                 UUID.randomUUID().toString(), ManualMomentRestoreSnapshot.capture(draft, null),
                 title.trim(), orderedKeys, includeSpecialMedia,
+                cover?.takeIf { it != orderedKeys.firstOrNull() },
             ))
 
         fun validatedCopy(value: ManualMomentCreateRequest): ManualMomentCreateRequest {
@@ -46,6 +49,7 @@ data class ManualMomentCreateRequest(
             val ordered = value.orderedKeys.map { MediaKey(it.volumeName, it.mediaStoreId) }
             require(ordered.distinct().size == ordered.size)
             require(ordered.all { key -> draft.sources.any { it.key == key } })
+            require(value.cover == null || (value.cover in ordered && value.cover != ordered.first()))
             return value.copy(draft = draft, orderedKeys = Collections.unmodifiableList(ordered))
         }
     }
@@ -162,6 +166,8 @@ class ManualMomentPendingCreateStore internal constructor(
         internal const val MaximumBytes = 64 * 1024
         private const val Magic = 0x554d4d49 // UMMI
         private const val Version = 1
+        /** [Version] followed by the place of the chosen cover; only written when there is one. */
+        private const val CoverVersion = 2
         private const val DigestBytes = 32
 
         private fun encode(value: ManualMomentCreateRequest): ByteArray {
@@ -184,7 +190,7 @@ class ManualMomentPendingCreateStore internal constructor(
                 output.writeInt(encoded.remaining())
                 val data = ByteArray(encoded.remaining()); encoded.get(data); output.write(data)
             }
-            output.writeInt(Magic); output.writeInt(Version)
+            output.writeInt(Magic); output.writeInt(if (value.cover == null) Version else CoverVersion)
             text(value.token); text(value.draft.id); text(value.title)
             output.writeByte(if (value.includeSpecialMedia) 1 else 0)
             output.writeInt(value.draft.sources.size)
@@ -195,6 +201,7 @@ class ManualMomentPendingCreateStore internal constructor(
             }
             output.writeInt(value.orderedKeys.size)
             value.orderedKeys.forEach { key -> output.writeInt(value.draft.sources.indexOfFirst { it.key == key }) }
+            if (value.cover != null) output.writeInt(value.orderedKeys.indexOf(value.cover))
             output.flush()
             val payload = bytes.toByteArray()
             return payload + MessageDigest.getInstance("SHA-256").digest(payload)
@@ -206,7 +213,8 @@ class ManualMomentPendingCreateStore internal constructor(
             require(MessageDigest.isEqual(MessageDigest.getInstance("SHA-256").digest(payload),
                 bytes.copyOfRange(payload.size, bytes.size))) { "Pending-intent checksum mismatch" }
             val input = DataInputStream(ByteArrayInputStream(payload))
-            require(input.readInt() == Magic && input.readInt() == Version)
+            require(input.readInt() == Magic)
+            val version = input.readInt(); require(version == Version || version == CoverVersion)
             fun text(): String {
                 val length = input.readInt()
                 require(length >= 0 && length <= input.available())
@@ -228,9 +236,15 @@ class ManualMomentPendingCreateStore internal constructor(
             val order = List(orderCount) {
                 val index = input.readInt(); require(index in sources.indices); sources[index].key
             }
+            val cover = if (version == CoverVersion) {
+                val index = input.readInt(); require(index in 1 until orderCount); order[index]
+            } else null
             require(input.available() == 0) { "Unexpected trailing pending-intent data" }
+            // Version 1.0.2 let a person save chosen screenshots or documents without the switch that
+            // allows them, so the save was refused on every retry. Choosing those photos is the consent.
+            val chosenSpecial = sources.any { it.requiresSpecialMedia && it.key in order }
             return ManualMomentCreateRequest.validatedCopy(ManualMomentCreateRequest(
-                token, ManualMomentRestoreSnapshot(id, sources), title, order, include,
+                token, ManualMomentRestoreSnapshot(id, sources), title, order, include || chosenSpecial, cover,
             ))
         }
     }

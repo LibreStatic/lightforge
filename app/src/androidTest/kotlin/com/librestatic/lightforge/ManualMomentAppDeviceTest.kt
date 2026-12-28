@@ -120,12 +120,8 @@ class ManualMomentAppDeviceTest {
         fun click(tag: String) = action(By.res(tag), tag) { it.viewIdResourceName == tag }
         fun clickText(text: String) = action(By.text(text), text) { it.text?.toString() == text }
         fun openDraft() {
-            val label = context.getString(R.string.nav_create)
-            val byDescription = device.findObject(By.desc(label)) != null
-            action(if (byDescription) By.desc(label) else By.text(label), "Create") {
-                if (byDescription) it.contentDescription?.toString() == label else it.text?.toString() == label
-            }
-            click("create-memory")
+            click("gallery_selection_more")
+            click("selection-create-memory")
             awaitTag("manual-moment-screen")
             assertFalse("Consent starts off", find(By.res("manual-moment-include-special")).isChecked)
         }
@@ -185,9 +181,9 @@ class ManualMomentAppDeviceTest {
             assertEquals(originalReceipt, receipt())
 
             openDraft()
-            click("manual-moment-save")
-            find(By.res("manual-moment-error"))
-            assertEquals("Consent off must reject Receipt without a partial memory", baselineCount, manualCount())
+            find(By.res("manual-moment-source-external_primary:${ids[1]}"))
+            assertFalse("Consent off must leave the receipt out", device.hasObject(By.res("manual-moment-source-external_primary:${ids[0]}")))
+            assertEquals("Reviewing must not create a memory", baselineCount, manualCount())
             assertEquals(originalReceipt, receipt())
             capture("receipt-consent-required")
             action(By.res("manual-moment-title"), "Set title", AccessibilityNodeInfo.ACTION_SET_TEXT,
@@ -196,17 +192,18 @@ class ManualMomentAppDeviceTest {
             }
             click("manual-moment-include-special")
             assertTrue(find(By.res("manual-moment-include-special")).isChecked)
+            click("manual-moment-source-external_primary:${ids[1]}")
             click("manual-moment-up-external_primary:${ids[1]}")
             find(By.res("manual-moment-source-external_primary:${ids[1]}")
-                .hasDescendant(By.text(context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 1, 2))))
+                .hasDescendant(By.descStartsWith(context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 1, 2))))
             capture("reviewed-order-and-consent")
             recreate("manual-moment-screen", "reviewed-draft")
             find(By.text(title))
             assertTrue("Reviewed consent survives recreation", find(By.res("manual-moment-include-special")).isChecked)
             find(By.res("manual-moment-source-external_primary:${ids[1]}")
-                .hasDescendant(By.text(context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 1, 2))))
+                .hasDescendant(By.descStartsWith(context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 1, 2))))
             find(By.res("manual-moment-source-external_primary:${ids[0]}")
-                .hasDescendant(By.text(context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 2, 2))))
+                .hasDescendant(By.descStartsWith(context.getString(com.librestatic.lightforge.feature.collections.R.string.manual_moment_photo, 2, 2))))
             assertTrue("Restored draft remains saveable", find(By.res("manual-moment-save")).isEnabled)
             assertEquals("Draft recreation must not persist a memory", baselineCount, manualCount())
             assertEquals(originalReceipt, receipt())
@@ -230,11 +227,12 @@ class ManualMomentAppDeviceTest {
             assertEquals(originalReceipt, receipt())
             assertEquals(originalHashes, sources.map(::hash))
             val generations = ids.map { checkNotNull(db.libraryDao().media("external_primary", it)).generationModified }
+            click("moment-photo-0")
             find(By.res("moment-slide").hasDescendant(By.res("moment-image-loaded-external_primary:${ids[1]}-${generations[1]}")))
             click("moment-next")
             find(By.res("moment-slide").hasDescendant(By.res("moment-image-loaded-external_primary:${ids[0]}-${generations[0]}")))
             capture("saved-real-memory")
-            recreate("moment-screen", "saved-memory")
+            recreate("moment-story", "saved-memory")
             find(By.text(title))
             find(By.res("moment-slide").hasDescendant(By.res("moment-image-loaded-external_primary:${ids[0]}-${generations[0]}")))
             assertFalse("Saved route must not reopen the draft", device.hasObject(By.res("manual-moment-screen")))
@@ -255,10 +253,13 @@ class ManualMomentAppDeviceTest {
             assertFalse("Saved result keeps selection consumed", device.hasObject(By.text(context.getString(R.string.selection_count, 2L))))
             capture("saved-memory-recreated")
             // Native ordered slideshow preparation only; encoding has separate accepted evidence.
+            click("moment-story-close")
+            awaitTag("moment-screen")
+            click("moment-more")
             click("moment-make-video")
             awaitTag("memory-video-screen")
             find(By.text(title))
-            find(By.text(context.getString(com.librestatic.lightforge.feature.videoeditor.R.string.memory_video_position, 1, 2)))
+            find(By.desc(context.getString(com.librestatic.lightforge.feature.videoeditor.R.string.memory_video_position, 1, 2)))
             capture("video-handoff-two")
             device.pressBack()
             awaitTag("moment-screen")
@@ -279,7 +280,7 @@ class ManualMomentAppDeviceTest {
                 db.openHelper.writableDatabase.execSQL("DELETE FROM media_items WHERE volumeName='external_primary' AND mediaStoreId=?",
                     arrayOf<Any>(ContentUris.parseId(uri)))
             }
-            db.close()
+            // The app shares this database and keeps using it, so it stays open.
         }
     }
 }

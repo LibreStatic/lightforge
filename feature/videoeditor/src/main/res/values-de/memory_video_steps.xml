@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_order_hint">Halte ein Foto gedrückt und ziehe es.</string>
+    <string name="memory_video_change_music">Ändern</string>
+    <string name="memory_video_creating">Video wird erstellt …</string>
+    <string name="memory_video_originals">Deine Originalfotos bleiben unverändert.</string>
+    <string name="memory_video_leaving">Wenn du diese Seite verlässt, wird es abgebrochen.</string>
+    <string name="memory_video_ready">Video fertig</string>
+    <string name="memory_video_ready_heading">Dein Video ist fertig!</string>
+    <string name="memory_video_saved_phone">Auf deinem Handy gespeichert</string>
+    <string name="memory_video_open_failed">Das Video konnte nicht geöffnet werden. Du findest es in deiner Galerie.</string>
+</resources>

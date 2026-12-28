@@ -62,6 +62,41 @@ class ManualMomentPendingCreateTest {
         assertEquals(listOf(2L, 1L), store.read()!!.orderedKeys.map { it.mediaStoreId })
     }
 
+    @Test fun aSaveRefusedForItsChosenDocumentsCanBeRetriedAfterAnUpdate() = fixture { _, directory ->
+        val refused = request().copy(includeSpecialMedia = false)
+        val store = ManualMomentPendingCreateStore(directory)
+        store.put(refused)
+        val recovered = store.read()!!
+        assertTrue(recovered.includeSpecialMedia)
+        assertEquals(refused.orderedKeys, recovered.orderedKeys)
+        store.put(recovered)
+        assertTrue(store.clear(recovered))
+        assertNull(store.read())
+    }
+
+    @Test fun ordinaryPhotosKeepSpecialMediaOff() = fixture { _, directory ->
+        val all = request()
+        val plain = all.copy(orderedKeys = listOf(MediaKey("external_primary", 1)), includeSpecialMedia = false)
+        val store = ManualMomentPendingCreateStore(directory)
+        store.put(plain)
+        assertEquals(plain, store.read())
+    }
+
+    @Test fun chosenCoverSurvivesAndTheFirstPhotoKeepsTheOlderFormat() = fixture { _, directory ->
+        val plain = request(); val order = plain.orderedKeys
+        fun capture(cover: MediaKey?) = ManualMomentCreateRequest.capture(plain.draft.toDraft(), "", order, true, cover)
+        assertNull(capture(order[0]).cover)
+        val store = ManualMomentPendingCreateStore(directory)
+        store.put(capture(order[0])); assertEquals(1, ByteBuffer.wrap(main(directory).readBytes()).getInt(4))
+        assertTrue(store.clear(store.read()!!))
+        val chosen = capture(order[1])
+        store.put(chosen)
+        assertEquals(order[1], ManualMomentPendingCreateStore(directory).read()!!.cover)
+        assertEquals(chosen, store.read())
+        rejected { capture(MediaKey("external_primary", 999)) }
+        rejected { ManualMomentCreateRequest.validatedCopy(chosen.copy(cover = order[0])) }
+    }
+
     @Test fun captureDetachesMutableDraftAndOrder() {
         val original = request()
         val sources = original.draft.toDraft().sources.toMutableList()

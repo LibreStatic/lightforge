@@ -183,6 +183,39 @@ class MomentDiscoveryRepositoryDeviceTest {
     }
 
     @Test
+    fun scanningAgainKeepsUnchangedSuggestionsBehindANewerMemory() = runBlocking {
+        val db = open()
+        try {
+            var now = 1_000L
+            val repo = MomentRepository(db, nowMillis = { now })
+            db.libraryDao().upsertMedia(event(1, base) + event(101, base + 10 * day))
+            repo.generateIfNeeded(64)
+            val (kept, changed) = repo.summaries().first().map { it.moment }.sortedBy { it.startMillis }
+            db.libraryDao().upsertMedia(listOf(media(500, base + 40 * day)))
+            db.momentDao().upsertMoment(
+                kept.copy(
+                    momentId = "own", origin = "USER", state = "SAVED", isUserEdited = true,
+                    startMillis = base + 40 * day, endMillis = base + 40 * day, updatedAtMillis = 2_000,
+                )
+            )
+            db.momentDao().insertMembers(
+                listOf(MomentMemberEntity("own", 0, "discovery:fixture", 500, 1, "USER", 1f))
+            )
+            now = 3_000
+            repo.generateIfNeeded(64)
+            assertEquals("own", repo.summaries().first().first().moment.momentId)
+            assertEquals(1_000L, db.momentDao().moment(kept.momentId)?.updatedAtMillis)
+            now = 4_000
+            db.libraryDao().upsertMedia(listOf(media(109, base + 10 * day + 9_000)))
+            repo.generateIfNeeded(64)
+            assertEquals(4_000L, db.momentDao().moment(changed.momentId)?.updatedAtMillis)
+            assertEquals(1_000L, db.momentDao().moment(kept.momentId)?.updatedAtMillis)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun cancelledReconciliationKeepsUnseenSuggestionsAndResumesAfterOlderMutation() = runBlocking {
         val db = open()
         try {

@@ -30,6 +30,17 @@ class ManualMomentRepository(
 ) {
     private val dao = database.momentDao()
 
+    /** The first [MaxPhotos] of [keys] that a memory can use now, in the same order. */
+    suspend fun eligible(keys: List<MediaKey>): List<MediaKey> = database.withTransaction {
+        database.memoryExclusionDao().captureCurrentPersonMatches()
+        val accepted = ArrayList<MediaKey>()
+        for (key in keys) {
+            if (accepted.size == MaxPhotos) break
+            if (dao.manualSource(key.volumeName, key.mediaStoreId) != null) accepted += key
+        }
+        accepted
+    }
+
     suspend fun prepare(keys: List<MediaKey>): ManualMomentDraft {
         val selected = keys.toList()
         requireKeys(selected)
@@ -51,8 +62,9 @@ class ManualMomentRepository(
         orderedKeys: List<MediaKey>,
         title: String,
         includeSpecialMedia: Boolean,
+        cover: MediaKey? = null,
     ): String {
-        val request = validatedRequest(draft, orderedKeys, title, includeSpecialMedia)
+        val request = validatedRequest(draft, orderedKeys, title, includeSpecialMedia, cover)
         val order = request.order
         val byKey = request.sources.associateBy { it.key }
         val normalizedTitle = request.normalizedTitle
@@ -96,8 +108,7 @@ class ManualMomentRepository(
                 MomentMemberEntity(draft.id, ordinal, media.volumeName, media.mediaStoreId,
                     media.generationModified, "MANUAL", 1f)
             })
-            val cover = order.first()
-            dao.upsertCover(MomentCoverEntity(draft.id, cover.volumeName, cover.mediaStoreId, true))
+            dao.upsertCover(MomentCoverEntity(draft.id, request.cover.volumeName, request.cover.mediaStoreId, true))
             draft.id
         }
     }
@@ -112,8 +123,9 @@ class ManualMomentRepository(
         orderedKeys: List<MediaKey>,
         title: String,
         includeSpecialMedia: Boolean,
+        cover: MediaKey? = null,
     ): ManualMomentCommitStatus {
-        val request = validatedRequest(draft, orderedKeys, title, includeSpecialMedia)
+        val request = validatedRequest(draft, orderedKeys, title, includeSpecialMedia, cover)
         val existing = dao.moment(draft.id) ?: return ManualMomentCommitStatus.Missing
         return if (existing.origin == "MANUAL" && existing.algorithmVersion == request.fingerprint)
             ManualMomentCommitStatus.Committed else ManualMomentCommitStatus.Conflict
@@ -123,6 +135,7 @@ class ManualMomentRepository(
         val sources: List<ManualMomentSource>,
         val order: List<MediaKey>,
         val normalizedTitle: String,
+        val cover: MediaKey,
         val fingerprint: String,
     )
 
@@ -131,6 +144,7 @@ class ManualMomentRepository(
         orderedKeys: List<MediaKey>,
         title: String,
         includeSpecialMedia: Boolean,
+        chosenCover: MediaKey?,
     ): Request {
         val sources = draft.sources.toList()
         val order = orderedKeys.toList()
@@ -139,14 +153,16 @@ class ManualMomentRepository(
         requireKeys(order)
         val byKey = sources.associateBy { it.key }
         require(order.all { it in byKey }) { "Manual memory order contains an unprepared source" }
+        val cover = chosenCover ?: order.first()
+        require(cover in order) { "Manual memory cover is not one of its photos" }
         val normalizedTitle = title.trim()
         require(normalizedTitle.length <= 120) { "Manual memory title is too long" }
-        val fingerprint = fingerprint(sources, order, normalizedTitle, includeSpecialMedia)
-        return Request(sources, order, normalizedTitle, fingerprint)
+        val fingerprint = fingerprint(sources, order, normalizedTitle, includeSpecialMedia, cover)
+        return Request(sources, order, normalizedTitle, cover, fingerprint)
     }
 
     private fun requireKeys(keys: List<MediaKey>) {
-        require(keys.size in 1..120 && keys.distinct().size == keys.size) {
+        require(keys.size in 1..MaxPhotos && keys.distinct().size == keys.size) {
             "Manual memories require 1 to 120 unique photos"
         }
         require(keys.all { it.volumeName.isNotBlank() && it.mediaStoreId >= 0 })
@@ -157,6 +173,7 @@ class ManualMomentRepository(
         order: List<MediaKey>,
         title: String,
         includeSpecialMedia: Boolean,
+        cover: MediaKey,
     ): String {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
@@ -172,8 +189,14 @@ class ManualMomentRepository(
             }
             out.writeInt(order.size); order.forEach(::key)
             text(title); out.writeBoolean(includeSpecialMedia)
+            // Left out for the first photo, so memories saved before covers could be chosen still match.
+            if (cover != order.first()) key(cover)
         }
         return "manual-v1:" + MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray())
             .joinToString("") { "%02x".format(it) }
+    }
+
+    companion object {
+        const val MaxPhotos = 120
     }
 }

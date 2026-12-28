@@ -222,7 +222,7 @@ class MemoryControlsContentDeviceTest {
             }
             await {
                 compose
-                    .onAllNodesWithTag("memory-controls-empty")
+                    .onAllNodesWithTag("memory-controls-no-dates")
                     .fetchSemanticsNodes()
                     .isNotEmpty()
             }
@@ -316,7 +316,7 @@ class MemoryControlsContentDeviceTest {
             }
             await {
                 compose
-                    .onAllNodesWithTag("memory-controls-empty")
+                    .onAllNodesWithTag("memory-controls-no-dates")
                     .fetchSemanticsNodes()
                     .isNotEmpty()
             }
@@ -339,7 +339,7 @@ class MemoryControlsContentDeviceTest {
             confirm()
             await {
                 compose
-                    .onAllNodesWithTag("memory-controls-empty")
+                    .onAllNodesWithTag("memory-controls-no-dates")
                     .fetchSemanticsNodes()
                     .isNotEmpty()
             }

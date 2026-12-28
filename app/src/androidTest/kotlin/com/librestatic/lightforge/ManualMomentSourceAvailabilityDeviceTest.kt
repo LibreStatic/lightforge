@@ -115,12 +115,8 @@ class ManualMomentSourceAvailabilityDeviceTest {
         fun click(tag: String) = action(By.res(tag), tag) { it.viewIdResourceName == tag }
         fun clickText(text: String) = action(By.text(text), text) { it.text?.toString() == text }
         fun openDraft() {
-            val label = context.getString(R.string.nav_create)
-            val byDescription = device.findObject(By.desc(label)) != null
-            action(if (byDescription) By.desc(label) else By.text(label), "Create") {
-                if (byDescription) it.contentDescription?.toString() == label else it.text?.toString() == label
-            }
-            click("create-memory")
+            click("gallery_selection_more")
+            click("selection-create-memory")
             awaitTag("manual-moment-screen")
             assertFalse("Consent starts off", find(By.res("manual-moment-include-special")).isChecked)
         }
@@ -302,7 +298,9 @@ class ManualMomentSourceAvailabilityDeviceTest {
                     File(evidence, "cleanup.json").writeText(JSONObject().put("status", "COMPLETE")
                         .put("sourceUris", JSONArray(sources.map(Uri::toString)))
                         .put("draftId", draftId).toString())
-                } finally { db.close() }
+                } finally {
+                    // The app shares this database and keeps using it, so it stays open.
+                }
             }
         }
     }
@@ -348,7 +346,9 @@ class ManualMomentSourceAvailabilityDeviceTest {
                 database.openHelper.writableDatabase.execSQL(
                     "DELETE FROM media_items WHERE volumeName=? AND mediaStoreId=?", arrayOf<Any>(key.volumeName, key.mediaStoreId))
             }
-        } finally { database.close() }
+        } finally {
+            // The app shares this database and keeps using it, so it stays open.
+        }
         File(directory, "cleanup.json").writeText(JSONObject().put("status", "COMPLETE_RECOVERED")
             .put("sourceUris", uris).put("draftId", result.getString("draftId")).toString())
         println("OWNED CLEANUP RECOVERED $name")

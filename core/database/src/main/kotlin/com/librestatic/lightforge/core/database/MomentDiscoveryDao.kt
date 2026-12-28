@@ -138,10 +138,20 @@ abstract class MomentDiscoveryDao {
                 .firstOrNull { !seen(expected.algorithmVersion, expected.runId, it.momentId) }
         val id = reusable?.momentId ?: proposed.momentId
         if (seen(expected.algorithmVersion, expected.runId, id)) return false
+        // Lists show the latest change first. A suggestion that still holds the same photos did not
+        // change, so scanning again must not move it ahead of a memory the person just made.
+        val unchanged =
+            reusable != null &&
+                reusable.startMillis == proposed.startMillis &&
+                reusable.endMillis == proposed.endMillis &&
+                storedMembers(id).map { it.volumeName to it.mediaStoreId } ==
+                    members.map { it.volumeName to it.mediaStoreId }
         val row =
             proposed.copy(
                 momentId = id,
                 createdAtMillis = reusable?.createdAtMillis ?: proposed.createdAtMillis,
+                updatedAtMillis =
+                    if (unchanged) reusable.updatedAtMillis else proposed.updatedAtMillis,
             )
         putMoment(row)
         removeMembers(id)

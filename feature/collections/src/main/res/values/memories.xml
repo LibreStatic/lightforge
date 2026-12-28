@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memories_add">Add</string>
+    <string name="memories_cover_choose_body">Tap the photo you want to see first.</string>
+    <string name="memories_cover_apply">Choose cover</string>
+    <string name="memories_close">Close</string>
+    <string name="memories_more">More options</string>
+    <string name="memories_play">Play</string>
+    <string name="memories_play_again">Play again</string>
+    <string name="memories_pause">Pause</string>
+    <string name="memories_story_hint">Tap to see the next photo</string>
+    <string name="memories_photos">Photos</string>
+    <string name="memories_edit">Edit memory</string>
+    <string name="memories_make_video">Create video</string>
+    <string name="memories_delete">Delete memory</string>
+    <string name="memories_delete_named">“%1$s” will be deleted.</string>
+    <string name="memories_save_changes">Save changes</string>
+    <string name="memories_people">People</string>
+    <string name="memories_people_empty_title">No people to show</string>
+    <string name="memories_people_empty_body">You can keep this memory without people.</string>
+    <string name="memories_discard_title">Discard changes?</string>
+    <string name="memories_discard_body">The memory stays as it was.</string>
+    <string name="memories_discard">Discard</string>
+    <string name="memories_keep_editing">Keep editing</string>
+    <string name="memories_edit_error">Couldn’t save the changes. Some photos may have been moved or deleted. Try again.</string>
+    <string name="memories_add_limit">A memory can have up to 120 photos. Some were left out.</string>
+    <string name="memories_add_unavailable">Some photos can’t be used in memories, so they weren’t added.</string>
+    <string name="memories_suggested_body">They update with your new photos.</string>
+    <string name="memories_none_saved">You haven’t saved any memories yet.</string>
+    <string name="memories_hide_intro">Choose what you don’t want to see in your memories.</string>
+    <string name="memories_hide_originals">Your original photos don’t change.</string>
+    <string name="memories_hide_add_date">Add date</string>
+    <string name="memories_hide_add_person">Add person</string>
+    <string name="memories_hide_allow">Allow again</string>
+    <string name="memories_hide_date">Hidden date</string>
+    <string name="memories_hide_person">Hidden person</string>
+    <string name="memories_hide_no_dates">No hidden dates</string>
+    <string name="memories_hide_no_people">No hidden people</string>
+    <string name="memories_hide_local">Only on your phone</string>
+    <string name="memories_hide_local_body">You can allow dates or people again at any time.</string>
+    <plurals name="memories_delete_photos">
+        <item quantity="one">Your original photo won’t be deleted.</item>
+        <item quantity="other">Your %1$d original photos won’t be deleted.</item>
+    </plurals>
+    <plurals name="memories_people_automatic">
+        <item quantity="one">Automatic · %1$d person</item>
+        <item quantity="other">Automatic · %1$d people</item>
+    </plurals>
+    <plurals name="memories_people_manual">
+        <item quantity="one">Chosen by you · %1$d person</item>
+        <item quantity="other">Chosen by you · %1$d people</item>
+    </plurals>
+    <plurals name="memories_count">
+        <item quantity="one">%1$d memory</item>
+        <item quantity="other">%1$d memories</item>
+    </plurals>
+</resources>

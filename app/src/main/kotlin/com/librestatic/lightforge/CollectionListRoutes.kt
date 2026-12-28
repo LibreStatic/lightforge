@@ -30,6 +30,7 @@ internal fun MemoriesBrowserRoute(
     thumbnailLoader: ThumbnailLoader?,
     momentPlaceLabels: ((String) -> Flow<String?>)?,
     onMomentClick: (MomentEntity) -> Unit,
+    onCreate: () -> Unit,
     onBack: () -> Unit,
 ) {
     repository?.let {
@@ -38,6 +39,7 @@ internal fun MemoriesBrowserRoute(
             thumbnailLoader = thumbnailLoader,
             onBack = onBack,
             onMomentClick = onMomentClick,
+            onCreate = onCreate,
             momentPlaceLabels = momentPlaceLabels,
         )
     }

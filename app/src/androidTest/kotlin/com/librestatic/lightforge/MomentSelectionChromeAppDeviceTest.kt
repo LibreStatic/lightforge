@@ -214,7 +214,7 @@ class MomentSelectionChromeAppDeviceTest {
             }
             assertTrue("Requires a real nonzero status inset", statusBottom > 0)
             val titleBounds = find(By.text(fixture)).visibleBounds
-            val backBounds = find(By.desc(context.getString(com.librestatic.lightforge.feature.collections.R.string.memory_back))).visibleBounds
+            val backBounds = find(By.desc(context.getString(com.librestatic.lightforge.feature.collections.R.string.memories_browser_back))).visibleBounds
             assertTrue("Moment title overlaps status bar: $titleBounds / $statusBottom", titleBounds.top >= statusBottom)
             assertTrue("Moment Back overlaps status bar: $backBounds / $statusBottom", backBounds.top >= statusBottom)
             File(evidence, "insets.txt").writeText("statusBottom=$statusBottom\ntitle=$titleBounds\nback=$backBounds\n")
@@ -229,7 +229,7 @@ class MomentSelectionChromeAppDeviceTest {
             device.pressBack()
             assertTrue(device.wait(Until.gone(By.res("memories-browser-screen")), 10000))
             // A positive Collections-only anchor proves the destination, not merely a departing browser.
-            find(By.res("collections-all-memories"), Direction.DOWN)
+            find(By.res("collections-see-all-memories"), Direction.DOWN)
             assertTrue(device.wait(Until.hasObject(By.text(selectedLabel)), 10000))
             assertTrue(device.wait(Until.hasObject(By.desc(context.getString(R.string.selection_trash))), 5000))
             assertKeys()
@@ -277,7 +277,7 @@ class MomentSelectionChromeAppDeviceTest {
                 File(evidence, "retained.txt").writeText(retained)
                 android.util.Log.e("MOMENT_CHROME_FIXTURE", retained)
             }
-            db.close()
+            // The app shares this database and keeps using it, so it stays open.
         }
     }
 }

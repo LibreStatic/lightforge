@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import androidx.test.platform.app.InstrumentationRegistry
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.editing.video.MemoryVideoPhase
+import com.librestatic.lightforge.core.editing.video.MemoryVideoProgress
 import com.librestatic.lightforge.core.editing.video.MemoryVideoSource
 import java.io.File
 import org.junit.Assert.*
@@ -141,27 +143,23 @@ class MemoryVideoContentDeviceTest {
             }
             compose.onNodeWithTag("memory-video-screen").assertExists()
             click("memory-video-next")
-            compose
-                .onNodeWithTag("memory-video-position")
-                .assertTextEquals(context.getString(R.string.memory_video_position, 2, 3))
-            click("memory-video-earlier")
-            compose
-                .onNodeWithTag("memory-video-position")
-                .assertTextEquals(context.getString(R.string.memory_video_position, 1, 3))
+            position(2, 3)
+            move(1, R.string.memory_video_earlier)
+            position(1, 3) // The preview stays on the photo it was showing.
             click("memory-video-seconds-2")
             restoration.emulateSavedInstanceStateRestore()
             compose.onNodeWithTag("memory-video-seconds-2").performScrollTo().assertIsSelected()
-            compose
-                .onNodeWithTag("memory-video-position")
-                .performScrollTo()
-                .assertTextEquals(context.getString(R.string.memory_video_position, 1, 3))
-            click("memory-video-later")
-            compose
-                .onNodeWithTag("memory-video-position")
-                .assertTextEquals(context.getString(R.string.memory_video_position, 2, 3))
-            compose.onNodeWithTag("memory-video-export").performScrollTo().assertIsEnabled()
+            position(1, 3)
+            move(0, R.string.memory_video_later)
+            position(2, 3)
+            compose.onNodeWithTag("memory-video-export").assertIsDisplayed().assertIsEnabled()
             screenshot("memory-video-$dark-$fontScale-$width-settings.png")
-            compose.onNodeWithTag("memory-video-position").performScrollTo()
+            compose.onNodeWithTag("memory-video-reset").assertDoesNotExist() // Back in the memory's order.
+            move(2, R.string.memory_video_earlier)
+            position(3, 3)
+            click("memory-video-reset")
+            position(1, 3)
+            compose.onNodeWithTag("memory-video-reset").assertDoesNotExist()
             screenshot("memory-video-$dark-$fontScale-$width-preview.png")
             assertTrue(files.all { it.isFile })
         } finally {
@@ -173,11 +171,11 @@ class MemoryVideoContentDeviceTest {
     fun emptyAndOversizedMemoriesCannotExport() {
         var sources by mutableStateOf<List<MemoryVideoSource>>(emptyList())
         compose.setContent { LightforgeTheme { MemoryVideoContent("Empty memory", sources, {}) } }
-        compose.onNodeWithTag("memory-video-export").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("memory-video-export").assertIsNotEnabled()
         compose.runOnIdle {
             sources = List(121) { MemoryVideoSource(Uri.parse("content://missing/photo/$it")) }
         }
-        compose.onNodeWithTag("memory-video-export").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("memory-video-export").assertIsNotEnabled()
     }
 
     @Test
@@ -225,14 +223,11 @@ class MemoryVideoContentDeviceTest {
         val restoration = StateRestorationTester(compose)
         try {
             restoration.setContent { LightforgeTheme { MemoryVideoContent("Snapshot", sources, {}) } }
-            click("memory-video-later")
+            move(0, R.string.memory_video_later)
             sources = sources.takeLast(1)
             restoration.emulateSavedInstanceStateRestore()
-            compose
-                .onNodeWithTag("memory-video-position")
-                .performScrollTo()
-                .assertTextEquals(context.getString(R.string.memory_video_position, 1, 1))
-            compose.onNodeWithTag("memory-video-export").performScrollTo().assertIsEnabled()
+            position(1, 1)
+            compose.onNodeWithTag("memory-video-export").assertIsEnabled()
         } finally {
             files.forEach { it.delete() }
         }
@@ -249,8 +244,53 @@ class MemoryVideoContentDeviceTest {
         )
     }
 
+    @Test
+    fun theStepsGoFromCreatingToReadyAndCancellingComesBack() {
+        val release = kotlinx.coroutines.CompletableDeferred<Uri>()
+        var requests = 0
+        compose.setContent {
+            LightforgeTheme {
+                MemoryVideoScreen("Steps", List(2) { MemoryVideoSource(Uri.parse("content://photo/$it")) }, {},
+                    loadImage = { _, _, _ -> null },
+                    export = { _, onProgress ->
+                        requests++
+                        onProgress(MemoryVideoProgress(MemoryVideoPhase.Encoding, 40))
+                        if (requests == 1) kotlinx.coroutines.awaitCancellation() else release.await()
+                    })
+            }
+        }
+        click("memory-video-export")
+        compose.onNodeWithTag("memory-video-progress").assertTextEquals(context.getString(R.string.memory_video_encoding))
+        compose.onNodeWithTag("memory-video-settings").assertDoesNotExist()
+        click("memory-video-cancel")
+        compose.onNodeWithTag("memory-video-cancelled").assertIsDisplayed()
+        click("memory-video-export")
+        compose.runOnIdle { release.complete(Uri.parse("content://video/1")) }
+        compose.onNodeWithTag("memory-video-saved").assertIsDisplayed()
+        compose.onNodeWithTag("memory-video-open").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("memory-video-share").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("memory-video-export").assertDoesNotExist()
+        assertEquals(2, requests)
+    }
+
+    /** Only the choices scroll; the preview and the buttons are always in sight. */
     private fun click(tag: String) {
-        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        val node = compose.onNodeWithTag(tag)
+        try { node.performScrollTo() } catch (_: AssertionError) { node.assertIsDisplayed() }
+        node.performClick()
+    }
+
+    private fun position(number: Int, total: Int) {
+        compose.onNodeWithTag("memory-video-position")
+            .assertContentDescriptionEquals(context.getString(R.string.memory_video_position, number, total))
+    }
+
+    /** What a screen reader uses instead of dragging. */
+    private fun move(place: Int, action: Int) {
+        val label = context.getString(action)
+        val actions = compose.onNodeWithTag("memory-video-photo-$place").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        compose.runOnIdle { assertTrue(actions.single { it.label == label }.action()) }
     }
 
     private fun image(color: Int): File {

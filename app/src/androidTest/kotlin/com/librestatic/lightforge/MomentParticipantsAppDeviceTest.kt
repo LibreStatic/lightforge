@@ -135,10 +135,12 @@ class MomentParticipantsAppDeviceTest {
             capture("collections-before-find")
             try { find(By.text(title)) } finally { capture("collections-after-find") }
             clickText(title)
+            click("moment-edit")
             click("moment-participants-edit")
             find(By.res("moment-participants-screen"))
             click("moment-participants-manual")
-            click("moment-participants-clear")
+            // Without people there is nothing to clear.
+            if (device.hasObject(By.res("moment-participants-clear"))) click("moment-participants-clear")
             click("moment-participants-apply")
             find(By.res("moment-participants-edit"))
             withTimeout(10000) { while (state() != ("MANUAL" to 1L)) delay(50) }
@@ -150,7 +152,8 @@ class MomentParticipantsAppDeviceTest {
             click("moment-participants-edit")
             val manual = find(By.res("moment-participants-manual"))
             assertTrue("Manual mode retained", manual.isSelected || manual.isChecked)
-            find(By.text(context.resources.getQuantityString(com.librestatic.lightforge.feature.collections.R.plurals.moment_participants_count, 0, 0)))
+            assertFalse("Nobody stays selected", device.hasObject(By.res("moment-participants-list").hasDescendant(By.checked(true).checkable(true)
+                .res(Pattern.compile("moment-participant-.*")))))
             click("moment-participants-cancel")
             find(By.res("moment-participants-edit"))
             assertEquals("Cancel performs no participant write", "MANUAL" to 1L, state())
@@ -167,7 +170,7 @@ class MomentParticipantsAppDeviceTest {
         } finally {
             db.momentDao().delete(id)
             sources.forEach { resolver.delete(it, null, null); db.libraryDao().deleteMedia("external_primary", ContentUris.parseId(it)) }
-            db.close()
+            // The app shares this database and keeps using it, so it stays open.
         }
     }
 }

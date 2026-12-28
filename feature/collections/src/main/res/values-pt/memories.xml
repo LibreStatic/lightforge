@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memories_add">Adicionar</string>
+    <string name="memories_cover_choose_body">Toque na foto que você quer ver primeiro.</string>
+    <string name="memories_cover_apply">Escolher capa</string>
+    <string name="memories_close">Fechar</string>
+    <string name="memories_more">Mais opções</string>
+    <string name="memories_play">Reproduzir</string>
+    <string name="memories_play_again">Reproduzir de novo</string>
+    <string name="memories_pause">Pausar</string>
+    <string name="memories_story_hint">Toque para avançar</string>
+    <string name="memories_photos">Fotos</string>
+    <string name="memories_edit">Editar memória</string>
+    <string name="memories_make_video">Criar vídeo</string>
+    <string name="memories_delete">Excluir memória</string>
+    <string name="memories_delete_named">“%1$s” será excluída.</string>
+    <string name="memories_save_changes">Salvar alterações</string>
+    <string name="memories_people">Pessoas</string>
+    <string name="memories_people_empty_title">Nenhuma pessoa para mostrar</string>
+    <string name="memories_people_empty_body">Você pode manter esta memória sem pessoas.</string>
+    <string name="memories_discard_title">Descartar as alterações?</string>
+    <string name="memories_discard_body">A memória fica como estava.</string>
+    <string name="memories_discard">Descartar</string>
+    <string name="memories_keep_editing">Continuar editando</string>
+    <string name="memories_edit_error">Não foi possível salvar as alterações. Algumas fotos podem ter sido movidas ou apagadas. Tente de novo.</string>
+    <string name="memories_add_limit">Uma memória pode ter até 120 fotos. Algumas ficaram de fora.</string>
+    <string name="memories_add_unavailable">Algumas fotos não podem ser usadas em memórias e não foram adicionadas.</string>
+    <string name="memories_suggested_body">Elas são atualizadas com suas fotos novas.</string>
+    <string name="memories_none_saved">Você ainda não salvou memórias.</string>
+    <string name="memories_hide_intro">Escolha o que você não quer ver nas suas memórias.</string>
+    <string name="memories_hide_originals">Suas fotos originais não mudam.</string>
+    <string name="memories_hide_add_date">Adicionar data</string>
+    <string name="memories_hide_add_person">Adicionar pessoa</string>
+    <string name="memories_hide_allow">Permitir de novo</string>
+    <string name="memories_hide_date">Data oculta</string>
+    <string name="memories_hide_person">Pessoa oculta</string>
+    <string name="memories_hide_no_dates">Nenhuma data oculta</string>
+    <string name="memories_hide_no_people">Nenhuma pessoa oculta</string>
+    <string name="memories_hide_local">Só no seu telefone</string>
+    <string name="memories_hide_local_body">Você pode permitir datas ou pessoas de novo quando quiser.</string>
+    <plurals name="memories_delete_photos">
+        <item quantity="one">Sua %1$d foto original não será apagada.</item>
+        <item quantity="many">Suas %1$d fotos originais não serão apagadas.</item>
+        <item quantity="other">Suas %1$d fotos originais não serão apagadas.</item>
+    </plurals>
+    <plurals name="memories_people_automatic">
+        <item quantity="one">Automático · %1$d pessoa</item>
+        <item quantity="many">Automático · %1$d pessoas</item>
+        <item quantity="other">Automático · %1$d pessoas</item>
+    </plurals>
+    <plurals name="memories_people_manual">
+        <item quantity="one">Escolhidas por você · %1$d pessoa</item>
+        <item quantity="many">Escolhidas por você · %1$d pessoas</item>
+        <item quantity="other">Escolhidas por você · %1$d pessoas</item>
+    </plurals>
+    <plurals name="memories_count">
+        <item quantity="one">%1$d memória</item>
+        <item quantity="many">%1$d memórias</item>
+        <item quantity="other">%1$d memórias</item>
+    </plurals>
+</resources>

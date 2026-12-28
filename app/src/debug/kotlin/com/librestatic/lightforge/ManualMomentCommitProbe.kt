@@ -97,6 +97,7 @@ object ManualMomentCommitProbe {
             request.draft.sources.forEach { key(it.key); output.writeLong(it.generationAdded); output.writeLong(it.generationModified) }
             output.writeInt(request.orderedKeys.size); request.orderedKeys.forEach(::key)
             text(request.title.trim()); output.writeBoolean(request.includeSpecialMedia)
+            request.cover?.let(::key)
         }
         return "manual-v1:" + MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()).joinToString("") { "%02x".format(it) }
     }

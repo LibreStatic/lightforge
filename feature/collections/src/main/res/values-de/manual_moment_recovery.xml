@@ -1,0 +1,14 @@
+<resources>
+    <string name="manual_recovery_committed">Die Erinnerung wurde bereits gespeichert</string>
+    <string name="manual_recovery_missing">Die Erinnerung wurde nicht gespeichert</string>
+    <string name="manual_recovery_conflict">Der Entwurf unterscheidet sich von der gespeicherten Erinnerung</string>
+    <string name="manual_recovery_unavailable">Wir konnten nicht prüfen, ob sie gespeichert wurde</string>
+    <string name="manual_recovery_dismiss_info">Deine Fotos werden nicht gelöscht</string>
+    <string name="manual_recovery_open">Erinnerung öffnen</string>
+    <string name="manual_recovery_retry">Jetzt speichern</string>
+    <string name="manual_recovery_check">Erneut versuchen</string>
+    <string name="manual_recovery_dismiss">Entwurf verwerfen</string>
+    <string name="manual_recovery_later">Später</string>
+    <string name="manual_recovery_untitled">Erinnerung ohne Titel</string>
+    <plurals name="manual_recovery_photo_count"><item quantity="one">%1$d Foto</item><item quantity="other">%1$d Fotos</item></plurals>
+</resources>

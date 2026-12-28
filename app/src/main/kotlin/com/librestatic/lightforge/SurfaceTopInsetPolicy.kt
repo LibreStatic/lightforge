@@ -26,7 +26,7 @@ internal fun surfaceOwnsTopBar(route: SurfaceRoute): Boolean = when (route) {
     SurfaceRoute.Moment,
     SurfaceRoute.ManualMoment,
     SurfaceRoute.MemoryVideo,
-    SurfaceRoute.MomentParticipants,
+    SurfaceRoute.MomentEdit,
     SurfaceRoute.MotionPhoto,
     SurfaceRoute.CreationGif,
     SurfaceRoute.Collage,
@@ -61,7 +61,7 @@ internal fun surfaceShowsNavigationRail(route: SurfaceRoute): Boolean = when (ro
     SurfaceRoute.CreationGif,
     SurfaceRoute.Collage,
     SurfaceRoute.Moment,
-    SurfaceRoute.MomentParticipants,
+    SurfaceRoute.MomentEdit,
     SurfaceRoute.PrivateAlbum,
     SurfaceRoute.PrivateAlbumPicker,
     -> false

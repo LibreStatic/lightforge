@@ -40,7 +40,8 @@ class MemoriesBrowserAppDeviceTest {
         }
 
         fun find(selector: BySelector, direction: Direction = Direction.DOWN): UiObject2 {
-            val deadline = android.os.SystemClock.elapsedRealtime() + 25000
+            // Long enough to go through sixty large cards.
+            val deadline = android.os.SystemClock.elapsedRealtime() + 120_000
             while (android.os.SystemClock.elapsedRealtime() < deadline) {
                 try {
                     // Let route composition and its initial scroll finish before searching by
@@ -180,7 +181,7 @@ class MemoriesBrowserAppDeviceTest {
                     )
                 }
             } finally {
-                db.close()
+                // The app shares this database and keeps using it, so it stays open.
             }
         }
     }
@@ -231,24 +232,25 @@ class MemoriesBrowserAppDeviceTest {
             }
             f.find(By.text(f.context.getString(R.string.nav_collections))).click()
             f.device.waitForIdle()
-            f.click("collections-all-memories")
+            f.click("collections-see-all-memories")
             f.await("memories-browser-screen")
             f.click("memories-filter-saved")
             val oldest = f.manualIds[58]
             f.click("memories-open-$oldest")
             f.await("moment-screen")
             f.click("moment-edit")
-            f.find(By.res("moment-title"), Direction.UP).text = "Renamed owned old story"
+            f.find(By.res("manual-moment-title"), Direction.UP).text = "Renamed owned old story"
             // Accessibility SET_TEXT does not open an IME. Back here would leave the story.
-            f.click("moment-title-save")
+            f.click("manual-moment-save")
             withTimeout(10000) {
                 while (f.db.momentDao().moment(oldest)?.title != "Renamed owned old story") delay(
                     50
                 )
             }
+            f.await("moment-screen")
             f.find(
                     By.desc(
-                        f.context.getString(com.librestatic.lightforge.feature.collections.R.string.memory_back)
+                        f.context.getString(com.librestatic.lightforge.feature.collections.R.string.memories_browser_back)
                     )
                 )
                 .click()
@@ -257,13 +259,14 @@ class MemoriesBrowserAppDeviceTest {
             assertTrue(f.find(By.res("memories-filter-saved")).isChecked)
             f.click("memories-open-$oldest")
             f.await("moment-screen")
+            f.click("moment-more")
             f.click("moment-memory-controls")
             f.await("memory-controls-screen")
             f.click("memory-controls-back")
             f.await("moment-screen")
             f.find(
                     By.desc(
-                        f.context.getString(com.librestatic.lightforge.feature.collections.R.string.memory_back)
+                        f.context.getString(com.librestatic.lightforge.feature.collections.R.string.memories_browser_back)
                     )
                 )
                 .click()
@@ -321,13 +324,14 @@ class MemoriesBrowserAppDeviceTest {
                 assertEquals(originalHashes, initial.associateWith(f::hash))
                 f.find(By.text(f.context.getString(R.string.nav_collections))).click()
                 f.device.waitForIdle()
-                f.click("collections-all-memories")
+                f.click("collections-see-all-memories")
                 f.await("memories-browser-screen")
                 f.click("memories-filter-suggested")
                 f.click("memories-open-${f.generatedFor(earlier).single()}")
                 f.await("moment-screen")
                 f.capture("older-import-discovered")
                 val dismissedId = f.generatedFor(earlier).single()
+                f.click("moment-more")
                 f.click("moment-delete")
                 f.click("moment-delete-confirm")
                 f.await("memories-browser-screen")

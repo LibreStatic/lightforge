@@ -1,19 +1,37 @@
 <resources>
     <string name="manual_moment_title">Créer un souvenir</string>
-    <string name="manual_moment_explanation">Vérifiez les photos et leur ordre. Les originaux et les classifications globales restent inchangés.</string>
+    <string name="manual_moment_explanation">Photos uniquement, 120 au maximum. Vos originaux ne changent pas.</string>
+    <string name="manual_moment_day_no_photos">Ce jour ne contient aucune photo pour créer un souvenir.</string>
     <string name="manual_moment_title_label">Titre</string>
-    <string name="manual_moment_title_hint">Titre facultatif</string>
-    <string name="manual_moment_include_special">Inclure les captures d’écran et documents dans ce souvenir</string>
-    <string name="manual_moment_include_special_body">Ce choix concerne uniquement ce souvenir. Il ne contourne pas les personnes ou dates masquées, les éléments archivés ou dans la corbeille, ni les autorisations d’accès aux photos.</string>
-    <string name="manual_moment_error">Vérifiez les photos sélectionnées et l’option captures/documents, puis réessayez d’enregistrer. Une source a peut-être changé ou est devenue indisponible.</string>
+    <string name="manual_moment_title_hint">Ajouter un titre</string>
+    <string name="manual_moment_include_special">Inclure les captures d’écran et les documents</string>
+    <string name="manual_moment_include_special_body">Uniquement dans ce souvenir</string>
+    <string name="manual_moment_error">Enregistrement impossible. Vérifiez les photos sélectionnées et réessayez. Certaines ont peut-être été déplacées ou supprimées.</string>
     <string name="manual_moment_save">Enregistrer le souvenir</string>
     <string name="manual_moment_cancel">Annuler</string>
     <string name="manual_moment_working">Enregistrement…</string>
-    <string name="manual_moment_up">Monter</string>
-    <string name="manual_moment_down">Descendre</string>
+    <string name="manual_moment_up">Placer avant</string>
+    <string name="manual_moment_down">Placer après</string>
     <string name="manual_moment_remove">Retirer</string>
     <string name="manual_moment_photo">Photo %1$d sur %2$d</string>
     <string name="manual_moment_unavailable">Photo indisponible</string>
     <string name="manual_moment_empty">Sélectionnez de 1 à 120 photos pour créer un souvenir.</string>
     <string name="manual_moment_select_photos">Sélectionnez de 1 à 120 photos pour créer un souvenir.</string>
+    <string name="manual_moment_order_hint">Maintenez une photo appuyée et faites-la glisser.</string>
+    <string name="manual_moment_cover">Couverture</string>
+    <string name="manual_moment_cover_change">Changer la couverture</string>
+    <string name="manual_moment_cover_choose">Choisissez une couverture</string>
+    <string name="manual_moment_cover_use">Utiliser comme couverture</string>
+    <string name="manual_moment_cover_current">%1$s, couverture actuelle</string>
+    <string name="manual_moment_cover_changed">La photo %1$d sur %2$d est maintenant la couverture</string>
+    <plurals name="manual_moment_left_out">
+        <item quantity="one">%d photo est laissée de côté</item>
+        <item quantity="many">%d de photos sont laissées de côté</item>
+        <item quantity="other">%d photos sont laissées de côté</item>
+    </plurals>
+    <plurals name="manual_moment_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="many">%d de photos</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
 </resources>

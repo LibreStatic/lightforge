@@ -37,6 +37,20 @@ class ManualMomentRepositoryDeviceTest {
     }
 
     @Test
+    fun chosenCoverIsSavedWithoutChangingTheOrder() = fixture { db, repo ->
+        val draft = repo.prepare(listOf(key(1), key(2)))
+        val order = listOf(key(1), key(2))
+        reject { repo.create(draft, order, "Trip", false, key(3)) }
+        assertNull(db.momentDao().moment(draft.id))
+        val id = repo.create(draft, order, "Trip", false, key(2))
+        assertEquals(listOf(1L, 2L), db.momentDao().members(id).map { it.member.mediaStoreId })
+        assertEquals(2L, db.momentDao().summarySnapshot(20).first { it.moment.momentId == id }.coverMediaStoreId)
+        assertEquals(ManualMomentCommitStatus.Committed, repo.committedStatus(draft, order, "Trip", false, key(2)))
+        assertEquals(ManualMomentCommitStatus.Conflict, repo.committedStatus(draft, order, "Trip", false))
+        assertEquals(ManualMomentCommitStatus.Conflict, repo.committedStatus(draft, order, "Trip", false, key(1)))
+    }
+
+    @Test
     fun explicitDocumentPermissionCreatesOnlyManualStoryAndRepeatPreservesLaterEdits() = fixture { db, repo ->
         db.documentDao().put(DocumentAnnotationEntity(volume, 1, "Receipt", 42))
         val originalClassification = db.documentDao().get(volume, 1)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_order_hint">Touch and hold a photo, then drag it.</string>
+    <string name="memory_video_change_music">Change</string>
+    <string name="memory_video_creating">Creating video…</string>
+    <string name="memory_video_originals">Your original photos don’t change.</string>
+    <string name="memory_video_leaving">If you leave this screen, it’s canceled.</string>
+    <string name="memory_video_ready">Video ready</string>
+    <string name="memory_video_ready_heading">Your video is ready!</string>
+    <string name="memory_video_saved_phone">Saved on your phone</string>
+    <string name="memory_video_open_failed">Couldn’t open the video. Look for it in your gallery.</string>
+</resources>

@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +21,7 @@ import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.MomentMemberEntity
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,12 +33,12 @@ class MomentContentDeviceTest {
     val compose = createComposeRule()
 
     @Test
-    fun momentRouteRendersStoryControlsAndRenameSemantics() {
+    fun aMemoryShowsItsCoverPlayAndPhotosWithTheRestInTheMenu() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val moment = MomentEntity(
             momentId = "moment-ui",
             origin = "heuristic",
-            state = "ready",
+            state = "SUGGESTED",
             algorithmVersion = "moments-v1",
             startMillis = 1_700_000_000_000,
             endMillis = 1_700_086_400_000,
@@ -59,6 +63,8 @@ class MomentContentDeviceTest {
             )
         }
 
+        var edits = 0
+        var saves = 0
         compose.setContent {
             LightforgeTheme(darkTheme = false) {
                 MomentContent(
@@ -66,30 +72,33 @@ class MomentContentDeviceTest {
                     members = members,
                     thumbnailLoader = null,
                     dateLabel = "Nov 14–15, 2023",
-                    stateLabel = "Generated locally",
                     onBack = {},
-                    onSave = {},
+                    onEdit = { edits++ },
+                    onSave = { saves++ },
                     onDelete = {},
-                    onRename = {},
-                    onSetCover = {},
-                    onReorder = {},
+                    onMakeVideo = {},
+                    onMemoryControls = {},
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                 )
             }
         }
 
         compose.onNode(hasText("Weekend trip")).assertIsDisplayed()
-        // The story position is below the hero on compact windows; it must remain in the
-        // scrollable semantics tree rather than being clipped by the route viewport.
-        compose.onNode(hasText(context.getString(R.string.moment_story_position, 1, 3))).assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(context.getString(R.string.moment_move_previous)))
-        compose.onNode(hasText(context.getString(R.string.moment_move_previous))).assertExists()
-        compose.onNode(hasText(context.getString(R.string.moment_move_next))).assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(context.getString(R.string.moment_delete)))
-        compose.onNode(hasText(context.getString(R.string.moment_delete))).assertExists()
-        compose.onNode(hasText(context.getString(R.string.moment_save))).assertExists()
-        compose.onNode(hasText(context.getString(R.string.moment_edit))).performClick()
-        compose.onNode(hasText(context.getString(R.string.moment_edit_title))).assertIsDisplayed()
+        compose.onNodeWithTag("moment-play").assertIsDisplayed()
+        // Only a suggestion offers to be saved.
+        compose.onNodeWithTag("moment-save").performClick()
+        assertEquals(1, saves)
+        compose.onNodeWithTag("moment-list").performScrollToNode(hasTestTag("moment-photo-2"))
+        compose.onNodeWithTag("moment-photo-2").assertExists()
+        compose.onNodeWithTag("moment-edit").performClick()
+        assertEquals(1, edits)
+        compose.onNodeWithTag("moment-more").performClick()
+        listOf("moment-menu-edit", "moment-make-video", "moment-memory-controls", "moment-delete").forEach {
+            compose.onNodeWithTag(it).assertIsDisplayed().assertIsEnabled()
+        }
+        compose.onNodeWithTag("moment-delete").performClick()
+        compose.onNodeWithText(context.getString(R.string.memory_delete_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.moment_cancel)).performClick()
         compose.onRoot().captureToImage().also { image ->
             assertTrue(image.width > 0)
             assertTrue(image.height > 0)

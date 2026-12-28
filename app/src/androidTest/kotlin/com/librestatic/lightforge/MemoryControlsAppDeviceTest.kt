@@ -70,19 +70,43 @@ class MemoryControlsAppDeviceTest {
             while (android.os.SystemClock.elapsedRealtime() < deadline) {
                 try {
                     device.findObject(selector)?.let { if (!it.visibleBounds.isEmpty) return it }
-                } catch (_: StaleObjectException) {}
-                device
-                    .findObjects(By.scrollable(true))
-                    .maxByOrNull { it.visibleBounds.width() }
-                    ?.scroll(Direction.DOWN, .6f)
+                    device
+                        .findObjects(By.scrollable(true))
+                        .maxByOrNull { it.visibleBounds.width() }
+                        ?.scroll(Direction.DOWN, .6f)
+                } catch (_: StaleObjectException) {
+                    // The screen is still changing; look again.
+                }
                 device.waitForIdle()
             }
             error("Missing memory control $selector")
         }
+        /** Collections shows a few shortcuts; the rest are in its full list, where [find] scrolls to them. */
+        fun showShortcut() {
+            if (device.hasObject(By.res("collections-shortcuts-list"))) return
+            // Collections keeps its place, so after opening something further down the button is above the screen.
+            for (attempt in 0 until 8) {
+                if (device.hasObject(By.res("collections-shortcuts-all"))) break
+                try {
+                    device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(Direction.UP, 1f)
+                } catch (_: StaleObjectException) {}
+                device.waitForIdle()
+            }
+            find(By.res("collections-shortcuts-all")).click()
+            device.wait(Until.hasObject(By.res("collections-shortcuts-list")), 3_000)
+        }
         fun click(tag: String) {
             if (tag == "moment-memory-controls" || tag == "moment-make-video") {
-                device.findObject(By.res("moment-list"))?.scroll(Direction.UP, 1f)
+                find(By.res("moment-more")).click()
                 device.waitForIdle()
+            }
+            if (tag == "collections-memory-controls") {
+                showShortcut()
+                // A tap while the row is still moving only stops it.
+                repeat(3) {
+                    find(By.res(tag)).click()
+                    if (device.wait(Until.hasObject(By.res("memory-controls-screen")), 3_000)) return
+                }
             }
             find(By.res(tag)).click()
             device.waitForIdle()
@@ -93,14 +117,13 @@ class MemoryControlsAppDeviceTest {
         fun position(total: Int) {
             device.findObject(By.res("moment-list"))?.scroll(Direction.UP, 1f)
             device.waitForIdle()
-            find(By.res("moment-position"))
             assertTrue(
                 device.wait(
                     Until.hasObject(
-                        By.text(
-                            context.getString(
-                                com.librestatic.lightforge.feature.collections.R.string.moment_story_position,
-                                1,
+                        By.textEndsWith(
+                            context.resources.getQuantityString(
+                                com.librestatic.lightforge.feature.collections.R.plurals.manual_moment_count,
+                                total,
                                 total,
                             )
                         )
@@ -210,6 +233,13 @@ class MemoryControlsAppDeviceTest {
             awaitTag("memory-controls-screen")
             capture("collections-entry")
             click("memory-controls-back")
+            // Back returns to the list of shortcuts it was opened from; the memories are one step further back.
+            awaitTag("collections-shortcuts-list")
+            device.pressBack()
+            assertTrue(device.wait(Until.gone(By.res("collections-shortcuts-list")), 15_000))
+            // Back returns to the full list of shortcuts it was opened from.
+            if (device.wait(Until.hasObject(By.res("collections-shortcuts-list")), 3_000)) device.pressBack()
+            device.wait(Until.hasObject(By.res("collections-shortcuts-all")), 3_000)
             repeat(3) {
                 device
                     .findObjects(By.scrollable(true))
@@ -401,7 +431,7 @@ class MemoryControlsAppDeviceTest {
             device.waitForIdle()
             awaitTag("moment-screen")
             position(3)
-            find(By.desc(context.getString(com.librestatic.lightforge.feature.collections.R.string.memory_back)))
+            find(By.desc(context.getString(com.librestatic.lightforge.feature.collections.R.string.memories_browser_back)))
                 .click()
             device.waitForIdle()
             val expanded = context.resources.configuration.screenWidthDp >= 840
@@ -409,7 +439,6 @@ class MemoryControlsAppDeviceTest {
                 // The rail holds root destinations only; memory controls live in Collections.
                 awaitTag("rail-collections")
                 click("rail-collections")
-                awaitTag("collections-memory-controls")
                 click("collections-memory-controls")
                 awaitTag("memory-controls-screen")
                 capture("rail-entry")
@@ -425,6 +454,9 @@ class MemoryControlsAppDeviceTest {
             }
             // Settings navigation smoke only. SAF backup/restore workflow has separate native
             // coverage.
+            showShortcut()
+            // The last entry: go to the very end, so the floating navigation does not cover it.
+            repeat(3) { find(By.res("collections-shortcuts-list")).scroll(Direction.DOWN, 1f) }
             find(
                     By.text(
                         context.getString(
@@ -434,6 +466,16 @@ class MemoryControlsAppDeviceTest {
                 )
                 .click()
             device.waitForIdle()
+            // The shortcut opens the analysis page itself; Back leads to the main settings list.
+            assertTrue(
+                device.wait(
+                    Until.hasObject(
+                        By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_page_ai))
+                    ),
+                    15_000,
+                )
+            )
+            if (!expanded) device.pressBack()
             assertTrue(
                 device.wait(
                     Until.hasObject(
@@ -475,11 +517,12 @@ class MemoryControlsAppDeviceTest {
                 )
                 .click()
             device.waitForIdle()
+            // Back leads to the page it was opened from, not to the main settings list.
             assertTrue(
                 device.wait(
                     Until.hasObject(
                         By.text(
-                            context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_title)
+                            context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_backup)
                         )
                     ),
                     15_000,
@@ -517,7 +560,7 @@ class MemoryControlsAppDeviceTest {
                 context.contentResolver.delete(it, null, null)
                 db.libraryDao().deleteMedia("external_primary", ContentUris.parseId(it))
             }
-            db.close()
+            // The app shares this database and keeps using it, so it stays open.
         }
     }
 }

@@ -1,19 +1,37 @@
 <resources>
     <string name="manual_moment_title">Crear recuerdo</string>
-    <string name="manual_moment_explanation">Revisa las fotos y su orden. Los originales y las clasificaciones globales quedan intactos.</string>
+    <string name="manual_moment_explanation">Solo fotos, hasta 120. Tus originales no cambian.</string>
+    <string name="manual_moment_day_no_photos">Este día no tiene fotos para crear un recuerdo.</string>
     <string name="manual_moment_title_label">Título</string>
-    <string name="manual_moment_title_hint">Título opcional</string>
-    <string name="manual_moment_include_special">Incluir capturas y documentos en este recuerdo</string>
-    <string name="manual_moment_include_special_body">Esta elección se aplica sólo a este recuerdo. No omite personas o fechas ocultas, elementos archivados o en la papelera, ni permisos de acceso a las fotos.</string>
-    <string name="manual_moment_error">Revisa las fotos seleccionadas y la opción de capturas/documentos, y vuelve a guardar. Una fuente puede haber cambiado o dejado de estar disponible.</string>
+    <string name="manual_moment_title_hint">Agregar un título</string>
+    <string name="manual_moment_include_special">Incluir capturas y documentos</string>
+    <string name="manual_moment_include_special_body">Solo en este recuerdo</string>
+    <string name="manual_moment_error">No se pudo guardar. Revisa las fotos seleccionadas y vuelve a intentarlo. Puede que alguna se haya movido o borrado.</string>
     <string name="manual_moment_save">Guardar recuerdo</string>
     <string name="manual_moment_cancel">Cancelar</string>
     <string name="manual_moment_working">Guardando…</string>
-    <string name="manual_moment_up">Subir</string>
-    <string name="manual_moment_down">Bajar</string>
+    <string name="manual_moment_up">Mover antes</string>
+    <string name="manual_moment_down">Mover después</string>
     <string name="manual_moment_remove">Quitar</string>
     <string name="manual_moment_photo">Foto %1$d de %2$d</string>
     <string name="manual_moment_unavailable">Foto no disponible</string>
     <string name="manual_moment_empty">Selecciona de 1 a 120 fotos para crear un recuerdo.</string>
     <string name="manual_moment_select_photos">Selecciona de 1 a 120 fotos para crear un recuerdo.</string>
+    <string name="manual_moment_order_hint">Mantén presionada una foto y arrástrala.</string>
+    <string name="manual_moment_cover">Portada</string>
+    <string name="manual_moment_cover_change">Cambiar portada</string>
+    <string name="manual_moment_cover_choose">Elige una portada</string>
+    <string name="manual_moment_cover_use">Usar como portada</string>
+    <string name="manual_moment_cover_current">%1$s, portada actual</string>
+    <string name="manual_moment_cover_changed">La foto %1$d de %2$d ahora es la portada</string>
+    <plurals name="manual_moment_left_out">
+        <item quantity="one">%d foto queda fuera</item>
+        <item quantity="many">%d de fotos quedan fuera</item>
+        <item quantity="other">%d fotos quedan fuera</item>
+    </plurals>
+    <plurals name="manual_moment_count">
+        <item quantity="one">%d foto</item>
+        <item quantity="many">%d de fotos</item>
+        <item quantity="other">%d fotos</item>
+    </plurals>
 </resources>

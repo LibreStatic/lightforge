@@ -166,10 +166,8 @@ import com.librestatic.lightforge.feature.album.AlbumContent
 import com.librestatic.lightforge.feature.album.AlbumWithSidePanel
 import com.librestatic.lightforge.feature.collections.CollectionsContent
 import com.librestatic.lightforge.feature.collections.MomentUnavailableContent
-import com.librestatic.lightforge.feature.collections.MomentContent
 import com.librestatic.lightforge.feature.collections.PeopleContent
 import com.librestatic.lightforge.feature.collections.PeopleUiState
-import com.librestatic.lightforge.feature.collections.formatMomentDateRange
 import com.librestatic.lightforge.core.raw.DngCameraFramingReader
 import com.librestatic.lightforge.core.raw.isRawMimeOrName
 import com.librestatic.lightforge.feature.details.DetailsContent
@@ -215,7 +213,7 @@ internal fun publicationRecoveryMotionProviderKey(sourceIdentity: String?): Stri
 
 internal enum class SurfaceRoute {
     Root, Updates, DeviceFolders, Album, HighlightCollection, Viewer, PhotoEditor, VideoEditor,
-    Archive, Trash, Settings, About, Moment, MomentParticipants, MemoryControls, MemoriesBrowser, AllAlbums, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries, Import,
+    Archive, Trash, Settings, About, Moment, MomentEdit, MemoryControls, MemoriesBrowser, AllAlbums, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries, Import,
 }
 /** Routes whose grid owns the selection bar: Back clears the selection before leaving. */
 private val selectionGridRoutes = setOf(
@@ -470,8 +468,6 @@ internal fun ProductionGalleryApp(
     val manualMomentBusy by viewModel.manualMomentBusy.collectAsState()
     val manualMomentError by viewModel.manualMomentError.collectAsState()
     val manualMomentRecovery by viewModel.manualMomentRecovery.collectAsState()
-    val manualMomentPendingCreate by viewModel.manualMomentPendingCreate.collectAsState()
-    val manualMomentAcknowledgementToken by viewModel.manualMomentAcknowledgementToken.collectAsState()
     val memoryVideoSources by viewModel.memoryVideoSources.collectAsState()
     val memoryVideoRestoring by viewModel.memoryVideoRestoring.collectAsState()
     val memoryVideoTitle by viewModel.memoryVideoTitle.collectAsState()
@@ -527,7 +523,6 @@ internal fun ProductionGalleryApp(
     val creationCollageRestoring by viewModel.creationCollageRestoring.collectAsState()
     val creationCollageSources = creationCollageSession?.sources.orEmpty()
     val momentPlaceLabels = remember(viewModel) { viewModel::momentPlaceLabel }
-    val momentMembers by viewModel.momentMembers.collectAsState(initial = emptyList())
     val people by viewModel.peopleSummaries.collectAsState()
     val hiddenPeople by viewModel.hiddenPeopleSummaries.collectAsState()
     val cleanupAnalysisEnabled by viewModel.cleanupAnalysisEnabled.collectAsState()
@@ -1349,7 +1344,7 @@ internal fun ProductionGalleryApp(
             route == SurfaceRoute.MotionPhoto -> backKeepingMotionPhoto()
             route == SurfaceRoute.ManualMoment -> closeManualMoment()
             route == SurfaceRoute.MemoryVideo -> closeMemoryVideo()
-            route == SurfaceRoute.MomentParticipants -> route = SurfaceRoute.Moment
+            route == SurfaceRoute.MomentEdit -> route = SurfaceRoute.Moment
             route == SurfaceRoute.About -> route = SurfaceRoute.Settings
             else -> route = SurfaceRoute.Root
         }
@@ -2213,7 +2208,7 @@ internal fun ProductionGalleryApp(
                     }
                 }
                 SurfaceRoute.AllAlbums -> AllAlbumsRoute(virtualAlbums, thumbnails, ::openAlbumFromList, ::leaveAllAlbums)
-                SurfaceRoute.MemoriesBrowser -> MemoriesBrowserRoute(momentRepository, thumbnails, momentPlaceLabels, ::openMomentFromBrowser, ::leaveAllAlbums)
+                SurfaceRoute.MemoriesBrowser -> MemoriesBrowserRoute(momentRepository, thumbnails, momentPlaceLabels, ::openMomentFromBrowser, { openManualMoment() }, ::leaveAllAlbums)
                 SurfaceRoute.CreationGif -> CreationGifRoute(creationGifRestoring, creationGifSession, ::backKeepingCreationGif, ::closeCreationGif) { viewModel.creationGifExported() }
                 SurfaceRoute.PublicationRecoveries -> PublicationRecoveriesContent(
                     onBack = { route = SurfaceRoute.Root },
@@ -2279,12 +2274,10 @@ internal fun ProductionGalleryApp(
                 SurfaceRoute.ManualMoment -> {
                     val session = manualMomentSession
                     if (session != null) key(session.draft.id) {
-                        com.librestatic.lightforge.feature.collections.ManualMomentContent(
-                            draftId = session.draft.id, sources = session.sources,
-                            busy = manualMomentBusy, error = manualMomentError,
-                            onCreate = { title, keys, include -> appScope.launch {
+                        ManualMomentRoute(viewModel, session,
+                            onCreate = { title, keys, include, cover -> appScope.launch {
                                 if (viewModel.manualMomentSessionId.value != session.draft.id) return@launch
-                                val savedId = viewModel.createManualMoment(title, keys, include)
+                                val savedId = viewModel.createManualMoment(title, keys, include, cover)
                                 if (savedId == session.draft.id) surfaceStateHolder.removeState("manual-moment:$savedId")
                                 if (savedId == session.draft.id && route == SurfaceRoute.ManualMoment &&
                                     viewModel.manualMomentSessionId.value == null) {
@@ -2316,21 +2309,9 @@ internal fun ProductionGalleryApp(
                         onBack = ::closeMemoryVideo,
                     ) else MomentUnavailableContent(onBack = ::closeMemoryVideo)
                 }
-                SurfaceRoute.MomentParticipants -> {
-                    val momentParticipants by viewModel.momentParticipants.collectAsState()
-                    val participantsLoadFailed by viewModel.participantsLoadFailed.collectAsState()
-                    key(selectedMoment?.momentId) {
-                        com.librestatic.lightforge.feature.collections.MomentParticipantsContent(
-                            snapshot = momentParticipants?.takeIf { it.momentId == selectedMoment?.momentId },
-                            onBack = { route = SurfaceRoute.Moment },
-                            onApply = viewModel::applyMomentParticipants,
-                            onApplied = { if (route == SurfaceRoute.MomentParticipants) route = SurfaceRoute.Moment },
-                            onReload = { if (participantsLoadFailed || momentParticipants == null) viewModel.reloadMomentParticipants() },
-                            loadFailed = participantsLoadFailed || selectedMoment == null,
-                            thumbnailLoader = thumbnails,
-                        )
-                    }
-                }
+                SurfaceRoute.MomentEdit -> selectedMoment?.let { moment ->
+                    MomentEditRoute(viewModel, moment, thumbnails, momentPlaceLabels, onClose = { if (route == SurfaceRoute.MomentEdit) route = SurfaceRoute.Moment })
+                } ?: MomentUnavailableContent(onBack = { route = SurfaceRoute.Moment })
                 SurfaceRoute.LocalSharing -> {
                     val controller by viewModel.localSharingController.collectAsState()
                     OwnStorageNetworkGate(onBack = { route = SurfaceRoute.Settings }) {
@@ -2399,43 +2380,15 @@ internal fun ProductionGalleryApp(
                     ) else MomentUnavailableContent(onBack = { route = SurfaceRoute.Root })
                 }
                 SurfaceRoute.Moment -> selectedMoment?.let { moment ->
-                    LaunchedEffect(moment.momentId, manualMomentPendingCreate?.token, manualMomentAcknowledgementToken) {
-                        if (manualMomentPendingCreate?.draft?.id == moment.momentId &&
-                            manualMomentAcknowledgementToken == manualMomentPendingCreate?.token) {
-                            // A loaded result must have a display frame before removing durable recovery.
-                            androidx.compose.runtime.withFrameNanos { }
-                            androidx.compose.runtime.withFrameNanos { }
-                            if (route == SurfaceRoute.Moment && viewModel.selectedMoment.value?.momentId == moment.momentId) {
-                                viewModel.acknowledgeManualMomentCreate(moment.momentId)
-                            }
-                        }
-                    }
-                    val scope = rememberCoroutineScope()
-                    MomentContent(
-                        moment = moment,
-                        momentPlaceLabels = momentPlaceLabels,
-                        onParticipants = { route = SurfaceRoute.MomentParticipants },
-                        members = momentMembers,
-                        thumbnailLoader = thumbnails,
-                        dateLabel = formatMomentDateRange(moment.startMillis, moment.endMillis),
-                        stateLabel = stringResource(R.string.moment_state_label),
+                    MomentRoute(viewModel, moment, thumbnails, momentPlaceLabels,
+                        isCurrent = { route == SurfaceRoute.Moment },
                         onBack = { route = if (momentReturnToBrowser) SurfaceRoute.MemoriesBrowser else SurfaceRoute.Root },
-                        onSave = { scope.launch { viewModel.saveMoment() } },
-                        onDelete = { viewModel.deleteSelectedMoment(); route = if (momentReturnToBrowser) SurfaceRoute.MemoriesBrowser else SurfaceRoute.Root },
-                        onRename = { scope.launch { viewModel.renameMoment(it) } },
-                        onSetCover = { scope.launch { viewModel.setMomentCover(it) } },
-                        onReorder = { scope.launch { viewModel.reorderMoment(it) } },
+                        onEdit = { route = SurfaceRoute.MomentEdit },
                         onMemoryControls = { memoryControlsReturnToMoment = true; route = SurfaceRoute.MemoryControls },
-                        makeVideoLabel = stringResource(com.librestatic.lightforge.feature.videoeditor.R.string.memory_video_title),
-                        onMakeVideo = { scope.launch {
-                            val prepared = try { viewModel.prepareSelectedMemoryVideo() }
-                            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                            catch (_: Exception) { false }
-                            // A delayed repository result must not pull the user back from another route.
-                            if (route != SurfaceRoute.Moment) return@launch
+                        onVideo = { prepared ->
                             if (prepared) { videoReturnRoute = SurfaceRoute.Moment; videoReturnRootTab = rootTab; route = SurfaceRoute.MemoryVideo }
                             else snackbarHostState.showSnackbar(memoryVideoError)
-                        } },
+                        },
                     )
                 } ?: MomentUnavailableContent(onBack = { route = if (momentReturnToBrowser) SurfaceRoute.MemoriesBrowser else SurfaceRoute.Root })
                 SurfaceRoute.People -> PeopleContent(
@@ -2943,7 +2896,7 @@ internal fun ProductionGalleryApp(
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                 GalleryAnimatedVisibility(
                     // Moment keeps library selection for Back, but owns its chrome and top inset.
-                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentParticipants, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
+                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentEdit, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
                     edge = GalleryMotionEdge.Bottom,
                 ) {
                     when (activeRoute) {
@@ -3779,74 +3732,41 @@ internal fun ProductionGalleryApp(
     }
     manualMomentRecovery?.let { recovery ->
         val status = recovery.status
-        AlertDialog(
-            modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag(
-                "manual-memory-recovery-${status.name.lowercase(java.util.Locale.ROOT)}"),
-            onDismissRequest = viewModel::hideManualMomentRecovery,
-            title = { Text(stringResource(R.string.manual_recovery_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(when (status) {
-                        GalleryViewModel.ManualMomentRecoveryStatus.Committed -> R.string.manual_recovery_committed
-                        GalleryViewModel.ManualMomentRecoveryStatus.Missing -> R.string.manual_recovery_missing
-                        GalleryViewModel.ManualMomentRecoveryStatus.Conflict -> R.string.manual_recovery_conflict
-                        GalleryViewModel.ManualMomentRecoveryStatus.Unavailable -> R.string.manual_recovery_unavailable
-                    }))
-                    if (status == GalleryViewModel.ManualMomentRecoveryStatus.Missing) recovery.request?.let { request ->
-                        if (request.title.isNotBlank()) Text(request.title)
-                        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.manual_recovery_photo_count,
-                            request.orderedKeys.size, request.orderedKeys.size))
-                    }
-                    if (recovery.request != null) Text(stringResource(R.string.manual_recovery_dismiss_info))
-                    if (manualMomentError) Text(manualCreationErrorText)
-                    GalleryProgressSlot(manualMomentBusy)
-                }
-            },
-            confirmButton = {
-                if (status != GalleryViewModel.ManualMomentRecoveryStatus.Conflict) TextButton(
-                    enabled = !manualMomentBusy,
-                    modifier = Modifier.testTag(if (status == GalleryViewModel.ManualMomentRecoveryStatus.Committed)
-                        "manual-memory-recovery-open" else "manual-memory-recovery-retry"),
-                    onClick = {
-                        if (status == GalleryViewModel.ManualMomentRecoveryStatus.Unavailable) viewModel.checkManualMomentRecovery()
-                        else {
-                            val fromRoute = route; val fromTab = rootTab
-                            val closedId = viewModel.manualMomentSessionId.value
-                            appScope.launch {
-                                val id = viewModel.resumePendingManualMomentCreate()
-                                if (id != null && id == recovery.request?.draft?.id) {
-                                    closedId?.takeIf { it == recovery.request?.draft?.id }?.let { surfaceStateHolder.removeState("manual-moment:$it") }
-                                    if (route == fromRoute && rootTab == fromTab &&
-                                        viewModel.manualMomentPendingCreate.value?.token == recovery.request.token) {
-                                        momentReturnToBrowser = true
-                                        route = SurfaceRoute.Moment
-                                    }
-                                }
+        com.librestatic.lightforge.feature.collections.ManualMomentRecoveryDialog(
+            state = com.librestatic.lightforge.feature.collections.ManualMomentRecoveryState.valueOf(status.name),
+            title = recovery.request?.title,
+            photoCount = recovery.request?.orderedKeys?.size,
+            cover = recovery.request?.let { it.cover ?: it.orderedKeys.firstOrNull() },
+            busy = manualMomentBusy,
+            error = manualMomentError,
+            onContinue = {
+                if (status == GalleryViewModel.ManualMomentRecoveryStatus.Unavailable) viewModel.checkManualMomentRecovery()
+                else {
+                    val fromRoute = route; val fromTab = rootTab
+                    val closedId = viewModel.manualMomentSessionId.value
+                    appScope.launch {
+                        val id = viewModel.resumePendingManualMomentCreate()
+                        if (id != null && id == recovery.request?.draft?.id) {
+                            closedId?.takeIf { it == recovery.request?.draft?.id }?.let { surfaceStateHolder.removeState("manual-moment:$it") }
+                            if (route == fromRoute && rootTab == fromTab &&
+                                viewModel.manualMomentPendingCreate.value?.token == recovery.request?.token) {
+                                momentReturnToBrowser = true
+                                route = SurfaceRoute.Moment
                             }
                         }
-                    },
-                ) { Text(stringResource(when (status) {
-                    GalleryViewModel.ManualMomentRecoveryStatus.Committed -> R.string.manual_recovery_open
-                    GalleryViewModel.ManualMomentRecoveryStatus.Missing -> R.string.manual_recovery_retry
-                    else -> R.string.manual_recovery_check
-                })) }
-            },
-            dismissButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    if (recovery.request != null) TextButton(enabled = !manualMomentBusy, onClick = {
-                        val closedId = viewModel.manualMomentSessionId.value
-                        appScope.launch {
-                            if (viewModel.dismissManualMomentRecovery()) {
-                                closedId?.takeIf { it == recovery.request?.draft?.id }?.let { surfaceStateHolder.removeState("manual-moment:$it") }
-                                if (route == SurfaceRoute.ManualMoment && closedId == recovery.request.draft.id) { rootTab = manualReturnTab; route = manualReturnRoute }
-                            }
-                        }
-                    }) { Text(stringResource(R.string.manual_recovery_dismiss)) }
-                    TextButton(enabled = !manualMomentBusy, onClick = viewModel::hideManualMomentRecovery) {
-                        Text(stringResource(R.string.manual_recovery_later))
                     }
                 }
             },
+            onDiscard = {
+                val closedId = viewModel.manualMomentSessionId.value
+                appScope.launch {
+                    if (viewModel.dismissManualMomentRecovery()) {
+                        closedId?.takeIf { it == recovery.request?.draft?.id }?.let { surfaceStateHolder.removeState("manual-moment:$it") }
+                        if (route == SurfaceRoute.ManualMoment && closedId == recovery.request?.draft?.id) { rootTab = manualReturnTab; route = manualReturnRoute }
+                    }
+                }
+            },
+            onLater = viewModel::hideManualMomentRecovery,
         )
     }
     if (showDiscardEditorConfirmation) {
@@ -4692,7 +4612,7 @@ private fun ExternalViewer(
 }
 
 @Composable
-private fun PublicMediaRecoveryContent(title: String, body: String, loading: Boolean, onBack: () -> Unit) {
+internal fun PublicMediaRecoveryContent(title: String, body: String, loading: Boolean, onBack: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize()) {
             GalleryTopAppBar(title = title, onBack = onBack,

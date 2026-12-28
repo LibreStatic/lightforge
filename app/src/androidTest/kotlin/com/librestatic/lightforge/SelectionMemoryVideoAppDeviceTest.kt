@@ -85,10 +85,24 @@ class SelectionMemoryVideoAppDeviceTest {
             }
             error("Click not accepted: $tag")
         }
+        /** Moves a photo with the action a screen reader offers for it, instead of dragging. */
+        fun moveLater(place: Int) {
+            val tag = "memory-video-photo-$place"
+            val label = context.getString(com.librestatic.lightforge.feature.videoeditor.R.string.memory_video_later)
+            find(By.res(tag))
+            fun target(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                if (node.viewIdResourceName == tag) return node
+                for (i in 0 until node.childCount) node.getChild(i)?.let { target(it)?.let { found -> return found } }
+                return null
+            }
+            val node = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow?.let(::target))
+            assertTrue(node.performAction(node.actionList.single { it.label?.toString() == label }.id))
+            device.waitForIdle()
+        }
         fun position(number: Int) {
             find(By.res("memory-video-position"))
             val expected = context.getString(com.librestatic.lightforge.feature.videoeditor.R.string.memory_video_position, number, 2)
-            assertTrue("Expected video position $number/2", device.wait(Until.hasObject(By.text(expected)), 5000))
+            assertTrue("Expected video position $number/2", device.wait(Until.hasObject(By.desc(expected)), 5000))
         }
         fun selectedSeconds(seconds: Int) {
             val tag = "memory-video-seconds-$seconds"
@@ -101,9 +115,8 @@ class SelectionMemoryVideoAppDeviceTest {
                 device.wait(Until.hasObject(By.text(context.getString(R.string.selection_count, 2))), 5000))
         }
         fun openVideo() {
-            val label = context.getString(R.string.nav_create)
-            (device.findObject(By.desc(label)) ?: find(By.text(label))).click()
-            click("create-memory-video")
+            click("gallery_selection_more")
+            click("selection-create-memory-video")
             awaitTag("memory-video-screen")
         }
         try {
@@ -143,7 +156,7 @@ class SelectionMemoryVideoAppDeviceTest {
             openVideo()
             position(1)
             selectedSeconds(3)
-            click("memory-video-later")
+            moveLater(0)
             position(2)
             click("memory-video-seconds-1")
             selectedSeconds(1)
@@ -174,7 +187,7 @@ class SelectionMemoryVideoAppDeviceTest {
                     arrayOf<Any>("external_primary", ContentUris.parseId(uri)),
                 )
             }
-            db.close()
+            // The app shares this database and keeps using it, so it stays open.
         }
     }
 }

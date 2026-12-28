@@ -63,7 +63,7 @@ class ManualMomentContentDeviceTest {
             compose.setContent {
                 if (visible.value) LightforgeTheme {
                     ManualMomentContent(draftId.value, sources.value, busy.value, error.value,
-                        onCreate = { title, keys, include ->
+                        onCreate = { title, keys, include, _ ->
                             requests += Request(title, keys, include)
                             busy.value = true
                         },
@@ -80,9 +80,10 @@ class ManualMomentContentDeviceTest {
             compose.onNodeWithTag("manual-moment-title").performTextReplacement("My trip")
             scroll("manual-moment-source-$first")
             compose.waitUntil(5_000) {
-                compose.onAllNodesWithTag("manual-moment-preview-$first").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("manual-moment-preview-$first", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
-            scroll("manual-moment-up-$second")
+            scroll("manual-moment-source-$second")
+            compose.onNodeWithTag("manual-moment-source-$second").performClick()
             compose.onNodeWithTag("manual-moment-up-$second").performClick()
             scroll("manual-moment-remove-$third")
             compose.onNodeWithTag("manual-moment-remove-$third").performClick()
@@ -98,7 +99,6 @@ class ManualMomentContentDeviceTest {
 
             // Simulate a rejected save: caller clears busy and provides a generic review error.
             compose.runOnIdle { busy.value = false; error.value = true }
-            scroll("manual-moment-error")
             compose.onNodeWithTag("manual-moment-error").assertIsDisplayed()
             scroll("manual-moment-include-special")
             compose.onNodeWithTag("manual-moment-include-special").performClick().assertIsOn()
@@ -117,8 +117,9 @@ class ManualMomentContentDeviceTest {
             compose.onNodeWithTag("manual-moment-remove-$first").performClick()
             scroll("manual-moment-remove-$second")
             compose.onNodeWithTag("manual-moment-remove-$second").performClick()
-            scroll("manual-moment-remove-$third")
-            compose.onNodeWithTag("manual-moment-remove-$third").assertIsNotEnabled().performClick()
+            // The last photo has to stay, so it offers no way to take it out.
+            scroll("manual-moment-source-$third")
+            compose.onNodeWithTag("manual-moment-remove-$third").assertDoesNotExist()
             compose.onNodeWithTag("manual-moment-save").performClick()
             compose.runOnIdle {
                 assertEquals(Request("", listOf(photos[2].key), false), requests.last())
@@ -214,12 +215,13 @@ class ManualMomentContentDeviceTest {
                 view = androidx.compose.ui.platform.LocalView.current
                 if (visible.value) LightforgeTheme {
                     ManualMomentContent(token, photos, false, false,
-                        onCreate = { _, _, _ -> creates++ }, onCancel = { cancels++; visible.value = false })
+                        onCreate = { _, _, _, _ -> creates++ }, onCancel = { cancels++; visible.value = false })
                 }
             }
             val first = id(photos[0].key)
             val second = id(photos[1].key)
-            scroll("manual-moment-up-$second")
+            scroll("manual-moment-source-$second")
+            compose.onNodeWithTag("manual-moment-source-$second").performClick()
             compose.onNodeWithTag("manual-moment-up-$second").performClick()
             scroll("manual-moment-include-special")
             compose.onNodeWithTag("manual-moment-include-special").performClick().assertIsOn()
@@ -256,8 +258,10 @@ class ManualMomentContentDeviceTest {
             compose.onNodeWithTag("manual-moment-include-special").assertIsOn()
             listOf(second, first).forEachIndexed { index, source ->
                 scroll("manual-moment-source-$source")
-                compose.onNodeWithTag("manual-moment-source-$source").assert(hasAnyDescendant(
-                    hasText(context.getString(R.string.manual_moment_photo, index + 1, 2))))
+                val position = context.getString(R.string.manual_moment_photo, index + 1, 2)
+                // Moving photos keeps the cover on the photo that had it from the start.
+                compose.onNodeWithTag("manual-moment-source-$source").assert(hasContentDescription(
+                    if (source == first) context.getString(R.string.manual_moment_cover_current, position) else position))
             }
             assertFalse(imeVisible())
             java.io.File(directory, "after-first-back-ime.txt").writeText(shell("dumpsys input_method"))

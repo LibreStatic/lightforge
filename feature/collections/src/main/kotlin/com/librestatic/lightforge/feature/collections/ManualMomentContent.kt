@@ -1,69 +1,142 @@
 package com.librestatic.lightforge.feature.collections
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
+import com.librestatic.lightforge.core.designsystem.LocalGalleryAdaptiveLayoutInfo
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.thumbnail.NativeImageDecoder
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
-import kotlinx.coroutines.CancellationException
-import com.librestatic.lightforge.core.designsystem.GalleryProgressIndicator
-import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
-import com.librestatic.lightforge.core.designsystem.GalleryProgressSlot
 
 /** Draft-only UI. The caller owns source revalidation and atomic, idempotent persistence. */
-@OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun ManualMomentContent(
     draftId: String,
     sources: List<TimelineMedia>,
     busy: Boolean,
     error: Boolean,
-    onCreate: (title: String, orderedKeys: List<MediaKey>, includeSpecialMedia: Boolean) -> Unit,
+    onCreate: (title: String, orderedKeys: List<MediaKey>, includeSpecialMedia: Boolean, cover: MediaKey) -> Unit,
     onCancel: () -> Unit,
+    /** Screenshots and documents among [sources]: listed and saved only while the person includes them. */
+    special: Set<MediaKey> = emptySet(),
+    /** Kept by the caller so the draft survives the screen being rebuilt, e.g. on unfolding. */
+    edits: ManualMomentEdits? = null,
+    /** Opens the library to add photos to [sources]; the caller answers through [edits]. */
+    onAdd: (() -> Unit)? = null,
+    /** Something the person should know about the last photos they added. */
+    notice: String? = null,
 ) {
-    var title by rememberSaveable(draftId) { mutableStateOf("") }
-    var includeSpecial by rememberSaveable(draftId) { mutableStateOf(false) }
-    // Only bounded primitive identities enter SavedState, never media objects or bitmaps.
-    var order by rememberSaveable(draftId) { mutableStateOf(sources.map { manualSourceId(it.key) }.distinct()) }
+    val context = LocalContext.current.applicationContext
+    val loader = remember(context) {
+        ThumbnailLoader.native(context, NativeImageDecoder(context), 16L * 1024 * 1024)
+    }
+    DisposableEffect(loader) { onDispose { loader.close() } }
+    ManualMomentScreen(draftId, sources, busy, error, onCreate, onCancel, special, edits, onAdd = onAdd, notice = notice) { media, size ->
+        loader.load(ThumbnailRequest(media.key, media.generationModified, size, size)).asImageBitmap()
+    }
+}
+
+/** Loads a photo of the draft fitted to a square of the given size in pixels. */
+internal typealias ManualMomentImageLoader = suspend (media: TimelineMedia, size: Int) -> ImageBitmap?
+
+/** What the review says and allows, for a new memory or for one that is already saved. */
+internal class ManualMomentPurpose(
+    val title: String,
+    val save: String,
+    val error: String,
+    /** What the memory is called while its title is empty. */
+    val titleHint: String,
+    val limit: Int = MaxMemoryPhotos,
+    /**
+     * A saved memory keeps the screenshots and documents it has even while they are not shown, so
+     * they are saved with the rest and only the switch changes.
+     */
+    val keepsHidden: Boolean = false,
+    /** Extra choices of a saved memory, between its title and the switch. */
+    val extra: (@Composable (enabled: Boolean) -> Unit)? = null,
+)
+
+@Composable
+internal fun newMemoryPurpose() = ManualMomentPurpose(
+    title = stringResource(R.string.manual_moment_title),
+    save = stringResource(R.string.manual_moment_save),
+    error = stringResource(R.string.manual_moment_error),
+    titleHint = stringResource(R.string.manual_moment_title_hint),
+)
+
+const val MaxMemoryPhotos = 120
+
+/** [ManualMomentContent] with the photos coming from [loadImage], so it renders without a library. */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+internal fun ManualMomentScreen(
+    draftId: String,
+    sources: List<TimelineMedia>,
+    busy: Boolean,
+    error: Boolean,
+    onCreate: (title: String, orderedKeys: List<MediaKey>, includeSpecialMedia: Boolean, cover: MediaKey) -> Unit,
+    onCancel: () -> Unit,
+    special: Set<MediaKey> = emptySet(),
+    edits: ManualMomentEdits? = null,
+    purpose: ManualMomentPurpose = newMemoryPurpose(),
+    onAdd: (() -> Unit)? = null,
+    notice: String? = null,
+    loadImage: ManualMomentImageLoader,
+) {
+    val own = remember(draftId, edits) { edits ?: ManualMomentEdits() }
+    val draft = rememberSaveable(draftId, own, saver = remember(own) { manualMomentEditsSaver(own) }) { own }
+    val title = draft.title
+    // With nothing else to show, leaving them out would open an empty review.
+    val includeSpecial = draft.includeSpecial ?: draft.initialIncludeSpecial ?: (sources.isNotEmpty() && sources.all { it.key in special })
+    val order = draft.order ?: sources.map { manualSourceId(it.key) }.distinct()
     var submitting by remember(draftId) { mutableStateOf(false) }
     // A rejected callback may finish before one Compose frame observes busy=true. Include
     // submitting so repeated fast failures (same error=true) cannot strand the draft disabled.
     LaunchedEffect(busy, error, submitting) { if (!busy) submitting = false }
     val working = busy || submitting
     val byId = sources.associateBy { manualSourceId(it.key) }
-    val valid = sources.size in 1..120 && byId.size == sources.size && order.isNotEmpty() &&
-        order.distinct().size == order.size && order.all { id ->
+    val shown = manualMomentShownOrder(order, special.mapTo(mutableSetOf(), ::manualSourceId), includeSpecial)
+    val valid = shown.size in 1..purpose.limit && byId.size == sources.size &&
+        shown.distinct().size == shown.size && shown.all { id ->
             byId[id]?.let { it.kind == MediaKind.Image && !it.isTrashed } == true
         }
-    val context = LocalContext.current.applicationContext
-    val loader = remember(context) {
-        ThumbnailLoader.native(context, NativeImageDecoder(context), 4L * 1024 * 1024)
-    }
-    DisposableEffect(loader) { onDispose { loader.close() } }
+    val cover = manualMomentCover(shown, draft.cover ?: draft.initialCover)
+    val choosing = draft.choosingCover && !working && shown.size > 1
+    // Tells screen readers which photo became the cover, wherever it was changed from.
+    var coverChanged by remember(draftId) { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val imeVisible = WindowInsets.isImeVisible
@@ -75,113 +148,175 @@ fun ManualMomentContent(
             focusManager.clearFocus()
         } else if (!busy && !submitting) onCancel()
     }
-    fun move(index: Int, delta: Int) {
-        if (!busy && !submitting && index + delta in order.indices) {
-            order = order.toMutableList().apply { add(index + delta, removeAt(index)) }
+    val photos = ManualMomentPhotos(
+        shown = shown,
+        byId = byId,
+        enabled = !working,
+        loadImage = loadImage,
+        cover = cover,
+        onMove = { from, to ->
+            if (!busy && !submitting) {
+                // Reordering never changes the cover, not even the one that was there from the start.
+                draft.cover = cover
+                draft.order = manualMomentMoved(order, shown, from, to)
+                coverChanged = false
+            }
+        },
+        onRemove = { id ->
+            if (!busy && !submitting && shown.size > 1) {
+                draft.order = order.filterNot { it == id }
+                // Not null: that would bring back the cover the memory was saved with.
+                if (id == cover) draft.cover = manualMomentCover(shown - id, null)
+                coverChanged = id == cover
+            }
+        },
+        onCover = { id ->
+            if (!busy && !submitting) {
+                coverChanged = id != cover
+                draft.cover = id
+                draft.choosingCover = false
+            }
+        },
+        onAdd = onAdd?.takeIf { shown.size < purpose.limit },
+    )
+    val grid = rememberLazyGridState()
+    val topBar = @Composable {
+        GalleryTopAppBar(
+            title = purpose.title,
+            navigation = {
+                IconButton(onClick = { if (!busy && !submitting) onCancel() }, enabled = !working,
+                    modifier = Modifier.testTag("manual-moment-cancel")) {
+                    Icon(GalleryIcons.Close, contentDescription = stringResource(R.string.manual_moment_cancel))
+                }
+            },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        )
+    }
+    val coverPane = @Composable { modifier: Modifier ->
+        ManualMomentCover(byId[cover], enabled = !working, loadImage = loadImage,
+            onChange = if (shown.size > 1) ({
+                keyboard?.hide()
+                focusManager.clearFocus()
+                coverChanged = false
+                draft.choosingCover = true
+            }) else null,
+            modifier = modifier)
+    }
+    val options = @Composable { modifier: Modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ManualMomentTitle(title, { if (!busy && !submitting) draft.title = it.take(120) }, enabled = !working,
+                hint = purpose.titleHint, modifier = Modifier.fillMaxWidth())
+            purpose.extra?.invoke(!working)
+            ManualMomentOptions(includeSpecial, { if (!busy && !submitting) { draft.includeSpecial = it; coverChanged = false } }, enabled = !working,
+                leftOut = order.size - shown.size)
         }
+    }
+    val save = @Composable { modifier: Modifier ->
+        ManualMomentSave(
+            working = working, enabled = !working && valid,
+            message = when {
+                working -> null
+                !error && valid -> null
+                shown.isEmpty() -> stringResource(R.string.manual_moment_empty)
+                else -> purpose.error
+            },
+            notice = notice.takeUnless { working },
+            onSave = {
+                if (!busy && !submitting && valid) {
+                    submitting = true
+                    draft.choosingCover = false
+                    onCreate(title.trim(), (if (purpose.keepsHidden) order else shown).mapNotNull { byId[it]?.key },
+                        includeSpecial, checkNotNull(byId[cover]).key)
+                }
+            },
+            modifier = modifier,
+            label = purpose.save,
+        )
     }
     Surface(
         Modifier.fillMaxSize().testTag("manual-moment-screen").semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            GalleryTopAppBar(
-                title = stringResource(R.string.manual_moment_title),
-                onBack = { if (!busy && !submitting) onCancel() },
-                navigationContentDescription = stringResource(R.string.manual_moment_cancel),
-            )
-            LazyColumn(
-                Modifier.fillMaxWidth().weight(1f).testTag("manual-moment-list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item("intro") { Text(stringResource(R.string.manual_moment_explanation)) }
-                item("title") {
-                    OutlinedTextField(title, { if (!busy && !submitting) title = it.take(120) },
-                        modifier = Modifier.fillMaxWidth().testTag("manual-moment-title"),
-                        label = { Text(stringResource(R.string.manual_moment_title_label)) },
-                        placeholder = { Text(stringResource(R.string.manual_moment_title_hint)) },
-                        singleLine = true, enabled = !working)
+        // The keyboard is left out here: it must not change which layout is used, or the title
+        // being typed would move to another place and lose the focus.
+        val density = LocalDensity.current
+        val coverMessage = if (coverChanged && cover != null)
+            stringResource(R.string.manual_moment_cover_changed, shown.indexOf(cover) + 1, shown.size) else null
+        Box(Modifier.size(1.dp).semantics {
+            if (coverMessage != null) { contentDescription = coverMessage; liveRegion = LiveRegionMode.Polite }
+        })
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        BoxWithConstraints(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                .onGloballyPositioned { origin = it.positionInWindow() },
+        ) {
+            val fold = LocalGalleryAdaptiveLayoutInfo.current?.foldInfo?.let {
+                with(density) {
+                    it.copy(left = it.left - origin.x.toDp(), right = it.right - origin.x.toDp(),
+                        top = it.top - origin.y.toDp(), bottom = it.bottom - origin.y.toDp())
                 }
-                item("consent") {
-                    Column {
-                        Row(
-                            Modifier.fillMaxWidth().toggleable(value = includeSpecial, enabled = !working,
-                                role = Role.Checkbox, onValueChange = { if (!busy && !submitting) includeSpecial = it })
-                                .padding(vertical = 8.dp).testTag("manual-moment-include-special"),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = includeSpecial, onCheckedChange = null, enabled = !working)
-                            Text(stringResource(R.string.manual_moment_include_special), Modifier.weight(1f))
-                        }
-                        Text(stringResource(R.string.manual_moment_include_special_body), style = MaterialTheme.typography.bodySmall)
+            }
+            val layout = manualMomentLayout(maxWidth, maxHeight, fold)
+            val width = maxWidth
+            val height = maxHeight
+            // On a short screen the keyboard leaves room for the title and little else.
+            val typingInShortWindow = imeVisible && height < 480.dp
+            when (layout.mode) {
+                ManualMomentLayoutMode.Single -> Column(Modifier.fillMaxSize().imePadding()) {
+                    if (!typingInShortWindow) topBar()
+                    ManualMomentPhotoGrid(photos, grid, minTile = 100.dp, bottomPadding = 16.dp,
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
+                        item("cover", span = { GridItemSpan(maxLineSpan) }) { coverPane(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
+                        item("options", span = { GridItemSpan(maxLineSpan) }) { options(Modifier.fillMaxWidth().padding(top = 8.dp)) }
                     }
+                    if (!typingInShortWindow) save(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
                 }
-                if (error || !valid) item("error") {
-                    Surface(color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.small) {
-                        Text(stringResource(if (order.isEmpty()) R.string.manual_moment_empty else R.string.manual_moment_error),
-                            Modifier.fillMaxWidth().padding(12.dp).testTag("manual-moment-error")
-                                .semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-                }
-                itemsIndexed(order, key = { _, id -> id }) { index, id ->
-                    val media = byId[id]
-                    Card(Modifier.fillMaxWidth().testTag("manual-moment-source-$id")) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ManualMomentImage(media, loader, id, Modifier.fillMaxWidth().height(156.dp))
-                            Text(stringResource(R.string.manual_moment_photo, index + 1, order.size),
-                                style = MaterialTheme.typography.labelLarge)
-                            if (media?.displayName != null) Text(media.displayName!!, style = MaterialTheme.typography.bodyMedium)
-                            else if (media == null) Text(stringResource(R.string.manual_moment_unavailable))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { move(index, -1) }, enabled = !working && index > 0,
-                                    modifier = Modifier.testTag("manual-moment-up-$id")) { Text(stringResource(R.string.manual_moment_up)) }
-                                TextButton(onClick = { move(index, 1) }, enabled = !working && index < order.lastIndex,
-                                    modifier = Modifier.testTag("manual-moment-down-$id")) { Text(stringResource(R.string.manual_moment_down)) }
-                                TextButton(onClick = { if (!busy && !submitting && order.size > 1) order = order.filterNot { it == id } },
-                                    enabled = !working && order.size > 1,
-                                    modifier = Modifier.testTag("manual-moment-remove-$id")) { Text(stringResource(R.string.manual_moment_remove)) }
+                ManualMomentLayoutMode.TwoPane -> Row(Modifier.fillMaxSize()) {
+                    BoxWithConstraints(Modifier.width(layout.leading).fillMaxHeight()) {
+                        val coverWidth = maxWidth - 24.dp
+                        var fixed by remember { mutableIntStateOf(with(density) { 312.dp.roundToPx() }) }
+                        val coverHeight = (height - with(density) { fixed.toDp() })
+                            .coerceAtMost(coverWidth * 1.6f).coerceAtLeast(120.dp)
+                        val parts = remember { IntArray(3) }
+                        fun part(index: Int) = Modifier.onSizeChanged { parts[index] = it.height; if (parts.all { size -> size > 0 }) fixed = parts.sum() }
+                        Column(Modifier.fillMaxSize().imePadding()) {
+                            if (!typingInShortWindow) Box(part(0)) { topBar() }
+                            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                                .padding(start = 16.dp, end = 8.dp)) {
+                                coverPane(Modifier.fillMaxWidth().height(coverHeight))
+                                Box(part(1)) { options(Modifier.fillMaxWidth().padding(top = 12.dp)) }
+                            }
+                            if (!typingInShortWindow) Box(part(2)) {
+                                save(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp))
                             }
                         }
                     }
+                    Spacer(Modifier.width(layout.hinge))
+                    ManualMomentPhotoGrid(photos, grid, minTile = if (height < 480.dp) 88.dp else if (width >= 1100.dp) 160.dp else 124.dp, bottomPadding = 16.dp,
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 16.dp))
                 }
-            }
-            GalleryProgressSlot(working) { GalleryIndeterminateProgressIndicator(Modifier.testTag("manual-moment-progress")) }
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = { if (!busy && !submitting) onCancel() }, enabled = !working,
-                    modifier = Modifier.testTag("manual-moment-cancel")) { Text(stringResource(R.string.manual_moment_cancel)) }
-                Button(onClick = {
-                    if (!busy && !submitting && valid) {
-                        submitting = true
-                        onCreate(title.trim(), order.map { checkNotNull(byId[it]).key }, includeSpecial)
+                ManualMomentLayoutMode.Tabletop -> Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxWidth().height(layout.leading)) {
+                        topBar()
+                        coverPane(Modifier.fillMaxWidth().weight(1f).padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
-                }, enabled = !working && valid, modifier = Modifier.testTag("manual-moment-save")) {
-                    Text(stringResource(if (working) R.string.manual_moment_working else R.string.manual_moment_save))
+                    Spacer(Modifier.height(layout.hinge))
+                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                        Column(Modifier.weight(0.45f).fillMaxHeight().imePadding().padding(start = 16.dp, end = 8.dp)) {
+                            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                                options(Modifier.fillMaxWidth().padding(top = 16.dp))
+                            }
+                            save(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp))
+                        }
+                        ManualMomentPhotoGrid(photos, grid, minTile = 116.dp, bottomPadding = 16.dp,
+                            modifier = Modifier.weight(0.55f).fillMaxHeight().padding(start = 8.dp, end = 16.dp, top = 8.dp))
+                    }
                 }
             }
         }
     }
+    if (choosing && cover != null) ManualMomentCoverSheet(photos, cover, onDismiss = { draft.choosingCover = false })
 }
 
-private fun manualSourceId(key: MediaKey): String = "${key.volumeName}:${key.mediaStoreId}"
-
-@Composable
-private fun ManualMomentImage(media: TimelineMedia?, loader: ThumbnailLoader, id: String, modifier: Modifier) {
-    key(media?.key, media?.generationModified, loader) {
-        val bitmap by produceState<ImageBitmap?>(null, media?.key, media?.generationModified, loader) {
-            if (media != null && media.kind == MediaKind.Image && !media.isTrashed) try {
-                value = loader.load(ThumbnailRequest(media.key, media.generationModified, 384, 384)).asImageBitmap()
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { value = null }
-        }
-        Box(modifier, contentAlignment = Alignment.Center) {
-            if (bitmap != null) Image(bitmap!!, contentDescription = null,
-                modifier = Modifier.fillMaxSize().testTag("manual-moment-preview-$id"), contentScale = ContentScale.Crop)
-            else Icon(GalleryIcons.Image, contentDescription = stringResource(R.string.manual_moment_unavailable), modifier = Modifier.size(48.dp))
-        }
-    }
-}
+internal fun manualSourceId(key: MediaKey): String = "${key.volumeName}:${key.mediaStoreId}"

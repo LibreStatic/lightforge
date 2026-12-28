@@ -1,9 +1,14 @@
 package com.librestatic.lightforge.feature.collections
 
+import java.time.format.FormatStyle
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.CircleShape
+import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -61,6 +66,9 @@ fun MemoryControlsContent(
             mutableStateOf(MemoryControlsDraft())
         }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    // What "Allow again" on the list is about: the rule, and whether it hides a person.
+    var allowing by rememberSaveable { mutableStateOf<String?>(null) }
+    var allowingPerson by rememberSaveable { mutableStateOf(false) }
     var personId by rememberSaveable { mutableStateOf<String?>(null) }
     var personVersion by rememberSaveable { mutableStateOf<String?>(null) }
     // Only an exact immutable receipt from a newly created rule can be undone.
@@ -89,6 +97,7 @@ fun MemoryControlsContent(
     val atLimit = count >= MemoryExclusionRepository.MaximumRules
     fun home() {
         page = MemoryControlPage.Home
+        allowing = null
         selected = null
         confirming = false
         personId = null
@@ -135,6 +144,23 @@ fun MemoryControlsContent(
             draft = MemoryControlsDraft()
             home()
         }
+    allowing?.let { id ->
+        val summary = if (allowingPerson) people.value?.firstOrNull { it.ruleId == id }?.let { it.displayName ?: stringResource(R.string.memory_controls_unnamed) }
+            else dates.value?.firstOrNull { it.ruleId == id }?.let { dateSummary(it) }
+        MemoryControlConfirm(
+            R.string.memories_hide_allow,
+            listOfNotNull(summary, stringResource(R.string.memory_controls_include_body)).joinToString("\n\n"),
+            { allowing = null },
+        ) {
+            val person = allowingPerson
+            allowing = null
+            mutate {
+                val removed = if (person) repository.removePerson(id) else repository.removeDate(id)
+                notice = if (removed) R.string.memory_controls_included else R.string.memory_controls_gone
+                if (undoId == id) undoId = null
+            }
+        }
+    }
     if (confirming) {
         val removing =
             page == MemoryControlPage.ReviewDate || page == MemoryControlPage.ReviewPerson
@@ -338,89 +364,67 @@ fun MemoryControlsContent(
                 when (page) {
                     MemoryControlPage.Home -> {
                         item {
-                            MemoryControlPanel {
-                                Text(stringResource(R.string.memory_controls_scope))
-                                Text(
-                                    stringResource(R.string.memory_controls_originals),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(R.string.memories_hide_intro), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.memories_hide_originals), style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        item {
-                            Text(
-                                stringResource(
-                                    R.string.memory_controls_count,
-                                    count,
-                                    MemoryExclusionRepository.MaximumRules,
-                                ),
-                                Modifier.testTag("memory-controls-count"),
-                            )
-                        }
-                        if (atLimit) item { Text(stringResource(R.string.memory_controls_limit)) }
-                        item {
-                            MemoryAddRow(
-                                headline = stringResource(R.string.memory_controls_add_dates),
-                                supporting = stringResource(R.string.memory_controls_add_dates_hint),
-                                enabled = loaded && !busy && !atLimit,
-                                tag = "memory-controls-add-dates",
-                            ) {
+                        if (atLimit) item { Text(stringResource(R.string.memory_controls_limit), Modifier.testTag("memory-controls-limit")) }
+                        item("dates") {
+                            MemoryControlHeader(stringResource(R.string.memory_controls_dates), stringResource(R.string.memories_hide_add_date),
+                                loaded && !busy && !atLimit, "memory-controls-add-dates") {
                                 draft = MemoryControlsDraft()
                                 page = MemoryControlPage.Dates
                                 notice = null
                             }
                         }
-                        item {
-                            MemoryAddRow(
-                                headline = stringResource(R.string.memory_controls_add_person),
-                                supporting = stringResource(R.string.memory_controls_add_person_hint),
-                                enabled = loaded && !busy && !atLimit,
-                                tag = "memory-controls-add-person",
-                            ) {
-                                page = MemoryControlPage.People
-                                notice = null
-                            }
+                        if (loaded && dates.value.orEmpty().isEmpty()) item("no-dates") {
+                            MemoryControlNone(stringResource(R.string.memories_hide_no_dates), "memory-controls-no-dates")
                         }
-                        if (loaded && count == 0)
-                            item {
-                                Text(
-                                    stringResource(R.string.memory_controls_empty),
-                                    Modifier.testTag("memory-controls-empty"),
-                                )
-                            }
-                        if (dates.value.orEmpty().isNotEmpty())
-                            item {
-                                Text(
-                                    stringResource(R.string.memory_controls_dates),
-                                    style = MaterialTheme.typography.titleLarge,
-                                )
-                            }
                         items(dates.value.orEmpty(), key = { "date-${it.ruleId}" }) { row ->
                             MemoryControlRule(
-                                dateSummary(row),
-                                "memory-controls-date-${row.ruleId}",
-                                !busy,
+                                GalleryIcons.CalendarMonth, dateLabel(row), dateKind(row),
+                                "memory-controls-date-${row.ruleId}", "memory-controls-allow-${row.ruleId}", !busy,
+                                onAllow = { allowingPerson = false; allowing = row.ruleId; notice = null },
                             ) {
                                 selected = row.ruleId
                                 page = MemoryControlPage.ReviewDate
                                 notice = null
                             }
                         }
-                        if (people.value.orEmpty().isNotEmpty())
-                            item {
-                                Text(
-                                    stringResource(R.string.memory_controls_people),
-                                    style = MaterialTheme.typography.titleLarge,
-                                )
+                        item("people") {
+                            MemoryControlHeader(stringResource(R.string.memory_controls_people), stringResource(R.string.memories_hide_add_person),
+                                loaded && !busy && !atLimit, "memory-controls-add-person") {
+                                page = MemoryControlPage.People
+                                notice = null
                             }
+                        }
+                        if (loaded && people.value.orEmpty().isEmpty()) item("no-people") {
+                            MemoryControlNone(stringResource(R.string.memories_hide_no_people), "memory-controls-no-hidden-people")
+                        }
                         items(people.value.orEmpty(), key = { "person-${it.ruleId}" }) { row ->
                             MemoryControlRule(
-                                row.displayName ?: stringResource(R.string.memory_controls_unnamed),
-                                "memory-controls-person-${row.ruleId}",
-                                !busy,
+                                GalleryIcons.User, row.displayName ?: stringResource(R.string.memory_controls_unnamed),
+                                stringResource(R.string.memories_hide_person),
+                                "memory-controls-person-${row.ruleId}", "memory-controls-allow-${row.ruleId}", !busy,
+                                onAllow = { allowingPerson = true; allowing = row.ruleId; notice = null },
                             ) {
                                 selected = row.ruleId
                                 page = MemoryControlPage.ReviewPerson
                                 notice = null
+                            }
+                        }
+                        item("local") {
+                            Surface(color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                shape = MaterialTheme.shapes.large, modifier = Modifier.padding(top = 8.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    Icon(GalleryIcons.Lock, contentDescription = null)
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(stringResource(R.string.memories_hide_local), style = MaterialTheme.typography.titleSmall)
+                                        Text(stringResource(R.string.memories_hide_local_body), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
                             }
                         }
                     }
@@ -548,8 +552,22 @@ fun MemoryControlsContent(
     }
 }
 
-private fun dateSummary(row: MemoryDateExclusionEntity) =
-    "${LocalDate.ofEpochDay(row.startDay)} – ${LocalDate.ofEpochDay(row.endDay)}\n${row.zoneId}"
+private fun dateSummary(row: MemoryDateExclusionEntity) = dateLabel(row) + "\n" + row.zoneId
+
+/** One day, or the first and the last, as the phone writes dates. */
+private fun dateLabel(row: MemoryDateExclusionEntity): String {
+    val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val start = LocalDate.ofEpochDay(row.startDay).format(format)
+    val end = LocalDate.ofEpochDay(row.endDay).format(format)
+    return if (start == end) start else "$start – $end"
+}
+
+/** The time zone only matters, and is only named, when it is not the one of the phone. */
+@Composable
+private fun dateKind(row: MemoryDateExclusionEntity): String {
+    val kind = stringResource(R.string.memories_hide_date)
+    return if (row.zoneId == ZoneId.systemDefault().id) kind else "$kind · ${row.zoneId}"
+}
 
 @Composable
 private fun MemoryControlPanel(
@@ -574,14 +592,48 @@ private fun MemoryControlPanel(
 }
 
 @Composable
-private fun MemoryControlRule(label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedCard(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag(tag)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.memory_controls_review),
-                style = MaterialTheme.typography.labelLarge,
-            )
+private fun MemoryControlHeader(title: String, action: String, enabled: Boolean, tag: String, onAdd: () -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.padding(end = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        FilledTonalButton(onAdd, enabled = enabled, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, modifier = Modifier.testTag(tag)) {
+            Icon(GalleryIcons.Plus, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(action)
+        }
+    }
+}
+
+@Composable
+private fun MemoryControlNone(text: String, tag: String) =
+    Text(text, Modifier.testTag(tag), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Something hidden: the card opens its details, and the button stops hiding it. */
+@Composable
+private fun MemoryControlRule(
+    icon: ImageVector,
+    label: String,
+    kind: String,
+    tag: String,
+    allowTag: String,
+    enabled: Boolean,
+    onAllow: () -> Unit,
+    onClick: () -> Unit,
+) {
+    Card(onClick, enabled = enabled, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag(tag),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface)) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+                Icon(icon, contentDescription = null, Modifier.padding(12.dp).size(24.dp))
+            }
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(label, style = MaterialTheme.typography.titleMedium)
+                    Text(kind, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onAllow, enabled = enabled, modifier = Modifier.testTag(allowTag)) { Text(stringResource(R.string.memories_hide_allow)) }
+            }
         }
     }
 }
@@ -646,10 +698,6 @@ private fun MemoryControlPersonReview(
             )
         }
         Text(
-            stringResource(R.string.memory_controls_identity, row.clusterId, row.algorithmVersion),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Text(
             stringResource(R.string.memory_controls_analysis_hint),
             style = MaterialTheme.typography.bodySmall,
         )
@@ -684,9 +732,10 @@ private fun MemoryControlPeople(
             }
             else ->
                 if (people.itemCount == 0)
-                    Text(
+                    GalleryInlineEmpty(
                         stringResource(R.string.memory_controls_no_people),
-                        Modifier.testTag("memory-controls-no-people"),
+                        modifier = Modifier.testTag("memory-controls-no-people"),
+                        icon = GalleryIcons.User,
                     )
         }
         // Independent bounded viewport avoids composing an entire local people library.
@@ -805,24 +854,5 @@ private fun MemoryControlConfirm(
                 Text(stringResource(R.string.memory_controls_cancel))
             }
         },
-    )
-}
-
-@Composable
-private fun MemoryAddRow(
-    headline: String,
-    supporting: String,
-    enabled: Boolean,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(headline) },
-        supportingContent = { Text(supporting) },
-        trailingContent = { Icon(GalleryIcons.ChevronForward, contentDescription = null) },
-        modifier =
-            Modifier.fillMaxWidth()
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .testTag(tag),
     )
 }

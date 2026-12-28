@@ -1,5 +1,9 @@
 package com.librestatic.lightforge.feature.collections
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -23,7 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorState
-import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryIconUser
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
@@ -110,6 +113,27 @@ internal data class MomentParticipantsDraft(
     }
 }
 
+/** Choosing the people of a memory over its editor. */
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun MomentParticipantsSheet(
+    snapshot: MomentParticipantsSnapshot?,
+    onClose: () -> Unit,
+    onApply: suspend (MomentParticipantsApplyRequest) -> MomentParticipantsApplyResult,
+    onReload: () -> Unit,
+    loadFailed: Boolean = false,
+    thumbnailLoader: ThumbnailLoader? = null,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+    ) {
+        MomentParticipantsContent(snapshot, onBack = onClose, onApply = onApply, onApplied = onClose, onReload = onReload,
+            loadFailed = loadFailed, thumbnailLoader = thumbnailLoader)
+    }
+}
+
 /** Local draft only. Cancel performs no write; explicit empty Manual never means Automatic. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -124,15 +148,13 @@ fun MomentParticipantsContent(
     modifier: Modifier = Modifier,
 ) {
     if (snapshot == null) {
-        Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-            Column(Modifier.fillMaxSize()) {
-                GalleryTopAppBar(title = stringResource(R.string.moment_participants_title), onBack = onBack,
-                    navigationContentDescription = stringResource(R.string.moment_participants_cancel))
-                if (loadFailed) {
-                    GalleryLoadErrorState(onReload, Modifier.weight(1f).fillMaxWidth(),
-                        body = stringResource(R.string.moment_participants_error))
-                } else GalleryIndeterminateProgressIndicator(Modifier.padding(16.dp))
-            }
+        Column(modifier.fillMaxSize()) {
+            MemorySheetHeader(stringResource(R.string.moment_participants_title), stringResource(R.string.moment_participants_local_only),
+                onBack, closeTag = "moment-participants-cancel")
+            if (loadFailed) {
+                GalleryLoadErrorState(onReload, Modifier.weight(1f).fillMaxWidth(),
+                    body = stringResource(R.string.moment_participants_error))
+            } else GalleryIndeterminateProgressIndicator(Modifier.padding(16.dp))
         }
         BackHandler(onBack = onBack)
         return
@@ -148,24 +170,27 @@ fun MomentParticipantsContent(
     BackHandler { cancel() }
     val conflict = current.reviewRequired || result == MomentParticipantsApplyResult.Conflict || result == MomentParticipantsApplyResult.Unavailable
     val request = current.request(snapshot).takeUnless { conflict }
-    Surface(modifier.fillMaxSize().testTag("moment-participants-screen").semantics { testTagsAsResourceId = true },
-        color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+    Box(modifier.fillMaxSize().testTag("moment-participants-screen").semantics { testTagsAsResourceId = true }) {
         Column(Modifier.fillMaxSize()) {
-            GalleryTopAppBar(title = stringResource(R.string.moment_participants_title), onBack = ::cancel,
-                navigationContentDescription = stringResource(R.string.moment_participants_cancel))
+            MemorySheetHeader(stringResource(R.string.moment_participants_title), stringResource(R.string.moment_participants_local_only),
+                ::cancel, closeTag = "moment-participants-cancel", closeEnabled = !saving)
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("moment-participants-list"),
                 contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
-                    Text(stringResource(R.string.moment_participants_local_only))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(current.mode == MomentParticipantsMode.Automatic,
-                            onClick = { draft = current.chooseMode(MomentParticipantsMode.Automatic, snapshot) }, enabled = !saving,
-                            label = { Text(stringResource(R.string.moment_participants_automatic)) }, modifier = Modifier.testTag("moment-participants-auto"))
-                        FilterChip(current.mode == MomentParticipantsMode.Manual,
-                            onClick = { draft = current.chooseMode(MomentParticipantsMode.Manual, snapshot) }, enabled = !saving,
-                            label = { Text(stringResource(R.string.moment_participants_manual)) }, modifier = Modifier.testTag("moment-participants-manual"))
+                    val modes = MomentParticipantsMode.entries
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        modes.forEachIndexed { index, mode ->
+                            SegmentedButton(current.mode == mode, onClick = { draft = current.chooseMode(mode, snapshot) },
+                                shape = SegmentedButtonDefaults.itemShape(index, modes.size), enabled = !saving, icon = {},
+                                modifier = Modifier.testTag(if (mode == MomentParticipantsMode.Automatic) "moment-participants-auto" else "moment-participants-manual")) {
+                                Text(stringResource(if (mode == MomentParticipantsMode.Automatic) R.string.moment_participants_automatic
+                                    else R.string.moment_participants_manual), maxLines = 1)
+                            }
+                        }
                     }
-                    Text(stringResource(if (current.mode == MomentParticipantsMode.Automatic) R.string.moment_participants_automatic_hint else R.string.moment_participants_manual_hint))
+                    Text(stringResource(if (current.mode == MomentParticipantsMode.Automatic) R.string.moment_participants_automatic_hint
+                        else R.string.moment_participants_manual_hint), Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (conflict) item {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
@@ -182,20 +207,37 @@ fun MomentParticipantsContent(
                     Text(stringResource(R.string.moment_participants_error), Modifier.testTag("moment-participants-error"))
                     if (loadFailed) TextButton(onClick = onReload, enabled = !saving) { Text(stringResource(R.string.moment_participants_retry)) }
                 }
-                item {
-                    Text(pluralStringResource(R.plurals.moment_participants_count, current.selectedIds.size, current.selectedIds.size), Modifier.testTag("moment-participants-count"))
-                    if (current.mode == MomentParticipantsMode.Manual) TextButton(onClick = { draft = current.copy(selectedIds = emptySet()) }, enabled = !saving,
-                        modifier = Modifier.testTag("moment-participants-clear")) { Text(stringResource(R.string.moment_participants_clear)) }
-                    OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.moment_participants_search)) },
+                if (snapshot.people.isNotEmpty()) item {
+                    OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.moment_participants_search)) },
+                        leadingIcon = { Icon(GalleryIcons.Search, contentDescription = null) }, shape = CircleShape,
                         singleLine = true, modifier = Modifier.fillMaxWidth().testTag("moment-participants-search"))
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(pluralStringResource(R.plurals.moment_participants_count, current.selectedIds.size, current.selectedIds.size),
+                            Modifier.weight(1f).testTag("moment-participants-count"), style = MaterialTheme.typography.titleSmall)
+                        if (current.mode == MomentParticipantsMode.Manual && current.selectedIds.isNotEmpty())
+                            TextButton(onClick = { draft = current.copy(selectedIds = emptySet()) }, enabled = !saving,
+                                modifier = Modifier.testTag("moment-participants-clear")) { Text(stringResource(R.string.moment_participants_clear)) }
+                    }
                 }
                 val rows = snapshot.people.withIndex().filter { (_, person) ->
                     (query.isBlank() || person.displayName.orEmpty().contains(query.trim(), ignoreCase = true)) &&
                         (current.mode == MomentParticipantsMode.Manual || person.clusterId in snapshot.automaticIds)
                 }
                 if (rows.isEmpty()) item {
-                    Text(stringResource(if (query.isNotBlank()) R.string.moment_participants_no_matches else R.string.moment_participants_empty),
-                        Modifier.testTag("moment-participants-empty"))
+                    if (query.isNotBlank()) GalleryInlineEmpty(
+                        stringResource(R.string.moment_participants_no_matches),
+                        modifier = Modifier.testTag("moment-participants-empty"),
+                        icon = GalleryIcons.Search,
+                    ) else Column(Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("moment-participants-empty"),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+                            Icon(GalleryIcons.User, contentDescription = null, Modifier.padding(16.dp))
+                        }
+                        Text(stringResource(R.string.memories_people_empty_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.memories_people_empty_body), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    }
                 }
                 itemsIndexed(rows, key = { _, person -> person.value.clusterId }) { _, indexed ->
                     val person = indexed.value
@@ -211,10 +253,7 @@ fun MomentParticipantsContent(
                 }
             }
             GalleryProgressSlot(saving) { GalleryIndeterminateProgressIndicator(Modifier.testTag("moment-participants-saving")) }
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = ::cancel, enabled = !saving, modifier = Modifier.weight(1f).testTag("moment-participants-cancel")) {
-                    Text(stringResource(R.string.moment_participants_cancel))
-                }
+            Row(Modifier.fillMaxWidth().padding(16.dp)) {
                 Button(onClick = {
                     val action = request ?: return@Button
                     saving = true; result = null
@@ -227,7 +266,7 @@ fun MomentParticipantsContent(
                             if (outcome == MomentParticipantsApplyResult.Saved) onApplied()
                         } finally { saving = false }
                     }
-                }, enabled = !saving && !loadFailed && request != null, modifier = Modifier.weight(1f).testTag("moment-participants-apply")) {
+                }, enabled = !saving && !loadFailed && request != null, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp).testTag("moment-participants-apply")) {
                     Text(stringResource(if (result == MomentParticipantsApplyResult.Failed) R.string.moment_participants_retry else R.string.moment_participants_apply))
                 }
             }
