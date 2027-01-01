@@ -33,7 +33,6 @@
     <string name="pet_unassigned">Vérifier les non attribués</string>
     <string name="pet_excluded">Exclus</string>
     <string name="pet_all">Toutes les observations</string>
-    <string name="pet_next">Page suivante</string>
     <string name="pet_refresh">Actualiser / première page</string>
     <string name="pet_name">Nom de l’animal</string>
     <string name="pet_create">Créer un groupe</string>

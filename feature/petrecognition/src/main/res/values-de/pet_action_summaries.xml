@@ -4,4 +4,7 @@
     <string name="pet_import_summary">Lädt ein bereits geprüftes Modellpaket, ohne Download</string>
     <string name="pet_enable_summary">Aktiviert die Tiererkennung mit den installierten Modellen</string>
     <string name="pet_analyze_summary">Sucht Katzen und Hunde in den Fotos auf diesem Gerät</string>
+    <string name="pet_reason_models_missing">Lade zuerst die Modelle herunter</string>
+    <string name="pet_reason_analysis_running">Die Analyse läuft bereits</string>
+    <string name="pet_reason_busy">Warte, bis die aktuelle Aufgabe abgeschlossen ist</string>
 </resources>

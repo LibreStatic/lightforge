@@ -29,6 +29,25 @@ import java.io.File
 class PetIdentityContentDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    @Test fun restoresTheVisibleGroupBeyondTheFirstPage() {
+        val repo = PetUiRepository(Uri.EMPTY)
+        repeat(80) { repo.groups += PetIdentityCard("group-$it", PetSpecies.Cat, "Cat $it", 1, null) }
+        val restore = StateRestorationTester(compose)
+        restore.setContent { LightforgeTheme { PetIdentityContent(repo, {}) } }
+        val grid = compose.onNodeWithTag("pet-identity-screen")
+        grid.performScrollToIndex(38)
+        compose.waitForIdle()
+        grid.performScrollToIndex(60)
+        compose.waitForIdle()
+        val anchor = compose.onNodeWithTag("pet-group-group-56")
+        anchor.assertIsDisplayed()
+        val top = anchor.fetchSemanticsNode().boundsInRoot.top
+        restore.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        anchor.assertIsDisplayed()
+        assertEquals(top, anchor.fetchSemanticsNode().boundsInRoot.top, 1f)
+    }
+
     @Test fun lightCompactReviewNamingSplitExcludeUndoAndClear() = workflow(false, 1f, 360)
     @Test fun darkLargeTextReviewNamingSplitExcludeUndoAndClear() = workflow(true, 1.6f, 360)
     @Test fun dynamicExpandedReviewNamingSplitExcludeUndoAndClear() = workflow(false, 1f, 840)
@@ -81,7 +100,10 @@ class PetIdentityContentDeviceTest {
             assertEquals("created", (repo.edits.last() as PetEdit.AcceptSuggestion).identityId)
             compose.onNodeWithTag("pet-identity-screen").performScrollToNode(hasText(context.getString(R.string.pet_groups)))
             compose.onNodeWithText(context.getString(R.string.pet_groups)).performClick()
-            click("pet-open-created")
+            click("pet-group-menu-created")
+            // The popup is outside the grid. Scrolling the grid can dismiss it.
+            compose.onNodeWithTag("pet-open-created").assertIsDisplayed().performClick()
+            compose.waitForIdle()
             click("pet-select-b")
             selectionAction("pet-split")
             compose.onNodeWithTag("pet-name").performTextInput("Other")
@@ -146,7 +168,11 @@ internal class PetUiRepository(uri:Uri) : PetIdentityRepository {
         summary.value=summary.value.copy(revision=summary.value.revision+1,enabled=enabled,modelFingerprint=modelFingerprint,undoToken=null)
         return true
     }
-    override suspend fun identitiesPage(afterId:String?,limit:Int)=PetPage(groups.toList(),null)
+    override suspend fun identitiesPage(afterId: String?, limit: Int): PetPage<PetIdentityCard> {
+        val start = if (afterId == null) 0 else groups.indexOfFirst { it.id == afterId } + 1
+        val items = groups.drop(start).take(limit)
+        return PetPage(items, if (start + items.size < groups.size) items.last().id else null)
+    }
     override suspend fun observationsPage(identityId:String?,filter:PetObservationFilter,afterId:String?,limit:Int)=PetPage(observations.filter {
         (identityId==null || it.identityId==identityId) && when(filter) {
             PetObservationFilter.All -> !it.excluded
