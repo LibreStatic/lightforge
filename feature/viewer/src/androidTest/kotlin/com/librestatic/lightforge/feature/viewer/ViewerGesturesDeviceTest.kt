@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipe
@@ -438,6 +439,23 @@ class ViewerGesturesDeviceTest {
         }
         compose.onNode(hasTestTag(VIDEO_LEGACY_SEEK_BAR_TEST_TAG)).assertExists()
         controller.close()
+    }
+
+    @Test fun speedPickerStaysOpenDuringPlaybackAndAppliesTheSelection() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine, playing = true)
+        try {
+            showVideo(controller, GestureSettings())
+            compose.onNode(hasTestTag("playback_speed_chip")).performClick()
+            compose.mainClock.advanceTimeBy(5_000)
+            compose.onNode(hasTestTag("playback_speed_1.5")).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(1.5f, controller.chosenSpeed, 0f)
+            assertEquals(1.5f, engine.speeds.last(), 0f)
+            compose.onNode(hasTestTag("playback_speed_sheet")).assertDoesNotExist()
+        } finally {
+            controller.close()
+        }
     }
 
     @Test fun holdingTheRightZoneFastForwardsAtTheConfiguredSpeedUntilRelease() {
