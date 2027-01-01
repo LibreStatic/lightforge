@@ -140,4 +140,6 @@
     <string name="adv_hide_files_failed">No se pudieron ocultar esos archivos.</string>
     <plurals name="adv_hide_files_done"><item quantity="one">Se ocultó %1$d archivo</item><item quantity="many">Se ocultaron %1$d archivos</item><item quantity="other">Se ocultaron %1$d archivos</item></plurals>
     <string name="outer_display_failed">No se pudo mostrar en la pantalla externa</string>
+    <string name="cleanup_review_copies">No se pudo aplicar el cambio. Revisa las copias y vuelve a intentarlo.</string>
+    <string name="cleanup_keep_failed">No se pudo guardar tu elección. Toca de nuevo la copia que quieres conservar.</string>
 </resources>

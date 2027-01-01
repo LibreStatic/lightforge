@@ -140,4 +140,6 @@
     <string name="adv_hide_files_failed">Impossible de masquer ces fichiers.</string>
     <plurals name="adv_hide_files_done"><item quantity="one">%1$d fichier masqué</item><item quantity="many">%1$d fichiers masqués</item><item quantity="other">%1$d fichiers masqués</item></plurals>
     <string name="outer_display_failed">Impossible d’afficher sur l’écran externe</string>
+    <string name="cleanup_review_copies">Modification impossible. Vérifiez les copies et réessayez.</string>
+    <string name="cleanup_keep_failed">Impossible d’enregistrer votre choix. Touchez à nouveau la copie à conserver.</string>
 </resources>

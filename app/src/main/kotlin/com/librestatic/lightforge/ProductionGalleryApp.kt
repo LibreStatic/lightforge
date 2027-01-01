@@ -2803,12 +2803,17 @@ internal fun ProductionGalleryApp(
                 SurfaceRoute.Cleanup -> {
                     // Collected only here so the cleanup queries run while the screen is shown.
                     val cleanup by viewModel.cleanup.collectAsState()
+                    val cleanupContext = androidx.compose.ui.platform.LocalContext.current
+                    LaunchedEffect(viewModel, cleanupContext) {
+                        viewModel.cleanupNotice.collect { snackbarHostState.showSnackbar(cleanupContext.getString(it)) }
+                    }
                     com.librestatic.lightforge.feature.collections.CleanupContent(
                         state = cleanup,
                         thumbnailLoader = thumbnails,
                         onBack = { route = SurfaceRoute.Root },
                         onEnableAnalysis = { viewModel.setCleanupAnalysisEnabled(true) },
                         onOpen = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
+                        onChooseKeep = viewModel::setCleanupKeep,
                         onTrashDuplicateCopies = viewModel::trashDuplicateCopies,
                         onTrashSection = viewModel::trashCleanupSection,
                     )

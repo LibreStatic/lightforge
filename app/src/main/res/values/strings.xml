@@ -160,4 +160,6 @@
     <string name="adv_hide_files_failed">Could not hide those files.</string>
     <plurals name="adv_hide_files_done"><item quantity="one">Hid %1$d file</item><item quantity="other">Hid %1$d files</item></plurals>
     <string name="outer_display_failed">Couldn’t show on the outer screen</string>
+    <string name="cleanup_review_copies">Could not apply this change. Review the copies and try again.</string>
+    <string name="cleanup_keep_failed">Could not save your choice. Tap the copy you want to keep to try again.</string>
 </resources>

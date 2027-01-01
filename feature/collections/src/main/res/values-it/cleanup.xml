@@ -8,11 +8,9 @@
     <string name="cleanup_analysis_hint">L’analisi viene eseguita su questo dispositivo durante la ricarica, o con Lightforge Studio aperta e batteria sufficiente. I risultati compaiono man mano.</string>
     <string name="cleanup_duplicates_title">Duplicati esatti</string>
     <string name="cleanup_keep">Mantieni</string>
-    <string name="cleanup_trash_copies">Sposta le copie nel cestino</string>
     <string name="cleanup_large_videos_title">Video grandi (100 MB o più)</string>
     <string name="cleanup_screenshots_title">Screenshot</string>
     <string name="cleanup_blurry_title">Foto sfocate</string>
-    <string name="cleanup_trash_all">Sposta tutto nel cestino</string>
     <string name="cleanup_empty">Ancora nessun risultato.</string>
     <string name="cleanup_trash_body">Puoi ripristinare gli elementi dal cestino finché non vengono eliminati automaticamente.</string>
     <string name="cleanup_trash_confirm">Sposta nel cestino</string>
@@ -44,8 +42,24 @@
         <item quantity="other">%d foto potrebbero essere sfocate</item>
     </plurals>
     <plurals name="cleanup_trash_title">
-        <item quantity="one">Spostare %d elemento nel cestino?</item>
-        <item quantity="many">Spostare %d elementi nel cestino?</item>
-        <item quantity="other">Spostare %d elementi nel cestino?</item>
+        <item quantity="one">Spostare %1$d elemento (%2$s) nel cestino?</item>
+        <item quantity="many">Spostare %1$d elementi (%2$s) nel cestino?</item>
+        <item quantity="other">Spostare %1$d elementi (%2$s) nel cestino?</item>
     </plurals>
+    <plurals name="cleanup_trash_bulk">
+        <item quantity="one">Sposta %1$d nel cestino · %2$s</item>
+        <item quantity="many">Sposta %1$d nel cestino · %2$s</item>
+        <item quantity="other">Sposta %1$d nel cestino · %2$s</item>
+    </plurals>
+    <plurals name="cleanup_trash_shown_copies">
+        <item quantity="one">Viene mostrata %1$d copia su %2$d</item>
+        <item quantity="many">Vengono mostrate %1$d copie su %2$d</item>
+        <item quantity="other">Vengono mostrate %1$d copie su %2$d</item>
+    </plurals>
+    <string name="cleanup_keep_folder">Si mantiene: %1$s</string>
+    <string name="cleanup_keep_change_hint">Tocca per mantenere questa copia</string>
+    <string name="cleanup_keep_selected">Copia mantenuta, in %1$s</string>
+    <string name="cleanup_copy_in_folder">Copia in %1$s, tocca per mantenerla</string>
+    <string name="cleanup_folder_unknown">Cartella sconosciuta</string>
+    <string name="cleanup_open_copy">Apri copia in %1$s</string>
 </resources>

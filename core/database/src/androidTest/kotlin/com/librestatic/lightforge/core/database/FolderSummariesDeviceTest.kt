@@ -207,6 +207,27 @@ class FolderSummariesDeviceTest {
         }
     }
 
+    @Test
+    fun thirtySevenToThirtyEightCreatesCleanupKeepChoices() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val name = "cleanup-keep-choices-migration-${UUID.randomUUID()}.db"
+        val helper = MigrationTestHelper(instrumentation, GalleryDatabase::class.java)
+        try {
+            helper.createDatabase(name, 37).use { }
+            helper.runMigrationsAndValidate(name, 38, true, GalleryDatabaseFactory.Migration37To38).use { db ->
+                db.execSQL("INSERT INTO cleanup_keep_choices(groupId,volumeName,mediaStoreId) VALUES('g','external_primary',42)")
+                db.query("SELECT volumeName,mediaStoreId FROM cleanup_keep_choices WHERE groupId='g'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("external_primary", it.getString(0))
+                    assertEquals(42L, it.getLong(1))
+                }
+            }
+        } finally {
+            check(context.deleteDatabase(name))
+        }
+    }
+
     private fun mediaEntity(id: Long, scanId: Long, accessible: Boolean = true) = MediaItemEntity(
         volumeName = "external_primary", mediaStoreId = id, mediaType = 1, mimeType = "image/jpeg", displayName = "a.jpg",
         dateTakenMillis = null, bucketId = 10, bucketDisplayName = "Pictures", relativePath = "Pictures/", sizeBytes = 100,

@@ -140,4 +140,6 @@
     <string name="adv_hide_files_failed">Impossibile nascondere questi file.</string>
     <plurals name="adv_hide_files_done"><item quantity="one">%1$d file nascosto</item><item quantity="many">%1$d file nascosti</item><item quantity="other">%1$d file nascosti</item></plurals>
     <string name="outer_display_failed">Impossibile mostrare sullo schermo esterno</string>
+    <string name="cleanup_review_copies">Impossibile applicare la modifica. Controlla le copie e riprova.</string>
+    <string name="cleanup_keep_failed">Impossibile salvare la scelta. Tocca di nuovo la copia da conservare.</string>
 </resources>

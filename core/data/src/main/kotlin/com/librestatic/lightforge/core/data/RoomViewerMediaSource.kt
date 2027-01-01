@@ -131,15 +131,17 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
      * even when it was removed or no longer matches the query filters, so callers that need a real
      * member of the query must check this first.
      */
-    suspend fun contains(query: MediaQuery, anchor: TimelineMedia): Boolean {
+    suspend fun contains(query: MediaQuery, anchor: TimelineMedia): Boolean = contains(query, anchor.key)
+
+    suspend fun contains(query: MediaQuery, key: MediaKey): Boolean {
         require(query.scope !is MediaQuery.Scope.Search) {
             "Search viewer windows are resolved by the search result source"
         }
         val base = baseQuery(query)
         val args = base.args.toMutableList()
         val where = base.where + listOf("m.volumeName=?", "m.mediaStoreId=?")
-        args += anchor.key.volumeName
-        args += anchor.key.mediaStoreId
+        args += key.volumeName
+        args += key.mediaStoreId
         return dao.rawSelectionPage(
             SimpleSQLiteQuery(
                 "SELECT m.* FROM ${base.from} WHERE ${where.joinToString(" AND ")} LIMIT 1",
