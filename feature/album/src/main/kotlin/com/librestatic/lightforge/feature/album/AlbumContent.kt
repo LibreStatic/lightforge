@@ -64,6 +64,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryStateContent
 import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
 import com.librestatic.lightforge.core.designsystem.mediaGridLayout
+import com.librestatic.lightforge.core.designsystem.mediaGridRowWidth
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.MediaSelectionOverlay
@@ -217,7 +218,9 @@ fun AlbumContent(
                     ),
                 ),
             ) {
-                item(key = "album-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header() }
+                item(key = "album-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    Box(Modifier.mediaGridRowWidth(maxWidth, layout)) { header() }
+                }
                 items(items.itemCount, key = { index ->
                     items.itemSnapshotList.getOrNull(index)?.key?.let { "${it.volumeName}:${it.mediaStoreId}" } ?: "pending:$index"
                 }, contentType = { "media" }) { index ->

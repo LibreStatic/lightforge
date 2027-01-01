@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -20,10 +21,12 @@ import kotlinx.coroutines.flow.flowOf
 // Renders the real DocumentsGrid with fake rows; thumbnails are shared synthetic images.
 
 /** A page of documents with the compact-window controls as the grid's first item. */
+@Preview
 @Composable
 fun DocumentsGridPreview() = DocumentsGridFrame(List(14) { document(it) }, withHeader = true)
 
 /** A handful of documents without the header, as in the wide two-pane layout. */
+@Preview
 @Composable
 fun DocumentsGridSparsePreview() = DocumentsGridFrame(List(2) { document(it) }, withHeader = false)
 

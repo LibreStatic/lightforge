@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -11,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -132,6 +135,11 @@ fun mediaGridLayout(
     )
 }
 
+/** Let a full-span item use both margins even when sparse tiles occupy only part of the pane. */
+fun Modifier.mediaGridRowWidth(paneWidth: Dp, layout: MediaGridLayout): Modifier =
+    wrapContentWidth(Alignment.Start, unbounded = true)
+        .width((paneWidth - layout.startPadding * 2).coerceAtLeast(0.dp))
+
 /**
  * A lazy grid of square media cells sized by [mediaGridLayout]. The grid measures its own width,
  * so it adapts to panes, rails and side panels as well as to the window.
@@ -152,6 +160,7 @@ fun AdaptiveMediaGrid(
     bottomPadding: Dp = galleryBottomContentPadding(),
     gridModifier: Modifier = Modifier,
     layout: MediaGridLayout? = null,
+    edgePadding: Dp? = null,
     content: LazyGridScope.(MediaGridLayout) -> Unit,
 ) {
     BoxWithConstraints(modifier) {
@@ -159,6 +168,7 @@ fun AdaptiveMediaGrid(
             availableWidth = maxWidth,
             minCellSize = minCellSize ?: AdaptiveMediaGridDefaults.minCellSize(maxWidth),
             itemCount = itemCount,
+            edgePadding = edgePadding ?: AdaptiveMediaGridDefaults.edgePadding(maxWidth),
         )
         LazyVerticalGrid(
             columns = GridCells.Fixed(gridLayout.columns),

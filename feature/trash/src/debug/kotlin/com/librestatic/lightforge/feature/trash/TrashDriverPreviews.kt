@@ -68,3 +68,6 @@ private fun trashed(index: Int): TimelineMedia {
         displayName = "IMG_20260${index % 9 + 1}12_1043$index.jpg",
     )
 }
+
+@Composable
+fun TrashThreePreview() = TrashFrame(List(3) { trashed(it) })

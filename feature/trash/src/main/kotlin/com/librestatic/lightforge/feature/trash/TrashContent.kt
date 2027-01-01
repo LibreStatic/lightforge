@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -49,6 +47,7 @@ import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
 import com.librestatic.lightforge.core.designsystem.mediaGridLayout
+import com.librestatic.lightforge.core.designsystem.mediaGridRowWidth
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
@@ -117,8 +116,7 @@ fun TrashContent(
                     // full grid width instead of the width of one large tile.
                     TrashInfoBanner(
                         Modifier
-                            .wrapContentWidth(Alignment.Start, unbounded = true)
-                            .width(maxWidth - layout.startPadding * 2)
+                            .mediaGridRowWidth(maxWidth, layout)
                             .padding(vertical = GallerySpacing.Md),
                     )
                 }

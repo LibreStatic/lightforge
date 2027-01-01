@@ -8,7 +8,6 @@ import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorState
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
@@ -490,6 +489,8 @@ internal fun DocumentsGrid(
 ) {
     com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid(
         modifier = modifier,
+        // The pane supplies both margins. Keep column widths stable while pages load.
+        edgePadding = 0.dp,
         minCellSize = DocumentMinCellSize,
         gridModifier = Modifier.testTag("documents-list"),
         bottomPadding = bottomPadding,
@@ -504,7 +505,8 @@ internal fun DocumentsGrid(
                 val id = row.key().saved()
                 val name = row.media.displayName ?: stringResource(R.string.documents_untitled)
                 Card(
-                    Modifier.fillMaxWidth(),
+                    onClick = { onOpen(id) },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -515,7 +517,7 @@ internal fun DocumentsGrid(
                         DocumentImage(
                             row,
                             thumbnailLoader,
-                            Modifier.fillMaxWidth().aspectRatio(1f).clickable { onOpen(id) },
+                            Modifier.fillMaxWidth().aspectRatio(1f),
                         )
                         val selectionBackground = MaterialTheme.colorScheme.surface
                         Checkbox(
@@ -530,7 +532,7 @@ internal fun DocumentsGrid(
                         )
                     }
                     Column(
-                        Modifier.fillMaxWidth().clickable { onOpen(id) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)

@@ -74,6 +74,7 @@ import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.mediaGridLayout
+import com.librestatic.lightforge.core.designsystem.mediaGridRowWidth
 import com.librestatic.lightforge.core.designsystem.GalleryContentWidths
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
 import com.librestatic.lightforge.core.designsystem.galleryWindowClass
@@ -392,7 +393,7 @@ private fun SearchResultsGrid(
             }
             if (loading && !terminal) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    SearchLoadingIndicatorRow(Modifier.padding(vertical = 12.dp))
+                    SearchLoadingIndicatorRow(Modifier.mediaGridRowWidth(maxWidth, layout).padding(vertical = 12.dp))
                 }
             }
         }
