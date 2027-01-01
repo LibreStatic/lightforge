@@ -32,4 +32,5 @@
     <string name="album_more_options">More options</string>
     <string name="album_cover_action">Choose cover</string>
     <string name="album_rename_folder">Rename folder</string>
+    <string name="album_slideshow">Slideshow</string>
 </resources>

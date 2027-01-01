@@ -1,6 +1,7 @@
 package com.librestatic.lightforge
 
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.catch
 
 import androidx.room.withTransaction
@@ -191,6 +192,7 @@ import com.librestatic.lightforge.feature.collections.PersonCardUi
 import com.librestatic.lightforge.feature.collections.PersonMemberCardUi
 import com.librestatic.lightforge.feature.settings.GalleryFolderOption
 import com.librestatic.lightforge.feature.permissions.PermissionCoordinator
+import com.librestatic.lightforge.feature.viewer.PhotoFailure
 import com.librestatic.lightforge.feature.viewer.PhotoLoadState
 import com.librestatic.lightforge.feature.viewer.PhotoPreviewTransition
 import com.librestatic.lightforge.feature.viewer.PhotoViewerPipeline
@@ -8000,6 +8002,46 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun mediaUri(media: TimelineMedia): Uri = media.uri()
+
+    /**
+     * The items a slideshow from [source] plays, in the order of the grid they were started from:
+     * the whole viewer or album query walked in windows (bounded), or the selection. Falls back to
+     * the viewer's loaded window when its query cannot be walked, such as a search.
+     */
+    internal suspend fun slideshowItems(source: SlideshowSource): List<TimelineMedia> {
+        val active = runtime.value ?: return emptyList()
+        suspend fun walk(query: MediaQuery): List<TimelineMedia> = withContext(Dispatchers.IO) {
+            val anchor = active.selectionTargets.firstMedia(query) ?: return@withContext emptyList()
+            active.viewerMedia.all(query, anchor)
+        }
+        return try {
+            when (source) {
+                is SlideshowSource.Viewer -> {
+                    val query = viewerQuery
+                    if (query.scope is MediaQuery.Scope.Search) source.fallback
+                    else walk(query).takeIf { items -> items.any { it.key == source.current.key } } ?: source.fallback
+                }
+                is SlideshowSource.Album -> walk(albumQuery(source.album.key, source.filter, source.sort))
+                SlideshowSource.Selection -> when (val selected = mutableSelection.value) {
+                    is SelectionSpec.Explicit -> selected.keys.mapNotNull(explicitTargets::get).map { target ->
+                        TimelineMedia(target.key, target.kind, 0L, 0L, 0, 0, 0L)
+                    }
+                    is SelectionSpec.QueryAll -> walk(selected.querySnapshot).filterNot { it.key in selected.exclusions }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            (source as? SlideshowSource.Viewer)?.fallback.orEmpty()
+        }
+    }
+
+    /** Decodes one slideshow photo at screen size; the slideshow shows it once it is ready. */
+    fun slideshowPhoto(uri: Uri): Flow<PhotoLoadState> = flow {
+        val active = runtime.value
+        if (active == null) emit(PhotoLoadState.Error(PhotoFailure.CorruptOrUnsupported))
+        else emitAll(PhotoViewerPipeline(active.decoder).load(uri, 1_440, 3_120))
+    }
 
     private var verifiedRuntime: GalleryRuntime? = null
     private var searchIndexVerified = false

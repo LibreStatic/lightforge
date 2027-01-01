@@ -12,6 +12,7 @@ data class GallerySettings(
     val security: SecuritySettings = SecuritySettings(),
     val analysis: AnalysisSettings = AnalysisSettings(),
     val appearance: AppearanceSettings = AppearanceSettings(),
+    val slideshow: SlideshowSettings = SlideshowSettings(),
 ) {
     companion object {
         const val CurrentSchemaVersion = 5
@@ -160,6 +161,26 @@ data class PlaybackSettings(
     companion object {
         /** Speeds offered by the viewer's playback speed picker, slowest first. */
         val PlaybackSpeeds: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+    }
+}
+
+/** Look of the slideshow's changes between items. */
+enum class SlideshowTransition { Fade, KenBurns }
+
+/** Last options chosen for the full-screen slideshow. */
+data class SlideshowSettings(
+    val intervalSeconds: Int = 5,
+    val shuffle: Boolean = false,
+    val transition: SlideshowTransition = SlideshowTransition.Fade,
+    val includeVideos: Boolean = true,
+    val keepScreenOn: Boolean = true,
+    val repeat: Boolean = true,
+    /** Also show the slideshow on the outer display or face to face when the device offers it. */
+    val mirrorToSharedView: Boolean = false,
+) {
+    companion object {
+        /** Seconds each photo stays on screen, shortest first. */
+        val IntervalSeconds: List<Int> = listOf(3, 5, 10, 30)
     }
 }
 

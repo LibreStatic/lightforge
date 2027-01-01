@@ -80,4 +80,12 @@
     <string name="portable_preferences_value_legacyseekbar">Barre de lecture</string>
     <string name="portable_preferences_value_filmstrip">Bande de vignettes</string>
     <string name="portable_preferences_field_swipeup">Balayer vers le haut pour les détails</string>
+    <string name="portable_preferences_field_slideshow_interval">Intervalle du diaporama</string>
+    <string name="portable_preferences_field_slideshow_shuffle">Ordre aléatoire du diaporama</string>
+    <string name="portable_preferences_field_slideshow_transition">Transition du diaporama</string>
+    <string name="portable_preferences_field_slideshow_videos">Vidéos dans le diaporama</string>
+    <string name="portable_preferences_field_slideshow_keep_screen_on">Écran allumé pendant le diaporama</string>
+    <string name="portable_preferences_field_slideshow_repeat">Répéter le diaporama</string>
+    <string name="portable_preferences_value_fade">Fondu</string>
+    <string name="portable_preferences_value_kenburns">Ken Burns</string>
 </resources>

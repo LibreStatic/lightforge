@@ -359,6 +359,13 @@ private fun fieldLabel(field: PortablePreferenceField): Int =
         PortablePreferenceField.PlaybackSpeed -> R.string.settings_playback_speed
         PortablePreferenceField.Scrubbing -> R.string.portable_preferences_field_scrubbing
         PortablePreferenceField.InterpolationEngine -> R.string.portable_preferences_field_frame_interpolation
+        PortablePreferenceField.SlideshowInterval -> R.string.portable_preferences_field_slideshow_interval
+        PortablePreferenceField.SlideshowShuffle -> R.string.portable_preferences_field_slideshow_shuffle
+        PortablePreferenceField.SlideshowTransitionStyle -> R.string.portable_preferences_field_slideshow_transition
+        PortablePreferenceField.SlideshowIncludeVideos -> R.string.portable_preferences_field_slideshow_videos
+        PortablePreferenceField.SlideshowKeepScreenOn -> R.string.portable_preferences_field_slideshow_keep_screen_on
+        PortablePreferenceField.SlideshowRepeat -> R.string.portable_preferences_field_slideshow_repeat
+        PortablePreferenceField.SlideshowMirror -> R.string.settings_slideshow_mirror
         PortablePreferenceField.DoubleTap -> R.string.portable_preferences_field_doubletap
         PortablePreferenceField.Pinch -> R.string.portable_preferences_field_pinch
         PortablePreferenceField.SwipeDown -> R.string.portable_preferences_field_swipedown
@@ -400,6 +407,8 @@ private fun valueLabel(value: String): Int? =
         "Day" -> R.string.portable_preferences_value_day
         "Month" -> R.string.portable_preferences_value_month
         "Year" -> R.string.portable_preferences_value_year
+        "Fade" -> R.string.portable_preferences_value_fade
+        "KenBurns" -> R.string.portable_preferences_value_kenburns
         "None" -> R.string.portable_preferences_value_none
         "SlowMotion" -> R.string.settings_video_action_slow_motion
         "FastForward" -> R.string.settings_video_action_fast_forward

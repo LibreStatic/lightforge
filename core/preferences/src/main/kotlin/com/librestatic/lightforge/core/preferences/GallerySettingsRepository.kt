@@ -290,6 +290,12 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         playback.videoPlaybackSpeed.takeIf { it in PlaybackSettings.PlaybackSpeeds }
                             ?: 1f
                 ),
+            slideshow =
+                slideshow.copy(
+                    intervalSeconds =
+                        slideshow.intervalSeconds.takeIf { it in SlideshowSettings.IntervalSeconds }
+                            ?: 5
+                ),
             gestures =
                 gestures.copy(
                     photoMaxZoom = gestures.photoMaxZoom.coerceIn(2f, 8f),
@@ -463,6 +469,18 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         mode = p[Keys.AppearanceMode]?.enumOrDefault(ThemeMode.System) ?: ThemeMode.System,
                         pureBlack = p[Keys.PureBlack] ?: false,
                     ),
+                slideshow =
+                    SlideshowSettings(
+                        intervalSeconds = p[Keys.SlideshowInterval] ?: 5,
+                        shuffle = p[Keys.SlideshowShuffle] ?: false,
+                        transition =
+                            p[Keys.SlideshowTransition]?.enumOrDefault(SlideshowTransition.Fade)
+                                ?: SlideshowTransition.Fade,
+                        includeVideos = p[Keys.SlideshowIncludeVideos] ?: true,
+                        keepScreenOn = p[Keys.SlideshowKeepScreenOn] ?: true,
+                        repeat = p[Keys.SlideshowRepeat] ?: true,
+                        mirrorToSharedView = p[Keys.SlideshowMirror] ?: false,
+                    ),
             )
             .normalized()
 
@@ -545,6 +563,13 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.AppearancePalette] = s.appearance.palette.name
         p[Keys.AppearanceMode] = s.appearance.mode.name
         p[Keys.PureBlack] = s.appearance.pureBlack
+        p[Keys.SlideshowInterval] = s.slideshow.intervalSeconds
+        p[Keys.SlideshowShuffle] = s.slideshow.shuffle
+        p[Keys.SlideshowTransition] = s.slideshow.transition.name
+        p[Keys.SlideshowIncludeVideos] = s.slideshow.includeVideos
+        p[Keys.SlideshowKeepScreenOn] = s.slideshow.keepScreenOn
+        p[Keys.SlideshowRepeat] = s.slideshow.repeat
+        p[Keys.SlideshowMirror] = s.slideshow.mirrorToSharedView
     }
 
     private fun GallerySettings.toJson() =
@@ -674,6 +699,18 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("pureBlack", appearance.pureBlack)
                 },
             )
+            put(
+                "slideshow",
+                JSONObject().apply {
+                    put("intervalSeconds", slideshow.intervalSeconds)
+                    put("shuffle", slideshow.shuffle)
+                    put("transition", slideshow.transition.name)
+                    put("includeVideos", slideshow.includeVideos)
+                    put("keepScreenOn", slideshow.keepScreenOn)
+                    put("repeat", slideshow.repeat)
+                    put("mirrorToSharedView", slideshow.mirrorToSharedView)
+                },
+            )
         }
 
     private fun JSONObject.toSettings(): GallerySettings {
@@ -689,6 +726,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val s = optJSONObject("security") ?: JSONObject()
         val a = optJSONObject("analysis") ?: JSONObject()
         val ap = optJSONObject("appearance") ?: JSONObject()
+        val sl = optJSONObject("slideshow") ?: JSONObject()
         return GallerySettings(
             schemaVersion = optInt("schemaVersion", 1),
             library =
@@ -829,6 +867,16 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     mode = ap.optString("mode").enumOrDefault(ThemeMode.System),
                     pureBlack = ap.bool("pureBlack", false),
                 ),
+            slideshow =
+                SlideshowSettings(
+                    intervalSeconds = sl.optInt("intervalSeconds", 5),
+                    shuffle = sl.bool("shuffle", false),
+                    transition = sl.optString("transition").enumOrDefault(SlideshowTransition.Fade),
+                    includeVideos = sl.bool("includeVideos", true),
+                    keepScreenOn = sl.bool("keepScreenOn", true),
+                    repeat = sl.bool("repeat", true),
+                    mirrorToSharedView = sl.bool("mirrorToSharedView", false),
+                ),
         )
     }
 
@@ -910,6 +958,13 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val AppearancePalette = stringPreferencesKey("appearance.palette")
         val AppearanceMode = stringPreferencesKey("appearance.mode")
         val PureBlack = booleanPreferencesKey("appearance.pure_black")
+        val SlideshowInterval = intPreferencesKey("slideshow.interval_seconds")
+        val SlideshowShuffle = booleanPreferencesKey("slideshow.shuffle")
+        val SlideshowTransition = stringPreferencesKey("slideshow.transition")
+        val SlideshowIncludeVideos = booleanPreferencesKey("slideshow.include_videos")
+        val SlideshowKeepScreenOn = booleanPreferencesKey("slideshow.keep_screen_on")
+        val SlideshowRepeat = booleanPreferencesKey("slideshow.repeat")
+        val SlideshowMirror = booleanPreferencesKey("slideshow.mirror_to_shared_view")
     }
 
     private inline fun <reified T : Enum<T>> String.enumOrDefault(default: T): T =

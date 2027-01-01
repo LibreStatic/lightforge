@@ -54,4 +54,24 @@
     <string name="viewer_playback_speed_normal">Normale</string>
     <string name="viewer_playback_speed_description">Vitesse de lecture, %1$s</string>
     <string name="viewer_enter_pip">Image dans l\'image</string>
+    <string name="slideshow_menu">Diaporama</string>
+    <string name="slideshow_options_title">Diaporama</string>
+    <string name="slideshow_start">Démarrer</string>
+    <string name="slideshow_interval">Durée par photo</string>
+    <string name="slideshow_interval_seconds">%1$d s</string>
+    <string name="slideshow_transition">Transition</string>
+    <string name="slideshow_transition_fade">Fondu</string>
+    <string name="slideshow_transition_ken_burns">Ken Burns</string>
+    <string name="slideshow_shuffle">Ordre aléatoire</string>
+    <string name="slideshow_include_videos">Inclure les vidéos</string>
+    <string name="slideshow_repeat">Répéter</string>
+    <string name="slideshow_keep_screen_on">Garder l’écran allumé</string>
+    <string name="slideshow_description">Diaporama</string>
+    <string name="slideshow_close">Fermer le diaporama</string>
+    <string name="slideshow_options">Options du diaporama</string>
+    <string name="slideshow_pause">Mettre le diaporama en pause</string>
+    <string name="slideshow_play">Reprendre le diaporama</string>
+    <string name="slideshow_next">Suivant</string>
+    <string name="slideshow_previous">Précédent</string>
+    <string name="slideshow_empty">Il n’y a rien à afficher dans un diaporama ici.</string>
 </resources>

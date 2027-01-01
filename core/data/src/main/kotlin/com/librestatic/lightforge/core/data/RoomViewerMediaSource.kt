@@ -35,6 +35,23 @@ internal fun assembleViewerWindow(
     )
 }
 
+internal fun MediaQuery.Grouping.viewerGroupExpression(): String? {
+    val pattern = when (this) {
+        MediaQuery.Grouping.None -> return null
+        MediaQuery.Grouping.Day -> "%Y-%m-%d"
+        MediaQuery.Grouping.Month -> "%Y-%m"
+        MediaQuery.Grouping.Year -> "%Y"
+    }
+    return "strftime('$pattern', m.timelineSortMillis/1000, 'unixepoch', 'localtime')"
+}
+
+internal fun MediaQuery.viewerSortExpression(): String = when (sortField) {
+    MediaQuery.SortField.DateTaken -> "m.timelineSortMillis"
+    MediaQuery.SortField.DateModified -> "m.dateModifiedSeconds"
+    MediaQuery.SortField.Name -> "LOWER(COALESCE(m.displayName,''))"
+    MediaQuery.SortField.Size -> "m.sizeBytes"
+}
+
 /** Loads a bounded, source-ordered window around the viewer anchor. */
 class RoomViewerMediaSource(database: GalleryDatabase) {
     private val dao = database.libraryDao()
@@ -56,6 +73,45 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
             next = next.map(MediaItemEntity::toTimelineMedia),
             radius = radius,
         )
+    }
+
+    /**
+     * Every item of [query] in source order, found by walking windows outward from [anchor] (which
+     * is part of the result). Stops after [maxItems] items so a huge library stays bounded.
+     */
+    suspend fun all(
+        query: MediaQuery,
+        anchor: TimelineMedia,
+        maxItems: Int = DefaultMaxAll,
+    ): List<TimelineMedia> {
+        require(maxItems >= 1)
+        val first = window(query, anchor, MaxRadius)
+        val after = ArrayList<TimelineMedia>()
+        val before = ArrayDeque<TimelineMedia>()
+        val anchorIndex = first.items.indexOfFirst { it.key == anchor.key }.coerceAtLeast(0)
+        after += first.items.drop(anchorIndex)
+        before.addAll(first.items.take(anchorIndex))
+        var hasNext = first.hasNext
+        var hasPrevious = first.hasPrevious
+        while (hasNext && after.size + before.size < maxItems) {
+            val cursor = after.last()
+            val next = window(query, cursor, MaxRadius)
+            val fresh = next.items.dropWhile { it.key != cursor.key }.drop(1)
+            if (fresh.isEmpty()) break
+            after += fresh
+            hasNext = next.hasNext
+        }
+        while (hasPrevious && after.size + before.size < maxItems) {
+            val cursor = before.firstOrNull() ?: after.first()
+            val previous = window(query, cursor, MaxRadius)
+            val fresh = previous.items.takeWhile { it.key != cursor.key }
+            if (fresh.isEmpty()) break
+            before.addAll(0, fresh)
+            hasPrevious = previous.hasPrevious
+        }
+        val ordered = (before + after).distinctBy { it.key }
+        val start = (ordered.indexOfFirst { it.key == anchor.key } - maxItems + 1).coerceAtLeast(0)
+        return ordered.drop(start).take(maxItems)
     }
 
     private suspend fun page(
@@ -119,12 +175,7 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
         // viewer window in exactly the same order as the source gallery.
         val useGreaterThan = ascendingSource != beforeInSource
         val comparison = if (useGreaterThan) ">" else "<"
-        val sortExpression = when (query.sortField) {
-            MediaQuery.SortField.DateTaken -> "m.timelineSortMillis"
-            MediaQuery.SortField.DateModified -> "m.dateModifiedSeconds"
-            MediaQuery.SortField.Name -> "LOWER(COALESCE(m.displayName,''))"
-            MediaQuery.SortField.Size -> "m.sizeBytes"
-        }
+        val sortExpression = query.viewerSortExpression()
         val sortAnchor: Any = when (query.sortField) {
             MediaQuery.SortField.DateTaken -> anchor.timelineSortMillis
             MediaQuery.SortField.DateModified -> anchor.dateModifiedSeconds
@@ -175,15 +226,9 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
             MediaQuery.Grouping.Year -> "yyyy"
             MediaQuery.Grouping.None -> error("Handled above")
         }
-        val sqlPattern = when (grouping) {
-            MediaQuery.Grouping.Day -> "%Y-%m-%d"
-            MediaQuery.Grouping.Month -> "%Y-%m"
-            MediaQuery.Grouping.Year -> "%Y"
-            MediaQuery.Grouping.None -> error("Handled above")
-        }
         val key = Instant.ofEpochMilli(anchor.timelineSortMillis).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern(pattern))
-        return "strftime('$sqlPattern', m.timelineSortMillis/1000, 'unixepoch', 'localtime')" to key
+        return requireNotNull(grouping.viewerGroupExpression()) to key
     }
 
     private enum class PageSide { Previous, Next }
@@ -191,5 +236,6 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
     companion object {
         const val DefaultRadius = 80
         const val MaxRadius = 200
+        const val DefaultMaxAll = 5_000
     }
 }

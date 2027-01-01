@@ -78,4 +78,12 @@
     <string name="portable_preferences_value_legacyseekbar">Seek bar</string>
     <string name="portable_preferences_value_filmstrip">Filmstrip</string>
     <string name="portable_preferences_field_swipeup">Swipe up to open details</string>
+    <string name="portable_preferences_field_slideshow_interval">Slideshow interval</string>
+    <string name="portable_preferences_field_slideshow_shuffle">Slideshow shuffle</string>
+    <string name="portable_preferences_field_slideshow_transition">Slideshow transition</string>
+    <string name="portable_preferences_field_slideshow_videos">Slideshow includes videos</string>
+    <string name="portable_preferences_field_slideshow_keep_screen_on">Keep screen on during slideshow</string>
+    <string name="portable_preferences_field_slideshow_repeat">Repeat slideshow</string>
+    <string name="portable_preferences_value_fade">Fade</string>
+    <string name="portable_preferences_value_kenburns">Ken Burns</string>
 </resources>

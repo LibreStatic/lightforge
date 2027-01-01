@@ -395,6 +395,10 @@ internal fun availableSurfaceRoute(
     else -> requested
 }
 
+// Keep the settings body in a separate Compose lambda so the route switch fits the JVM method limit.
+@Composable
+private fun SettingsRouteContent(content: @Composable () -> Unit) = content()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProductionGalleryApp(
@@ -583,6 +587,7 @@ internal fun ProductionGalleryApp(
     var lockPromptActive by remember { mutableStateOf(false) }
     var backgroundedAt by rememberSaveable { mutableStateOf(0L) }
     var sessionVideoMuted by remember { mutableStateOf<Boolean?>(null) }
+    var slideshowSource by remember { mutableStateOf<SlideshowSource?>(null) }
     val advancedStorageStatus = remember(context) {
         EntryPointAccessors.fromApplication(context.applicationContext, AdvancedStorageEntryPoint::class.java).status()
     }
@@ -1972,13 +1977,15 @@ internal fun ProductionGalleryApp(
                             coverFailed = albumCoverFailed,
                             coverRevision = albumCoverRevision,
                             showHeader = false,
+                            onSlideshow = { slideshowSource = SlideshowSource.Album(album, filter, sort) },
                             modifier = contentModifier,
                         )
                         }
                         }
                     }
                 }
-                SurfaceRoute.Viewer -> external?.let { externalMedia ->
+                // The slideshow covers the viewer; the viewer stays out of composition so nothing plays behind it.
+                SurfaceRoute.Viewer -> if (slideshowSource != null) Unit else external?.let { externalMedia ->
                     ExternalViewer(
                         media = externalMedia,
                         photo = externalPhoto,
@@ -2027,6 +2034,7 @@ internal fun ProductionGalleryApp(
                             privatePendingImport = media
                             route = SurfaceRoute.PrivateAlbum
                         },
+                        onSlideshow = { slideshowSource = SlideshowSource.Viewer(media, viewerState.items) },
                     )
                 } ?: PublicMediaRecoveryContent(
                     title = stringResource(R.string.external_unavailable),
@@ -2525,7 +2533,7 @@ internal fun ProductionGalleryApp(
                         onSelectionChange = viewModel::setMediaSelected,
                     )
                 }
-                SurfaceRoute.Settings -> {
+                SurfaceRoute.Settings -> SettingsRouteContent {
                     // Probed only here: the first call opens a DSP session and can take seconds; the choice stays hidden until then.
                     val dspAvailable by produceState(false, context) {
                         value = com.librestatic.lightforge.core.frameinterpolation.FrameInterpolationEngines.isDspAvailable(context)
@@ -2986,6 +2994,7 @@ internal fun ProductionGalleryApp(
                                 } else viewModel.selectAllTimeline()
                             },
                             onFavorite = viewModel::toggleSelectionFavorite,
+                            onSlideshow = { slideshowSource = SlideshowSource.Selection },
                             onTrash = { runDestructive { viewModel.beginSelectionSystemAction(MediaAction.Trash(true)) } },
                             onDelete = { runDestructive { viewModel.beginSelectionSystemAction(MediaAction.Delete) } },
                             onAddToAlbum = { showAddToAlbum = true },
@@ -3635,6 +3644,15 @@ internal fun ProductionGalleryApp(
                 }
             }
         }
+        slideshowSource?.let { active ->
+            SlideshowOverlay(
+                source = active,
+                viewModel = viewModel,
+                adaptiveInfo = adaptiveInfo,
+                thumbnailLoader = thumbnails,
+                onExit = { slideshowSource = null },
+            )
+        }
     }
 
     LaunchedEffect(activeVideoExports.isEmpty()) {
@@ -4280,6 +4298,7 @@ private fun SelectionActions(
     showShareLimitNote: Boolean = false,
     onSelectAll: () -> Unit,
     onFavorite: () -> Unit,
+    onSlideshow: () -> Unit = {},
     onTrash: () -> Unit,
     onDelete: () -> Unit,
     onAddToAlbum: () -> Unit,
@@ -4352,6 +4371,10 @@ private fun SelectionActions(
                 action(stringResource(R.string.selection_favorite), GalleryIcons.Heart, onFavorite, true, true, null),
                 action(stringResource(R.string.selection_trash), GalleryIcons.Trash, onTrash, true, true, null),
                 // Overflow only.
+                action(
+                    stringResource(com.librestatic.lightforge.feature.viewer.R.string.slideshow_menu),
+                    GalleryIcons.Play, onSlideshow, true, false, "selection-slideshow",
+                ),
                 action(
                     stringResource(com.librestatic.lightforge.feature.collections.R.string.manual_moment_title),
                     GalleryIcons.PhotoLibrary, onCreateMemory, canCreateMemory, false, "selection-create-memory",
@@ -4692,6 +4715,7 @@ private fun ViewerRoute(
     onSessionVideoMutedChange: (Boolean?) -> Unit = {},
     trashContext: Boolean = false,
     onMoveToPrivate: () -> Unit = {},
+    onSlideshow: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -4966,6 +4990,7 @@ private fun ViewerRoute(
             textRecognizer = rememberViewerTextRecognizer(),
             detailsState = viewerDetailsState,
             modifier = Modifier.fillMaxSize(),
+            onSlideshow = onSlideshow.takeUnless { trashContext },
             onShowOnOuterDisplay = sharedView.onShowOnOuterDisplay,
             onFaceToFace = sharedView.onFaceToFace,
             outerDisplayActive = sharedView.outerDisplayActive,

@@ -6,6 +6,7 @@ import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.mediastore.MediaActionTarget
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.selection.MediaQuery
 
 class RoomSelectionTargetSource(database: GalleryDatabase) {
@@ -21,6 +22,10 @@ class RoomSelectionTargetSource(database: GalleryDatabase) {
         }
     }
 
+    /** One item of [query], used as the starting point to walk the whole result in source order. */
+    suspend fun firstMedia(query: MediaQuery): TimelineMedia? =
+        dao.rawSelectionPage(build(query, null, 1, viewerOrder = true)).firstOrNull()?.toTimelineMedia()
+
     suspend fun count(query: MediaQuery): Long = dao.rawSelectionCount(build(query, null, null))
 
     /** Apply the same privacy exclusions as manualSource before counting toward the draft limit. */
@@ -31,7 +36,7 @@ class RoomSelectionTargetSource(database: GalleryDatabase) {
         }
     }
 
-    private fun build(query: MediaQuery, after: MediaKey?, limit: Int?, memory: Boolean = false): SimpleSQLiteQuery {
+    private fun build(query: MediaQuery, after: MediaKey?, limit: Int?, memory: Boolean = false, viewerOrder: Boolean = false): SimpleSQLiteQuery {
         require(query.sort == MediaQuery.Sort.NewestFirst || query.sort == MediaQuery.Sort.OldestFirst)
         val args = mutableListOf<Any>()
         val from = if (memory) "memory_base m" else when (val scope = query.scope) {
@@ -80,8 +85,15 @@ class RoomSelectionTargetSource(database: GalleryDatabase) {
         val tail = if (limit == null) "" else {
             args += limit
             val direction = if (query.sort == MediaQuery.Sort.OldestFirst) "ASC" else "DESC"
-            val chronological = if (memory) "m.timelineSortMillis $direction, " else ""
-            " ORDER BY ${chronological}m.volumeName ASC, m.mediaStoreId ASC LIMIT ?"
+            val order = when {
+                viewerOrder -> {
+                    val prefix = query.grouping.viewerGroupExpression()?.let { "$it $direction, " }.orEmpty()
+                    "$prefix${query.viewerSortExpression()} $direction, m.mediaStoreId $direction, m.volumeName $direction"
+                }
+                memory -> "m.timelineSortMillis $direction, m.volumeName ASC, m.mediaStoreId ASC"
+                else -> "m.volumeName ASC, m.mediaStoreId ASC"
+            }
+            " ORDER BY $order LIMIT ?"
         }
         val prefix = if (memory) MemoryVisibleCte else ""
         return SimpleSQLiteQuery("$prefix$select FROM $from WHERE ${where.joinToString(" AND ")}$tail", args.toTypedArray())

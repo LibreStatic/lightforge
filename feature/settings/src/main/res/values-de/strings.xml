@@ -350,4 +350,6 @@
     <string name="settings_save_search_history">Suchverlauf speichern</string>
     <string name="settings_save_search_history_supporting">Behält letzte Suchanfragen auf diesem Gerät. Beim Ausschalten werden sie gelöscht.</string>
     <string name="settings_playback_speed">Wiedergabegeschwindigkeit</string>
+    <string name="settings_slideshow_mirror">Diashow auf dem Außendisplay oder als Face to Face spiegeln</string>
+    <string name="settings_slideshow_mirror_summary">Diashows auf dem Außendisplay oder als Face to Face zeigen</string>
 </resources>

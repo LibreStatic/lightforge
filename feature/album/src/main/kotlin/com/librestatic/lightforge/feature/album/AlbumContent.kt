@@ -107,6 +107,8 @@ fun AlbumContent(
     onRenameFolder: (() -> Unit)? = null,
     onDeleteAlbum: (() -> Unit)? = null,
     deleteAlbumLabel: String? = null,
+    /** Opens the slideshow options for this album; null hides the menu item. */
+    onSlideshow: (() -> Unit)? = null,
     onSetCover: ((TimelineMedia?) -> Unit)? = null,
     coverWorking: Boolean = false,
     coverFailed: Boolean = false,
@@ -171,6 +173,7 @@ fun AlbumContent(
                 renameIsFolder = album.key is AlbumKey.Physical,
                 onDeleteAlbum = onDeleteAlbum.takeIf { album.key is AlbumKey.Virtual && deleteAlbumLabel != null },
                 deleteAlbumLabel = deleteAlbumLabel,
+                onSlideshow = onSlideshow,
                 onChooseCover = if (canSetCover) { { choosingCover = true } } else null,
                 onAutomaticCover = { reviewedCover = null; confirmCover = true },
                 onCancelCover = { if (!coverWorking) { choosingCover = false; reviewedCover = null; confirmCover = false } },
@@ -291,6 +294,7 @@ private fun AlbumHeader(
     renameIsFolder: Boolean,
     onDeleteAlbum: (() -> Unit)?,
     deleteAlbumLabel: String?,
+    onSlideshow: (() -> Unit)?,
     onChooseCover: (() -> Unit)?,
     onAutomaticCover: () -> Unit,
     onCancelCover: () -> Unit,
@@ -330,6 +334,7 @@ private fun AlbumHeader(
                 renameIsFolder = renameIsFolder,
                 onDeleteAlbum = onDeleteAlbum,
                 deleteAlbumLabel = deleteAlbumLabel,
+                onSlideshow = onSlideshow,
                 onChooseCover = onChooseCover,
             )
         }
@@ -352,6 +357,7 @@ private fun AlbumToolbar(
     renameIsFolder: Boolean,
     onDeleteAlbum: (() -> Unit)?,
     deleteAlbumLabel: String?,
+    onSlideshow: (() -> Unit)?,
     onChooseCover: (() -> Unit)?,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
@@ -405,11 +411,19 @@ private fun AlbumToolbar(
                 }
             }
         }
-        if (coverInMenu || onRenameAlbum != null || onDeleteAlbum != null) Box {
+        if (coverInMenu || onSlideshow != null || onRenameAlbum != null || onDeleteAlbum != null) Box {
             IconButton(onClick = { moreExpanded = true }, enabled = enabled, modifier = Modifier.testTag("album-more")) {
                 Icon(GalleryIcons.More, contentDescription = stringResource(R.string.album_more_options))
             }
             GalleryDropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {
+                onSlideshow?.let { slideshow ->
+                    GalleryMenuItem(
+                        text = stringResource(R.string.album_slideshow),
+                        onClick = { moreExpanded = false; slideshow() },
+                        icon = GalleryIcons.Play,
+                        testTag = "album-slideshow",
+                    )
+                }
                 if (coverInMenu) GalleryMenuItem(
                     text = stringResource(R.string.album_cover_action),
                     onClick = { moreExpanded = false; onChooseCover?.invoke() },
@@ -426,7 +440,7 @@ private fun AlbumToolbar(
                 }
                 // Device folders are filesystem directories: only AlbumKey.Virtual albums may be deleted.
                 if (onDeleteAlbum != null && deleteAlbumLabel != null) {
-                    if (coverInMenu || onRenameAlbum != null) GalleryMenuDivider()
+                    if (coverInMenu || onSlideshow != null || onRenameAlbum != null) GalleryMenuDivider()
                     GalleryMenuItem(
                         text = deleteAlbumLabel,
                         onClick = { moreExpanded = false; onDeleteAlbum() },
