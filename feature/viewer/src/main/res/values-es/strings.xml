@@ -50,4 +50,7 @@
     <string name="viewer_face_to_face_switch_axis">Cambiar dirección de la división</string>
     <string name="viewer_face_to_face_exit">Salir de cara a cara</string>
     <string name="viewer_face_to_face_position">%1$d / %2$d</string>
+    <string name="viewer_playback_speed">Velocidad de reproducción</string>
+    <string name="viewer_playback_speed_normal">Normal</string>
+    <string name="viewer_playback_speed_description">Velocidad de reproducción, %1$s</string>
 </resources>

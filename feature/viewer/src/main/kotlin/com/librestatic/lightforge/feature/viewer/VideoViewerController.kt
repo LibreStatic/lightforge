@@ -46,6 +46,8 @@ sealed interface VideoViewerState {
          * after the effects graph failed; their UI must then preview edits some other way.
          */
         val videoEffectsActive: Boolean = false,
+        /** Speed picked in the speed picker; hold gestures change the engine speed without touching it. */
+        val playbackSpeed: Float = 1f,
     ) : VideoViewerState
     data class Failure(val uri: Uri, val unsupported: Boolean, val errorCode: Int) : VideoViewerState
     data object Released : VideoViewerState
@@ -120,6 +122,9 @@ class VideoViewerController internal constructor(
     private var activeUri: Uri? = null
     private var activePoster: Bitmap? = null
     private var muted = false
+    /** Speed the user picked; every loaded video and every hold release goes back to it. */
+    var chosenSpeed = 1f
+        private set
     private var looping = initialLooping
     private var released = false
     private var playbackReady = false
@@ -200,6 +205,7 @@ class VideoViewerController internal constructor(
         recoveries = 0
         mutableState.value = VideoViewerState.Loading(uri, poster)
         engine.setVolume(if (muted) 0f else 1f)
+        engine.setPlaybackSpeed(chosenSpeed)
         engine.setMedia(uri)
         engine.prepare()
         if (autoplay) engine.play()
@@ -224,6 +230,7 @@ class VideoViewerController internal constructor(
         firstFrameRendered = false
         mutableState.value = VideoViewerState.Loading(uri, activePoster)
         engine.setRepeatEnabled(looping)
+        // rebuild preserves the effective speed, including an editor preview override.
         if (next.videoEffects) videoEffects?.let(engine::setVideoEffects)
         engine.setMedia(uri)
         engine.prepare()
@@ -280,6 +287,15 @@ class VideoViewerController internal constructor(
     @MainThread fun setPlaybackSpeed(speed: Float) {
         if (released) return
         engine.setPlaybackSpeed(speed.coerceIn(0.125f, 4f))
+    }
+    /** Picks the speed for this and every later video; unlike [setPlaybackSpeed] it is remembered. */
+    @MainThread
+    fun setChosenSpeed(speed: Float) {
+        if (released) return
+        chosenSpeed = speed.coerceIn(0.125f, 4f)
+        engine.setPlaybackSpeed(chosenSpeed)
+        val ready = mutableState.value as? VideoViewerState.Ready ?: return
+        mutableState.value = ready.copy(playbackSpeed = chosenSpeed)
     }
     @MainThread
     fun seekBy(deltaMillis: Long) {
@@ -392,6 +408,7 @@ class VideoViewerController internal constructor(
             usedSoftwareDecoder,
             firstFrameRendered,
             videoEffectsActive = videoEffectsRequested && pipeline.videoEffects,
+            playbackSpeed = chosenSpeed,
         )
     }
 }

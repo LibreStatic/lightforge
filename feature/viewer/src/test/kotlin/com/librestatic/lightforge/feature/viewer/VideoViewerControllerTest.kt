@@ -194,6 +194,64 @@ class VideoViewerControllerTest {
         assertEquals(repeatChanges, engine.repeatEnabled.size)
         assertEquals(effectCalls, engine.effectCalls)
     }
+
+    @Test
+    fun chosenSpeedIsAppliedRememberedAndReappliedOnEveryLoad() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+
+        controller.setChosenSpeed(0.5f)
+        assertEquals(listOf(0.5f), engine.speeds)
+
+        controller.select(android.net.fakeUri())
+        controller.select(android.net.fakeUri())
+        assertEquals(listOf(0.5f, 0.5f, 0.5f), engine.speeds)
+
+        engine.listener?.onReady(10_000L, false)
+        assertEquals(0.5f, (controller.state.value as VideoViewerState.Ready).playbackSpeed)
+        controller.setChosenSpeed(1.5f)
+        assertEquals(1.5f, (controller.state.value as VideoViewerState.Ready).playbackSpeed)
+        assertEquals(1.5f, controller.chosenSpeed)
+    }
+
+    @Test
+    fun decoderRecoveryPreservesEditorPreviewSpeed() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine, videoEffectsRequested = true)
+        controller.select(android.net.fakeUri())
+        engine.listener!!.onReady(10_000L, true)
+        controller.setPlaybackSpeed(0.5f)
+        engine.listener!!.onFailure(4001, unsupported = false)
+        assertEquals(VideoPipeline(videoEffects = true, preferSoftwareDecoder = true), engine.rebuilt)
+        assertEquals(0.5f, engine.speeds.last())
+        assertEquals(1f, controller.chosenSpeed)
+    }
+
+    @Test
+    fun rawPlaybackSpeedLeavesTheChosenSpeedAlone() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.setChosenSpeed(0.75f)
+
+        controller.setPlaybackSpeed(2f)
+
+        assertEquals(0.75f, controller.chosenSpeed)
+        assertEquals(2f, engine.speeds.last())
+    }
+
+    @Test
+    fun releasingAFastForwardHoldRestoresTheChosenSpeed() = kotlinx.coroutines.test.runTest {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.setChosenSpeed(0.5f)
+        val hold = VideoHoldController(controller, null, this)
+
+        hold.start(com.librestatic.lightforge.core.preferences.VideoHoldAction.FastForward, com.librestatic.lightforge.core.preferences.GestureSettings(), 8f, 1f, 1000f)
+        assertEquals(2f, engine.speeds.last())
+        hold.end()
+
+        assertEquals(0.5f, engine.speeds.last())
+    }
 }
 
 private class FakeVideoEngine : VideoEngine {
@@ -218,6 +276,13 @@ private class FakeVideoEngine : VideoEngine {
     override fun release() = Unit
     override fun attachSurface(surfaceView: SurfaceView?) = Unit
     override fun setVolume(volume: Float) = Unit
+    var rebuilt: VideoPipeline? = null
+    override fun rebuild(pipeline: VideoPipeline): Boolean {
+        rebuilt = pipeline
+        return true
+    }
+    val speeds = mutableListOf<Float>()
+    override fun setPlaybackSpeed(speed: Float) { speeds += speed }
     override fun setRepeatEnabled(enabled: Boolean) { repeatEnabled += enabled }
     override fun setVideoEffects(effects: List<Effect>) { effectCalls++ }
     override fun currentPositionMillis(): Long = position

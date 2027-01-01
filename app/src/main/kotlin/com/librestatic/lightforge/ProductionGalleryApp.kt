@@ -4385,6 +4385,13 @@ private fun ChooseAlbumDialog(
 }
 
 @Composable
+private fun ApplyViewerSpeed(controller: VideoViewerController?, speed: Float) {
+    LaunchedEffect(controller, speed) {
+        if (controller != null && controller.chosenSpeed != speed) controller.setChosenSpeed(speed)
+    }
+}
+
+@Composable
 private fun ExternalViewer(
     media: GalleryViewModel.ExternalMedia,
     photo: com.librestatic.lightforge.feature.viewer.PhotoLoadState?,
@@ -4403,9 +4410,13 @@ private fun ExternalViewer(
         return
     }
     val video = if (media.kind == MediaKind.Video) remember(media.uri) {
-        VideoViewerController(context).also { it.select(media.uri, autoplay = true) }
+        VideoViewerController(context).also {
+            it.setChosenSpeed(gallerySettings.playback.videoPlaybackSpeed)
+            it.select(media.uri, autoplay = true)
+        }
     } else null
     DisposableEffect(video) { onDispose { video?.close() } }
+    ApplyViewerSpeed(video, gallerySettings.playback.videoPlaybackSpeed)
     // Same hold-to-slow-motion wiring as ViewerRoute, reading frames straight from the granted URI.
     val interpolationEngine = gallerySettings.playback.frameInterpolationEngine.toInterpolationEngine()
     val slowMotionSession = if (media.kind == MediaKind.Video) remember(media.uri, interpolationEngine) {
@@ -4489,6 +4500,9 @@ private fun ExternalViewer(
         mediaItems = listOf(media),
         photoState = photo,
         videoController = video,
+        onPlaybackSpeedChange = { speed ->
+            viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) }
+        },
         thumbnailLoader = null,
         isFavorite = false,
         onBack = onClose,
@@ -4710,6 +4724,7 @@ private fun ViewerRoute(
         if (!surfaceSettled || createdVideoController != null) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
         createdVideoController = VideoViewerController(context, initialLooping = gallerySettings.playback.loopVideos).also {
+            it.setChosenSpeed(gallerySettings.playback.videoPlaybackSpeed)
             it.select(
                 viewModel.mediaUri(media),
                 autoplay = gallerySettings.playback.autoplayVideos && !recoveredViewer,
@@ -4719,6 +4734,8 @@ private fun ViewerRoute(
     }
     // Effects below key on and dispose this composition's controller, never a later state value.
     val videoController = createdVideoController
+    // Apply settings even when face-to-face mode replaces the regular viewer controls.
+    ApplyViewerSpeed(videoController, gallerySettings.playback.videoPlaybackSpeed)
     LaunchedEffect(videoController, gallerySettings.playback.loopVideos) {
         videoController?.setLooping(gallerySettings.playback.loopVideos)
     }
@@ -4890,6 +4907,7 @@ private fun ViewerRoute(
             slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
             gestureSettings = gallerySettings.gestures,
             onMuteToggle = { muted -> onSessionVideoMutedChange(muted) },
+            onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
             textRecognizer = rememberViewerTextRecognizer(),
             detailsState = viewerDetailsState,

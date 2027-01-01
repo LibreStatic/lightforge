@@ -48,4 +48,7 @@
     <string name="viewer_face_to_face_switch_axis">Teilungsrichtung wechseln</string>
     <string name="viewer_face_to_face_exit">Face to Face beenden</string>
     <string name="viewer_face_to_face_position">%1$d / %2$d</string>
+    <string name="viewer_playback_speed">Wiedergabegeschwindigkeit</string>
+    <string name="viewer_playback_speed_normal">Normal</string>
+    <string name="viewer_playback_speed_description">Wiedergabegeschwindigkeit, %1$s</string>
 </resources>

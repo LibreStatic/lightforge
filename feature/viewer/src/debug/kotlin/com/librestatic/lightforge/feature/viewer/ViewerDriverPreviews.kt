@@ -149,6 +149,13 @@ fun ViewerSlowMotionPlayingPreview() = ViewerPreviewFrame(selected = 12, details
     )
 }
 
+/** The playback speed sheet open over the video viewer with 1.5x selected (the chip shows in the scrubber row). */
+@Preview
+@Composable
+fun PlaybackSpeedSheetPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false) {
+    com.librestatic.lightforge.feature.viewer.shared.PlaybackSpeedSheet(current = 1.5f, onSelect = {}, onDismiss = {})
+}
+
 /** The 2x badge of a fast-forward hold. */
 @Preview
 @Composable

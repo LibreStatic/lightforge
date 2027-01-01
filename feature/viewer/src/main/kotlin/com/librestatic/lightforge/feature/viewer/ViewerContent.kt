@@ -119,6 +119,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryExpressiveButton
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryMotionEdge
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
+import com.librestatic.lightforge.feature.viewer.shared.VideoPlaybackSpeedControl
 import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
 import java.text.DateFormat
 import java.util.Date
@@ -220,6 +221,7 @@ fun ViewerContent(
     onCancelSlowMotionSave: () -> Unit = {},
     gestureSettings: GestureSettings = GestureSettings(),
     onMuteToggle: (Boolean) -> Unit = {},
+    onPlaybackSpeedChange: (Float) -> Unit = {},
     videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
     textRecognizer: ViewerTextRecognizer? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
@@ -255,6 +257,7 @@ fun ViewerContent(
     val slowMotionState by slowMotionSession?.state?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf<HoldSlowMotionState>(HoldSlowMotionState.Idle) }
     var zoomTapGeneration by remember(media.viewerId) { mutableIntStateOf(0) }
+    var speedPickerOpen by remember(media.viewerId) { mutableStateOf(false) }
     var chromeInteractionGeneration by remember(media.viewerId) { mutableIntStateOf(0) }
     // Auto-hide fades the video chrome out while it stays in place and hit-testable, so a tap
     // that lands during the fade still reaches its action (F-E2E-08).
@@ -453,6 +456,7 @@ fun ViewerContent(
         videoIsPlaying,
         chromeVisible,
         menuExpanded,
+        speedPickerOpen,
         chromeInteractionGeneration,
     ) {
         if (chromeVisible) chromeAutoHiding = false
@@ -462,7 +466,7 @@ fun ViewerContent(
             chromeVisible = true
             return@LaunchedEffect
         }
-        if (chromeVisible && !menuExpanded) {
+        if (chromeVisible && !menuExpanded && !speedPickerOpen) {
             delay(VIDEO_CHROME_TIMEOUT_MILLIS)
             chromeAutoHiding = true
             delay(VIDEO_CHROME_AUTO_HIDE_FADE_MILLIS.toLong())
@@ -1009,6 +1013,13 @@ fun ViewerContent(
                         onScrub = ::seekVideoFromScrubber,
                         onScrubFinished = ::finishVideoScrub,
                         muteButton = {
+                            VideoPlaybackSpeedControl(
+                                controller = videoController,
+                                state = videoState,
+                                open = speedPickerOpen,
+                                onOpenChange = { speedPickerOpen = it },
+                                onPlaybackSpeedChange = onPlaybackSpeedChange,
+                            )
                             VideoMuteButton(
                                 controller = videoController,
                                 state = videoState,
