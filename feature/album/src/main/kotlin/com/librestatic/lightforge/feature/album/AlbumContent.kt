@@ -1,5 +1,24 @@
 package com.librestatic.lightforge.feature.album
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.key
+import com.librestatic.lightforge.core.database.MediaOrder
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.feature.photos.StayAtNewest
+import com.librestatic.lightforge.feature.photos.GridDates
+import com.librestatic.lightforge.feature.photos.PhotosGroupingMenu
+import com.librestatic.lightforge.feature.photos.PhotosGroupingMenuItem
+import com.librestatic.lightforge.feature.photos.ReturningHeader
+import com.librestatic.lightforge.feature.photos.rememberDayActions
+import com.librestatic.lightforge.feature.photos.rememberGridDays
+import com.librestatic.lightforge.feature.photos.rememberTimelineDensityState
+import com.librestatic.lightforge.feature.photos.FolderGridPlaces
+import com.librestatic.lightforge.feature.photos.FolderGrid
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
+import com.librestatic.lightforge.core.designsystem.rememberCoverPicture
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.Image
@@ -10,19 +29,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.LazyRow
@@ -35,17 +50,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
@@ -56,20 +72,24 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.database.AlbumMediaFilter
 import com.librestatic.lightforge.core.database.AlbumSort
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
-import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
-import com.librestatic.lightforge.core.designsystem.mediaGridLayout
+import com.librestatic.lightforge.core.designsystem.headerInset
+import com.librestatic.lightforge.core.designsystem.mediaTileDate
+import com.librestatic.lightforge.core.designsystem.mediaTileDescription
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
+import com.librestatic.lightforge.core.designsystem.MediaGridTile
+import com.librestatic.lightforge.core.designsystem.MediaGridTilePlaceholder
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItem
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
-import com.librestatic.lightforge.core.designsystem.MediaSelectionOverlay
 import com.librestatic.lightforge.core.designsystem.RetainGridThumbnailViewport
-import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
-import com.librestatic.lightforge.core.designsystem.galleryGridItemAnimation
 import com.librestatic.lightforge.core.designsystem.LocalMediaDragOutProvider
 import com.librestatic.lightforge.core.designsystem.lazyGridDragSelection
 import com.librestatic.lightforge.core.designsystem.mediaDragOut
@@ -87,6 +107,14 @@ import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
 import com.librestatic.lightforge.core.designsystem.GalleryMenuDivider
+import com.librestatic.lightforge.core.designsystem.GalleryNoticePage
+
+/** The audio of the folder that an album is, behind a chip of its own: [content] draws the header above it. */
+class AlbumAudio(
+    val open: Boolean,
+    val onOpenChange: (Boolean) -> Unit,
+    val content: @Composable (header: @Composable (edge: Dp) -> Unit) -> Unit,
+)
 
 @Composable
 fun AlbumContent(
@@ -110,10 +138,20 @@ fun AlbumContent(
     deleteAlbumLabel: String? = null,
     /** Opens the slideshow options for this album; null hides the menu item. */
     onSlideshow: (() -> Unit)? = null,
+    /** Picks photos for this album; offered while an album the person made is still empty. */
+    onAddPhotos: (() -> Unit)? = null,
     onSetCover: ((TimelineMedia?) -> Unit)? = null,
     coverWorking: Boolean = false,
     coverFailed: Boolean = false,
     coverRevision: Int = 0,
+    /** Null where there can be no audio. */
+    audio: AlbumAudio? = null,
+    /** The dates of the photos and how they are divided by them; null where that is not offered. */
+    dates: GridDates? = null,
+    /** True while the photos are not read yet, which is not the same as there being none. */
+    loading: Boolean = false,
+    /** Changes each time the album is opened or asks for other photos; the grid then starts at the top. */
+    opening: Int = 0,
 ) {
     var choosingCover by remember(album.key, coverRevision) { mutableStateOf(false) }
     var reviewedCover by remember(album.key, coverRevision) { mutableStateOf<TimelineMedia?>(null) }
@@ -154,14 +192,17 @@ fun AlbumContent(
         // The pane's own width, not the window's: beside the albums panel the grid is narrower.
         val wide = maxWidth >= 600.dp
         val count = runCatching { SelectionReducer.count(selection, selectionQueryCount) }.getOrDefault(0)
-        val header: @Composable () -> Unit = {
+        val header: @Composable (Dp) -> Unit = { edgePadding ->
             AlbumHeader(
+                edgePadding = edgePadding,
                 album = album,
                 thumbnails = thumbnails,
                 showTitle = showHeader,
                 wide = wide,
                 filter = filter,
+                audio = audio,
                 sort = sort,
+                dates = dates,
                 picking = picking,
                 coverWorking = coverWorking,
                 selectedCount = if (picking) 0L else count,
@@ -180,95 +221,200 @@ fun AlbumContent(
                 onCancelCover = { if (!coverWorking) { choosingCover = false; reviewedCover = null; confirmCover = false } },
             )
         }
-        val state = when {
-            album.availability == AlbumAvailability.VolumeUnavailable -> Triple(
+        val phase = albumPhase(album.availability != AlbumAvailability.VolumeUnavailable, loading, items.itemCount)
+        val state = when (phase) {
+            AlbumPhase.Unavailable -> Triple(
                 R.string.album_volume_unavailable, R.string.album_volume_unavailable_body, R.string.album_volume_unavailable,
             )
-            items.itemCount == 0 -> Triple(R.string.album_empty, R.string.album_empty_body, R.string.album_empty)
+            AlbumPhase.Empty -> emptyAlbumText(filter).let { (title, body) -> Triple(title, body, title) }
             else -> null
         }
-        if (state != null) {
-            // The toolbar scrolls with the message, so nothing is cut off in a short landscape window;
-            // the message fills whatever the toolbar leaves of the viewport, so it stays centered.
-            HeaderAndFillingState(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), header) {
+        if (audio?.open == true && !picking) {
+            audio.content(header)
+            return@BoxWithConstraints
+        }
+        // The same place with and without photos, so that a filter only changes what is below.
+        val edge = GallerySpacing.Lg
+        val gridState = key(album.key, opening) { rememberLazyGridState() }
+        // Where the grid was when a photo was opened. The screen changes width on its way to the viewer, which gathers
+        // the photos in other rows and leaves the grid on another one.
+        var left by rememberSaveable(album.key, opening) { mutableStateOf<IntArray?>(null) }
+        LaunchedEffect(gridState, phase == AlbumPhase.Photos) {
+            val place = left?.takeIf { phase == AlbumPhase.Photos } ?: return@LaunchedEffect
+            snapshotFlow { gridState.layoutInfo.totalItemsCount }.first { it > place[0] }
+            // After the grid has gone back to its own idea of the place, which is the one from the way out.
+            repeat(2) { withFrameNanos {} }
+            gridState.scrollToItem(place[0], place[1])
+            // Kept until the grid is moved again: the screen is also rebuilt while it is still on its way out.
+            snapshotFlow { gridState.isScrollInProgress }.first { it }
+            left = null
+        }
+        val page = MaterialTheme.colorScheme.background
+        ReturningHeader(
+            grid = gridState.takeIf { phase == AlbumPhase.Photos },
+            key = album.key to picking,
+            header = { Box(Modifier.fillMaxWidth().background(page).testTag("album-header")) { header(edge) } },
+            held = picking,
+        ) { top ->
+        if (phase == AlbumPhase.Loading) {
+            AlbumSkeleton(album.itemCount, top)
+        } else if (state != null) {
+            // The known count, not the loaded items: an album that is still loading is not an empty one.
+            val addPhotos = onAddPhotos?.takeIf { album.key is AlbumKey.Virtual && album.itemCount == 0L }
+            GalleryNoticePage(Modifier.padding(top = top), spacing = 0.dp) {
                 GalleryStateContent(
                     stringResource(state.first),
-                    stringResource(state.second),
+                    stringResource(if (addPhotos != null) R.string.album_empty_add_body else state.second),
                     stringResource(state.third),
                     Modifier,
+                    action = addPhotos?.let { add ->
+                        {
+                            FilledTonalButton(onClick = add, modifier = Modifier.testTag("album-empty-add-photos")) {
+                                Icon(GalleryIcons.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text(stringResource(R.string.album_add_photos), Modifier.padding(start = GallerySpacing.Sm))
+                            }
+                        }
+                    },
                     heroIcon = if (album.availability == AlbumAvailability.VolumeUnavailable) GalleryIcons.Warning else GalleryIcons.PhotoLibrary,
                 )
             }
         } else {
-            val gridState = rememberLazyGridState()
-            val layout = mediaGridLayout(maxWidth, itemCount = items.itemCount)
-            val columns = layout.columns
-            val thumbnailSizePx = layout.cellSizePx(LocalDensity.current.density)
-            // The header is the grid's first, full-width item: it scrolls away with the photos
-            // instead of pinning them below a tall block (landscape phones showed a single row).
-            val headerItems = 1
-            AdaptiveMediaGrid(
-                modifier = Modifier.fillMaxSize(),
-                state = gridState,
-                layout = layout,
+            // The photos kept from the last visit give way to the ones just read without moving a grid at the top.
+            StayAtNewest(gridState, items.itemSnapshotList, enabled = true)
+            val places = remember { FolderGridPlaces() }
+            val density = LocalDensity.current.density
+            val gridDays = dates.rememberGridDays()
+            val photoAt = { index: Int -> items.itemSnapshotList.getOrNull(index) }
+            val dayActions = dates.takeIf { !picking }.rememberDayActions(
+                selecting = count > 0,
+                photoAt = photoAt,
+                isSelected = { SelectionReducer.isSelected(selection, it.key) },
+                onSelect = onMediaSelectionChange,
+            )
+            FolderGrid(
+                gridState = gridState,
+                densityState = rememberTimelineDensityState(),
+                tileCount = items.itemCount,
+                tag = "album-grid",
+                places = places,
+                narrowWhenFew = false,
+                topPadding = top,
+                scrollLabel = rememberAlbumScrollLabel(items, sort),
                 bottomPadding = galleryBottomContentPadding(),
-                gridModifier = Modifier.testTag("album-grid").then(
-                    if (picking || coverWorking) Modifier else Modifier.lazyGridDragSelection(
-                        dragOutAvailable = LocalMediaDragOutProvider.current != null,
-                        state = gridState,
-                        itemAtIndex = { index -> items.itemSnapshotList.getOrNull(index - headerItems) },
-                        itemKey = { it.key },
-                        isSelected = { SelectionReducer.isSelected(selection, it.key) },
-                        onSelectionChange = onMediaSelectionChange,
-                    ),
+                gridModifier = if (picking || coverWorking) Modifier else Modifier.lazyGridDragSelection(
+                    dragOutAvailable = LocalMediaDragOutProvider.current != null,
+                    state = gridState,
+                    itemAtIndex = { index -> items.itemSnapshotList.getOrNull(places.mediaAt(index)) },
+                    itemKey = { it.key },
+                    isSelected = { SelectionReducer.isSelected(selection, it.key) },
+                    onSelectionChange = onMediaSelectionChange,
                 ),
-            ) {
-                item(key = "album-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header() }
-                items(items.itemCount, key = { index ->
-                    items.itemSnapshotList.getOrNull(index)?.key?.let { "${it.volumeName}:${it.mediaStoreId}" } ?: "pending:$index"
-                }, contentType = { "media" }) { index ->
-                    Box(galleryGridItemAnimation()) {
-                        items[index]?.let { media ->
-                            AlbumCell(
-                                media,
-                                thumbnails,
-                                thumbnailSizePx,
-                                selected = if (picking) reviewedCover?.key == media.key else SelectionReducer.isSelected(selection, media.key),
-                                enabled = !coverWorking,
-                                onClick = {
-                                    if (!coverWorking) {
-                                        if (picking) { reviewedCover = media; confirmCover = true }
-                                        else onMediaClick(media)
-                                    }
-                                },
-                                onLongClick = if (picking || coverWorking) null else { {
-                                    onMediaSelectionChange(
-                                        media,
-                                        !SelectionReducer.isSelected(selection, media.key),
-                                    )
-                                } },
+                overlay = { layout ->
+                    val thumbnailSizePx = layout.cellSizePx(density)
+                    RetainGridThumbnailViewport(
+                        state = gridState,
+                        loader = thumbnails,
+                        columns = layout.columns,
+                        itemCount = places.itemOf(items.itemCount - 1) + 1,
+                        contentKey = items.itemSnapshotList,
+                        itemAtIndex = { index ->
+                            val media = items.itemSnapshotList.getOrNull(places.mediaAt(index)) ?: return@RetainGridThumbnailViewport null
+                            ThumbnailPrefetchCandidate(
+                                request = media.thumbnailRequest(thumbnailSizePx),
+                                sourceWidth = media.width,
+                                sourceHeight = media.height,
+                                distanceFromViewportCenter = 0,
                             )
-                        } ?: Box(Modifier.fillMaxWidth().aspectRatio(1f))
-                    }
-                }
-            }
-            RetainGridThumbnailViewport(
-                state = gridState,
-                loader = thumbnails,
-                columns = columns,
-                itemCount = items.itemCount + headerItems,
-                contentKey = items.itemSnapshotList,
-                itemAtIndex = { index ->
-                    val media = items.itemSnapshotList.getOrNull(index - headerItems) ?: return@RetainGridThumbnailViewport null
-                    ThumbnailPrefetchCandidate(
-                        request = media.thumbnailRequest(thumbnailSizePx),
-                        sourceWidth = media.width,
-                        sourceHeight = media.height,
-                        distanceFromViewportCenter = 0,
+                        },
                     )
                 },
-            )
+            ) {
+                val thumbnailSizePx = layout.cellSizePx(density)
+                tiles(
+                    items.itemCount,
+                    key = { index ->
+                        items.itemSnapshotList.getOrNull(index)?.key?.let { "${it.volumeName}:${it.mediaStoreId}" } ?: "pending:$index"
+                    },
+                    media = true,
+                    days = gridDays,
+                    dayActions = dayActions,
+                ) { index ->
+                    items[index]?.let { media ->
+                        AlbumCell(
+                            media,
+                            thumbnails,
+                            thumbnailSizePx,
+                            selected = if (picking) reviewedCover?.key == media.key else SelectionReducer.isSelected(selection, media.key),
+                            enabled = !coverWorking,
+                            selecting = !picking && count > 0,
+                            onClick = {
+                                if (!coverWorking) {
+                                    if (picking) { reviewedCover = media; confirmCover = true }
+                                    else {
+                                        left = intArrayOf(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
+                                        onMediaClick(media)
+                                    }
+                                }
+                            },
+                            onLongClick = if (picking || coverWorking) null else { {
+                                onMediaSelectionChange(
+                                    media,
+                                    !SelectionReducer.isSelected(selection, media.key),
+                                )
+                            } },
+                        )
+                    } ?: MediaGridTilePlaceholder()
+                }
+            }
         }
+        }
+    }
+}
+
+/** An album with nothing of the chosen kind is not an empty album. */
+internal fun emptyAlbumText(filter: AlbumMediaFilter): Pair<Int, Int> =
+    if (filter == AlbumMediaFilter.All) R.string.album_empty to R.string.album_empty_body
+    else R.string.album_no_match to R.string.album_no_match_body
+
+internal enum class AlbumPhase { Loading, Empty, Photos, Unavailable }
+
+/** Empty is said only once the reading has ended with nothing. */
+internal fun albumPhase(available: Boolean, loading: Boolean, count: Int): AlbumPhase = when {
+    !available -> AlbumPhase.Unavailable
+    loading -> AlbumPhase.Loading
+    count == 0 -> AlbumPhase.Empty
+    else -> AlbumPhase.Photos
+}
+
+/** As many places as the album has photos, up to a screenful. */
+internal fun albumSkeletonTiles(itemCount: Long): Int = itemCount.coerceIn(0L, SkeletonTiles.toLong()).toInt()
+
+private const val SkeletonTiles = 96
+
+/** Below this the wait is not noticed, and places that come and go at once would be. */
+private const val SkeletonDelayMillis = 150L
+
+/** Still places where the tiles will be. */
+@Composable
+private fun AlbumSkeleton(itemCount: Long, topPadding: Dp) {
+    var due by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SkeletonDelayMillis)
+        due = true
+    }
+    val count = albumSkeletonTiles(itemCount)
+    if (!due || count == 0) return
+    FolderGrid(
+        gridState = rememberLazyGridState(),
+        densityState = rememberTimelineDensityState(),
+        tileCount = count,
+        tag = "album-skeleton",
+        narrowWhenFew = false,
+        pinches = false,
+        topPadding = topPadding,
+        bottomPadding = galleryBottomContentPadding(),
+    ) {
+        tiles(count, key = { "place:$it" }) { MediaGridTilePlaceholder() }
     }
 }
 
@@ -279,12 +425,15 @@ fun AlbumContent(
  */
 @Composable
 private fun AlbumHeader(
+    edgePadding: Dp,
     album: AlbumSummary,
     thumbnails: ThumbnailLoader,
     showTitle: Boolean,
     wide: Boolean,
     filter: AlbumMediaFilter,
+    audio: AlbumAudio?,
     sort: AlbumSort,
+    dates: GridDates?,
     picking: Boolean,
     coverWorking: Boolean,
     selectedCount: Long,
@@ -300,7 +449,7 @@ private fun AlbumHeader(
     onCancelCover: () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = GallerySpacing.Lg, vertical = GallerySpacing.Sm),
+        Modifier.fillMaxWidth().padding(horizontal = edgePadding, vertical = GallerySpacing.Sm),
         verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
     ) {
         if (showTitle && wide) WideAlbumHeader(album, thumbnails)
@@ -326,7 +475,9 @@ private fun AlbumHeader(
             AlbumToolbar(
                 wide = wide,
                 filter = filter,
+                audio = audio,
                 sort = sort,
+                dates = dates,
                 enabled = !coverWorking,
                 onFilterChange = onFilterChange,
                 onSortChange = onSortChange,
@@ -349,7 +500,9 @@ private fun AlbumHeader(
 private fun AlbumToolbar(
     wide: Boolean,
     filter: AlbumMediaFilter,
+    audio: AlbumAudio?,
     sort: AlbumSort,
+    dates: GridDates?,
     enabled: Boolean,
     onFilterChange: (AlbumMediaFilter) -> Unit,
     onSortChange: (AlbumSort) -> Unit,
@@ -364,13 +517,44 @@ private fun AlbumToolbar(
     var moreExpanded by remember { mutableStateOf(false) }
     val coverInMenu = onChooseCover != null && !wide
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+        val rowState = rememberLazyListState()
+        // The chips may not fit: the chosen one must not stay cut off.
+        val chosen = if (audio?.open == true) AlbumMediaFilter.entries.size else filter.ordinal
+        // Clear of the faded edge too, which would make it look cut.
+        val fade = with(LocalDensity.current) { 32.dp.roundToPx() }
+        LaunchedEffect(chosen) {
+            // Before the first frame nothing has a place yet.
+            withFrameNanos {}
+            val info = rowState.layoutInfo
+            val chip = info.visibleItemsInfo.firstOrNull { it.index == chosen }
+            if (chip == null) {
+                rowState.scrollToItem(chosen)
+            } else {
+                val past = chip.offset + chip.size + fade - info.viewportEndOffset
+                val before = chip.offset - fade - info.viewportStartOffset
+                if (past > 0) rowState.animateScrollBy(past.toFloat())
+                else if (before < 0) rowState.animateScrollBy(before.toFloat())
+            }
+        }
+        LazyRow(Modifier.weight(1f).sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
             items(AlbumMediaFilter.entries) { value ->
                 FilterChip(
-                    selected = filter == value,
+                    selected = filter == value && audio?.open != true,
                     enabled = enabled,
-                    onClick = { onFilterChange(value) },
-                    label = { Text(stringResource(value.label())) },
+                    onClick = {
+                        audio?.onOpenChange(false)
+                        onFilterChange(value)
+                    },
+                    label = { Text(stringResource(value.label()), maxLines = 1) },
+                )
+            }
+            if (audio != null) item {
+                FilterChip(
+                    selected = audio.open,
+                    enabled = enabled,
+                    onClick = { audio.onOpenChange(true) },
+                    label = { Text(stringResource(R.string.album_audio), maxLines = 1) },
+                    modifier = Modifier.testTag("album-filter-audio"),
                 )
             }
         }
@@ -402,7 +586,8 @@ private fun AlbumToolbar(
                         text = stringResource(option.label()),
                         onClick = {
                             sortExpanded = false
-                            if (option != sort) onSortChange(option)
+                            // Random again shuffles again.
+                            if (option != sort || option == AlbumSort.Random) onSortChange(option)
                         },
                         checked = option == sort,
                         radio = true,
@@ -411,7 +596,9 @@ private fun AlbumToolbar(
                 }
             }
         }
-        if (coverInMenu || onSlideshow != null || onRenameAlbum != null || onDeleteAlbum != null) Box {
+        var choosingGroup by remember { mutableStateOf(false) }
+        if (coverInMenu || dates != null || onSlideshow != null || onRenameAlbum != null || onDeleteAlbum != null) Box {
+            dates?.let { PhotosGroupingMenu(choosingGroup, it.grouping, onDismiss = { choosingGroup = false }, it.onGroupingChange) }
             IconButton(onClick = { moreExpanded = true }, enabled = enabled, modifier = Modifier.testTag("album-more")) {
                 Icon(GalleryIcons.More, contentDescription = stringResource(R.string.album_more_options))
             }
@@ -423,6 +610,10 @@ private fun AlbumToolbar(
                         icon = GalleryIcons.Play,
                         testTag = "album-slideshow",
                     )
+                }
+                // Only an order by date has something to divide the photos by.
+                if (dates != null && (sort.order == MediaOrder.DateTaken || sort.order == MediaOrder.DateModified)) {
+                    PhotosGroupingMenuItem { moreExpanded = false; choosingGroup = true }
                 }
                 if (coverInMenu) GalleryMenuItem(
                     text = stringResource(R.string.album_cover_action),
@@ -438,9 +629,12 @@ private fun AlbumToolbar(
                         testTag = if (renameIsFolder) "album-rename-folder" else "album-rename",
                     )
                 }
+                MediaTileDetailsMenuItem(onDone = { moreExpanded = false })
                 // Device folders are filesystem directories: only AlbumKey.Virtual albums may be deleted.
                 if (onDeleteAlbum != null && deleteAlbumLabel != null) {
-                    if (coverInMenu || onSlideshow != null || onRenameAlbum != null) GalleryMenuDivider()
+                    if (coverInMenu || onSlideshow != null || onRenameAlbum != null || LocalMediaTileDetailsChange.current != null) {
+                        GalleryMenuDivider()
+                    }
                     GalleryMenuItem(
                         text = deleteAlbumLabel,
                         onClick = { moreExpanded = false; onDeleteAlbum() },
@@ -455,15 +649,9 @@ private fun AlbumToolbar(
 }
 
 @Composable
-private fun WideAlbumHeader(album: AlbumSummary, loader: ThumbnailLoader) {
+internal fun WideAlbumHeader(album: AlbumSummary, loader: ThumbnailLoader) {
     val colors = MaterialTheme.colorScheme
-    val request = album.cover?.let { ThumbnailRequest(it, 0, 256, 256) }
-    val bitmap by produceState(
-        initialValue = request?.let { loader.cached(it) ?: loader.bestCached(it.mediaKey, it.generationModified) },
-        request,
-    ) {
-        if (request != null) runCatching { loader.load(request) }.getOrNull()?.let { value = it }
-    }
+    val (bitmap, failed) = rememberCoverPicture(loader, album.cover)
     Surface(color = colors.surfaceContainerLow, contentColor = colors.onSurface, shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -472,7 +660,8 @@ private fun WideAlbumHeader(album: AlbumSummary, loader: ThumbnailLoader) {
                 contentAlignment = Alignment.Center,
             ) {
                 bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                    ?: Icon(GalleryIcons.Album, contentDescription = null, tint = colors.onSurfaceVariant)
+                    ?: if (failed) BrokenMediaPlate(isVideo = false)
+                    else Icon(GalleryIcons.Album, contentDescription = null, tint = colors.onSurfaceVariant)
             }
             Column(Modifier.weight(1f)) {
                 Text(album.name ?: stringResource(R.string.album_untitled), style = MaterialTheme.typography.headlineSmall,
@@ -495,69 +684,59 @@ private fun AlbumCell(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     enabled: Boolean = true,
+    selecting: Boolean = false,
 ) {
-    val request = media.thumbnailRequest(sizePx)
-    val bitmap by produceState(loader.cached(request), request) {
-        if (value == null) value = runCatching { loader.load(request) }.getOrNull()
-    }
+    val (bitmap, failed) = rememberMediaTilePicture(loader, media.thumbnailRequest(sizePx))
     val isVideo = media.kind == MediaKind.Video
-    val description = if (isVideo) {
+    val kindText = if (isVideo) {
         videoDurationDescription(media.durationMillis, media.detailsPending)
     } else {
         stringResource(R.string.album_photo)
-    }.let { base ->
-        com.librestatic.lightforge.core.designsystem.mediaTileDescription(base, media.isFavorite, media.displayName, isVideo)
     }
-    val modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-        .clearAndSetSemantics {
-            contentDescription = description
-            this.selected = selected
-            if (enabled) this.onClick { onClick(); true }
-            if (onLongClick != null && enabled) onLongClick {
-                onLongClick()
-                true
+    val date = mediaTileDate(media.timelineSortMillis)
+    val description = mediaTileDescription(
+        base = listOfNotNull(kindText, media.displayName, date).joinToString(", "),
+        isFavorite = media.isFavorite,
+        displayName = media.displayName,
+        isVideo = isVideo,
+        failed = failed,
+    )
+    val press = rememberMediaTilePress()
+    MediaGridTile(
+        press = press,
+        mediaKey = media.key,
+        kind = media.kind,
+        title = media.displayName ?: stringResource(if (isVideo) R.string.album_video else R.string.album_photo),
+        displayName = media.displayName,
+        isFavorite = media.isFavorite,
+        durationMillis = media.durationMillis,
+        bitmap = bitmap,
+        failed = failed,
+        sizePx = sizePx,
+        modifier = Modifier
+            .clearAndSetSemantics {
+                contentDescription = description
+                this.selected = selected
+                if (enabled) this.onClick { onClick(); true }
+                if (onLongClick != null && enabled) onLongClick {
+                    onLongClick()
+                    true
+                }
             }
-        }
-        .testTag("album-media-${media.key.volumeName}-${media.key.mediaStoreId}")
-        .clickable(enabled = enabled, onClick = onClick)
-        .mediaDragOut(
-            key = media.key,
-            kind = media.kind,
-            selected = selected,
-            thumbnail = bitmap,
-            enabled = enabled && !media.isTrashed && !media.isHiddenOverlay,
-        )
-    Box(modifier) {
-        bitmap?.let {
-            Image(
-                it.asImageBitmap(),
-                null,
-                Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        }
-        if (!isVideo) {
-            com.librestatic.lightforge.core.designsystem.AnimatedMediaTile(
-                uri = com.librestatic.lightforge.core.designsystem.mediaStoreImageUri(media.key.volumeName, media.key.mediaStoreId),
-                displayName = media.displayName,
-                sizePx = sizePx,
-            )
-        }
-        com.librestatic.lightforge.core.designsystem.MediaTileBadges(
-            isFavorite = media.isFavorite,
-            displayName = media.displayName,
-            isVideo = isVideo,
-            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-        )
-        if (isVideo) {
-            VideoDurationBadge(
-                durationMillis = media.durationMillis,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                pending = media.detailsPending,
-            )
-        }
-        MediaSelectionOverlay(selected)
-    }
+            .testTag("album-media-${media.key.volumeName}-${media.key.mediaStoreId}")
+            .clickable(press.source, press.indication, enabled = enabled, onClick = onClick)
+            .mediaDragOut(
+                key = media.key,
+                kind = media.kind,
+                selected = selected,
+                thumbnail = bitmap,
+                enabled = enabled && !media.isTrashed && !media.isHiddenOverlay,
+            ),
+        supportingText = date,
+        detailsPending = media.detailsPending,
+        selected = selected,
+        selecting = selecting,
+    )
 }
 
 private fun TimelineMedia.thumbnailRequest(sizePx: Int) = ThumbnailRequest(
@@ -578,32 +757,13 @@ private fun AlbumSort.label() = when (this) {
     AlbumSort.OldestFirst -> R.string.album_oldest
     AlbumSort.NameAscending -> R.string.album_sort_name_ascending
     AlbumSort.NameDescending -> R.string.album_sort_name_descending
+    AlbumSort.ModifiedNewest -> R.string.album_sort_modified_newest
+    AlbumSort.ModifiedOldest -> R.string.album_sort_modified_oldest
+    AlbumSort.NameExactAscending -> R.string.album_sort_name_exact_asc
+    AlbumSort.NameExactDescending -> R.string.album_sort_name_exact_desc
+    AlbumSort.PathAscending -> R.string.album_sort_folder_asc
+    AlbumSort.PathDescending -> R.string.album_sort_folder_desc
+    AlbumSort.Random -> R.string.album_sort_random
     AlbumSort.SizeAscending -> R.string.album_sort_size_ascending
     AlbumSort.SizeDescending -> R.string.album_sort_size_descending
-}
-
-/**
- * A scrolling [header] with a [state] below it that is at least as tall as the space the header
- * leaves in the viewport. Apply this inside a vertical scroll that is also sized to the viewport:
- * its minimum height is the viewport, so [state] centers its content in the remaining area and
- * scrolls with the header only when the two together do not fit.
- */
-@Composable
-private fun HeaderAndFillingState(
-    modifier: Modifier,
-    header: @Composable () -> Unit,
-    state: @Composable () -> Unit,
-) {
-    Layout(content = { Box { header() }; Box(propagateMinConstraints = true) { state() } }, modifier = modifier) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val headerPlaceable = measurables[0].measure(Constraints(minWidth = width, maxWidth = width))
-        val remaining = (constraints.minHeight - headerPlaceable.height).coerceAtLeast(0)
-        val statePlaceable = measurables[1].measure(
-            Constraints(minWidth = width, maxWidth = width, minHeight = remaining),
-        )
-        layout(width, maxOf(constraints.minHeight, headerPlaceable.height + statePlaceable.height)) {
-            headerPlaceable.place(0, 0)
-            statePlaceable.place(0, headerPlaceable.height)
-        }
-    }
 }

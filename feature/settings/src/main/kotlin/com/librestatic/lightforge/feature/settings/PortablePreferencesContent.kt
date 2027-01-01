@@ -2,6 +2,8 @@
 
 package com.librestatic.lightforge.feature.settings
 
+import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +19,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import com.librestatic.lightforge.core.model.AudioKind
 import com.librestatic.lightforge.core.preferences.*
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
@@ -35,6 +38,7 @@ fun PortablePreferencesContent(
     operationId: String,
     onBack: () -> Unit,
     onApplied: (PortablePreferencesResult) -> Unit = {},
+    extra: @Composable (ByteArray) -> Unit = {},
 ) {
     val digest =
         remember(bytes) {
@@ -104,6 +108,7 @@ fun PortablePreferencesContent(
                     Modifier.padding(16.dp),
                 )
             }
+            extra(bytes)
             if (loading || applying)
                 GalleryIndeterminateProgressIndicator(
                     Modifier.fillMaxWidth().testTag("portable-preferences-progress")
@@ -128,9 +133,10 @@ fun PortablePreferencesContent(
                 }
                 current != null -> {
                     if (current.availableGroups.isEmpty())
-                        Text(
+                        GalleryInlineEmpty(
                             stringResource(R.string.portable_preferences_empty),
-                            Modifier.testTag("portable-preferences-empty"),
+                            modifier = Modifier.testTag("portable-preferences-empty"),
+                            icon = GalleryIcons.Settings,
                         )
                     PortablePreferenceGroup.entries
                         .filter { it in current.availableGroups }
@@ -328,8 +334,26 @@ private fun displayValue(value: String): String =
     when (value) {
         "true" -> stringResource(R.string.portable_preferences_on)
         "false" -> stringResource(R.string.portable_preferences_off)
-        else -> valueLabel(value)?.let { stringResource(it) } ?: value
+        else -> valueLabel(value)?.let { stringResource(it) } ?: audioKindNames(value) ?: value
     }
+
+/** A list of audio kinds by name; null when [value] is something else. */
+@Composable
+private fun audioKindNames(value: String): String? {
+    val keys = value.split(',')
+    val kinds = AudioKind.fromKeys(keys)
+    if (kinds.size != keys.size) return null
+    return kinds.map { stringResource(it.label()) }.joinToString()
+}
+
+internal fun AudioKind.label(): Int = when (this) {
+    AudioKind.Music -> R.string.audio_kind_music
+    AudioKind.Recording -> R.string.audio_kind_recordings
+    AudioKind.VoiceNote -> R.string.audio_kind_voice_notes
+    AudioKind.Spoken -> R.string.audio_kind_spoken
+    AudioKind.Ringtone -> R.string.audio_kind_ringtones
+    AudioKind.SystemSound -> R.string.audio_kind_system_sounds
+}
 
 private fun fieldLabel(field: PortablePreferenceField): Int =
     when (field) {
@@ -340,14 +364,30 @@ private fun fieldLabel(field: PortablePreferenceField): Int =
         PortablePreferenceField.Filter -> R.string.portable_preferences_field_filter
         PortablePreferenceField.Grouping -> R.string.portable_preferences_field_grouping
         PortablePreferenceField.Crop -> R.string.portable_preferences_field_crop
+        PortablePreferenceField.FeaturePhotos -> R.string.portable_preferences_field_feature_photos
+        PortablePreferenceField.Memories -> R.string.settings_show_memories
         PortablePreferenceField.Animate -> R.string.portable_preferences_field_animate
         PortablePreferenceField.Duration -> R.string.portable_preferences_field_duration
         PortablePreferenceField.FileType -> R.string.portable_preferences_field_filetype
         PortablePreferenceField.Favorites -> R.string.portable_preferences_field_favorites
         PortablePreferenceField.Columns -> R.string.portable_preferences_field_columns
+        PortablePreferenceField.ColumnsPerScreen -> R.string.settings_grid_columns_per_screen
+        PortablePreferenceField.TileDetails -> R.string.portable_preferences_field_tile_details
+        PortablePreferenceField.Spacing -> R.string.settings_grid_spacing
+        PortablePreferenceField.RoundedCorners -> R.string.settings_rounded_corners
         PortablePreferenceField.Palette -> R.string.portable_preferences_field_palette
         PortablePreferenceField.Mode -> R.string.portable_preferences_field_theme_mode
         PortablePreferenceField.PureBlack -> R.string.portable_preferences_field_pure_black
+        PortablePreferenceField.PanelSide -> R.string.navigation_panel_side
+        PortablePreferenceField.PanelNamesAtStart -> R.string.navigation_panel_names_start
+        PortablePreferenceField.PanelNamesOnChange -> R.string.navigation_panel_names_change
+        PortablePreferenceField.PanelOnScroll -> R.string.navigation_panel_scroll
+        PortablePreferenceField.PanelDimWhenIdle -> R.string.navigation_panel_idle
+        PortablePreferenceField.PanelIdleSeconds -> R.string.navigation_panel_idle_after
+        PortablePreferenceField.AudioMixed -> R.string.portable_audio_mixed
+        PortablePreferenceField.AudioKinds -> R.string.portable_audio_kinds
+        PortablePreferenceField.AudioInBackups -> R.string.portable_audio_in_backups
+        PortablePreferenceField.AudioQueueFolder -> R.string.portable_audio_queue_folder
         PortablePreferenceField.Autoplay -> R.string.portable_preferences_field_autoplay
         PortablePreferenceField.Muted -> R.string.portable_preferences_field_muted
         PortablePreferenceField.Loop -> R.string.portable_preferences_field_loop
@@ -377,6 +417,8 @@ private fun fieldLabel(field: PortablePreferenceField): Int =
         PortablePreferenceField.VideoSeek -> R.string.portable_preferences_field_videoseek
         PortablePreferenceField.Rotate -> R.string.portable_preferences_field_rotate
         PortablePreferenceField.PhotoZoom -> R.string.portable_preferences_field_photozoom
+        PortablePreferenceField.PanoramasFillScreen -> R.string.portable_preferences_field_panoramas_fill_screen
+        PortablePreferenceField.MovePhotoPastEdges -> R.string.portable_preferences_field_move_photo_past_edges
         PortablePreferenceField.VideoZoom -> R.string.portable_preferences_field_videozoom
         PortablePreferenceField.SkipSeconds -> R.string.portable_preferences_field_skipseconds
         PortablePreferenceField.SwipeUp -> R.string.portable_preferences_field_swipeup
@@ -391,6 +433,11 @@ private fun fieldLabel(field: PortablePreferenceField): Int =
         PortablePreferenceField.DoubleTapCenter -> R.string.settings_video_double_tap_center
         PortablePreferenceField.DoubleTapRight -> R.string.settings_video_double_tap_right
         PortablePreferenceField.TwoFingerPlayPause -> R.string.settings_video_two_finger_play_pause
+        PortablePreferenceField.TapSides -> R.string.settings_tap_sides
+        PortablePreferenceField.OneToOneZoom -> R.string.settings_one_to_one_zoom
+        PortablePreferenceField.OneFingerZoom -> R.string.settings_one_finger_zoom
+        PortablePreferenceField.VideoTapTimes -> R.string.settings_video_tap_times
+        PortablePreferenceField.VideoDragSeek -> R.string.settings_video_drag_seek
     }
 
 private fun valueLabel(value: String): Int? =
@@ -407,9 +454,17 @@ private fun valueLabel(value: String): Int? =
         "Day" -> R.string.portable_preferences_value_day
         "Month" -> R.string.portable_preferences_value_month
         "Year" -> R.string.portable_preferences_value_year
+        "Right" -> R.string.navigation_panel_side_right
+        "Left" -> R.string.navigation_panel_side_left
+        "Hide" -> R.string.navigation_panel_scroll_hide
+        "Dim" -> R.string.navigation_panel_scroll_dim
+        "Keep" -> R.string.navigation_panel_scroll_keep
         "Fade" -> R.string.portable_preferences_value_fade
         "KenBurns" -> R.string.portable_preferences_value_kenburns
         "None" -> R.string.portable_preferences_value_none
+        "Small" -> R.string.settings_grid_spacing_small
+        "Medium" -> R.string.settings_grid_spacing_medium
+        "Large" -> R.string.settings_grid_spacing_large
         "SlowMotion" -> R.string.settings_video_action_slow_motion
         "FastForward" -> R.string.settings_video_action_fast_forward
         "FastRewind" -> R.string.settings_video_action_fast_rewind

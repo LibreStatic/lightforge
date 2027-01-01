@@ -3,7 +3,10 @@ package com.librestatic.lightforge.feature.collections
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
@@ -73,7 +76,13 @@ private val momentTitles = listOf(
 )
 
 private fun physicalAlbums(count: Int) =
-    List(count) { physical(it + 1L, folderNames[it % folderNames.size], 2480L / (it + 1), available = it != 4) }
+    List(count) {
+        when (it) {
+            0 -> physical(1, "Lightforge", 26).copy(parentPath = "Pictures")
+            1 -> physical(2, "Lightforge", 21).copy(parentPath = "Movies")
+            else -> physical(it + 1L, folderNames[it % folderNames.size], 2480L / (it + 1), available = it != 4)
+        }
+    }
 
 private fun virtualAlbums(count: Int) =
     List(count) { virtual(it + 1L, albumNames[it % albumNames.size], 143L / (it + 1) + 3) }
@@ -84,6 +93,52 @@ private fun moments(count: Int) =
 /** Collections home with every card type: albums, moments, people, pets, documents and tools. */
 @Composable
 fun CollectionsHomePreview() = CollectionsHomeFixture(albums = 9, folders = 9, memories = 8)
+
+/** Albums that are on the user's own servers, below the folders of the device. */
+@Composable
+fun CollectionsHomeServersPreview() = CollectionsHomeFixture(albums = 3, folders = 2, memories = 0, pets = false, servers = 3)
+
+/** Without albums on servers yet. "Add server" adds one, as if its folder had been chosen, and the home shows it. */
+@Composable
+fun CollectionsHomeNoServersPreview() = CollectionsHomeFixture(albums = 9, folders = 9, memories = 8)
+
+/** So many albums on servers that a new one is out of sight in its row. */
+@Composable
+fun CollectionsHomeManyServersPreview() = CollectionsHomeFixture(albums = 9, folders = 9, memories = 8, servers = 9)
+
+/** The section of the servers is hidden, so it does not offer anything. */
+@Composable
+fun CollectionsHomeHiddenServersPreview() = CollectionsHomeFixture(albums = 3, folders = 2, memories = 0, pets = false, hidden = setOf("remote-albums"))
+
+/** A new phone, where photos on a server may be the only ones. */
+@Composable
+fun CollectionsHomeEmptyServersPreview() = CollectionsHomeSparse(previewServers(0))
+
+private val serverAlbumNames = listOf("Holidays", "Family archive 1998 to 2010", "Camera")
+
+@Composable
+private fun previewServers(count: Int): RemoteAlbumSection {
+    var albums by remember {
+        mutableStateOf(
+            List(count) { index ->
+                RemoteAlbumCard("$index", serverAlbumNames[index % 3], if (index == 1) "Office NAS" else "Home NAS", cover = null)
+            }
+        )
+    }
+    var added by remember { mutableStateOf(emptySet<String>()) }
+    return RemoteAlbumSection(
+        albums = albums,
+        covers = null,
+        onOpen = {},
+        onAdd = {
+            val next = RemoteAlbumCard("new${albums.size}", "Pictures", "Home NAS", cover = null)
+            albums = albums + next
+            added = setOf(next.id)
+        },
+        added = added,
+        onAddedShown = { added = emptySet() },
+    )
+}
 
 /** Few albums, folders and no memories: no section reaches the preview limit, so none shows "See all". */
 @Composable
@@ -99,7 +154,7 @@ fun AllAlbumsPreview() {
 }
 
 @Composable
-internal fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true) {
+internal fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true, servers: Int = 0, hidden: Set<String> = emptySet()) {
     val physical = remember { flowOf(PagingData.from(physicalAlbums(folders), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     val virtual = remember { flowOf(PagingData.from(virtualAlbums(albums), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     LightforgeTheme {
@@ -143,6 +198,9 @@ internal fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pe
                 onImportClick = {},
                 onSeeAllAlbums = {},
                 onSeeAllFolders = {},
+                onSaveLayout = { _, _ -> },
+                remoteAlbums = previewServers(servers),
+                hiddenCollections = hidden,
             )
         }
     }
@@ -150,7 +208,10 @@ internal fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pe
 
 /** Collections home on a fresh install: no albums, nothing analysed, optional tools absent. */
 @Composable
-fun CollectionsHomeSparsePreview() {
+fun CollectionsHomeSparsePreview() = CollectionsHomeSparse(null)
+
+@Composable
+private fun CollectionsHomeSparse(servers: RemoteAlbumSection?) {
     val empty = remember { flowOf(PagingData.empty<AlbumSummary>(sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     val emptyVirtual = remember { flowOf(PagingData.empty<AlbumSummary>(sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     LightforgeTheme {
@@ -175,6 +236,7 @@ fun CollectionsHomeSparsePreview() {
                 catCount = 0,
                 onPetCollectionClick = {},
                 thumbnailLoader = null,
+                remoteAlbums = servers,
             )
         }
     }

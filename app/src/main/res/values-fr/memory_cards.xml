@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_card_hidden">Carte masquée</string>
+    <string name="memory_cards_off">Souvenirs masqués. Vous pouvez les réactiver dans Paramètres.</string>
+    <string name="memory_cards_undo">Annuler</string>
+    <string name="memory_cards_shown_again">Les cartes masquées sont de nouveau affichées</string>
+</resources>

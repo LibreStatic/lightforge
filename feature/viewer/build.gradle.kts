@@ -10,6 +10,7 @@ android {
     defaultConfig {
         minSdk = 30
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
     }
     buildTypes {
         create("benchmark") { initWith(getByName("release")) }
@@ -24,6 +25,7 @@ android {
 dependencies {
     implementation(project(":core:preferences"))
     implementation(project(":core:model"))
+    implementation(project(":feature:audioplayer"))
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:navigation"))
@@ -47,6 +49,7 @@ dependencies {
     debugImplementation(project(":feature:details"))
     debugImplementation("androidx.compose.ui:ui-tooling-preview")
     testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

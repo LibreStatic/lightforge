@@ -34,7 +34,8 @@ class NativeSimilarityFeatureExtractor(
 ) : SimilarityFeatureExtractor {
     override suspend fun extract(item: MediaItemEntity): RawSimilarityFeature = withContext(Dispatchers.Default) {
         val uri = ContentUris.withAppendedId(
-            MediaStore.Images.Media.getContentUri(item.volumeName),
+            (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(item.volumeName, item.mediaStoreId, false)) MediaStore.Video.Media.getContentUri(item.volumeName)
+            else MediaStore.Images.Media.getContentUri(item.volumeName)),
             item.mediaStoreId,
         )
         val thumbnail = resolver.loadThumbnail(uri, Size(ThumbnailSize, ThumbnailSize), CancellationSignal())

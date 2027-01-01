@@ -1,5 +1,11 @@
 package com.librestatic.lightforge
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
 import android.net.Uri
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -53,7 +59,12 @@ internal class MediaSelectionAccess(
 
 /** Hilt-scoped to the activity, so the explorer location outlives route switches. */
 @Composable
-internal fun rememberFolderExplorerViewModel(): FolderExplorerViewModel = viewModel()
+internal fun rememberFolderExplorerViewModel(): FolderExplorerViewModel {
+    val explorer = viewModel<FolderExplorerViewModel>()
+    val gallery = viewModel<GalleryViewModel>()
+    LaunchedEffect(explorer, gallery) { gallery.hiddenLibraryItems.collect { explorer.hiddenLibraryItems.value = it } }
+    return explorer
+}
 
 /** The "On device" surface: the folder explorer bound to its view model. */
 @Composable
@@ -67,6 +78,8 @@ internal fun FolderExplorerHost(
     onOpenStorageAccess: () -> Unit,
     /** Opens a hidden file (not in the library) in this app's single-file viewer. */
     onOpenHiddenItem: (Uri, String) -> Unit,
+    /** Shows the remote albums screen, already on the folder that was tapped. */
+    onOpenServerFolder: () -> Unit,
     onMoveFolder: (FolderCardUi) -> Unit,
     onCopyFolder: (FolderCardUi) -> Unit,
     /** Opens the destination picker for the ticked folders together with the ticked files. */
@@ -92,8 +105,7 @@ internal fun FolderExplorerHost(
     val selectedFolders by viewModel.selectedFolders.collectAsState()
     val treeRows by viewModel.treeRows.collectAsState()
     val coverTarget by viewModel.coverTarget.collectAsState()
-    val coverCandidates = viewModel.coverCandidates.collectAsLazyPagingItems()
-    val media = viewModel.media.collectAsLazyPagingItems()
+    val coverCandidates = viewModel.coverCandidates.collectMatching { it.first == coverTarget?.location }
     LaunchedEffect(viewModel, library) { viewModel.bind(library) }
     LaunchedEffect(viewModel) {
         viewModel.restoreLastFolder()
@@ -179,12 +191,21 @@ internal fun FolderExplorerHost(
         onTrashFiles = { currentRunDestructive { currentMediaSelection.trash() } },
     )
     val tree = remember(treeRows, viewModel) { FolderTreeUi(treeRows, viewModel::toggleTreeRow) }
+    val gallery = viewModel<GalleryViewModel>()
+    val sounds = viewModel<AudioListViewModel>()
+    val selectedSounds by sounds.selected.collectAsState()
+    val audio = rememberFolderAudio(gallery, state, sounds)
+    val dates = rememberFolderDates(gallery, state, viewModel::setViewOptions)
+    // The files come once their dates are known, so they are not shown undivided and then moved apart.
+    val shown = (state as? FolderExplorerUiState.Folder)?.media?.takeIf { dates.read }
+    val media = viewModel.media.collectMatching { it.first == shown }
+    BackHandler(audio != null && selectedSounds.isNotEmpty(), sounds::clearSelection)
+    Box(modifier) {
     FolderExplorerContent(
         state = state,
         thumbnails = thumbnails,
         onEnter = viewModel::open,
         onOpenFiles = onOpenFiles,
-        modifier = modifier,
         actions = actions,
         media = media,
         onMediaClick = onOpenMedia,
@@ -195,7 +216,17 @@ internal fun FolderExplorerHost(
         selection = selection,
         scrollMemory = viewModel.scrollMemory,
         tree = tree,
+        servers = rememberServerFolderSection(onOpenServerFolder),
+        audio = audio,
+        dates = dates.dates,
     )
+    if (audio != null && selectedSounds.isNotEmpty()) {
+        AudioSelectionBar(
+            gallery, sounds, selectedSounds, onSelectAll = sounds::selectAll,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = galleryBottomContentPadding(16.dp)),
+        )
+    }
+    }
     coverTarget?.let { target ->
         FolderCoverDialog(
             folderName = target.name,

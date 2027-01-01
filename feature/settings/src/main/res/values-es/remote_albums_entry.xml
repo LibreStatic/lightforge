@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_albums_entry">Álbumes en tus servidores</string>
+    <string name="backup_summary_remote_albums">Mira y organiza las fotos de carpetas de tu propio servidor</string>
+</resources>

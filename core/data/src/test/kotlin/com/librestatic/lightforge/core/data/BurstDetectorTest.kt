@@ -113,6 +113,28 @@ class BurstDetectorTest {
     }
 
     @Test
+    fun openCineCamShotsWithTheSameIdAreABurst() {
+        val first = "OCC_0f8fad5b-d9cb-469f-a165-70867728950e"
+        val second = "OCC_7c9e6679-7425-40de-944b-e07fc1f90ae7"
+        val groups = BurstDetector.detect(
+            listOf(
+                photo("${first}_02.jpg"), photo("${first}_01.jpg"), photo("${first}_03.jpg"),
+                photo("${second}_01.jpg"), photo("${second}_01.dng"),
+            )
+        )
+        assertEquals(1, groups.size)
+        assertEquals(listOf("${first}_01.jpg", "${first}_02.jpg", "${first}_03.jpg"), names(groups[0]))
+        assertTrue(BurstDetector.mightBeBurst("${first}_01.jpg"))
+        assertFalse(BurstDetector.mightBeBurst("$first.mp4"))
+    }
+
+    @Test
+    fun motorolaPhotosTakenOneAfterAnotherAreNotABurst() {
+        val names = listOf("IMG_20261228_103930805_HDR.jpg", "IMG_20261228_103930958_HDR.jpg", "IMG_20261228_103931117_HDR.jpg")
+        assertTrue(BurstDetector.detect(names.map { photo(it) }).isEmpty())
+    }
+
+    @Test
     fun ordinaryNamesAreIgnored() {
         assertTrue(BurstDetector.detect(listOf(photo("IMG_20240101_120000.jpg"), photo("IMG_20240101_120001.jpg"))).isEmpty())
         assertFalse(BurstDetector.mightBeBurst("IMG_20240101_120000.jpg"))

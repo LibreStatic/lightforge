@@ -6,7 +6,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /** Durable invalidation of the inputs actually consumed by the memory heuristic. */
 object MomentDiscoverySchema {
     val Callback = object : RoomDatabase.Callback() {
-        override fun onCreate(db: SupportSQLiteDatabase) = install(db)
+        override fun onCreate(db: SupportSQLiteDatabase) {
+            install(db)
+            installSources(db)
+        }
         // Creation and explicit migrations install durable triggers once. Opening a second
         // Room connection must not take a write lock before its repository lease.
     }
@@ -27,6 +30,28 @@ object MomentDiscoverySchema {
         installTriggers(db, "similarity_features", listOf("generationModified", "blurScore", "pHash"))
         installTriggers(db, "similarity_memberships", listOf("clusterId"))
         installDocumentTriggers(db)
+    }
+
+    /** What came with the photos of servers. Apart from [install], which also runs in updates from before they existed. */
+    fun installSources(db: SupportSQLiteDatabase) {
+        // 1 is what a search looked at, 2 counts changes of servers, and 3 is how much of 2 went into 1.
+        db.execSQL("INSERT OR IGNORE INTO moment_discovery_revision(id,revision) VALUES(2,0),(3,0)")
+        installTriggers(
+            db, "server_items",
+            listOf("missingSinceMillis", "archivedAtMillis", "dateTakenMillis", "timelineSortMillis", "modifiedMillis",
+                "width", "height", "isFavorite", "folder", "displayName", "mediaType"),
+            insertWhen = "NEW.mediaType=1 AND NEW.dateTakenMillis IS NOT NULL",
+            deleteWhen = "OLD.mediaType=1 AND OLD.dateTakenMillis IS NOT NULL AND OLD.missingSinceMillis IS NULL",
+            updateWhen = "NEW.mediaType=1 AND (OLD.dateTakenMillis IS NOT NULL OR NEW.dateTakenMillis IS NOT NULL)",
+            counter = 2,
+        )
+        val tables = listOf("moment_members", "moment_covers", "moment_run_candidates")
+        fun follow(table: String, volume: String, id: String) = db.execSQL(
+            "CREATE TRIGGER IF NOT EXISTS memory_sources_${table}_gone AFTER DELETE ON $table BEGIN " +
+                tables.joinToString("") { "DELETE FROM $it WHERE volumeName=$volume AND mediaStoreId=$id;" } + " END",
+        )
+        follow("media_items", "OLD.volumeName", "OLD.mediaStoreId")
+        follow("server_items", "'$ServerItemsVolume'", "OLD.itemId")
     }
 
     /** Category timestamps and changes between two confirmed categories do not change inputs. */
@@ -50,9 +75,10 @@ object MomentDiscoverySchema {
         insertWhen: String = "1",
         deleteWhen: String = "1",
         updateWhen: String = "1",
+        counter: Int = 1,
     ) {
         // All identifiers and expressions above are compile-time constants, never imported data.
-        val increment = "UPDATE moment_discovery_revision SET revision=revision+1 WHERE id=1;"
+        val increment = "UPDATE moment_discovery_revision SET revision=revision+1 WHERE id=$counter;"
         db.execSQL("CREATE TRIGGER IF NOT EXISTS memory_discovery_${table}_insert " +
             "AFTER INSERT ON $table WHEN $insertWhen BEGIN $increment END")
         db.execSQL("CREATE TRIGGER IF NOT EXISTS memory_discovery_${table}_delete " +

@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.cast
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaDataSource
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
@@ -43,7 +44,10 @@ class ContentUriCastSource(
     }
 
     companion object {
-        fun mimeTypeOf(context: Context, uri: Uri): String? = context.contentResolver.getType(uri)
+        fun mimeTypeOf(context: Context, uri: Uri): String? = uri.lastPathSegment?.toLongOrNull()
+            ?.takeIf { uri.authority == android.provider.MediaStore.AUTHORITY }
+            ?.let { com.librestatic.lightforge.core.model.MislabelledMedia.find(uri.pathSegments.first(), it)?.mimeType }
+            ?: context.contentResolver.getType(uri)
 
         fun sizeOf(context: Context, uri: Uri): Long? = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
@@ -181,7 +185,14 @@ class VideoCastSource(
     private val uri: Uri,
     private val transcoder: VideoTranscoder = Media3VideoTranscoder(context),
     private val stripLocation: Boolean = false,
+    /** Reads the video instead of [uri]; see [CastVideoInput]. */
+    private val own: CastVideoInput? = null,
 ) : PreparedSource("video/mp4") {
+    override fun release() {
+        super.release()
+        own?.release()
+    }
+
     override suspend fun create(): CastSource {
         val probe = withContext(Dispatchers.IO) { probe() }
         return when (val plan = VideoCastPlan.decide(probe)) {
@@ -190,6 +201,8 @@ class VideoCastSource(
                     // The original is never modified: a cache copy has its location boxes blanked, or the
                     // video is converted when that copy cannot be made safely.
                     FileCastSource(safeVideo(toneMapToSdr = false, downscaleHeight = null).passthrough(), "video/mp4")
+                } else if (own != null) {
+                    CastVideoInputSource(own).also { withContext(Dispatchers.IO) { it.length } }
                 } else {
                     ContentUriCastSource(context, uri, "video/mp4", withContext(Dispatchers.IO) { ContentUriCastSource.sizeOf(context, uri) })
                 }
@@ -207,14 +220,14 @@ class VideoCastSource(
     }
 
     private fun safeVideo(toneMapToSdr: Boolean, downscaleHeight: Int?) = LocationSafeVideo(
-        copyOriginal = { withContext(Dispatchers.IO) { copyOriginal() } },
+        copyOriginal = { own?.wholeFile().let { whole -> withContext(Dispatchers.IO) { copyOriginal(whole) } } },
         transcode = { transcodeToCache(toneMapToSdr, downscaleHeight) },
     )
 
     private suspend fun transcodeToCache(toneMapToSdr: Boolean, downscaleHeight: Int?): File {
         val output = CastCache.newFile(context, "mp4")
         try {
-            transcoder.transcode(uri, output, toneMapToSdr, downscaleHeight)
+            transcoder.transcode(own?.wholeFile()?.let(Uri::fromFile) ?: uri, output, toneMapToSdr, downscaleHeight)
         } catch (e: Throwable) {
             output.delete()
             throw e
@@ -222,12 +235,12 @@ class VideoCastSource(
         return output
     }
 
-    private fun copyOriginal(): File {
-        val size = ContentUriCastSource.sizeOf(context, uri)
+    private fun copyOriginal(whole: File?): File {
+        val size = whole?.length() ?: ContentUriCastSource.sizeOf(context, uri)
         if (!CastCache.hasSpaceFor(context, size ?: 0L)) throw IOException("Not enough free space for a copy")
         val copy = CastCache.newFile(context, "mp4")
         try {
-            context.contentResolver.openInputStream(uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } }
+            (whole?.inputStream() ?: context.contentResolver.openInputStream(uri))?.use { input -> copy.outputStream().use { input.copyTo(it) } }
                 ?: throw IOException("Cannot open $uri")
         } catch (e: Throwable) {
             copy.delete()
@@ -238,8 +251,10 @@ class VideoCastSource(
 
     private fun probe(): VideoProbe {
         val extractor = MediaExtractor()
+        var source: MediaDataSource? = null
         try {
-            extractor.setDataSource(context, uri, null)
+            source = own?.open()
+            source?.let(extractor::setDataSource) ?: extractor.setDataSource(context, uri, null)
             var video: String? = null
             var width = 0
             var height = 0
@@ -259,13 +274,53 @@ class VideoCastSource(
                     mime.startsWith("audio/") -> audio += mime
                 }
             }
-            return VideoProbe(ContentUriCastSource.mimeTypeOf(context, uri), video, audio, width, height, hdr)
+            return VideoProbe(own?.mimeType ?: ContentUriCastSource.mimeTypeOf(context, uri), video, audio, width, height, hdr)
         } catch (e: IOException) {
             throw TranscodeFailedException("The video could not be read: ${e.message}", e)
         } finally {
             extractor.release()
+            source?.close()
         }
     }
+}
+
+/**
+ * A video that this process reads by itself, for one whose address must not be opened here. The TV gets it piece by
+ * piece as it plays; only converting it, or taking its location out, needs the complete file.
+ */
+interface CastVideoInput {
+    val mimeType: String
+
+    /** Blocking. Whoever opens it closes it. */
+    fun open(): MediaDataSource
+
+    /** The complete video on this device, for as long as nobody calls [release]. */
+    suspend fun wholeFile(): File
+
+    fun release()
+}
+
+private class CastVideoInputSource(private val input: CastVideoInput) : CastSource {
+    override val mimeType = "video/mp4"
+
+    override val length: Long? by lazy { input.open().use { it.size } }
+
+    override fun openStream(offset: Long, length: Long?): InputStream =
+        LimitedStream(MediaDataSourceStream(input.open(), offset), length)
+}
+
+internal class MediaDataSourceStream(private val source: MediaDataSource, private var position: Long) : InputStream() {
+    override fun read(): Int = ByteArray(1).let { if (read(it, 0, 1) < 0) -1 else it[0].toInt() and 0xff }
+
+    override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        val count = source.readAt(position, bytes, offset, length)
+        if (count <= 0) return -1
+        position += count
+        return count
+    }
+
+    override fun close() = source.close()
 }
 
 object CastSources {
@@ -275,4 +330,16 @@ object CastSources {
 
     fun video(context: Context, uri: Uri, stripLocation: Boolean = false): CastSource =
         VideoCastSource(context.applicationContext, uri, stripLocation = stripLocation)
+
+    /**
+     * The item of a server that [permit] is for. [video] is null for a photo, which is complete on this device before
+     * it can be cast, and for a video that is.
+     */
+    fun ofServer(context: Context, uri: Uri, permit: ServerCastPermit, video: CastVideoInput?, isVideo: Boolean, stripLocation: Boolean): CastSource {
+        val app = context.applicationContext
+        return PermittedCastSource(
+            if (isVideo) VideoCastSource(app, uri, stripLocation = stripLocation, own = video) else PhotoCastSource(app, uri, stripLocation),
+            permit,
+        )
+    }
 }

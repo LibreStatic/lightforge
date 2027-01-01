@@ -16,8 +16,9 @@ android {
 }
 
 dependencies {
+    api(project(":core:model"))
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit4)
-    testImplementation("org.json:json:20240303")
+    testImplementation(libs.org.json)
 }

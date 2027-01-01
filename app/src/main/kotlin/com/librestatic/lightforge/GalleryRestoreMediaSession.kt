@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.mediastore.typeForName
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -105,8 +106,11 @@ class GalleryRestoreMediaSession(
                         entry.mime.startsWith("video/") -> PortableMediaKind.Video
                         else -> PortableMediaKind.Document
                     }
+            // Where and as what Android takes a file of this name; [kind] stays what the file is.
+            val declared = typeForName(entry.name, entry.mime)
+            val filed = filedKind(entry, kind)
             val path =
-                "${when(kind) { PortableMediaKind.Image -> "Pictures"
+                "${when(filed) { PortableMediaKind.Image -> "Pictures"
 PortableMediaKind.Video -> "Movies"
 PortableMediaKind.Document -> "Download" }}/Lightforge Restore/$operationId/"
             val row = OwnedRow(entry, kind, path)
@@ -117,7 +121,7 @@ PortableMediaKind.Document -> "Download" }}/Lightforge Restore/$operationId/"
             val values =
                 ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, entry.name)
-                    put(MediaStore.MediaColumns.MIME_TYPE, entry.mime)
+                    put(MediaStore.MediaColumns.MIME_TYPE, declared)
                     put(MediaStore.MediaColumns.RELATIVE_PATH, path)
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                     sourceFacts?.let {
@@ -128,7 +132,7 @@ PortableMediaKind.Document -> "Download" }}/Lightforge Restore/$operationId/"
                     }
                 }
             val uri =
-                resolver.insert(collection(volumeName, kind), values)
+                resolver.insert(collection(volumeName, filed), values)
                     ?: throw IOException("Gallery rejected restore copy")
             row.uri = uri.toString()
             val inserted = observe(uri) ?: throw IOException("Inserted restore copy unavailable")
@@ -398,6 +402,16 @@ PortableMediaKind.Document -> "Download" }}/Lightforge Restore/$operationId/"
 
         private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
+        private fun filedKind(entry: BackupManifest.Entry, kind: PortableMediaKind): PortableMediaKind {
+            val declared = typeForName(entry.name, entry.mime)
+            return when {
+                kind == PortableMediaKind.Document -> kind
+                declared.startsWith("video/") -> PortableMediaKind.Video
+                declared.startsWith("image/") -> PortableMediaKind.Image
+                else -> kind
+            }
+        }
+
         private fun collection(volume: String, kind: PortableMediaKind): Uri =
             when (kind) {
                 PortableMediaKind.Image -> MediaStore.Images.Media.getContentUri(volume)
@@ -608,7 +622,7 @@ PortableMediaKind.Document -> "Download" }}/Lightforge Restore/$operationId/"
             journal: Journal,
             row: OwnedRow,
         ): List<Uri> {
-            val collection = collection(journal.volume, row.kind)
+            val collection = collection(journal.volume, filedKind(row.entry, row.kind))
             return context.contentResolver
                 .query(
                     collection,
@@ -651,7 +665,7 @@ PortableMediaKind.Document -> "Download" }}/Lightforge Restore/$operationId/"
             )
 
         private fun operationRows(context: Context, journal: Journal, row: OwnedRow): List<Uri> {
-            val collection = collection(journal.volume, row.kind)
+            val collection = collection(journal.volume, filedKind(row.entry, row.kind))
             return (context.contentResolver.query(
                     collection,
                     arrayOf(MediaStore.MediaColumns._ID),

@@ -20,6 +20,8 @@ internal fun UpdatesRoute(
     events: List<GalleryActivityEvent>,
     showTitle: Boolean,
     interruptedSaves: Int,
+    engineState: LibraryEngineState,
+    onRequestAccess: () -> Unit,
     onNavigate: (route: SurfaceRoute, toPhotosTab: Boolean) -> Unit,
 ) {
     UpdatesContent(
@@ -27,6 +29,9 @@ internal fun UpdatesRoute(
         showTitle = showTitle,
         interruptedSaves = interruptedSaves,
         onOpenInterruptedSaves = { onNavigate(SurfaceRoute.PublicationRecoveries, false) },
+        photoAccessMissing = engineState == LibraryEngineState.PermissionRequired,
+        onRequestAccess = onRequestAccess,
+        libraryFailed = engineState == LibraryEngineState.Error,
         onEventAction = { action -> onNavigate(updatesActionRoute(action), action == UpdatesAction.OpenPhotos) },
     )
 }

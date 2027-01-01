@@ -5,7 +5,7 @@ import com.librestatic.lightforge.core.model.AlbumFolder
 import com.librestatic.lightforge.core.model.AlbumFolderRef
 import com.librestatic.lightforge.core.model.AlbumKey
 import com.librestatic.lightforge.core.model.AlbumSummary
-import java.util.Locale
+import com.librestatic.lightforge.core.model.NaturalOrder
 
 // Pure decisions behind the album folder screens, kept free of Compose so they run on the JVM.
 
@@ -37,7 +37,7 @@ fun List<AlbumSummary>.withoutGrouped(grouped: Set<AlbumKey>): List<AlbumSummary
 
 /** Folders by name (case-insensitive, stable) followed by the albums in their given order. */
 fun foldersFirst(folders: List<AlbumFolder>, albums: List<AlbumSummary>): List<AlbumFolderEntryUi> =
-    folders.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id })).map { AlbumFolderEntryUi.Folder(it) } +
+    folders.sortedWith(compareBy<AlbumFolder, String>(NaturalOrder) { it.name }.thenBy { it.id }).map { AlbumFolderEntryUi.Folder(it) } +
         albums.map { AlbumFolderEntryUi.Album(it) }
 
 sealed interface AlbumFolderEntryUi {
@@ -97,7 +97,7 @@ data class FolderPickerEntry(
  */
 fun flattenFolderPicker(nodes: List<AlbumFolderRules.Node>, movingFolders: Set<Long> = emptySet()): List<FolderPickerEntry> {
     val children = nodes.groupBy { it.parentId }
-    fun sorted(parent: Long?) = children[parent].orEmpty().sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
+    fun sorted(parent: Long?) = children[parent].orEmpty().sortedWith(compareBy<AlbumFolderRules.Node, String>(NaturalOrder) { it.name }.thenBy { it.id })
     fun height(id: Long): Int = 1 + children[id].orEmpty().maxOfOrNull { height(it.id) }.let { it ?: 0 }
     val blocked = movingFolders.flatMapTo(mutableSetOf()) { AlbumFolderRules.subtree(it, nodes) }
     val movedHeight = movingFolders.maxOfOrNull { if (nodes.any { n -> n.id == it }) height(it) else 0 } ?: 0

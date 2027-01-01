@@ -70,6 +70,17 @@ class RemoteBackupController(
             refresh()
         }
 
+    /**
+     * Forgets a server and, unless [keepAccess] because something else still goes there, its password.
+     * What it holds is not touched.
+     */
+    suspend fun deleteProfile(profileId: String, keepAccess: Boolean = false) =
+        withContext(Dispatchers.IO) {
+            if (!keepAccess) services.credentials.delete(profileId)
+            store.deleteProfile(profileId)
+            refresh()
+        }
+
     suspend fun updateCredentials(profileId: String, credentials: RemoteCredentials) =
         withContext(Dispatchers.IO) {
             require(store.profiles().any { it.id == profileId })
@@ -90,12 +101,15 @@ class RemoteBackupController(
     suspend fun trustProfile(profileId: String, observedKey: String) =
         withContext(Dispatchers.IO) {
             val before = profile(profileId)
-            require(before.protocol == RemoteProtocol.SFTP)
+            // SMB is the only protocol without an identity to confirm.
+            require(before.protocol != RemoteProtocol.SMB)
             require(
                 store.probes().singleOrNull { it.profileId == profileId }?.observedHostKey ==
                     observedKey
             )
-            store.saveProfile(before.copy(trustedHostKey = observedKey).also { it.validate() })
+            val accepted = before.copy(trustedHostKey = observedKey).also { it.validate() }
+            services.identityAccepted(before, observedKey)
+            store.saveProfile(accepted)
         }
 
     suspend fun listArchives(profileId: String): List<RemoteEntry> =
@@ -221,10 +235,12 @@ class RemoteBackupController(
             val review = review(id)
             require(
                 !gallery ||
-                    (review.manifest.organization != null &&
-                        review.organization?.canRestore == true)
+                    galleryRestoreChoice(
+                        review.manifest,
+                        review.organization,
+                        options.allowPartial,
+                    ).allowed
             )
-            require(!gallery || review.organization?.partial != true || options.allowPartial)
             require(gallery || destination != null)
             store.update(id) {
                 require(it.status == RemoteBackupStatus.AwaitingRestoreReview)
@@ -341,11 +357,13 @@ class RemoteBackupController(
 
     suspend fun trustTask(id: String, observedKey: String) =
         withContext(Dispatchers.IO) {
+            var before: RemoteProfile? = null
             store.update(id) {
                 require(
                     it.status == RemoteBackupStatus.WaitingIdentity &&
                         it.observedHostKey == observedKey
                 )
+                before = it.profile
                 it.copy(
                     profile =
                         it.profile.copy(trustedHostKey = observedKey).also { p -> p.validate() },
@@ -354,6 +372,7 @@ class RemoteBackupController(
                     failure = null,
                 )
             }
+            before?.let { services.identityAccepted(it, observedKey) }
             schedule(id)
         }
 

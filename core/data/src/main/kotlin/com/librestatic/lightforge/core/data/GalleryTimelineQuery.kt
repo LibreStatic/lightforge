@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.data
 
+import com.librestatic.lightforge.core.database.MediaOrder
 import com.librestatic.lightforge.core.model.RawFormats
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
@@ -10,6 +11,28 @@ import com.librestatic.lightforge.core.preferences.LibraryFilter
 import com.librestatic.lightforge.core.preferences.LibraryGrouping
 import com.librestatic.lightforge.core.preferences.LibrarySettings
 import com.librestatic.lightforge.core.preferences.LibrarySort
+
+internal val LibrarySort.order: MediaOrder
+    get() = when (this) {
+        LibrarySort.DateTaken -> MediaOrder.DateTaken
+        LibrarySort.DateModified -> MediaOrder.DateModified
+        LibrarySort.Name -> MediaOrder.Name
+        LibrarySort.NameExact -> MediaOrder.NameExact
+        LibrarySort.Path -> MediaOrder.Path
+        LibrarySort.Size -> MediaOrder.Size
+        LibrarySort.Random -> MediaOrder.Random
+    }
+
+internal fun LibrarySettings.kinds(): List<MediaQuery.KindFilter> =
+    activeFilters().map {
+        when (it) {
+            LibraryFilter.Images -> MediaQuery.KindFilter.Images
+            LibraryFilter.Videos -> MediaQuery.KindFilter.Videos
+            LibraryFilter.Animated -> MediaQuery.KindFilter.Animated
+            LibraryFilter.Raw -> MediaQuery.KindFilter.Raw
+            LibraryFilter.All -> MediaQuery.KindFilter.ImagesAndVideos
+        }
+    }
 
 internal object GalleryTimelineQuery {
     fun build(settings: LibrarySettings): SupportSQLiteQuery = buildQuery(settings)
@@ -44,6 +67,10 @@ internal object GalleryTimelineQuery {
         revision: String,
     ): SupportSQLiteQuery = buildQuery(settings, stackId = id, revision = revision)
 
+    /** The rows of the device that the timeline shows, in no order; their arguments go to [args]. */
+    fun rows(settings: LibrarySettings, collapsed: Boolean, args: MutableList<Any>): String =
+        buildQuery(settings, collapsed, unordered = args).sql
+
     private fun buildQuery(
         settings: LibrarySettings,
         collapsed: Boolean = false,
@@ -54,6 +81,8 @@ internal object GalleryTimelineQuery {
         before: com.librestatic.lightforge.core.database.TimelineKeyset? = null,
         dayCounts: Boolean = false,
         rowsBeforeMillis: Long? = null,
+        /** Takes the arguments and leaves the rows without order, to be put together with others. */
+        unordered: MutableList<Any>? = null,
     ): SupportSQLiteQuery {
         val args = mutableListOf<Any>()
         val where =
@@ -63,18 +92,7 @@ internal object GalleryTimelineQuery {
                 "NOT EXISTS (SELECT 1 FROM archived_media a WHERE " +
                     "a.volumeName=media_items.volumeName AND a.mediaStoreId=media_items.mediaStoreId)",
             )
-        kindsClause(
-            settings.activeFilters().map {
-                when (it) {
-                    LibraryFilter.Images -> MediaQuery.KindFilter.Images
-                    LibraryFilter.Videos -> MediaQuery.KindFilter.Videos
-                    LibraryFilter.Animated -> MediaQuery.KindFilter.Animated
-                    LibraryFilter.Raw -> MediaQuery.KindFilter.Raw
-                    LibraryFilter.All -> MediaQuery.KindFilter.ImagesAndVideos
-                }
-            },
-            alias = null,
-        )?.let(where::add)
+        kindsClause(settings.kinds(), alias = null)?.let(where::add)
         FolderSelectionSql.predicate(
                 alias = "media_items",
                 defaultSelected =
@@ -84,13 +102,7 @@ internal object GalleryTimelineQuery {
             )
             ?.let(where::add)
         val direction = if (settings.ascending) "ASC" else "DESC"
-        val selectedSort =
-            when (settings.sort) {
-                LibrarySort.DateTaken -> "timelineSortMillis"
-                LibrarySort.DateModified -> "dateModifiedSeconds"
-                LibrarySort.Name -> "LOWER(COALESCE(displayName,''))"
-                LibrarySort.Size -> "sizeBytes"
-            }
+        val selectedSort = settings.sort.order.expression("", settings.shuffleSeed)
         val groupSort =
             if (settings == LibrarySettings()) "" else when (settings.grouping) {
                 LibraryGrouping.Day ->
@@ -182,6 +194,10 @@ internal object GalleryTimelineQuery {
                 " LIMIT ?"
             }
         val select = if (collapsed) "SELECT * FROM ($projection)$cursor" else projection
+        if (unordered != null) {
+            unordered.addAll(args)
+            return SimpleSQLiteQuery(projection)
+        }
         if (dayCounts) {
             // With a lone MIN() aggregate SQLite takes the bare columns from that row: the day's earliest item.
             return SimpleSQLiteQuery(

@@ -226,21 +226,23 @@ private fun DetailsFrame(content: @Composable () -> Unit) {
     }
 }
 
-/** Details of a photo with two tags, a rating of 3 and a description; the callbacks edit local state. */
+/** Details of a photo with three tags, a rating of 4 and a description; the callbacks edit local state. */
 @Preview
 @Composable
 fun DetailsAnnotationsPreview() = DetailsFrame {
-    var tags by remember { mutableStateOf(listOf("Holiday", "Buenos Aires")) }
-    var rating by remember { mutableIntStateOf(3) }
-    var description by remember { mutableStateOf("Sunset walk along the river with the whole family.") }
+    var tags by remember { mutableStateOf(listOf("familia", "La Plata", "retratos")) }
+    var rating by remember { mutableIntStateOf(4) }
+    var description by remember { mutableStateOf("Una tarde en familia.") }
     DetailsContent(
         DetailsPreviewData.photo, DetailsPreviewData.withLocation, false, {},
+        technical = DetailsPreviewData.photoTechnical,
+        placeName = "Buenos Aires",
         annotations = DetailsAnnotations(
             itemId = "preview",
             tags = tags,
             rating = rating,
             description = description,
-            availableTags = listOf("Holiday", "Family", "Food", "Friends", "Buenos Aires", "Beach"),
+            availableTags = listOf("familia", "La Plata", "retratos", "comida", "amigos", "playa"),
             onAddTag = { tags = tags + it },
             onRemoveTag = { removed -> tags = tags.filterNot { it == removed } },
             onRating = { rating = it },
@@ -250,12 +252,25 @@ fun DetailsAnnotationsPreview() = DetailsFrame {
     )
 }
 
-/** The same card for an item with no tags, rating or description yet. */
+/** The same card for an item with no tags, rating or description yet; the callbacks edit local state. */
 @Preview
 @Composable
 fun DetailsAnnotationsEmptyPreview() = DetailsFrame {
+    var tags by remember { mutableStateOf(emptyList<String>()) }
+    var rating by remember { mutableIntStateOf(0) }
+    var description by remember { mutableStateOf("") }
     DetailsContent(
         DetailsPreviewData.photo, DetailsPreviewData.withLocation, false, {},
-        annotations = DetailsAnnotations("empty", emptyList(), 0, "", listOf("Family", "Food"), {}, {}, {}, {}),
+        annotations = DetailsAnnotations(
+            itemId = "empty",
+            tags = tags,
+            rating = rating,
+            description = description,
+            availableTags = listOf("familia", "comida"),
+            onAddTag = { tags = tags + it },
+            onRemoveTag = { removed -> tags = tags.filterNot { it == removed } },
+            onRating = { rating = it },
+            onDescription = { description = it },
+        ),
     )
 }

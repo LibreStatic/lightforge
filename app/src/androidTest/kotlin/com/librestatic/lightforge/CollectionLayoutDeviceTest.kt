@@ -13,7 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
-import com.librestatic.lightforge.feature.collections.CollectionLayoutDialog
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.swipe
+import com.librestatic.lightforge.feature.collections.CollectionLayoutScreen
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.UUID
@@ -89,56 +96,47 @@ class CollectionLayoutDeviceTest {
             println("COLLECTION_LAYOUT portable Presentation reviewed/applied/reopened; unrelated groups unchanged; invalid order rejected without mutation")
         }
     }
-    @Test fun realDialogMovesHidesShowsResetsAndCancelsDraftBeforeExplicitSave() {
-        val defaults = listOf("documents", "qr-codes", "people", "archive", "trash", "virtual-albums", "physical-albums",
-            "dogs", "cats", "memories", "all-memories", "create-album", "private-album",
-            "memory-controls", "smart-albums", "photo-stacks", "pdf-studio", "collage", "local-analysis")
-        val first = defaults.first()
-        var visible by mutableStateOf(true)
-        var saved: Pair<List<String>, Set<String>>? = null
-        var cancellations = 0
+    @Test fun screenDragsHidesShowsAndResetsSavingEachChange() {
+        val labels = listOf("documents", "qr-codes", "people", "places", "favorites", "archive", "trash", "cleanup", "virtual-albums", "physical-albums",
+            "pets", "memories", "all-memories", "create-album", "private-album", "memory-controls", "smart-albums", "photo-stacks",
+            "pdf-studio", "collage", "import-device", "local-analysis", "remote-albums", "server-albums").associateWith { it }
+        val saves = mutableListOf<Pair<List<String>, Set<String>>>()
+        var closed = 0
         compose.setContent {
             LightforgeTheme(darkTheme = false, dynamicColor = false) {
-                if (visible) CollectionLayoutDialog(order = defaults, hidden = emptySet(),
-                    labels = defaults.associateWith { it }, available = defaults.toSet(), working = false, failed = false,
-                    onSave = { order, hidden -> saved = order to hidden },
-                    onDismiss = { cancellations++; visible = false })
+                CollectionLayoutScreen(order = emptyList(), hidden = emptySet(), labels = labels, available = labels.keys, failed = false,
+                    onSave = { order, hidden -> saves += order to hidden }, onBack = { closed++ },
+                    modifier = Modifier.width(400.dp).height(700.dp))
             }
         }
-        fun show(tag: String) {
-            compose.onNodeWithTag("collection-layout-list").performScrollToNode(hasTestTag(tag))
-            compose.onNodeWithTag(tag).assertIsDisplayed()
+        fun tap(tag: String) = compose.onNodeWithTag(tag).performTouchInput { click() }
+        val row = compose.onNodeWithTag("collection-layout-people").fetchSemanticsNode().size.height.toFloat()
+        // Drag the first handle two rows down: one save, when the finger lifts.
+        compose.onNodeWithTag("collection-layout-handle-favorites", useUnmergedTree = true).performTouchInput {
+            down(center); repeat(20) { moveBy(Offset(0f, row * 2 / 20f)); advanceEventTime(16) }
         }
-        fun tap(tag: String) { show(tag); compose.onNodeWithTag(tag).performTouchInput { click() } }
-        show("collection-layout-up-$first")
-        compose.onNodeWithTag("collection-layout-up-$first").assertIsNotEnabled()
-        tap("collection-layout-down-$first")
-        show("collection-layout-up-$first")
-        compose.onNodeWithTag("collection-layout-up-$first").assertIsEnabled()
-        tap("collection-layout-up-$first")
-        compose.onNodeWithTag("collection-layout-up-$first").assertIsNotEnabled()
-        tap("collection-layout-toggle-$first")
-        compose.onNodeWithTag("collection-layout-toggle-$first").assertIsOff()
-        tap("collection-layout-show-all")
-        show("collection-layout-toggle-$first")
-        compose.onNodeWithTag("collection-layout-toggle-$first").assertIsOn()
-        tap("collection-layout-down-$first")
-        tap("collection-layout-toggle-$first")
-        tap("collection-layout-reset")
-        show("collection-layout-up-$first")
-        compose.onNodeWithTag("collection-layout-up-$first").assertIsNotEnabled()
-        compose.onNodeWithTag("collection-layout-toggle-$first").assertIsOn()
-        compose.runOnIdle { assertNull(saved) }
-        compose.onNodeWithTag("collection-layout-cancel").performTouchInput { click() }
-        compose.runOnIdle { assertEquals(1, cancellations); assertNull(saved); visible = true }
-        show("collection-layout-up-$first")
-        compose.onNodeWithTag("collection-layout-up-$first").assertIsNotEnabled()
-        tap("collection-layout-down-$first")
-        tap("collection-layout-toggle-$first")
-        compose.onNodeWithTag("collection-layout-save").performTouchInput { click() }
-        val expected = defaults.toMutableList().apply { removeAt(0); add(1, first) }
-        compose.runOnIdle { assertEquals(expected to setOf(first), saved); assertEquals(1, cancellations) }
-        println("COLLECTION_LAYOUT_DIALOG real touch up/down/hide/show-all/reset/cancel/save; draft emits only explicit Save; no storage writes")
+        compose.runOnIdle { assertTrue(saves.isEmpty()) }
+        compose.onNodeWithTag("collection-layout-handle-favorites", useUnmergedTree = true).performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf("people", "archive", "favorites"), saves.single().first.take(3)) }
+        // The same order change without dragging, for screen readers.
+        val actions = compose.onNodeWithTag("collection-layout-favorites").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle { assertEquals(2, actions.size); actions.first().action() }
+        compose.runOnIdle { assertEquals(listOf("people", "favorites", "archive"), saves.last().first.take(3)) }
+        // Dragging the row itself scrolls the list and moves nothing.
+        val count = saves.size
+        compose.onNodeWithTag("collection-layout-trash").performTouchInput { swipe(center, center - Offset(0f, row * 3)) }
+        compose.runOnIdle { assertEquals(count, saves.size) }
+        tap("collection-layout-tab-sections")
+        tap("collection-layout-toggle-pets")
+        compose.onNodeWithTag("collection-layout-toggle-pets").assertIsOff()
+        compose.runOnIdle { assertEquals(setOf("dogs", "cats"), saves.last().second) }
+        tap("collection-layout-more"); tap("collection-layout-show-all")
+        compose.onNodeWithTag("collection-layout-toggle-pets").assertIsOn()
+        compose.runOnIdle { assertTrue(saves.last().second.isEmpty()) }
+        tap("collection-layout-more"); tap("collection-layout-reset")
+        compose.runOnIdle { assertEquals(count + 2, saves.size) }
+        tap("collection-layout-reset-confirm")
+        compose.runOnIdle { assertEquals(emptyList<String>() to emptySet<String>(), saves.last()); assertEquals(0, closed) }
     }
 
     private suspend fun <T> opened(file: File, block: suspend (GallerySettingsRepository) -> T): T {

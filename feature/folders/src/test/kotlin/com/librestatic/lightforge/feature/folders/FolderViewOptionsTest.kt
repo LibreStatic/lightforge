@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.folders
 
+import com.librestatic.lightforge.feature.photos.PhotosGrouping
 import com.librestatic.lightforge.core.model.folders.FolderStats
 import com.librestatic.lightforge.core.model.folders.FolderTree
 import com.librestatic.lightforge.core.model.folders.NaturalNameOrder
@@ -33,6 +34,28 @@ class FolderViewOptionsTest {
         assertEquals(listOf("c", "b", "a"), order(FolderSortKey.Items, false))
         assertEquals(listOf("a", "b", "c"), order(FolderSortKey.Size, false))
         assertEquals(listOf("b", "c", "a"), order(FolderSortKey.Date, true))
+    }
+
+    @Test fun namesCountNumbersByValueUnlessTheyGoCharacterByCharacter() {
+        val cards = listOf(card("Trip 10"), card("Trip 2"), card("trip 001"))
+        fun order(options: FolderViewOptions) = sortFolderCards(cards, options).map { it.name }
+        assertEquals(listOf("trip 001", "Trip 2", "Trip 10"), order(FolderViewOptions(FolderSortKey.Name)))
+        assertEquals(listOf("trip 001", "Trip 10", "Trip 2"), order(FolderViewOptions(FolderSortKey.NameExact)))
+    }
+
+    @Test fun theLastChangedFolderIsNotTheOneWithTheNewestPhoto() {
+        val cards = listOf(card("a", date = 9).copy(maxModifiedMillis = 1), card("b", date = 1).copy(maxModifiedMillis = 9))
+        assertEquals(listOf("b", "a"), sortFolderCards(cards, FolderViewOptions(FolderSortKey.Changed, descending = true)).map { it.name })
+        assertEquals(listOf("a", "b"), sortFolderCards(cards, FolderViewOptions(FolderSortKey.Date, descending = true)).map { it.name })
+    }
+
+    @Test fun aRandomOrderHoldsUntilItIsShuffledAgainAndKeepsPinnedFoldersFirst() {
+        val cards = List(30) { card("f$it") } + card("pinned", pinned = true)
+        val options = FolderViewOptions(FolderSortKey.Random, shuffleSeed = 4)
+        val order = sortFolderCards(cards, options).map { it.name }
+        assertEquals("pinned", order.first())
+        assertEquals(order, sortFolderCards(cards.reversed(), FolderViewOptions.decode(options.encode())!!).map { it.name })
+        assertTrue(order != sortFolderCards(cards, options.copy(shuffleSeed = 5)).map { it.name })
     }
 
     @Test fun pinnedFoldersComeFirstWhateverTheSort() {
@@ -141,5 +164,13 @@ class FolderViewOptionsTest {
         assertFalse(mode.canChoose(FolderLocation("v", "Pictures/Trips/")))
         assertFalse(mode.canChoose(FolderLocation("v", "Pictures/Trips/Paris/")))
         assertFalse(mode.canChoose(FolderLocation("v", "Android/media/x/")))
+    }
+
+    @Test
+    fun theGroupingIsKeptWithTheRest() {
+        val months = FolderViewOptions(grouping = PhotosGrouping.Month)
+        assertEquals(months, FolderViewOptions.decode(months.encode()))
+        val shuffled = months.copy(shuffleSeed = 9)
+        assertEquals(shuffled, FolderViewOptions.decode(shuffled.encode()))
     }
 }

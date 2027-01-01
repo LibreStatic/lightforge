@@ -17,10 +17,12 @@ import org.junit.Test
 class TrashUndoControllerTest {
     private val job = Job()
     private val cleaned = ArrayList<List<Pair<String, String>>>()
+    private val closed = ArrayList<List<Long>>()
     private var gate = CompletableDeferred<Unit>()
     private val controller = TrashUndoController(
         scope = CoroutineScope(Dispatchers.Unconfined + job),
         delayFn = { gate.await() },
+        onWindowClosed = { targets -> closed += targets.map { it.key.mediaStoreId } },
         cleanup = { cleaned += it },
     )
 
@@ -37,6 +39,17 @@ class TrashUndoControllerTest {
         controller.onActionFinished()
         assertEquals(listOf(target(1), target(2), target(3)), controller.offer.value?.targets)
         assertEquals(3, controller.offer.value?.count)
+    }
+
+    /** The offer is made at approval; the later end-of-action call must keep that same offer. */
+    @Test fun secondFinishAfterEarlyOfferKeepsTheOffer() {
+        controller.onChunkApproved(trash, listOf(target(1)), listOf("v" to "a/"))
+        controller.onActionFinished()
+        val offer = controller.offer.value!!
+        controller.onActionFinished()
+        assertEquals(offer, controller.offer.value)
+        assertEquals(listOf(target(1)), controller.undo(offer.id))
+        assertEquals(emptyList<List<Pair<String, String>>>(), cleaned)
     }
 
     @Test fun otherActionsNeverOffer() {
@@ -60,6 +73,19 @@ class TrashUndoControllerTest {
         assertNull(controller.offer.value)
         gate.complete(Unit)
         assertEquals(emptyList<Any>(), cleaned)
+    }
+
+    @Test fun windowClosesOnceOnExpiryOrReplacementButNotOnUndo() {
+        controller.onChunkApproved(trash, listOf(target(1)), emptyList())
+        controller.onActionFinished()
+        controller.onChunkApproved(trash, listOf(target(2)), emptyList())
+        controller.onActionFinished()
+        assertEquals(listOf(listOf(1L)), closed)
+        controller.undo(controller.offer.value!!.id)
+        controller.onChunkApproved(trash, listOf(target(3)), emptyList())
+        controller.onActionFinished()
+        gate.complete(Unit)
+        assertEquals(listOf(listOf(1L), listOf(3L)), closed)
     }
 
     @Test fun staleUndoIsIgnored() {

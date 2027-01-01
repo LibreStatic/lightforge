@@ -136,9 +136,20 @@ interface MediaStoreDeltaSource {
 class MediaStoreReader(private val resolver: ContentResolver) : MediaStorePageSource, MediaStoreDeltaSource {
     private val videoProbe = UnindexedVideoProbe(resolver)
     private val animatedProbe = AnimatedImageProbe(resolver)
+    private val captureDateProbe = CaptureDateProbe(resolver)
+    private val mislabelledProbe = MislabelledFileProbe(resolver)
     // Page reads stay raw; only single-row reads open the file, so the row lands complete.
-    private fun MediaStoreRecord.completed(): MediaStoreRecord =
-        animatedProbe.complete(videoProbe.complete(this)).copy(probed = true)
+    // A file that could not be read is left for the background pass.
+    private fun MediaStoreRecord.completed(): MediaStoreRecord {
+        var unreadable = false
+        val onUnreadable = { unreadable = true }
+        val video = videoProbe.complete(this, onUnreadable)
+        // A video the platform cannot describe may be a photo by another name; one that cannot be opened says nothing.
+        val typed = if (unreadable) video else mislabelledProbe.complete(video, onUnreadable)
+        return captureDateProbe.complete(
+            animatedProbe.complete(typed, onUnreadable), onUnreadable,
+        ).copy(probed = !unreadable)
+    }
 
     override fun readIdsOnly(volumeName: String, afterId: Long, limit: Int): LongArray {
         require(volumeName.isNotBlank())
@@ -397,7 +408,7 @@ private fun Cursor.toRecord(requestedVolume: String): MediaStoreRecord? {
         isTrashed = int(MediaStore.MediaColumns.IS_TRASHED) != 0,
         dateExpiresSeconds = longOrNull(MediaStore.MediaColumns.DATE_EXPIRES),
         isAnimated = AnimatedImageSniffer.isAnimatedByMime(stringOrNull(MediaStore.MediaColumns.MIME_TYPE)),
-    )
+    ).asWhatItIs()
 }
 
 private fun Cursor.column(name: String): Int = getColumnIndexOrThrow(name)

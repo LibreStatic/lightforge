@@ -37,6 +37,8 @@ internal data class TransferResult(
     val notGranted: Boolean = false,
     /** The mode was not active, so nothing was touched. */
     val inactive: Boolean = false,
+    /** The kind of file Android does not keep in the chosen folder, when that is why some were not transferred. */
+    val refused: MediaKind? = null,
 ) {
     val succeeded: Int get() = moved + copied + relocated + skipped
 }

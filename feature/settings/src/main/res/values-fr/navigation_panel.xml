@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_panel_title">Panneau de navigation</string>
+    <string name="navigation_panel_side">Côté du panneau de navigation</string>
+    <string name="navigation_panel_side_right">Droite</string>
+    <string name="navigation_panel_side_left">Gauche</string>
+    <string name="navigation_panel_names_start">Afficher les noms du panneau à l’ouverture de l’appli</string>
+    <string name="navigation_panel_names_change">Afficher les noms du panneau au changement de section</string>
+    <string name="navigation_panel_scroll">Panneau de navigation pendant le défilement</string>
+    <string name="navigation_panel_scroll_hide">Le masquer</string>
+    <string name="navigation_panel_scroll_dim">Seulement l’estomper</string>
+    <string name="navigation_panel_scroll_keep">Le laisser visible</string>
+    <string name="navigation_panel_scroll_summary">Faites défiler vers le haut ou revenez au début pour le retrouver.</string>
+    <string name="navigation_panel_idle">Estomper le panneau quand vous ne touchez pas l’écran</string>
+    <string name="navigation_panel_idle_summary">Il revient au moindre toucher.</string>
+    <string name="navigation_panel_idle_after">Délai avant d’estomper le panneau</string>
+    <plurals name="navigation_panel_seconds">
+        <item quantity="one">%d seconde</item>
+        <item quantity="many">%d secondes</item>
+        <item quantity="other">%d secondes</item>
+    </plurals>
+</resources>

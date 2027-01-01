@@ -1,13 +1,17 @@
-<resources><string name="trash_title">Lixeira</string><string name="trash_empty">Esvaziar lixeira</string><string name="trash_empty_state">Os itens movidos para a lixeira aparecerão aqui até serem excluídos.</string><string name="trash_restore">Restaurar</string><string name="trash_delete_permanently">Excluir permanentemente</string><string name="trash_expires_on">Exclusão automática em %1$s</string><string name="trash_expiry_unknown">Data de exclusão indisponível</string>    <string name="trash_empty_title">A lixeira está vazia</string>
+<resources><string name="trash_title">Lixeira</string><string name="trash_empty">Esvaziar lixeira</string><string name="trash_empty_state">Os itens movidos para a lixeira aparecerão aqui até serem excluídos.</string><string name="trash_restore">Restaurar</string><string name="trash_delete_permanently">Excluir permanentemente</string><string name="trash_expires_on">Exclusão automática em %1$s</string>
+    <string name="trash_until">Até %1$s</string><string name="trash_expiry_unknown">Data de exclusão indisponível</string>    <string name="trash_empty_title">A lixeira está vazia</string>
     <string name="trash_empty_description">Ilustração de itens excluídos</string>
     <string name="trash_unnamed_item">Item sem título</string>
-    <string name="trash_select">Selecionar</string><string name="trash_retention_info">Os itens permanecem na lixeira do Android até a data de expiração informada pelo sistema, com os que expiram primeiro no topo. Restaure antes o que deseja manter.</string><string name="trash_photo_description">Foto excluída</string><string name="trash_video_description">Vídeo excluído</string>
+    <string name="trash_select">Selecionar</string><string name="trash_retention_info">Cada item mostra quantos dias faltam para ser excluído definitivamente. Os que vencem antes aparecem primeiro. Restaure antes disso o que quiser manter.</string><string name="trash_photo_description">Foto excluída</string><string name="trash_video_description">Vídeo excluído</string>
     <plurals name="trash_selected">
         <item quantity="one">%1$d selecionado</item>
         <item quantity="many">%1$d selecionados</item>
         <item quantity="other">%1$d selecionados</item>
     </plurals>
     <string name="trash_expires_today">Expira hoje</string>
+    <!-- For small tiles: the shortest form of "3 days left" and "Expires today". -->
+    <string name="trash_days_left_short">%1$d d</string>
+    <string name="trash_expires_today_short">Hoje</string>
     <plurals name="trash_days_left">
         <item quantity="one">%1$d dia restante</item>
         <item quantity="many">%1$d dias restantes</item>

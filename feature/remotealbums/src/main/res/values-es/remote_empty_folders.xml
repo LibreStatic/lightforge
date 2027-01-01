@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_empty_folders_hide">Ocultar carpetas vacías</string>
+    <string name="remote_empty_folders_hide_help">Quita de la vista las carpetas que no tienen nada para mostrar, ni en ellas ni en las que tienen adentro. Solo se ocultan las que la app ya revisó, y no se borra nada.</string>
+    <plurals name="remote_empty_folders_hidden">
+        <item quantity="one">Hay %,d carpeta vacía oculta</item>
+        <item quantity="many">Hay %,d carpetas vacías ocultas</item>
+        <item quantity="other">Hay %,d carpetas vacías ocultas</item>
+    </plurals>
+    <string name="remote_empty_folders_hidden_body">Todavía no hay fotos ni videos acá. No se borró nada.</string>
+    <string name="remote_empty_folders_show">Mostrar carpetas vacías</string>
+</resources>

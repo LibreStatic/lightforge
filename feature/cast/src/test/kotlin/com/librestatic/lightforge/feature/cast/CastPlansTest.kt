@@ -79,4 +79,11 @@ class VideoCastPlanTest {
     fun missingVideoTrackIsUnplayable() {
         assertTrue(VideoCastPlan.decide(ok.copy(videoMime = null)) is VideoCastPlan.Plan.Unplayable)
     }
+
+    @Test fun aTallPhoneRecordingIsScaledToWhatTvsDecode() {
+        val plan = VideoCastPlan.decide(ok.copy(width = 1080, height = 2520))
+        assertEquals(VideoCastPlan.Plan.Transcode(toneMapToSdr = false, downscaleHeight = 2160), plan)
+        assertEquals(VideoCastPlan.Plan.Passthrough, VideoCastPlan.decide(ok.copy(width = 1080, height = 1920)))
+        assertEquals(2160, VideoCastPlan.downscaledHeight(7680, 4320))
+    }
 }

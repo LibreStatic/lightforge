@@ -1,6 +1,7 @@
 <resources>
     <string name="video_duration_description">Video, durata %1$s</string>
     <string name="video_duration_pending_description">Video, lettura della durata</string>
+    <string name="video_start_arriving_description">in preparazione per la riproduzione</string>
     <string name="media_tile_archived">Archiviato</string>
     <string name="media_tile_favorite_description">Preferito</string>
     <string name="media_tile_file_type_description">Tipo di file %1$s</string>
@@ -15,6 +16,10 @@
     <string name="media_tile_action_select">Seleziona</string>
     <string name="media_tile_action_deselect">Deseleziona</string>
     <string name="media_tile_action_open">Apri</string>
+    <string name="media_tile_show_details">Mostra dettagli</string>
+    <string name="media_tile_whole">Mostra le foto intere</string>
+    <string name="media_tile_whole_supporting">Non viene tagliato nulla. Le foto non quadrate lasciano spazio vuoto intorno.</string>
+    <string name="media_tile_broken">Impossibile mostrare questo file</string>
     <!-- Media editors -->
     <string name="editor_slider_reset">Reimposta %1$s</string>
     <string name="editor_zoom_reset">Reimposta zoom</string>
@@ -31,4 +36,5 @@
     <string name="media_editor_resize_panels">Ridimensiona i pannelli di anteprima e modifica</string>
     <string name="media_editor_show_all_controls">Mostra tutti i controlli</string>
     <string name="media_editor_restore_split">Ripristina la dimensione precedente</string>
+    <string name="media_tile_on_server">Sul tuo server</string>
 </resources>

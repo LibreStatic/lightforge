@@ -15,6 +15,8 @@ internal fun motionThumbnailLoader(
     decoder: NativeImageDecoder,
     maxCacheBytes: Long,
     covers: MotionKeyFrameRepository,
+    saved: com.librestatic.lightforge.core.thumbnail.SavedThumbnails? = null,
+    servers: () -> ThumbnailLoader? = { null },
 ): ThumbnailLoader = ThumbnailLoader(
     source = ThumbnailSource { request, signal ->
         signal.throwIfCanceled()
@@ -27,4 +29,6 @@ internal fun motionThumbnailLoader(
     maxCacheBytes = maxCacheBytes,
     prefetchPolicy = ThumbnailPrefetchPolicy.detect(context, maxCacheBytes),
     callbackContext = context.applicationContext,
+    saved = saved,
+    servers = servers,
 )

@@ -66,7 +66,7 @@ def verify_dependencies() -> list[str]:
 
 def verify_network_sources() -> list[str]:
     """Keep network clients confined to signed model delivery and reviewed own-storage transports."""
-    markers = ("HttpURLConnection", "java.net.URL", "okhttp3.", "retrofit2.", "java.net.Socket", "javax.net.SocketFactory", "net.schmizz.sshj", "com.hierynomus.smbj", "javax.net.ssl.", "java.net.ServerSocket")
+    markers = ("HttpURLConnection", "java.net.URL", "okhttp3.", "retrofit2.", "java.net.Socket", "javax.net.SocketFactory", "net.schmizz.sshj", "com.hierynomus.smbj", "org.apache.commons.net", "javax.net.ssl.", "java.net.ServerSocket")
     violations: list[str] = []
     for root_name in ("app", "core", "feature"):
         for path in (ROOT / root_name).glob("**/src/main/**/*.kt"):
@@ -84,6 +84,13 @@ def verify_network_sources() -> list[str]:
                 "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/sftp/SftpRemoteConnectionFactory.kt",
                 "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/sftp/SftpRemoteConnection.kt",
                 "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/smb/SmbRemoteConnectionFactory.kt",
+                "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/sftp/SftpRemoteBrowser.kt",
+                "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/sftp/SshKeyFiles.kt",
+                "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/smb/SmbRemoteBrowser.kt",
+                "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/PinnedTls.kt",
+                "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/webdav/WebDavClient.kt",
+                "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/webdav/WebDavXml.kt",
+                "core/remotestorage/src/main/kotlin/com/librestatic/lightforge/core/remotestorage/ftp/FtpRemoteBrowser.kt",
             }:
                 continue
             source = path.read_text(encoding="utf-8")
@@ -140,7 +147,7 @@ def main() -> int:
         print(f"unapprovedDependencies={dependencies}")
         print(f"unapprovedNetworkSources={network_sources}")
         return 1
-    print(f"privacy guard passed: {manifest.relative_to(ROOT)} (signed model delivery, opt-in pinned map packages and user-configured SFTP/SMB; renderer HTTP denied)")
+    print(f"privacy guard passed: {manifest.relative_to(ROOT)} (signed model delivery, opt-in pinned map packages and user-configured SFTP/SMB/WebDAV/FTP; renderer HTTP denied)")
     return 0
 
 

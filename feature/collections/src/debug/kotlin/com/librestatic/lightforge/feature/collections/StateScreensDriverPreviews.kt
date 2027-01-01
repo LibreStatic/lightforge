@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.collections
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,10 @@ import com.librestatic.lightforge.core.database.MediaItemEntity
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.thumbnail.fakeThumbnailLoader
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
+import com.librestatic.lightforge.core.data.SmartAlbumRule
+import com.librestatic.lightforge.core.data.SmartMediaKind
 
 // Debug-only, zero-argument entry points for tools/compose-driver. They run the real screens on an
 // empty in-memory database to inspect their full-screen empty and missing states.
@@ -159,6 +164,39 @@ fun SmartAlbumsHomePreview() {
             SmartAlbumsContent(repository, thumbnailLoader = remember { fakeThumbnailLoader() }, onBack = {}, onAnalysis = {})
         }
     }
+}
+
+/** One smart album over photos with short and long names: tap it to see its photo grid. */
+@Composable
+fun SmartAlbumPhotosPreview() {
+    val database = emptyDatabase()
+    var seeded by remember(database) { mutableStateOf(false) }
+    val repository = remember(database) { GallerySmartAlbumRepository(database) }
+    LaunchedEffect(database) {
+        val rows = (1L..20L).map { id ->
+            val name = if (id % 3 == 0L) "Afternoon at the lake with everybody $id.jpg" else "IMG_$id.jpg"
+            MediaItemEntity(
+                "external_primary", id, 1, "image/jpeg", name, 240_000, 1200, 1600, 0, 0,
+                1_760_000_000_000L - id * 86_400_000L, id, id, 1_760_000_000_000L - id * 86_400_000L, 1, 1,
+                1, "Camera", "DCIM/Camera/", id % 5 == 0L, false, true, 1,
+            )
+        }
+        database.libraryDao().upsertMediaRows(rows)
+        repository.create("All photos", SmartAlbumRule(mediaKind = SmartMediaKind.Photos))
+        seeded = true
+    }
+    if (!seeded) return
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            SmartAlbumsContent(repository, thumbnailLoader = remember { fakeThumbnailLoader() }, onBack = {}, onAnalysis = {})
+        }
+    }
+}
+
+/** The same album in the detailed view. */
+@Composable
+fun SmartAlbumPhotosDetailsPreview() = CompositionLocalProvider(LocalThumbnailTileSettings provides ThumbnailTileSettings(showDetails = true)) {
+    SmartAlbumPhotosPreview()
 }
 
 /** Automatic archive with an active rule and a past run: Review is primary, Pause and Undo are in the overflow. */

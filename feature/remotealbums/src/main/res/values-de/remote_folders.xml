@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_folders_manage">Ordner in Sammlungen</string>
+    <string name="remote_folders_change">Ordner hinzufügen oder ändern</string>
+    <string name="remote_folders_change_help">Wähle, was dieser Server in Sammlungen zeigt</string>
+    <string name="remote_folders_none">Noch ist kein Ordner dieses Servers in Sammlungen.</string>
+    <string name="remote_folders_remove">%1$s aus Sammlungen entfernen</string>
+    <plurals name="remote_folders_left_out_count">
+        <item quantity="one">%d Ordner ausgenommen</item>
+        <item quantity="other">%d Ordner ausgenommen</item>
+    </plurals>
+    <string name="remote_folders_save">Änderungen speichern</string>
+    <plurals name="remote_folders_remove_count">
+        <item quantity="one">Album entfernen</item>
+        <item quantity="other">%d Alben entfernen</item>
+    </plurals>
+    <string name="remote_folders_removing">Wird aus Sammlungen entfernt</string>
+    <string name="remote_folders_left_out">Ausgenommen aus %1$s</string>
+    <string name="remote_folders_some_left_out">Einige Ordner darin sind ausgenommen</string>
+    <string name="remote_folders_some_chosen">Darin sind Ordner ausgewählt</string>
+    <string name="remote_folders_nothing_deleted">Auf dem Server wird nichts gelöscht.</string>
+</resources>

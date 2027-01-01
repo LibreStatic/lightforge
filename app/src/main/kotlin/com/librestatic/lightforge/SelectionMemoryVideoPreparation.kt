@@ -34,7 +34,8 @@ object SelectionMemoryVideoPreparation {
                 val actual = current(key) ?: return null
                 if (!matchesCurrentPhoto(key, row, actual)) return null
                 MemoryVideoSource(
-                    ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(key.volumeName), key.mediaStoreId),
+                    ContentUris.withAppendedId((if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(key.volumeName, key.mediaStoreId, false)) MediaStore.Video.Media.getContentUri(key.volumeName)
+            else MediaStore.Images.Media.getContentUri(key.volumeName)), key.mediaStoreId),
                     actual.generationModified,
                     actual.generationAdded,
                 )

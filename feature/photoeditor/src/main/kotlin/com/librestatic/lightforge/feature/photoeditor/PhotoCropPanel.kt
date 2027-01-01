@@ -1,7 +1,10 @@
 package com.librestatic.lightforge.feature.photoeditor
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -78,7 +82,10 @@ internal fun CropControls(
             currentOnChange(currentDraft.copy(straightenDegrees = degrees.coerceIn(-45f, 45f)))
         }
     }
+    val toolsState = rememberLazyListState()
     LazyRow(
+        Modifier.sidewaysFade(toolsState),
+        toolsState,
         horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
         contentPadding = PaddingValues(vertical = 2.dp),
     ) {
@@ -101,7 +108,8 @@ internal fun CropControls(
         PhotoCropTool.Crop -> {
             val presets = cropAspectPresets(sourceAspectRatio)
             val selectedIndex = presets.indexOfFirst { sameAspect(it.ratio, draft.aspectRatio) }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xs)) {
+            val presetsState = rememberLazyListState()
+            LazyRow(Modifier.sidewaysFade(presetsState), presetsState, horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xs)) {
                 items(presets.size, key = { presets[it].token }) { index ->
                     val preset = presets[index]
                     FilterChip(
@@ -185,19 +193,19 @@ internal fun CropActions(
     onCancel: () -> Unit,
     onApply: () -> Unit,
 ) {
-    Row(
+    // Each button keeps its whole word; in a narrow panel or with large text they take a second line.
+    FlowRow(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
+        horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xs, Alignment.End),
     ) {
         TextButton(
             // On a full-sensor draft this uncovers the whole sensor, i.e. removes the camera framing.
             onClick = { onChange(PhotoCropDraft(fullSensor = draft.fullSensor)) },
-            modifier = Modifier.weight(1f),
         ) { Text(stringResource(R.string.photo_editor_reset_crop), maxLines = 1) }
-        TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+        TextButton(onClick = onCancel) {
             Text(stringResource(R.string.photo_editor_cancel_crop), maxLines = 1)
         }
-        Button(onClick = onApply, modifier = Modifier.weight(1f)) {
+        Button(onClick = onApply) {
             Text(stringResource(R.string.photo_editor_apply_crop), maxLines = 1)
         }
     }

@@ -119,7 +119,8 @@ internal class AppPdfMediaSource(
                 val key = media.key
                 val uri =
                     ContentUris.withAppendedId(
-                        MediaStore.Images.Media.getContentUri(key.volumeName),
+                        (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(key.volumeName, key.mediaStoreId, false)) MediaStore.Video.Media.getContentUri(key.volumeName)
+            else MediaStore.Images.Media.getContentUri(key.volumeName)),
                         key.mediaStoreId,
                     )
                 PdfMediaItem(

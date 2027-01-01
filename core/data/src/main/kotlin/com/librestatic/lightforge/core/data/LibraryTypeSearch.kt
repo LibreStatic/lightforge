@@ -25,6 +25,8 @@ data class LibraryAnnotationFilter(
     val ratingMin: Int? = null,
     val ratingMax: Int? = null,
     val textTerms: List<String> = emptyList(),
+    /** Other words that satisfy a term of [textTerms]: what was typed when the term is a category's name. */
+    val typedWords: Map<String, Set<String>> = emptyMap(),
     val mediaType: Int? = null,
     val favoriteOnly: Boolean = false,
     val fromMillisInclusive: Long? = null,
@@ -43,6 +45,7 @@ fun annotationFilterOf(parsed: com.librestatic.lightforge.core.search.ParsedSear
 fun annotationTextFilterOf(parsed: com.librestatic.lightforge.core.search.ParsedSearchQuery) =
     annotationFilterOf(parsed).copy(
         textTerms = parsed.normalizedTerms,
+        typedWords = parsed.typedWords,
         mediaType = parsed.kind?.let { if (it == MediaKind.Video) VideoMediaType else ImageMediaType },
         favoriteOnly = parsed.favoriteOnly,
         fromMillisInclusive = parsed.fromMillisInclusive,
@@ -58,8 +61,9 @@ fun annotationMatchReasons(filter: LibraryAnnotationFilter, itemTags: Collection
     val kinds = mutableListOf<SearchMatchReason>()
     if (filter.tags.isNotEmpty()) kinds += SearchMatchReason(SearchMatchReason.Kind.Tag)
     if (filter.ratingMin != null || filter.ratingMax != null) kinds += SearchMatchReason(SearchMatchReason.Kind.Rating)
-    if (filter.textTerms.any { term -> itemTags.any { it.contains(term) } }) kinds += SearchMatchReason(SearchMatchReason.Kind.Tag)
-    if (searchText != null && filter.textTerms.any { searchText.contains(it) }) kinds += SearchMatchReason(SearchMatchReason.Kind.Description)
+    val words = filter.textTerms.flatMap(filter::wordsFor)
+    if (words.any { term -> itemTags.any { it.contains(term) } }) kinds += SearchMatchReason(SearchMatchReason.Kind.Tag)
+    if (searchText != null && words.any { searchText.contains(it) }) kinds += SearchMatchReason(SearchMatchReason.Kind.Description)
     return SearchMatchReason.merge(kinds)
 }
 
@@ -74,6 +78,8 @@ suspend fun List<MediaSearchHit>.withAnnotationReasons(filter: LibraryAnnotation
         if (reasons.isEmpty()) hit else hit.copy(reasons = SearchMatchReason.merge(hit.reasons, reasons))
     }
 }
+
+private fun LibraryAnnotationFilter.wordsFor(term: String): List<String> = listOf(term) + typedWords[term].orEmpty()
 
 private fun likeContains(term: String) = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -111,12 +117,15 @@ internal fun libraryTypeQuery(
             args += annotation.ratingMin ?: 0
             args += annotation.ratingMax ?: 5
         }
+        // Every term must match, as itself or as any of its typed words.
         annotation.textTerms.forEach { term ->
-            val pattern = likeContains(term)
-            append("AND (EXISTS (SELECT 1 FROM media_tags t WHERE t.volumeName=m.volumeName AND t.mediaStoreId=m.mediaStoreId AND t.tag LIKE ? ESCAPE '\\') ")
-            append("OR EXISTS (SELECT 1 FROM media_annotations a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId AND a.searchText LIKE ? ESCAPE '\\')) ")
-            args += pattern
-            args += pattern
+            annotation.wordsFor(term).joinTo(this, " OR ", "AND (", ") ") { word ->
+                val pattern = likeContains(word)
+                args += pattern
+                args += pattern
+                "EXISTS (SELECT 1 FROM media_tags t WHERE t.volumeName=m.volumeName AND t.mediaStoreId=m.mediaStoreId AND t.tag LIKE ? ESCAPE '\\') " +
+                    "OR EXISTS (SELECT 1 FROM media_annotations a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId AND a.searchText LIKE ? ESCAPE '\\')"
+            }
         }
         if (annotation.mediaType != null) {
             append("AND m.mediaType=? ")
@@ -172,9 +181,19 @@ class LibraryTypeSearchCursor(
     private var last: MediaItemEntity? = null
     private var done = false
 
+    /** The other filters say nothing about photos of servers. */
+    private val isQrCollection =
+        qrOnly && !rawOnly && !selfieOnly && folderLikePattern == null && annotation == LibraryAnnotationFilter.None
+
     override suspend fun nextPage(): MediaSearchPage {
         if (done) return MediaSearchPage(emptyList(), true)
-        val rows = dao.rawSelectionPage(libraryTypeQuery(rawOnly, selfieOnly, folderLikePattern, last, pageSize, qrOnly, annotation))
+        val device = dao.rawSelectionPage(libraryTypeQuery(rawOnly, selfieOnly, folderLikePattern, last, pageSize, qrOnly, annotation))
+        val rows = if (!isQrCollection) device else {
+            val servers = dao.serverMediaWithQrAfter(
+                last?.timelineSortMillis ?: Long.MAX_VALUE, last?.mediaStoreId ?: Long.MAX_VALUE, last?.volumeName.orEmpty(), pageSize,
+            )
+            (device + servers).sortedWith(NewestFirst).take(pageSize)
+        }
         last = rows.lastOrNull() ?: last
         done = rows.size < pageSize
         val reasons = buildList {

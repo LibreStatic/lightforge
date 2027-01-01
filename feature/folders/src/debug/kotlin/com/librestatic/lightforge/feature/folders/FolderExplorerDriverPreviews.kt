@@ -1,8 +1,14 @@
 package com.librestatic.lightforge.feature.folders
 
+import com.librestatic.lightforge.core.model.TimelineDayBucket
+import com.librestatic.lightforge.feature.photos.GridDates
+import com.librestatic.lightforge.feature.photos.PhotosGrouping
+import java.time.Instant
+import java.time.ZoneId
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +21,9 @@ import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
 import kotlinx.coroutines.flow.flowOf
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
 import com.librestatic.lightforge.core.model.folders.EmptyDirectory
 import com.librestatic.lightforge.core.model.folders.FolderNode
 import com.librestatic.lightforge.core.model.folders.HiddenFolderGroup
@@ -42,10 +51,31 @@ fun FolderExplorerFolderPreview() = Frame(twoVolumes, FolderLocation("external_p
 @Composable
 fun FolderExplorerSingleVolumePreview() = Frame(singleVolume, FolderLocation.Start)
 
+private val previewServers = ServerFolderSection(
+    folders = listOf(
+        ServerFolderUi("1", "Holidays", "Home NAS", cover = null),
+        ServerFolderUi("2", "Family archive 1998 to 2010", "Office NAS", cover = null),
+    ),
+    covers = null,
+    onOpen = {},
+)
+
+/** Folders on the user's servers below the ones of the device. */
+@Composable
+fun FolderExplorerServersPreview() = Frame(singleVolume, FolderLocation.Start, servers = previewServers)
+
+@Composable
+fun FolderExplorerVolumesServersPreview() = Frame(twoVolumes, FolderLocation.Start, servers = previewServers)
+
 /** A deep path, to check the breadcrumb scrolls to the current folder. */
 @Composable
 fun FolderExplorerDeepPreview() =
     Frame(singleVolume, FolderLocation("external_primary", "Android/media/com.whatsapp/WhatsApp/Media/"))
+
+/** A folder with other folders above its own photos, which are divided by days. */
+@Composable
+fun FolderExplorerDatesPreview() =
+    Frame(advancedTree, FolderLocation("external_primary", "DCIM/"), actions = previewActions, withTree = true, withMedia = true, photos = 117)
 
 /** No folders at all. */
 @Composable
@@ -89,6 +119,40 @@ fun FolderExplorerHiddenParentPreview() = Frame(
 fun FolderExplorerHiddenMixedFilesPreview() = Frame(
     hiddenMixTree, FolderLocation("external_primary", "Pictures/Travel/"), actions = previewActions,
     hiddenItems = travelHiddenItems, withMedia = true,
+)
+
+/** Folder cards and files with short, long and missing names, in the simple view: cards of a row are equal. */
+@Composable
+fun FolderExplorerMixedNamesPreview() = Frame(
+    mixedNamesTree, FolderLocation("external_primary", "Pictures/"), actions = previewActions, withMedia = true,
+    browse = previewBrowse, mediaName = ::mixedName,
+)
+
+/** The same folder in the detailed view: the files have their name, size and date below, in equal cards. */
+@Composable
+fun FolderExplorerMixedNamesDetailsPreview() = Frame(
+    mixedNamesTree, FolderLocation("external_primary", "Pictures/"), actions = previewActions, withMedia = true,
+    browse = previewBrowse, mediaName = ::mixedName, details = true, hiddenItems = mixedHiddenItems,
+)
+
+/** Every cover and file is damaged: folder cards. */
+@Composable
+fun FolderExplorerBrokenCardsPreview() = Frame(
+    hiddenMixTree, FolderLocation("external_primary", "Pictures/"), actions = previewActions, broken = true,
+)
+
+/** Every file is damaged: library and hidden files in the grid. */
+@Composable
+fun FolderExplorerBrokenFilesPreview() = Frame(
+    hiddenMixTree, FolderLocation("external_primary", "Pictures/Travel/"), actions = previewActions,
+    hiddenItems = travelHiddenItems, withMedia = true, broken = true,
+)
+
+/** The same damaged files with the file list layout. */
+@Composable
+fun FolderExplorerBrokenFilesListPreview() = Frame(
+    hiddenMixTree, FolderLocation("external_primary", "Pictures/Travel/"), actions = previewActions,
+    hiddenItems = travelHiddenItems, withMedia = true, fileView = FolderViewMode.List, broken = true,
 )
 
 /** The same folder with the file list layout. */
@@ -190,10 +254,17 @@ fun FolderExplorerExcludedPreview() = Frame(
 
 /** The cover chooser of a folder, with the current choice reset in the top bar. */
 @Composable
-fun FolderCoverDialogPreview() {
-    LightforgeTheme {
+fun FolderCoverDialogPreview() = CoverDialogFrame(details = false)
+
+/** The cover chooser in the detailed view, with long and missing names. */
+@Composable
+fun FolderCoverDialogDetailsPreview() = CoverDialogFrame(details = true)
+
+@Composable
+private fun CoverDialogFrame(details: Boolean) {
+    PreviewTileSettings(details) {
         val loader = remember { fakeThumbnailLoader() }
-        val items = remember { flowOf(PagingData.from((1..18).map(::previewMedia))) }.collectAsLazyPagingItems()
+        val items = remember { flowOf(PagingData.from((1..18).map { previewMedia(it, ::mixedName) })) }.collectAsLazyPagingItems()
         FolderCoverDialog(
             folderName = "Camera",
             media = items,
@@ -217,6 +288,27 @@ fun FolderViewOptionsDialogPreview() {
             ),
             onChange = {},
             onDismiss = {},
+        )
+    }
+}
+
+/** The view options with the files as a grid: the last switch is the app-wide "Show details". */
+@Composable
+fun FolderViewOptionsGridDialogPreview() {
+    PreviewTileSettings(initialDetails = false) {
+        FolderViewOptionsDialog(options = FolderViewOptions(), onChange = {}, onDismiss = {})
+    }
+}
+
+/** The theme with the tile settings of the app root; the "Show details" choice works. */
+@Composable
+private fun PreviewTileSettings(initialDetails: Boolean, content: @Composable () -> Unit) {
+    var details by remember { mutableStateOf(initialDetails) }
+    LightforgeTheme {
+        CompositionLocalProvider(
+            LocalThumbnailTileSettings provides ThumbnailTileSettings(showDetails = details),
+            LocalMediaTileDetailsChange provides { details = it },
+            content = content,
         )
     }
 }
@@ -257,16 +349,24 @@ private val previewBrowse = FolderBrowseActions(
     onCreateShortcut = {},
 )
 
-private fun previewMedia(index: Int) = TimelineMedia(
+private fun mixedName(index: Int): String? = when (index % 4) {
+    0 -> "a.jpg"
+    1 -> "Holiday in Bariloche with the whole family and both dogs, second day at the lake.mp4"
+    2 -> "IMG_20260710_173000.heic"
+    else -> null
+}
+
+private fun previewMedia(index: Int, name: (Int) -> String? = { "IMG_$it.jpg" }) = TimelineMedia(
     key = MediaKey("external_primary", 300L + index),
-    kind = MediaKind.Image,
+    kind = if (name(index)?.endsWith(".mp4") == true) MediaKind.Video else MediaKind.Image,
     generationModified = 1,
     timelineSortMillis = 1_780_000_000_000L - index * 3_600_000L,
     width = 4000,
     height = 3000,
-    durationMillis = 0L,
+    durationMillis = if (name(index)?.endsWith(".mp4") == true) 72_000L else 0L,
     isFavorite = false,
-    displayName = "IMG_$index.jpg",
+    displayName = name(index),
+    sizeBytes = 2_400_000L + index * 310_000L,
 )
 
 @Composable
@@ -311,18 +411,25 @@ private fun Frame(
     withMedia: Boolean = false,
     fileView: FolderViewMode = FolderViewMode.Grid,
     recordedHides: Set<String> = setOf("Pictures/Private/"),
+    details: Boolean = false,
+    mediaName: (Int) -> String? = { "IMG_$it.jpg" },
+    broken: Boolean = false,
+    servers: ServerFolderSection? = null,
+    photos: Int = 10,
 ) {
-    LightforgeTheme {
+    PreviewTileSettings(details) {
         Surface(Modifier.fillMaxSize()) {
-            val pagedFlow = remember { flowOf(PagingData.from((0..9).map(::previewMedia), sourceLoadStates = doneLoadStates)) }
+            val files = remember { List(photos) { previewMedia(it, mediaName) } }
+            val pagedFlow = remember { flowOf(PagingData.from(files, sourceLoadStates = doneLoadStates)) }
+            var grouping by remember { mutableStateOf(PhotosGrouping.Day) }
             val paged = pagedFlow.collectAsLazyPagingItems()
             var location by remember { mutableStateOf(start) }
             var expanded by remember { mutableStateOf(treeAncestorKeys(start)) }
-            val loader = remember { fakeThumbnailLoader() }
+            val loader = remember { if (broken) brokenThumbnailLoader() else fakeThumbnailLoader() }
             FolderExplorerContent(
                 state = state ?: buildFolderExplorerUiState(
                     tree, location, spaces, hiddenItems = hiddenItems, isRecordedHide = { it.relativePath in recordedHides },
-                    options = FolderViewOptions(fileView = fileView),
+                    options = FolderViewOptions(fileView = fileView, grouping = grouping),
                     isExcluded = { _, _, path -> path in excludedPaths },
                 ),
                 thumbnails = loader,
@@ -333,9 +440,11 @@ private fun Frame(
                 onOpenFiles = {},
                 actions = actions,
                 media = if (withMedia) paged else null,
+                dates = if (withMedia) GridDates(remember(files) { timelineDays(files) }, grouping, { grouping = it }) { files.slice(it) } else null,
                 revokedWithHidden = revoked,
                 browse = browse,
                 selection = ExplorerSelection(advanced = advanced),
+                servers = servers,
                 tree = if (withTree) {
                     FolderTreeUi(
                         rows = buildFolderTreeRows(tree, location, expanded, spaces),
@@ -348,6 +457,10 @@ private fun Frame(
         }
     }
 }
+
+private fun brokenThumbnailLoader() = com.librestatic.lightforge.core.thumbnail.ThumbnailLoader(
+    { _, _ -> throw java.io.IOException("damaged") }, maxCacheBytes = 1L * 1024 * 1024, threadCount = 1,
+)
 
 private val previewDragBrowse = FolderBrowseActions(
     onTogglePin = {},
@@ -446,4 +559,21 @@ private val hiddenMixTree = mergeAdvancedOverlay(
         EmptyDirectory("external_primary", "Pictures/.cache/", isEmpty = false, isHidden = true),
     ),
 )
+private val mixedHiddenItems = travelHiddenItems.map { it.copy(relativePath = "Pictures/") }
+
+/** Short and long names, folders with and without photos (so with and without dates). */
+private val mixedNamesTree = mergeAdvancedOverlay(
+    tree(
+        Row("external_primary", "Pictures/", 30, 10, 1000),
+        Row("external_primary", "Pictures/A/", 31, 8, 900),
+        Row("external_primary", "Pictures/Holiday in Bariloche with the whole family and both dogs/", 32, 1240, 800),
+        Row("external_primary", "Pictures/Scanned documents and receipts/", 33, 54, 600),
+    ),
+    hiddenGroups = emptyList(),
+    emptyDirs = listOf(EmptyDirectory("external_primary", "Pictures/Empty/")),
+)
 private val twoVolumes = tree(*primaryRows, Row("1234-ABCD", "DCIM/Camera/", 7, 310, 400))
+
+private fun timelineDays(media: List<TimelineMedia>): List<TimelineDayBucket> =
+    media.groupingBy { Instant.ofEpochMilli(it.timelineSortMillis).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() }
+        .eachCount().map { (day, count) -> TimelineDayBucket(day, count) }

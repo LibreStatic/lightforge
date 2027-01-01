@@ -24,9 +24,17 @@ class SettingsSummariesTest {
     @Test fun `changed playback lists changed values first and drops the default flag`() {
         val s = playbackSummary(PlaybackSettings(loopVideos = true, maximumBrightness = true))
         assertEquals(
-            listOf(R.string.settings_summary_loop, R.string.settings_summary_max_brightness, R.string.settings_summary_autoplay),
+            listOf(R.string.settings_summary_loop, R.string.settings_summary_autoplay, R.string.settings_summary_muted),
             s.labels(),
         )
+        assertFalse(s.isDefault)
+    }
+
+    @Test fun `maximum brightness is summarised with the viewer, not playback`() {
+        val playback = PlaybackSettings(maximumBrightness = true)
+        assertTrue(playbackSummary(playback).isDefault)
+        val s = gesturesSummary(GestureSettings(), playback)
+        assertEquals(R.string.settings_summary_max_brightness, s.labels().first())
         assertFalse(s.isDefault)
     }
 
@@ -51,8 +59,14 @@ class SettingsSummariesTest {
     }
 
     @Test fun `thumbnails with nothing enabled only show columns`() {
-        val s = thumbnailsSummary(ThumbnailSettings(false, false, false, false, false))
+        val s = thumbnailsSummary(ThumbnailSettings(false, false, false, false, false, false).copy(cropToFill = true))
         assertEquals(listOf(R.string.settings_summary_columns_auto), s.labels())
+    }
+
+    @Test fun `showing whole photos is what the summary says and not the cut ones`() {
+        val s = thumbnailsSummary(ThumbnailSettings(cropToFill = false))
+        assertEquals(R.string.settings_summary_whole_photos, s.parts[1].label)
+        assertFalse(s.isDefault)
     }
 
     @Test fun `operations default and changed`() {

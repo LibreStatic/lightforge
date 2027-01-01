@@ -10,11 +10,12 @@ import com.librestatic.lightforge.core.frameinterpolation.RifeFrameInterpolator
 import com.librestatic.lightforge.core.frameinterpolation.VideoFrameReader
 import com.librestatic.lightforge.core.frameinterpolation.interpolateFactor
 import com.librestatic.lightforge.core.frameinterpolation.interpolateFactorGuided
+import com.librestatic.lightforge.core.model.work.PartialWork
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -27,7 +28,9 @@ internal data class GeneratedRange(
 
 /**
  * Renders every interpolated [PlannedRange] to its own intermediate video: decode, synthesize the
- * in-between frames and encode straight away, so no frame is ever stored on its own.
+ * in-between frames and encode straight away, so no frame is ever stored on its own. Every [PairsPerPiece] source
+ * frames become a short video that is kept as soon as it is finished; the pieces of a range are then put together
+ * without encoding them again.
  *
  * Frames come from [VideoFrameReader], which tone-maps HDR sources to SDR: an HDR export that uses
  * interpolation therefore carries SDR pictures in those ranges (known limitation, not blocked).
@@ -42,14 +45,31 @@ internal class SlowMotionFrameGenerator(
         input: Uri,
         ranges: List<PlannedRange>,
         frameRate: Float,
-        destination: File,
+        partial: PartialWork,
         onProgress: (Float) -> Unit,
     ): List<GeneratedRange> = withContext(Dispatchers.Default) {
         require(ranges.all { it.interpolationFactor != null })
-        destination.mkdirs()
         val fps = frameRate.coerceIn(MinFrameRate, MaxFrameRate)
         val totalPairs = ranges.sumOf { pairCount(it, fps) }.coerceAtLeast(1)
         var donePairs = 0
+        var opened: VideoFrameReader? = null
+        val reader = { opened ?: openReader(input, fps).also { opened = it } }
+        try {
+            ranges.mapIndexed { index, range ->
+                val generated = generateRange(reader, index, range, fps, partial) { pairs ->
+                    onProgress(((donePairs + pairs).toFloat() / totalPairs).coerceIn(0f, 1f))
+                }
+                donePairs += pairCount(range, fps)
+                generated
+            }
+        } finally {
+            opened?.close()
+            interpolator?.close()
+            interpolator = null
+        }
+    }
+
+    private fun openReader(input: Uri, fps: Float): VideoFrameReader {
         // Sequential decoding: per-frame getFrameAtTime re-decodes a whole GOP for every frame.
         // Full source resolution unless this device cannot encode it: a long wait is fine, a softer video is not.
         val (outputWidth, outputHeight) = sourceFrameSize(input)
@@ -61,44 +81,100 @@ internal class SlowMotionFrameGenerator(
             maxLongEdge = maxOf(outputWidth, outputHeight),
             maxShortEdge = minOf(outputWidth, outputHeight),
         )
+        // One interpolator for all ranges: creating it loads the model and the Vulkan pipelines.
         try {
-            // One interpolator for all ranges: creating it loads the model and the Vulkan pipelines.
-            interpolator = RifeFrameInterpolator(context, engine = engine)
-            ranges.mapIndexed { index, range ->
-                val file = File(destination, "range-$index.mp4")
-                val durationMillis = renderRange(reader, range, fps, file) { pairs ->
-                    onProgress(((donePairs + pairs).toFloat() / totalPairs).coerceIn(0f, 1f))
-                }
-                donePairs += pairCount(range, fps)
-                GeneratedRange(range, file, durationMillis)
-            }
-        } finally {
+            if (interpolator == null) interpolator = RifeFrameInterpolator(context, engine = engine)
+        } catch (failure: Throwable) {
             reader.close()
-            interpolator?.close()
-            interpolator = null
+            throw failure
         }
+        return reader
     }
 
-    private suspend fun renderRange(
+    private suspend fun generateRange(
+        reader: () -> VideoFrameReader,
+        index: Int,
+        range: PlannedRange,
+        fps: Float,
+        partial: PartialWork,
+        onPairDone: (Int) -> Unit,
+    ): GeneratedRange {
+        val name = "slow-$index.mp4"
+        val pairs = pairCount(range, fps)
+        val factor = checkNotNull(range.interpolationFactor)
+        val whole = partial.finished(name)
+        val wholeMillis = partial.value(name)?.toLongOrNull()
+        if (whole != null && wholeMillis != null) {
+            onPairDone(pairs)
+            return GeneratedRange(range, whole, wholeMillis)
+        }
+        val pieces = mutableListOf<Mp4Part>()
+        var frames = 0
+        var from = 0
+        while (from < pairs) {
+            val until = minOf(from + PairsPerPiece, pairs)
+            val piece = "$name-$from"
+            val kept = partial.finished(piece)
+            val keptFrames = partial.value(piece)?.toIntOrNull()
+            val written: Int
+            val file: File
+            if (kept != null && keptFrames != null) {
+                file = kept
+                written = keptFrames
+            } else {
+                val draft = partial.draft(piece)
+                written = renderPairs(reader(), range, fps, draft, from, until, last = until == pairs, onPairDone)
+                partial.record(piece, written.toString())
+                file = partial.complete(piece, draft)
+            }
+            pieces += Mp4Part(file, startUs = (frames * 1_000_000.0 / fps).toLong())
+            frames += written
+            onPairDone(until)
+            // Fewer frames than asked for: the video ended before the range did.
+            if (written != (until - from) * factor) break
+            from = until
+        }
+        val job = currentCoroutineContext()
+        val draft = partial.draft(name)
+        Mp4Joiner.join(pieces, audio = null, output = draft) { job.ensureActive() }
+        val durationMillis = (frames * 1_000.0 / fps).toLong()
+        partial.record(name, durationMillis.toString())
+        val file = partial.complete(name, draft)
+        for (start in 0 until pairs step PairsPerPiece) partial.discard("$name-$start")
+        return GeneratedRange(range, file, durationMillis)
+    }
+
+    /**
+     * Renders the source pairs [from] until [until] and returns how many frames that gave. The frame that closes the
+     * last pair belongs to the next piece, or to this one when it is the [last] or the video ends early.
+     */
+    private suspend fun renderPairs(
         reader: VideoFrameReader,
         range: PlannedRange,
         fps: Float,
         file: File,
+        from: Int,
+        until: Int,
+        last: Boolean,
         onPairDone: (Int) -> Unit,
-    ): Long {
+    ): Int {
         val factor = checkNotNull(range.interpolationFactor)
-        val pairs = pairCount(range, fps)
         val stepMillis = 1_000.0 / fps
-        var left = reader.frameAt(range.startMillis) ?: error("Could not decode the slow-motion range")
+        fun timeOf(pair: Int) = (range.startMillis + (pair * stepMillis).roundToInt()).coerceAtMost(range.endMillis)
+        var left = reader.frameAt(timeOf(from)) ?: error("Could not decode the slow-motion range")
         var writer: IntermediateVideoWriter? = null
         var leftLow: Bitmap? = null
         try {
             writer = IntermediateVideoWriter(file, left.width, left.height, fps)
             leftLow = lowResolutionOrNull(left)
-            for (pair in 1..pairs) {
-                coroutineContext.ensureActive()
-                val rightTime = (range.startMillis + (pair * stepMillis).roundToInt()).coerceAtMost(range.endMillis)
-                val right = reader.frameAt(rightTime) ?: break
+            var endedEarly = false
+            for (pair in from + 1..until) {
+                currentCoroutineContext().ensureActive()
+                val right = reader.frameAt(timeOf(pair))
+                if (right == null) {
+                    endedEarly = true
+                    break
+                }
                 var rightLow: Bitmap? = null
                 try {
                     rightLow = lowResolutionOrNull(right)
@@ -120,9 +196,9 @@ internal class SlowMotionFrameGenerator(
                 leftLow = rightLow
                 onPairDone(pair)
             }
-            writer.write(left)
+            if (last || endedEarly) writer.write(left)
             writer.finish()
-            return writer.durationMillis
+            return writer.frames
         } finally {
             left.recycle()
             leftLow?.takeIf { !it.isRecycled }?.recycle()
@@ -189,6 +265,9 @@ internal class SlowMotionFrameGenerator(
     }.getOrNull()
 
     internal companion object {
+        /** Source frames between two safe points: at worst the work on this many is done again. */
+        const val PairsPerPiece = 15
+
         const val MinFrameRate = 15f
         const val MaxFrameRate = 60f
 

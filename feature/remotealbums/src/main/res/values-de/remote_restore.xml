@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_restore_title">Server und Alben wiederherstellen</string>
+    <string name="remote_restore_no_secrets">Die Datei enthält keine Passwörter oder Schlüssel. Du gibst sie danach ein.</string>
+    <string name="remote_restore_allow_everywhere">Änderungen auf allen Servern erlauben</string>
+    <string name="remote_restore_allow">Änderungen auf diesem Server erlauben</string>
+    <string name="remote_restore_allow_what">Die App kann dort umbenennen, verschieben und löschen.</string>
+    <string name="remote_restore_address">%1$s, Benutzer %2$s</string>
+    <string name="remote_restore_albums">Alben: %1$s</string>
+    <string name="remote_restore_joined">Diesen Server hast du schon. Seine Alben kommen zu deinen dazu.</string>
+    <string name="remote_restore_unprotected">Ungeschützt: Passwort und Dateien werden ohne Schutz übertragen.</string>
+    <string name="remote_restore_confirm">Wiederherstellen</string>
+    <string name="remote_restore_done">Wiederherstellung beendet</string>
+    <string name="remote_restore_added">Hinzugefügte Server: %1$d. Hinzugefügte Alben: %2$d.</string>
+    <string name="remote_restore_close">Schließen</string>
+    <string name="remote_restore_check">Zu prüfen</string>
+    <string name="remote_restore_a_server">Ein Server ohne Namen</string>
+    <string name="remote_restore_an_album">Ein Album ohne Namen</string>
+    <string name="remote_restore_general">Allgemeine Einstellungen</string>
+    <string name="remote_restore_note_damaged">Ein Teil der Server in der Datei konnte nicht gelesen werden.</string>
+    <string name="remote_restore_note_damaged_server">%1$s: Dieser Server ist in der Datei beschädigt oder unvollständig. Füge ihn erneut unter Sammlungen hinzu.</string>
+    <string name="remote_restore_note_damaged_album">%1$s: Dieses Album ist in der Datei beschädigt oder unvollständig. Füge seinen Ordner erneut hinzu.</string>
+    <string name="remote_restore_note_unknown_server">%1$s: Diese App-Version kennt diese Art von Server nicht. Aktualisiere die App und stelle erneut wieder her.</string>
+    <string name="remote_restore_note_unknown_option">%1$s: Eine Option aus der Datei ist hier unbekannt. Die übliche wird verwendet.</string>
+    <string name="remote_restore_note_no_server">%1$s: Sein Server wurde nicht wiederhergestellt, daher fehlt das Album.</string>
+    <string name="remote_restore_note_outside">%1$s: Sein Ordner liegt außerhalb des Server-Ordners, wie er hier eingerichtet ist. Füge ihn von diesem Server erneut hinzu.</string>
+    <string name="remote_restore_note_server_here">%1$s: Diesen Server hast du schon, er wurde nicht noch einmal hinzugefügt.</string>
+    <string name="remote_restore_note_album_here">%1$s: Dieser Ordner ist hier schon ein Album.</string>
+    <string name="remote_restore_note_identity">%1$s: Die Datei nennt eine andere Identität für diesen Server. Die auf diesem Telefon bleibt.</string>
+    <string name="remote_restore_note_not_added">%1$s: Der Server konnte nicht hinzugefügt werden. Entferne einen ungenutzten und stelle erneut wieder her.</string>
+    <string name="remote_restore_note_password">%1$s: Gib das Passwort ein. Öffne dazu den Server.</string>
+    <string name="remote_restore_note_key">%1$s: Wähle seine Schlüsseldatei. Öffne dazu den Server.</string>
+    <string name="remote_restore_check_missing">Der Ordner ist nicht mehr auf dem Server</string>
+    <string name="remote_restore_check_denied">Kein Zugriff auf den Ordner</string>
+    <string name="remote_restore_check_no_answer">Der Server antwortet nicht</string>
+    <string name="remote_restore_check_password">Passwort eingeben</string>
+    <string name="remote_restore_secret_for">%1$s, Benutzer %2$s</string>
+    <string name="remote_restore_choose_key">Schlüsseldatei wählen</string>
+    <string name="remote_restore_password">Passwort</string>
+    <string name="remote_restore_passphrase">Schlüssel-Passphrase (falls vorhanden)</string>
+    <string name="remote_restore_save">Speichern</string>
+    <string name="remote_restore_later">Später</string>
+    <plurals name="remote_restore_note_many_servers">
+        <item quantity="one">%d Server über der Grenze wurde ausgelassen.</item>
+        <item quantity="other">%d Server über der Grenze wurden ausgelassen.</item>
+    </plurals>
+    <plurals name="remote_restore_note_many_albums">
+        <item quantity="one">%d Album über der Grenze wurde ausgelassen.</item>
+        <item quantity="other">%d Alben über der Grenze wurden ausgelassen.</item>
+    </plurals>
+    <plurals name="remote_restore_note_not_saved">
+        <item quantity="one">%d Server oder Album passte nicht in die Sicherung.</item>
+        <item quantity="other">%d Server oder Alben passten nicht in die Sicherung.</item>
+    </plurals>
+</resources>

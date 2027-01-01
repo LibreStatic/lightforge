@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_background">Continuar em segundo plano</string>
+    <string name="memory_video_leave_title">Sair desta tela?</string>
+    <string name="memory_video_leaving_background">Você pode sair: a criação continua e avisamos quando estiver pronta.</string>
+    <string name="video_export_background">Em segundo plano</string>
+    <string name="video_export_background_hint">Você pode continuar usando o app. O vídeo aparece em Fotos quando estiver pronto.</string>
+</resources>

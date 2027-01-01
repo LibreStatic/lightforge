@@ -132,7 +132,7 @@ class ScheduledBackupEngineTest {
     }
 
     private fun run(e: ScheduledBackupEngine, attempt: Int = 0, p: (Int, Int, String?) -> Unit = { _, _, _ -> }) =
-        runBlocking { e.run(schedule, attempt, p) }
+        runBlocking { e.run(schedule, attempt, onProgress = p) }
 
     private fun sha(b: ByteArray) =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
@@ -213,7 +213,18 @@ class ScheduledBackupEngineTest {
 
     @Test fun authFailureOnItemNeedsAttention() {
         remote.publishFailures[1] = RemoteStorageException(RemoteFailure.PERMISSION)
-        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Permission), run(engine(listOf(cand(1)))))
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Refused), run(engine(listOf(cand(1)))))
+    }
+
+    @Test fun aFullServerStopsTheCopyAndCountsOnlyWhatWasPublished() {
+        val items = listOf(cand(1), cand(2), cand(3))
+        remote.publishFailures[2] = RemoteStorageException(RemoteFailure.NO_SPACE)
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Full), run(engine(items)))
+        assertEquals(1, ledgers.load(profile.id).size)
+        assertEquals(BackupAttentionReason.Full, status.status.value.attention)
+        assertEquals(CopyClaim.Missing, status.status.value.claim(missing = 2))
+        // Room was made: the next run sends what was missing, including the file that was cut.
+        assertEquals(EngineOutcome.Success(2, 0, 200_000), run(engine(items)))
     }
 
     @Test fun cancellationMidRunKeepsEarlierItems() {
@@ -222,7 +233,44 @@ class ScheduledBackupEngineTest {
         val out = run(e) { done, _, _ -> if (done == 2) e.cancel() }
         assertEquals(EngineOutcome.Cancelled(2), out)
         assertEquals(2, ledgers.load(profile.id).size)
-        assertEquals(BackupRunState.Idle, status.status.value.state)
+        assertEquals(BackupRunState.Stopped, status.status.value.state)
+        assertEquals(1, status.status.value.pending)
+    }
+
+    /** A copy that the person cancelled must not be taken for a finished one, even after an earlier full copy. */
+    @Test fun aCancelledCopyAfterAFullOneIsNotUpToDate() {
+        run(engine(listOf(cand(1))))
+        val e = engine(listOf(cand(1), cand(2), cand(3)))
+        run(e) { done, _, _ -> if (done == 1) e.cancel() }
+        assertEquals(CopyClaim.Missing, status.status.value.claim(missing = 1))
+        assertEquals(BackupRunState.Stopped, status.status.value.state)
+    }
+
+    @Test fun aRunThatBreaksDownIsNotLeftAsFinished() {
+        run(engine(listOf(cand(1))))
+        val broken = object : BackupMediaSource {
+            override suspend fun candidates(): List<BackupCandidate> = throw IllegalStateException("database")
+            override fun open(candidate: BackupCandidate): OpenedBackupMedia = error("unused")
+        }
+        val e = ScheduledBackupEngine(remote.factory, vault, { listOf(profile) }, broken, ledgers, status, { true }, { 2000L })
+        runCatching { run(e) }
+        assertEquals(BackupRunState.Failed, status.status.value.state)
+    }
+
+    @Test fun onlyNothingLeftCountsAsUpToDate() {
+        val done = BackupStatus(lastSuccessAt = 1)
+        assertEquals(CopyClaim.UpToDate, done.claim(missing = 0))
+        assertEquals(CopyClaim.Missing, done.claim(missing = 4))
+        assertEquals(CopyClaim.Missing, done.copy(itemsFailed = 1).claim(missing = 0))
+        assertEquals(CopyClaim.Counting, done.claim(missing = null))
+    }
+
+    @Test fun anAcceptedIdentityClearsOnlyThatProblem() {
+        val waiting = BackupStatus(BackupRunState.NeedsAttention, lastSuccessAt = 1, attention = BackupAttentionReason.HostKey)
+        assertEquals(BackupRunState.Idle, waiting.afterAcceptedIdentity()!!.state)
+        assertEquals(null, waiting.afterAcceptedIdentity()!!.attention)
+        assertEquals(null, waiting.copy(attention = BackupAttentionReason.Credentials).afterAcceptedIdentity())
+        assertEquals(null, BackupStatus().afterAcceptedIdentity())
     }
 
     @Test fun stagingNameAndDigest() {
@@ -233,6 +281,43 @@ class ScheduledBackupEngineTest {
         assertEquals(remoteName(c), dest)
         assertEquals(RemoteDigest(100_000, sha(bytesFor(7))), digest)
         assertEquals(listOf(staging), remote.created)
+    }
+
+    @Test fun cancelledUploadIsTakenAwayFromTheServer() {
+        val file = java.io.File.createTempFile("unfinished", ".txt").also { it.delete() }
+        val asked = mutableListOf<List<String>>()
+        fun cleaning(items: List<BackupCandidate>, works: Boolean) =
+            ScheduledBackupEngine(
+                remote.factory, vault, { listOf(profile) },
+                FakeSource(items, items.associate { it.mediaStoreId to bytesFor(it.mediaStoreId) }.toMutableMap()),
+                ledgers, status, { network }, { 1000L }, { granted },
+                unfinished = UnfinishedUploads(file),
+                remover = { _, names ->
+                    asked += names
+                    if (!works) throw RemoteStorageException(RemoteFailure.CONNECTION)
+                    remote.files -= names.toSet()
+                    names
+                },
+            )
+        // The publication fails once, so the half-made file stays on the server.
+        remote.publishFailures[1] = RemoteStorageException(RemoteFailure.CONFLICT)
+        run(cleaning(listOf(cand(1)), works = false))
+        val left = remote.files.keys.single { it.endsWith(".partial") }
+        assertEquals(listOf(listOf(left)), asked)
+        assertEquals(listOf(left), UnfinishedUploads(file).names)
+        // Another process finds it noted and takes away only that one.
+        remote.files["somebody-else.partial"] = ByteArray(1)
+        assertEquals(EngineOutcome.Success(1, 0, 100_000), run(cleaning(listOf(cand(1)), works = true)))
+        assertTrue(left !in remote.files)
+        assertTrue("somebody-else.partial" in remote.files)
+        assertEquals(emptyList<String>(), UnfinishedUploads(file).names)
+    }
+
+    @Test fun missingFolderIsSaidAndNotRetried() {
+        remote.connectFailure = RemoteStorageException(RemoteFailure.NOT_FOUND)
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Folder), run(engine(listOf(cand(1)))))
+        remote.connectFailure = RemoteStorageException(RemoteFailure.INVALID_PATH)
+        assertEquals(EngineOutcome.NeedsAttention(BackupAttentionReason.Folder), run(engine(listOf(cand(1)))))
     }
 
     @Test fun statusAfterSuccess() {
@@ -291,5 +376,49 @@ class ScheduledBackupEngineTest {
         granted = true
         assertEquals(EngineOutcome.Success(0, 0, 0), run(engine(listOf(c))))
         assertEquals(false, ledgers.load(profile.id)[c.ledgerKey()]!!.locationStripped)
+    }
+
+    @Test fun theSettingsFileIsSentAgainOnlyWhenItChanges() {
+        var content = "{\"a\":1}".toByteArray()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val unfinished = UnfinishedUploads(java.io.File(dir, "unfinished.txt"))
+        val removed = mutableListOf<String>()
+        fun runWithSettings() =
+            run(
+                ScheduledBackupEngine(
+                    remote.factory, vault, { listOf(profile) }, FakeSource(emptyList(), mutableMapOf()) { false }, ledgers, status,
+                    { network }, { 1000L }, unfinished = unfinished,
+                    remover = { _, names -> removed += names; names.forEach { remote.files.remove(it) }; names },
+                    settings = ServerSettingsUpload(java.io.File(dir, "settings.txt")) { content },
+                )
+            )
+        val first = ServerSettingsFile.name(content)
+
+        runWithSettings()
+        runWithSettings()
+
+        assertEquals(listOf(first), remote.published.map { it.second })
+        assertTrue(ServerSettingsFile.isOne(first))
+        assertEquals(null, ServerCopy.of(first, 7, 0))
+
+        content = "{\"a\":2}".toByteArray()
+        runWithSettings()
+
+        val second = ServerSettingsFile.name(content)
+        assertEquals(listOf(first, second), remote.published.map { it.second })
+        assertEquals(listOf(first), removed)
+        assertEquals(setOf(second), remote.files.keys.filter(ServerSettingsFile::isOne).toSet())
+        dir.deleteRecursively()
+    }
+
+    @Test fun aSettingsFileThatCannotBeSentDoesNotFailTheCopies() {
+        val e =
+            ScheduledBackupEngine(
+                remote.factory, vault, { listOf(profile) }, FakeSource(listOf(cand(1)), mutableMapOf(1L to bytesFor(1))) { false },
+                ledgers, status, { network }, { 1000L },
+                settings = ServerSettingsUpload(java.io.File("unused")) { error("no settings") },
+            )
+
+        assertEquals(EngineOutcome.Success(1, 0, 100_000), run(e))
     }
 }

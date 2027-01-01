@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_in_photos">En Fotos</string>
+    <string name="remote_in_photos_all">Mostrar las carpetas de servidores en Fotos</string>
+    <string name="remote_in_photos_all_help">Sus fotos y videos aparecen junto a los de este dispositivo, por fecha. Puedes desactivar cada carpeta en los ajustes de su servidor.</string>
+    <string name="remote_in_photos_on">Sus fotos y videos también están en Fotos.</string>
+    <string name="remote_in_photos_off">Solo en Colecciones.</string>
+    <string name="remote_in_photos_cut">Esta carpeta tiene más de %1$s fotos y videos, así que Fotos muestra solo una parte. Para ver todo, abre la carpeta o agrega una por una las carpetas que tiene dentro.</string>
+</resources>

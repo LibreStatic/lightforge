@@ -93,8 +93,8 @@ class PublicationRecoveriesAppDeviceTest {
     private fun open(f: Fixture) {
         // Interrupted saves are surfaced from Updates (card), not from the Create menu.
         val label = context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_updates)
-        compose.waitUntil(30_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithContentDescription(label).onFirst().performClick()
+        compose.waitUntil(30_000) { compose.onAllNodesWithContentDescription(label, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription(label, substring = true).onFirst().performClick()
         click("interrupted-saves-card")
         waitTag("publication-recoveries-screen")
         compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag("publication-recoveries-refresh") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }

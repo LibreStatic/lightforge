@@ -42,6 +42,12 @@ internal fun CleanupRoute(
         onChooseKeep = viewModel::setCleanupKeep,
         onTrashDuplicateCopies = viewModel::trashDuplicateCopies,
         onTrashSection = viewModel::trashCleanupSection,
-        onOpenFolder = { folder -> storageFolderAlbum(folder)?.let(onOpenFolder) },
+        onOpenFolder = { folder ->
+            storageFolderAlbum(folder)?.let { album ->
+                onOpenFolder(album)
+                // Set after the album opens: opening an album clears it.
+                viewModel.albumReturnsToCleanup = true
+            }
+        },
     )
 }

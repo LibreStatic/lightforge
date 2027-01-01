@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.viewer.textselect
 
+import com.librestatic.lightforge.core.designsystem.fadingHorizontalScroll
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.drawable.BitmapDrawable
@@ -7,14 +8,12 @@ import android.graphics.drawable.Drawable
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -115,7 +114,8 @@ internal class TextSelectionController(
     var recognizing by mutableStateOf(false)
         private set
     var selection by mutableStateOf<TextSelection?>(null)
-    var draggingHandle by mutableStateOf(false)
+    /** True while a finger is changing the selection, from a handle or from the long press that began it. */
+    var dragging by mutableStateOf(false)
     private var job: Job? = null
 
     val active: Boolean get() = selection != null || recognizing
@@ -124,7 +124,7 @@ internal class TextSelectionController(
         job?.cancel()
         recognizing = false
         selection = null
-        draggingHandle = false
+        dragging = false
     }
 
     /** Recognizes once per photo, then hands the result to [onReady] (null when it failed). */
@@ -209,20 +209,23 @@ internal suspend fun PointerInputScope.detectTextSelectionGestures(
                 // Handles sit just below the text; aim the drag at the line the finger points to.
                 val aim = Offset(0f, -((geometry.bottom(start) - geometry.top(start)) / 2f))
                 down.consume()
-                controller.draggingHandle = true
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    if (change.positionChanged()) {
-                        val point = change.position + aim - rect.topLeft
-                        geometry.nearest(point.x, point.y)?.let { moved ->
-                            controller.selection = TextSelection(fixed, moved)
+                controller.dragging = true
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (change.positionChanged()) {
+                            val point = change.position + aim - rect.topLeft
+                            geometry.nearest(point.x, point.y)?.let { moved ->
+                                controller.selection = TextSelection(fixed, moved)
+                            }
                         }
+                        event.changes.forEach { it.consume() }
                     }
-                    event.changes.forEach { it.consume() }
+                } finally {
+                    controller.dragging = false
                 }
-                controller.draggingHandle = false
                 return@awaitEachGesture
             }
         }
@@ -258,20 +261,27 @@ internal suspend fun PointerInputScope.detectTextSelectionGestures(
             released == null && !moved -> {
                 // Long press: select the word under the finger, then keep extending while held.
                 onLongPress(down.position)
-                var last = down.position
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    event.changes.forEach { it.consume() }
-                    if (!change.pressed) break
-                    last = change.position
-                    val text = controller.recognized ?: continue
-                    val selection = controller.selection ?: continue
-                    if (rect.isEmpty) continue
-                    val point = last - rect.topLeft
-                    TextSelectionGeometry(text, rect.width, rect.height).nearest(point.x, point.y)?.let {
-                        controller.selection = TextSelection(selection.anchor, it)
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        event.changes.forEach { it.consume() }
+                        if (!change.pressed) break
+                        val text = controller.recognized ?: continue
+                        val selection = controller.selection ?: continue
+                        if (rect.isEmpty) continue
+                        // A finger that has not left the word yet keeps the actions in view.
+                        if (!controller.dragging) {
+                            if ((change.position - down.position).getDistance() <= viewConfiguration.touchSlop / scale) continue
+                            controller.dragging = true
+                        }
+                        val point = change.position - rect.topLeft
+                        TextSelectionGeometry(text, rect.width, rect.height).nearest(point.x, point.y)?.let {
+                            controller.selection = TextSelection(selection.anchor, it)
+                        }
                     }
+                } finally {
+                    controller.dragging = false
                 }
             }
         }
@@ -336,7 +346,7 @@ internal fun TextSelectionToolbar(
 ) {
     val recognized = controller.recognized ?: return
     val selection = controller.selection ?: return
-    if (controller.draggingHandle || imageRect.isEmpty) return
+    if (controller.dragging || imageRect.isEmpty) return
     val context = LocalContext.current
     val density = LocalDensity.current
     val text = remember(recognized, selection) { selection.text(recognized) }
@@ -377,7 +387,7 @@ internal fun TextSelectionToolbar(
                 .onSizeChanged { toolbarSize = it }
                 .testTag("viewerTextToolbar"),
         ) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
+            Row(Modifier.fadingHorizontalScroll().padding(horizontal = 4.dp)) {
                 TextButton(onClick = { TextSelectionActions.copy(context, text); controller.clear() }, colors = buttonColors) {
                     Text(stringResource(R.string.viewer_text_copy))
                 }

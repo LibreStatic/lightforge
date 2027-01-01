@@ -6,6 +6,7 @@ import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import com.google.ai.edge.litert.Environment
 import com.google.ai.edge.litert.TensorBuffer
+import com.librestatic.lightforge.core.ml.LiteRtEnvironments
 import java.io.Closeable
 import com.google.ai.edge.litert.TensorType
 
@@ -33,7 +34,7 @@ class LiteRtSemanticEmbeddingInference(
     init {
         try {
             SemanticModelIntegrity.verify(model)
-            environment = Environment.create(context.applicationContext).also { resources += it }
+            environment = LiteRtEnvironments.shared(context)
             imageModel = CompiledModel.create(model.imageModel.absolutePath, CompiledModel.Options(accelerator), environment).also { resources += it }
             textModel = CompiledModel.create(model.textModel.absolutePath, CompiledModel.Options(accelerator), environment).also { resources += it }
             fun validate(compiled: CompiledModel, dimensions: List<Int>, type: TensorType.ElementType) {

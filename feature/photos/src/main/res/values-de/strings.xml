@@ -7,13 +7,14 @@
     <string name="library_error_title">Mediathek nicht verfügbar</string>
     <string name="library_error_body">Deine Dateien sind sicher. Öffne die Galerie erneut.</string>
     <string name="library_loading_title">Mediathek wird vorbereitet</string>
-    <string name="library_loading_body">Bereits indexierte Elemente bleiben während der lokalen Indexierung verfügbar.</string>
+    <string name="photos_opening">Deine Fotos werden geladen</string>
+    <string name="library_loading_body">Bereits vorbereitete Fotos bleiben verfügbar, während der Rest deiner Mediathek vorbereitet wird.</string>
     <string name="permission_title">Zugriff auf Fotos und Videos erlauben</string>
     <string name="permission_body">Erlaube den Zugriff auf deine Fotos und Videos. Dies lässt sich später in den Systemeinstellungen ändern.</string>
     <string name="grant_access_action">Zugriff wählen</string>
     <string name="photo_thumbnail_description">Foto</string>
     <string name="video_thumbnail_description">Video</string>
-<string name="open_settings">Einstellungen öffnen</string><string name="change_grid_density">Rasterdichte ändern</string><string name="photos_create">Erstellen</string><string name="photos_updates">Aktuelles</string>    <string name="library_ready_detail">Alle Fotos und Videos sind indexiert</string><string name="library_ready_dismiss">Verstanden</string>    <string name="library_ready_status">Mediathek bereit</string>
+<string name="open_settings">Einstellungen öffnen</string><string name="change_grid_density">Rasterdichte ändern</string><string name="photos_create">Erstellen</string><string name="photos_updates">Aktuelles</string>    <string name="library_ready_detail">Alle deine Fotos und Videos sind bereit</string><string name="library_ready_dismiss">Verstanden</string>    <string name="library_ready_status">Mediathek bereit</string><string name="library_status_details">Details anzeigen</string>
     <string name="scrubber_handle_description">Zeitleisten-Regler</string>
     <string name="scrubber_today">Heute</string>
     <string name="scrubber_yesterday">Gestern</string>
@@ -40,6 +41,7 @@
     <string name="photos_filter_videos">Videos</string>
     <string name="photos_filter_animated">Animiert</string>
     <string name="photos_filter_raw">RAW</string>
+    <string name="photos_filter_audio">Audio</string>
     <string name="photos_sort_current">Sortierung: %1$s</string>
     <string name="photos_sort_newest">Neueste zuerst</string>
     <string name="photos_sort_oldest">Älteste zuerst</string>
@@ -59,8 +61,8 @@
     <string name="timeline_day_create_memory">Erinnerung aus dem Tag erstellen</string>
     <string name="timeline_menu_select_all">Alle auswählen</string>
     <plurals name="library_summary">
-        <item quantity="one">%d Element auf diesem Gerät</item>
-        <item quantity="other">%d Elemente auf diesem Gerät</item>
+        <item quantity="one">%d Element</item>
+        <item quantity="other">%d Elemente</item>
     </plurals>
     <plurals name="timeline_group_count">
         <item quantity="one">%d Element</item>
@@ -93,5 +95,8 @@
         <item quantity="one">etwa %1$d Std.</item>
         <item quantity="other">etwa %1$d Std.</item>
     </plurals>
-    <string name="photos_updates_attention">Neuigkeiten, unterbrochene Speicherungen brauchen Aufmerksamkeit</string>
+    <string name="timeline_pending_save_description">Bearbeitete Kopie wird gespeichert</string>
+    <string name="photos_updates_access">Der Zugriff auf deine Fotos fehlt.</string>
+    <string name="photos_updates_library_error">Deine Mediathek konnte nicht geöffnet werden.</string>
+    <string name="photos_updates_interrupted">Einige Speichervorgänge wurden unterbrochen.</string>
 </resources>

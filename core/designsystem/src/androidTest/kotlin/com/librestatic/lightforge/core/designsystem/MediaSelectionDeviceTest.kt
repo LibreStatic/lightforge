@@ -3,6 +3,7 @@ package com.librestatic.lightforge.core.designsystem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -129,6 +131,45 @@ class MediaSelectionDeviceTest {
             assertEquals(emptySet<Int>(), selected.filterValues { it }.keys)
             assertEquals(1, clicks)
         }
+    }
+
+    @Test
+    fun longPressUnderATopContentPaddingSelectsTheTileUnderTheFinger() {
+        // The timeline grid sits under its collapsing header through a top content padding. Item
+        // offsets start after that padding, so the brush once painted a header height below the finger.
+        val selected = mutableStateMapOf<Int, Boolean>()
+        compose.setContent {
+            LightforgeTheme {
+                val state = rememberLazyGridState()
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    state = state,
+                    contentPadding = PaddingValues(top = 120.dp),
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .testTag("selection_grid")
+                            .lazyGridDragSelection(
+                                state,
+                                { it.takeIf { it in 0..8 } },
+                                { it },
+                                { selected[it] == true },
+                                { item, value -> selected[item] = value },
+                            ),
+                ) {
+                    items((0..8).toList()) { index ->
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).testTag("item_$index"))
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("item_1").performTouchInput {
+            down(center)
+            advanceEventTime(700L)
+            moveTo(compose.onNodeWithTag("item_4").fetchSemanticsNode().boundsInRoot.center -
+                compose.onNodeWithTag("item_1").fetchSemanticsNode().boundsInRoot.topLeft, delayMillis = 32L)
+            up()
+        }
+        compose.runOnIdle { assertEquals(setOf(1, 2, 3, 4), selected.filterValues { it }.keys) }
     }
 
     @Test

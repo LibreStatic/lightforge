@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaEditorLayoutTest {
@@ -140,8 +141,8 @@ class MediaEditorLayoutTest {
     @Test
     fun preferredArrangementFollowsTheMediaShape() {
         assertEquals(MediaEditorArrangement.Stacked, preferredMediaEditorArrangement(null))
-        assertEquals(MediaEditorArrangement.Beside, preferredMediaEditorArrangement(9f / 21f))
-        assertEquals(MediaEditorArrangement.Beside, preferredMediaEditorArrangement(0.5f))
+        assertEquals(MediaEditorArrangement.StackedTall, preferredMediaEditorArrangement(9f / 21f))
+        assertEquals(MediaEditorArrangement.StackedTall, preferredMediaEditorArrangement(0.5f))
         assertEquals(MediaEditorArrangement.StackedTall, preferredMediaEditorArrangement(9f / 16f))
         assertEquals(MediaEditorArrangement.StackedTall, preferredMediaEditorArrangement(0.79f))
         assertEquals(MediaEditorArrangement.Stacked, preferredMediaEditorArrangement(0.8f))
@@ -222,5 +223,25 @@ class MediaEditorLayoutTest {
             defaultMediaEditorSplitFraction(MediaEditorArrangement.StackedTall, 393.dp, 852.dp, 9f, 1f),
             0.0001f,
         )
+    }
+
+    @Test
+    fun horizontalMediaLeavesItsEmptyBandsToTheControls() {
+        // 16:9 in a phone held upright: the preview is exactly as tall as the photo.
+        val wide = requireNotNull(stackedFitFraction(411.dp, 780.dp, 16f / 9, preset = 0.4f))
+        assertEquals(411f * 9 / 16, wide * (780f - 24f), 0.5f)
+        // Upright and square photos, and unknown ones, keep the usual share.
+        assertNull(stackedFitFraction(411.dp, 780.dp, 0.75f, preset = 0.4f))
+        assertNull(stackedFitFraction(411.dp, 780.dp, 1f, preset = 0.4f))
+        assertNull(stackedFitFraction(411.dp, 780.dp, null, preset = 0.4f))
+        // Never more than the usual share.
+        assertNull(stackedFitFraction(600.dp, 700.dp, 1.4f, preset = 0.4f))
+        // A 3:1 panorama is hugged as well, although it needs less than people can usually drag the preview to...
+        val panorama = requireNotNull(stackedFitFraction(411.dp, 780.dp, 3f, preset = 0.4f))
+        assertEquals(411f / 3, panorama * (780f - 24f), 0.5f)
+        assertTrue(panorama < MediaEditorLayoutTokens.StackedMediaFractionMin)
+        // ...but an extreme one keeps the height the buttons over the preview need.
+        val extreme = requireNotNull(stackedFitFraction(411.dp, 780.dp, 6f, preset = 0.4f))
+        assertEquals(MediaEditorLayoutTokens.StackedFitMinHeight.value, extreme * (780f - 24f), 0.5f)
     }
 }

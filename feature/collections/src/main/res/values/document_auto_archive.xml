@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="document_auto_title">Automatic archive</string>
-    <string name="document_auto_explanation">Matching documents leave Photos but stay in Documents and albums. Originals stay on this device. Favorites and excluded photos are skipped. Keep and undo apply to the current photo version.</string>
+    <string name="document_auto_explanation">Matching documents leave Photos but stay in Documents and albums. Originals stay on this device. Favorites and excluded photos are skipped.</string>
     <string name="document_auto_enabled">Automatic archive is on</string>
     <string name="document_auto_paused">Automatic archive is paused</string>
     <string name="document_auto_age">Photo age</string>
@@ -10,8 +10,8 @@
     <string name="document_auto_pause">Pause automatic archive</string>
     <string name="document_auto_undo">Undo last batch and pause</string>
     <string name="document_auto_preview">Photos to archive: %1$d</string>
-    <string name="document_auto_future">Confirm this batch and future matches. Local checks run about every 15 minutes when Android and battery allow. No cloud or new analysis.</string>
-    <string name="document_auto_more">This preview shows the first 100 matches. Later matches will be handled in subsequent batches.</string>
+    <string name="document_auto_future">Confirm this batch and future matches. Your phone checks for new ones every so often when battery allows. Nothing goes online.</string>
+    <string name="document_auto_more">This preview shows the first 100 matches. The rest are handled in later rounds.</string>
     <string name="document_auto_empty">No matches now. You can still enable this rule for future photos.</string>
     <string name="document_auto_keep">Keep in Photos</string>
     <string name="document_auto_confirm">Archive and enable rule</string>

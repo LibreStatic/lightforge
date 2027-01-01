@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Like the app: without this Robolectric ignores the ldrtl qualifier and RTL shots stay LTR. -->
-    <application android:supportsRtl="true" />
+    <application android:supportsRtl="true">
+        <!-- The Compose test host. /configure changes the configuration of the running server; without
+             configChanges the activity would be recreated and lose the content the driver set on it. -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode" />
+    </application>
 </manifest>

@@ -3,8 +3,16 @@ package com.librestatic.lightforge.feature.search
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.search.DateChip
@@ -47,10 +55,25 @@ private fun SearchFrame(
     recentSearches: List<String> = emptyList(),
     suggestions: SearchSuggestions? = null,
     dateChipFor: (String) -> DateChip? = { null },
+    details: Boolean = false,
+    petStatus: SearchPetStatus? = null,
 ) {
+    // Toggle and selection work in the preview, so both views and the selected state can be driven.
+    var showDetails by remember { mutableStateOf(details) }
+    var selected by remember { mutableStateOf(emptySet<MediaKey>()) }
     LightforgeTheme {
-        Surface(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(
+            LocalThumbnailTileSettings provides ThumbnailTileSettings(showDetails = showDetails),
+            LocalMediaTileDetailsChange provides { showDetails = it },
+        ) { Surface(Modifier.fillMaxSize()) {
             SearchContent(
+                selection = SearchSelection(
+                    active = selected.isNotEmpty(),
+                    isSelected = { it.key in selected },
+                    onChange = { hit, on -> selected = if (on) selected + hit.key else selected - hit.key },
+                ),
+                petStatus = petStatus,
+                onCheckPhotosForPets = {},
                 query = query,
                 hits = hits,
                 loading = loading,
@@ -73,7 +96,7 @@ private fun SearchFrame(
                 dateChipFor = dateChipFor,
                 onToggleSaveHistory = {},
             )
-        }
+        } }
     }
 }
 
@@ -146,7 +169,55 @@ fun SearchDateChipPreview() = SearchFrame(
     },
 )
 
-/** Results where each tile says why it matched: person, place, date, OCR text with a snippet, name, semantic. */
+/** The plain grid with very long and very short names: neither shows, only badges and video lengths. */
+@Composable
+fun SearchResultsLongNamesPreview() = SearchFrame(query = "dogs", hits = mixedNames())
+
+/** The detailed view with one-letter, two-line and endless names, with and without a reason: equal heights. */
+@Composable
+fun SearchResultsDetailsPreview() = SearchFrame(query = "dogs", hits = mixedNames(), details = true)
+
+/** "dogs" with no dog in the library, while nothing looks for pets. */
+@Composable
+fun SearchPetsOffPreview() =
+    SearchFrame(query = "dogs", petStatus = SearchPetStatus(SearchedPet.Dog, PetCheck.Off))
+
+/** "cats" while the photos are still being checked. */
+@Composable
+fun SearchPetsCheckingPreview() =
+    SearchFrame(query = "cats", petStatus = SearchPetStatus(SearchedPet.Cat, PetCheck.Partial(1_240, 5_300, wholeLibrary = true)))
+
+/** "dogs" when only new photos have been checked: offers to check the rest. */
+@Composable
+fun SearchPetsPartialPreview() =
+    SearchFrame(query = "dogs", petStatus = SearchPetStatus(SearchedPet.Dog, PetCheck.Partial(310, 5_300, wholeLibrary = false)))
+
+/** "dogs" after every photo was checked and none has one. */
+@Composable
+fun SearchPetsNonePreview() =
+    SearchFrame(query = "dogs", petStatus = SearchPetStatus(SearchedPet.Dog, PetCheck.Done))
+
+private fun mixedNames(): List<MediaSearchHit> {
+    val names = listOf(
+        "a.jpg",
+        "Holiday in Bariloche with the whole family and both dogs, second day at the lake (edited, final version 3).jpg",
+        "IMG_2002.mp4",
+        "PXL_20260412_153012345.PORTRAIT-01.COVER~2.jpg",
+        "perro.svg",
+        null,
+    )
+    val reasons = listOf(
+        listOf(SearchMatchReason(SearchMatchReason.Kind.Tag)),
+        emptyList(),
+        listOf(SearchMatchReason(SearchMatchReason.Kind.Ocr, "Please keep your dog on a leash at all times", listOf(17..19))),
+        listOf(SearchMatchReason(SearchMatchReason.Kind.Name), SearchMatchReason(SearchMatchReason.Kind.Semantic)),
+    )
+    return hits(24).mapIndexed { index, hit ->
+        hit.copy(displayName = names[index % names.size], reasons = reasons[index % reasons.size])
+    }
+}
+
+/** Detailed results where each tile says why it matched: person, place, date, OCR text with a snippet, name, semantic. */
 @Composable
 fun SearchReasonsPreview() {
     val kinds = listOf(
@@ -161,6 +232,7 @@ fun SearchReasonsPreview() {
     )
     SearchFrame(
         query = "invoice",
+        details = true,
         hits = hits(8).mapIndexed { index, hit ->
             hit.copy(reasons = SearchMatchReason.merge(listOf(kinds[index]), if (index == 0) listOf(kinds[4]) else emptyList()))
         },

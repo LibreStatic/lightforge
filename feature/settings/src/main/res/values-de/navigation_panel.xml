@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_panel_title">Navigationsleiste</string>
+    <string name="navigation_panel_side">Seite der Navigationsleiste</string>
+    <string name="navigation_panel_side_right">Rechts</string>
+    <string name="navigation_panel_side_left">Links</string>
+    <string name="navigation_panel_names_start">Namen in der Leiste beim Öffnen der App zeigen</string>
+    <string name="navigation_panel_names_change">Namen in der Leiste beim Bereichswechsel zeigen</string>
+    <string name="navigation_panel_scroll">Navigationsleiste beim Scrollen</string>
+    <string name="navigation_panel_scroll_hide">Ausblenden</string>
+    <string name="navigation_panel_scroll_dim">Nur abschwächen</string>
+    <string name="navigation_panel_scroll_keep">Sichtbar lassen</string>
+    <string name="navigation_panel_scroll_summary">Nach oben scrollen oder an den Anfang gehen, um sie zurückzuholen.</string>
+    <string name="navigation_panel_idle">Leiste abschwächen, wenn du den Bildschirm nicht berührst</string>
+    <string name="navigation_panel_idle_summary">Jede Berührung holt sie zurück.</string>
+    <string name="navigation_panel_idle_after">Zeit bis zum Abschwächen der Leiste</string>
+    <plurals name="navigation_panel_seconds">
+        <item quantity="one">%d Sekunde</item>
+        <item quantity="other">%d Sekunden</item>
+    </plurals>
+</resources>

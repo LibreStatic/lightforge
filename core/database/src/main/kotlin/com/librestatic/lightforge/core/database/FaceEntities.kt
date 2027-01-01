@@ -4,17 +4,10 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 
+/** Of a photo of the device or of a server; [AnalysedPhotos] takes the row away with its photo. */
 @Entity(
     tableName = "face_detection_runs",
     primaryKeys = ["volumeName", "mediaStoreId"],
-    foreignKeys = [
-        ForeignKey(
-            entity = MediaItemEntity::class,
-            parentColumns = ["volumeName", "mediaStoreId"],
-            childColumns = ["volumeName", "mediaStoreId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
     indices = [Index(name = "index_face_run_version", value = ["modelVersion", "generationModified"])],
 )
 data class FaceDetectionRunEntity(

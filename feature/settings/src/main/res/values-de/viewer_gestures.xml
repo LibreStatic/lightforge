@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tap_sides">Seiten antippen, um das Foto zu wechseln</string>
+    <string name="settings_tap_sides_summary">Tippen nahe am linken oder rechten Bildschirmrand zeigt das vorherige oder nächste Foto oder Video.</string>
+    <string name="settings_one_to_one_zoom">Zweimal doppelt tippen für Originalgröße</string>
+    <string name="settings_one_to_one_zoom_summary">Das erste doppelte Tippen vergrößert, das zweite zeigt das Foto in Originalgröße und das dritte geht zurück.</string>
+    <string name="settings_one_finger_zoom">Mit einem Finger zoomen</string>
+    <string name="settings_one_finger_zoom_summary">Tippe doppelt, lass den Finger liegen und bewege ihn nach oben oder unten.</string>
+    <string name="settings_video_tap_times">Zeiten eines Videos antippen, um zu springen</string>
+    <string name="settings_video_tap_times_summary">Tippe auf die aktuelle Zeit eines Videos, um zurückzuspringen, oder auf die Gesamtdauer, um vorzuspringen.</string>
+    <string name="settings_video_drag_seek">Seitlich ziehen, um durch ein Video zu gehen</string>
+    <string name="settings_video_drag_seek_summary">Ist dies aktiviert, wechselt seitliches Wischen auf einem Video nicht zum nächsten. Tippe auf die Seiten oder nutze den Streifen.</string>
+    <string name="settings_summary_tap_sides">Tippen auf die Seiten</string>
+</resources>

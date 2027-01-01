@@ -7,6 +7,7 @@ import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.librestatic.lightforge.core.database.AlbumFolderMemberEntity
 import com.librestatic.lightforge.core.database.GalleryDatabase
+import com.librestatic.lightforge.core.database.ServerItemsVolume
 import com.librestatic.lightforge.core.database.normalizeAnnotationText
 import com.librestatic.lightforge.core.database.normalizeMediaTag
 import com.librestatic.lightforge.core.model.*
@@ -393,10 +394,12 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                             },
                     )
                 }
+            val (serverMarks, marksLeftOut) = ServerItemsRepository(db, now).exportMarks()
+            omitted += marksLeftOut
             val count =
                 readRows(sql, "SELECT COUNT(*) AS n FROM media_items") { it.long("n") }.single()
             PortableOrganizationSnapshot(
-                    schemaVersion = if (albumFolders.isNotEmpty()) 6 else if (annotations.isNotEmpty()) 5 else if (albums.any { it.coverSourceId != null }) 4 else if (memories.any { it.includeSpecialMedia }) 3 else 2,
+                    schemaVersion = if (serverMarks.isNotEmpty()) 7 else if (albumFolders.isNotEmpty()) 6 else if (annotations.isNotEmpty()) 5 else if (albums.any { it.coverSourceId != null }) 4 else if (memories.any { it.includeSpecialMedia }) 3 else 2,
                     snapshotId = UUID.randomUUID().toString(),
                     originNamespace = UUID.randomUUID().toString(),
                     createdAtMillis = now(),
@@ -415,6 +418,7 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                     photoRecipes = photoRecipes,
                     annotations = annotations,
                     albumFolders = albumFolders,
+                    serverMarks = serverMarks,
                 )
                 .validate()
         }
@@ -546,6 +550,7 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                 }
             }
             importAlbumFolders(sql, snapshot, resultIds)
+            ServerItemsRepository(db, now).importMarks(snapshot.serverMarks)
             snapshot.memories.forEach { a ->
                 val target = fresh("memory", a.entityId)
                 resultIds["memory:${a.entityId}"] = target
@@ -987,7 +992,7 @@ ORDER BY m.volumeName,m.mediaStoreId""",
 (SELECT COUNT(*) FROM memory_person_sources,target WHERE volumeName=v AND mediaStoreId=i)+
 (SELECT COUNT(*) FROM smart_album_exclusions,target WHERE volumeName=v AND mediaStoreId=i) AS n"""
         private const val KnownMatches =
-            """SELECT ruleId,volumeName,mediaStoreId FROM memory_person_sources UNION
+            """SELECT ruleId,volumeName,mediaStoreId FROM memory_person_sources WHERE volumeName!='$ServerItemsVolume' UNION
 SELECT x.ruleId,m.volumeName,m.mediaStoreId FROM memory_person_exclusions x
 JOIN person_clusters c ON c.clusterId=x.clusterId AND c.algorithmVersion=x.algorithmVersion
 JOIN person_memberships p ON p.clusterId=c.clusterId AND p.algorithmVersion=c.algorithmVersion

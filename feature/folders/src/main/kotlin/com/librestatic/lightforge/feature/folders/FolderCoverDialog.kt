@@ -3,13 +3,7 @@ package com.librestatic.lightforge.feature.folders
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,10 +12,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -29,12 +27,20 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaGridTile
+import com.librestatic.lightforge.core.designsystem.MediaGridTilePlaceholder
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsOverflow
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
+import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 
 /**
  * Full-screen chooser for a folder's cover: every item in the folder and below it, one tap picks it.
@@ -69,10 +75,12 @@ fun FolderCoverDialog(
                                 Icon(GalleryIcons.Undo, contentDescription = stringResource(R.string.folders_menu_cover_reset))
                             }
                         }
+                        if (media.itemCount > 0) MediaTileDetailsOverflow()
                     },
                 )
                 Box(Modifier.weight(1f).fillMaxSize()) {
                     val loading = media.loadState.refresh is LoadState.Loading
+                    val density = LocalDensity.current.density
                     when {
                         media.itemCount == 0 && loading -> {
                             val description = stringResource(R.string.folders_loading)
@@ -87,29 +95,19 @@ fun FolderCoverDialog(
                             modifier = Modifier.fillMaxSize().testTag("folder-cover-empty"),
                             heroIcon = GalleryIcons.Photo,
                         )
-                        else -> LazyVerticalGrid(
-                            columns = GridCells.Adaptive(96.dp),
-                            modifier = Modifier.fillMaxSize().testTag("folder-cover-grid"),
-                            contentPadding = PaddingValues(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        else -> AdaptiveMediaGrid(
+                            modifier = Modifier.fillMaxSize(),
+                            gridModifier = Modifier.testTag("folder-cover-grid"),
+                            bottomPadding = 12.dp,
+                            details = LocalThumbnailTileSettings.current.showDetails,
+                        ) { layout ->
+                            val sizePx = layout.cellSizePx(density)
                             items(
                                 count = media.itemCount,
                                 key = media.itemKey { "cover:${it.key.volumeName}:${it.key.mediaStoreId}" },
                             ) { index ->
-                                media[index]?.let { item ->
-                                    val label = stringResource(R.string.folders_cover_use, item.displayName.orEmpty())
-                                    Cover(
-                                        item.key,
-                                        thumbnails,
-                                        Modifier
-                                            .aspectRatio(1f)
-                                            .testTag("folder-cover-${item.key.volumeName}-${item.key.mediaStoreId}")
-                                            .clickable(onClickLabel = label, role = Role.Button) { onPick(item.key) }
-                                            .semantics { contentDescription = item.displayName.orEmpty() },
-                                    )
-                                }
+                                val item = media[index]
+                                if (item == null) MediaGridTilePlaceholder(supportingLines = FileSupportingLines) else CoverChoice(item, thumbnails, sizePx) { onPick(item.key) }
                             }
                         }
                     }
@@ -117,4 +115,36 @@ fun FolderCoverDialog(
             }
         }
     }
+}
+
+/** One photo or video that can become the cover. */
+@Composable
+private fun CoverChoice(item: TimelineMedia, thumbnails: ThumbnailLoader?, sizePx: Int, onPick: () -> Unit) {
+    val (bitmap, failed) = rememberMediaTilePicture(thumbnails, ThumbnailRequest(item.key, item.generationModified, sizePx, sizePx))
+    val label = stringResource(R.string.folders_cover_use, item.displayName.orEmpty())
+    val description = fileDescription(item)
+    val press = rememberMediaTilePress()
+    MediaGridTile(
+        press = press,
+        mediaKey = item.key,
+        kind = item.kind,
+        title = item.displayName.orEmpty(),
+        displayName = item.displayName,
+        isFavorite = item.isFavorite,
+        durationMillis = item.durationMillis,
+        bitmap = bitmap,
+        failed = failed,
+        sizePx = sizePx,
+        modifier = Modifier
+            .testTag("folder-cover-${item.key.volumeName}-${item.key.mediaStoreId}")
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick(label) { onPick(); true }
+            }
+            .clickable(press.source, press.indication, onClickLabel = label, role = Role.Button, onClick = onPick),
+        supportingText = fileSummaryText(item.sizeBytes, item.timelineSortMillis),
+        supportingLines = FileSupportingLines,
+        detailsPending = item.detailsPending,
+    )
 }

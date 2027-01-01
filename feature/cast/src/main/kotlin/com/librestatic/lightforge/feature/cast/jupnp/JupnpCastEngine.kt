@@ -14,10 +14,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.jupnp.UpnpService
 import org.jupnp.UpnpServiceConfiguration
 import org.jupnp.UpnpServiceImpl
+import org.jupnp.model.message.IncomingDatagramMessage
 import org.jupnp.model.message.header.UDADeviceTypeHeader
 import org.jupnp.model.meta.RemoteDevice
 import org.jupnp.model.types.UDADeviceType
 import org.jupnp.model.types.UDAServiceType
+import org.jupnp.protocol.ProtocolFactory
+import org.jupnp.protocol.ProtocolFactoryImpl
 import org.jupnp.registry.DefaultRegistryListener
 import org.jupnp.registry.Registry
 
@@ -74,6 +77,11 @@ internal class JupnpCastEngine(
     /** Asks renderers on the network to announce themselves. */
     fun search() {
         (configuration as? CastUpnpConfiguration)?.newSearch()
+        searchAgain()
+    }
+
+    /** Repeats the question within the same search: what discovery already saw and limited stays as it is. */
+    fun searchAgain() {
         service?.controlPoint?.search(UDADeviceTypeHeader(UDADeviceType("MediaRenderer", 1)))
     }
 
@@ -178,9 +186,24 @@ internal class JupnpCastEngine(
 
         /** Starts jUPnP without its initial ssdp:all search; only MediaRenderers are searched for. */
         fun startService(configuration: UpnpServiceConfiguration): UpnpService {
-            val service = UpnpServiceImpl(configuration)
+            val service = CastUpnpService(configuration)
             service.activate(UpnpServiceImpl.Config(initialSearchEnabled = false))
             return service
         }
     }
+}
+
+/** jUPnP's service with [CastProtocolFactory] in place of its own. */
+internal class CastUpnpService(configuration: UpnpServiceConfiguration) : UpnpServiceImpl(configuration) {
+    override fun createProtocolFactory(): ProtocolFactory = CastProtocolFactory(this)
+}
+
+/**
+ * With exclusive service types set, jUPnP drops every announcement that does not name one of those services,
+ * and that includes the MediaRenderer answers this app searches for: no TV was ever described. The datagrams
+ * were already checked by [SourceCheckingDatagramProcessor], so all that reach this point are followed; the
+ * exclusive types keep limiting which services are fetched.
+ */
+internal class CastProtocolFactory(service: UpnpService) : ProtocolFactoryImpl(service) {
+    public override fun isSupportedServiceAdvertisement(message: IncomingDatagramMessage<*>): Boolean = true
 }

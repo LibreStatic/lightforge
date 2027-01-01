@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 
 /** One source-bound draft. A different creation receives a different ViewModel key from the caller. */
@@ -85,7 +87,7 @@ class CreationCollageState(application: Application, private val savedStateHandl
             resultSha256 = restored?.resultSha256
             publicationUsesJournal = restored?.publicationUsesJournal == true
             invalidSavedSnapshot = raw != null && restored == null
-            releasePreparedAfter(work)
+            releasePreparedAfter(work, keep = false)
             prepared = null
             rendered = null
             mutableState.value = CreationCollageUiState(layout = layout,
@@ -252,13 +254,13 @@ class CreationCollageState(application: Application, private val savedStateHandl
         work = viewModelScope.launch {
             old?.join()
             try {
-                if (prepared == null) prepared = exporter.prepare(currentSources)
+                if (prepared == null) prepared = exporter.prepare(currentSources, draftId)
                 val source = prepared ?: error("Sources unavailable")
                 val next = exporter.render(source, layout)
                 val bitmap = withContext(Dispatchers.IO) { CreationCollageExporter.decode(next.file, 768) }
                 ensureActive()
                 if (revision == currentRevision) {
-                    rendered?.file?.delete()
+                    rendered?.file?.takeIf { it != next.file }?.delete() // The same layout gives the same file.
                     rendered = next
                     mutableState.update { it.copy(preview = bitmap) }
                 } else next.file.delete()
@@ -272,10 +274,25 @@ class CreationCollageState(application: Application, private val savedStateHandl
         }
     }
 
-    fun export() {
-        if (!canEdit() || state.value.failed || state.value.publicationUncertain || committedResult != null) return
-        val image = rendered ?: return
-        if (image.layout != state.value.layout || state.value.preview == null) return
+    /** The export [export] began, for whoever follows it after the screen is left. */
+    fun running(order: CreationCollageOrder) = CreationExport(
+        order = order,
+        percent = flowOf(null),
+        end = {
+            val ended = state.first { !it.busy }
+            CreationExportEnd(ended.result?.let(Uri::parse), ended.cancelled)
+        },
+        close = {
+            closeResolvedDraft()
+            detach()
+        },
+    )
+
+    /** False when this draft cannot be exported now. */
+    fun export(): Boolean {
+        if (!canEdit() || state.value.failed || state.value.publicationUncertain || committedResult != null) return false
+        val image = rendered ?: return false
+        if (image.layout != state.value.layout || state.value.preview == null) return false
         val currentRevision = ++revision
         userCancelled = false
         mutableState.update { it.copy(busy = true, publishing = true, failed = false, cancelled = false,
@@ -304,6 +321,7 @@ class CreationCollageState(application: Application, private val savedStateHandl
                 }
             }
         }
+        return true
     }
 
     /** Every Open/Share handoff rechecks the exact current output, including chooser returns. */
@@ -488,16 +506,18 @@ class CreationCollageState(application: Application, private val savedStateHandl
         val old = work
         old?.cancel()
         revision++
-        releasePreparedAfter(old)
+        // Cut short while saving: whoever makes it again goes on from the same files.
+        releasePreparedAfter(old, keep = state.value.publishing && !userCancelled)
         prepared = null
         rendered = null
         mutableState.update { it.copy(preview = null, busy = false, publishing = false) }
     }
 
-    private fun releasePreparedAfter(job: Job?) {
+    private fun releasePreparedAfter(job: Job?, keep: Boolean) {
         val oldPrepared = prepared ?: return
-        if (job == null || job.isCompleted) oldPrepared.close()
-        else job.invokeOnCompletion { oldPrepared.close() }
+        val release = { if (keep) oldPrepared.keep() else oldPrepared.close() }
+        if (job == null || job.isCompleted) release()
+        else job.invokeOnCompletion { release() }
     }
 
     override fun onCleared() { detach(); super.onCleared() }

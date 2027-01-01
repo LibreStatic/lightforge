@@ -9,6 +9,23 @@ import java.util.UUID
 enum class RemoteProtocol {
     SFTP,
     SMB,
+    WEBDAV,
+    FTP;
+
+    /**
+     * Whether the person can accept a connection that is not protected: WebDAV and FTP without TLS, and SMB with
+     * a server from before encryption existed (SMB 2). SFTP always encrypts.
+     */
+    val hasOptionalTls: Boolean
+        get() = this != SFTP
+
+    fun defaultPort(tls: Boolean): Int =
+        when (this) {
+            SFTP -> 22
+            SMB -> 445
+            WEBDAV -> if (tls) 443 else 80
+            FTP -> 21
+        }
 }
 
 enum class RemoteAuthKind {
@@ -22,14 +39,21 @@ data class RemoteProfile(
     val name: String,
     val protocol: RemoteProtocol,
     val host: String,
-    val port: Int = if (protocol == RemoteProtocol.SFTP) 22 else 445,
+    val port: Int = protocol.defaultPort(tls = true),
     val username: String,
     val root: String,
     val share: String = "",
     val domain: String = "",
     val authKind: RemoteAuthKind = RemoteAuthKind.PASSWORD,
+    /** The SFTP host key or, for WebDAV and FTP over TLS, the certificate the user confirmed. */
     val trustedHostKey: String? = null,
+    /** Only read by the protocols where [RemoteProtocol.hasOptionalTls] is true. */
+    val tls: Boolean = true,
 ) {
+    /** False only when the password and the files would travel unprotected. */
+    val encrypted: Boolean
+        get() = !protocol.hasOptionalTls || tls
+
     fun validate() {
         require(UUID.fromString(id).toString() == id)
         require(name.isNotBlank() && name.length <= 120)
@@ -47,6 +71,7 @@ data class RemoteProfile(
             require(authKind == RemoteAuthKind.PASSWORD)
             require(!root.startsWith("\\\\") && ':' !in root)
         }
+        if (protocol.hasOptionalTls) require(authKind == RemoteAuthKind.PASSWORD)
         require(domain.length <= 256 && domain.none { it.code < 32 })
         require(
             trustedHostKey == null || Regex("SHA256:[A-Za-z0-9+/]{43}=?").matches(trustedHostKey)
@@ -105,6 +130,21 @@ enum class RemoteFailure {
     CONNECTION,
     INVALID_PATH,
     CANCELLED,
+
+    /** The server has no room for what was being written. Said only when the server says so or shows it. */
+    NO_SPACE,
+}
+
+/** What exactly was wrong, where the screen can say more than the [RemoteFailure]. */
+enum class RemoteRefusal {
+    /** It cannot protect the connection; it works only if the person accepts that. */
+    UNPROTECTED_ONLY,
+
+    /** It only speaks a version that is no longer safe to use. */
+    OUTDATED,
+
+    /** The key file could not be opened: a wrong phrase, or not a private key. The server had no part in it. */
+    KEY_NOT_OPENED,
 }
 
 class RemoteStorageException(
@@ -113,6 +153,11 @@ class RemoteStorageException(
     val observedHostKey: String? = null,
     cause: Throwable? = null,
     val residualNames: List<String> = emptyList(),
+    val refusal: RemoteRefusal? = null,
+    /** With [RemoteFailure.CONNECTION]: the server did answer, and only what was asked for could not be done. */
+    val answered: Boolean = false,
+    /** What failed underneath, for the log. Never what the server wrote, nor addresses, names or folders. */
+    val detail: String? = null,
 ) : IOException(failure.name, cause)
 
 data class RemoteCapabilities(
@@ -150,6 +195,19 @@ interface RemoteConnection : Closeable {
     val residualNames: List<String>
         get() = emptyList()
 
+    /** The server turned down the first tries at writing in the folder; reading it still works. */
+    val writeRefused: Boolean
+        get() = false
+
+    /** Why copies cannot be sent to this folder; null when they can. */
+    val publishingProblem: RemoteFailure?
+        get() =
+            when {
+                capabilities.atomicPublish -> null
+                writeRefused -> RemoteFailure.PERMISSION
+                else -> RemoteFailure.UNSUPPORTED
+            }
+
     /**
      * Bounded server iteration. Throws rather than silently presenting a truncated archive list.
      */
@@ -165,16 +223,37 @@ interface RemoteConnection : Closeable {
     /**
      * Verify staging against expected; publish without replacing an existing destination. SFTP uses
      * negotiated hardlink@openssh.com (same filesystem); SMB uses rename(false). Return only after
-     * destination full readback matches. On uncertain result keep all bytes. Staging may remain
-     * after success. Callers journal both names; no automatic path deletion.
+     * destination full readback matches; only then is the SFTP staging name removed. On uncertain
+     * result keep all bytes. Staging may remain if its removal fails. Callers journal both names.
      */
     fun publishNoReplace(staging: String, destination: String, expected: RemoteDigest)
 }
 
+/** Whether both records lead to the same server, whoever signs in there and whichever folder is used. */
+fun RemoteProfile.isSameSavedServer(other: RemoteProfile): Boolean =
+    id == other.id && protocol == other.protocol && host == other.host && port == other.port
+
+/**
+ * This copy of a server after the person was shown [shown] for [server], the record as it was until then, and accepted
+ * it. Only a copy of that same server that holds exactly the identity accepted until then takes it; null for any other.
+ */
+fun RemoteProfile.takingIdentity(server: RemoteProfile, shown: String): RemoteProfile? =
+    copy(trustedHostKey = shown).takeIf {
+        isSameSavedServer(server) && trustedHostKey == server.trustedHostKey && trustedHostKey != shown
+    }
+
 /**
  * Register a socket BEFORE connect. Cancellation closes it even before a library marks connected.
  */
-class RemoteCancellation {
+class RemoteCancellation(
+    /** Counts what goes through the sockets of this connection. */
+    @Volatile var traffic: RemoteTrafficCount? = null,
+    /**
+     * Only who the server is gets asked: the connection stops once the server has shown that and was accepted as the
+     * confirmed one, so no sign-in is tried. It ends as [RemoteFailure.AUTHENTICATION] then. SMB has no identity to ask.
+     */
+    val identityOnly: Boolean = false,
+) {
     private val resources = mutableSetOf<Closeable>()
     @Volatile private var cancelled = false
 

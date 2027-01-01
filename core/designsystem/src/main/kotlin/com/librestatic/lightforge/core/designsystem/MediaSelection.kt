@@ -94,7 +94,8 @@ fun MediaSelectionOverlay(
         ) {
             if (order != null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(order.toString(), fontSize = 13.sp)
+                    // The circle has a fixed size, so the number must not grow with the font size setting.
+                    TileBadgeFontScale(maxScale = 1f) { Text(order.toString(), fontSize = 13.sp, lineHeight = 16.sp) }
                 }
             } else {
                 Icon(
@@ -135,20 +136,27 @@ fun <T> Modifier.lazyGridDragSelection(
         if (!enabled) return@pointerInput
         coroutineScope {
             var lastIndex: Int? = null
+            var lastKey: Any? = null
             var desiredSelected = true
             var pointerPosition: Offset? = null
             var autoScrollJob: Job? = null
             val visited = mutableSetOf<Any>()
 
-            fun indexAt(position: Offset): Int? =
-                state.layoutInfo.visibleItemsInfo
+            fun indexAt(position: Offset): Int? {
+                val layoutInfo = state.layoutInfo
+                // Item offsets start after the top content padding (viewportStartOffset is minus that
+                // padding), while the pointer is in the grid's own coordinates. Without this shift a
+                // grid under a tall header painted the tiles a header height below the finger.
+                val y = position.y + layoutInfo.viewportStartOffset
+                return layoutInfo.visibleItemsInfo
                     .lastOrNull { item ->
                         position.x >= item.offset.x &&
                             position.x < item.offset.x + item.size.width &&
-                            position.y >= item.offset.y &&
-                            position.y < item.offset.y + item.size.height
+                            y >= item.offset.y &&
+                            y < item.offset.y + item.size.height
                     }
                     ?.index
+            }
 
             fun paintIndex(index: Int) {
                 val item = currentItemAtIndex(index) ?: return
@@ -162,7 +170,12 @@ fun <T> Modifier.lazyGridDragSelection(
             }
 
             fun paintThrough(index: Int) {
-                val previous = lastIndex
+                // Starting a selection can reload the list under the finger. The old index then points at
+                // another item, and painting from there would select everything in between.
+                val previous = lastIndex?.takeIf { old -> currentItemAtIndex(old)?.let(currentItemKey) == lastKey }
+                    ?: state.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                        lastKey != null && currentItemAtIndex(info.index)?.let(currentItemKey) == lastKey
+                    }?.index
                 if (previous == null) {
                     paintIndex(index)
                 } else if (previous <= index) {
@@ -170,7 +183,10 @@ fun <T> Modifier.lazyGridDragSelection(
                 } else {
                     for (candidate in previous downTo index) paintIndex(candidate)
                 }
-                lastIndex = index
+                currentItemAtIndex(index)?.let { item ->
+                    lastIndex = index
+                    lastKey = currentItemKey(item)
+                }
             }
 
             fun edgeScrollDelta(position: Offset): Float =
@@ -212,6 +228,7 @@ fun <T> Modifier.lazyGridDragSelection(
                 autoScrollJob = null
                 pointerPosition = null
                 lastIndex = null
+                lastKey = null
                 visited.clear()
             }
 

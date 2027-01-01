@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_in_photos">In Fotos</string>
+    <string name="remote_in_photos_all">Serverordner in Fotos anzeigen</string>
+    <string name="remote_in_photos_all_help">Ihre Fotos und Videos erscheinen nach Datum zwischen denen auf diesem Gerät. Jeder Ordner lässt sich in den Einstellungen seines Servers ausschalten.</string>
+    <string name="remote_in_photos_on">Die Fotos und Videos sind auch in Fotos.</string>
+    <string name="remote_in_photos_off">Nur in Sammlungen.</string>
+    <string name="remote_in_photos_cut">Dieser Ordner hat mehr als %1$s Fotos und Videos, deshalb zeigt Fotos nur einen Teil davon. Öffne den Ordner, um alles zu sehen, oder füge die Ordner darin einzeln hinzu.</string>
+</resources>

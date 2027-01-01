@@ -1,5 +1,5 @@
 <resources>
-    <string name="photo_editor_title">Editar foto</string><string name="photo_editor_cancel">Cancelar</string><string name="photo_editor_save_copy">Guardar copia</string><string name="photo_editor_preview_description">Vista previa de edición</string><string name="photo_editor_preview_unavailable">Vista previa no disponible</string><string name="photo_editor_filters">Filtros</string><string name="photo_editor_automatic">Automático</string><string name="photo_editor_auto_enhance">Mejora</string><string name="photo_editor_auto_dynamic">Dinámico</string><string name="photo_editor_auto_analyzing">Analizando foto…</string><string name="photo_editor_auto_preview">Vista previa de %1$s</string><string name="photo_editor_filter_original">Original</string><string name="photo_editor_filter_natural">Natural</string><string name="photo_editor_filter_vivid">Vivo</string><string name="photo_editor_filter_mono">Mono</string><string name="photo_editor_crop">Recortar</string><string name="photo_editor_rotate">Rotar</string><string name="photo_editor_flip">Voltear</string><string name="photo_editor_undo">Deshacer</string><string name="photo_editor_redo">Rehacer</string><string name="photo_editor_copy_policy">La edición no es destructiva. Guardar copia crea un elemento nuevo en MediaStore y conserva el original.</string>
+    <string name="photo_editor_title">Editar foto</string><string name="photo_editor_cancel">Cancelar</string><string name="photo_editor_save_copy">Guardar copia</string><string name="photo_editor_preview_description">Vista previa de edición</string><string name="photo_editor_preview_unavailable">Vista previa no disponible</string><string name="photo_editor_filters">Filtros</string><string name="photo_editor_automatic">Automático</string><string name="photo_editor_auto_enhance">Mejora</string><string name="photo_editor_auto_dynamic">Dinámico</string><string name="photo_editor_auto_analyzing">Analizando foto…</string><string name="photo_editor_auto_preview">Vista previa de %1$s</string><string name="photo_editor_filter_original">Original</string><string name="photo_editor_filter_natural">Natural</string><string name="photo_editor_filter_vivid">Vivo</string><string name="photo_editor_filter_mono">Mono</string><string name="photo_editor_crop">Recortar</string><string name="photo_editor_rotate">Rotar</string><string name="photo_editor_flip">Voltear</string><string name="photo_editor_undo">Deshacer</string><string name="photo_editor_redo">Rehacer</string><string name="photo_editor_copy_policy">Tu foto original nunca se modifica. Guardar copia conserva tus ediciones como una foto nueva.</string>
 
     <string name="photo_editor_raw_title">RAW de cámara</string>
     <string name="photo_editor_raw_tab">RAW</string>
@@ -34,13 +34,13 @@
     <string name="photo_editor_blacks">Negros</string>
     <string name="photo_editor_vibrance">Intensidad</string>
     <string name="photo_editor_highlight_recovery">Recuperación de luces</string>
-    <string name="photo_editor_chroma_noise_reduction">Reducción de ruido cromático</string>
+    <string name="photo_editor_chroma_noise_reduction">Reducción de ruido de color</string>
     <string name="photo_editor_sharpening">Nitidez</string>
-    <string name="photo_editor_chromatic_aberration">Corrección de aberración cromática</string>
+    <string name="photo_editor_chromatic_aberration">Corrección de bordes de color</string>
     <string name="photo_editor_lens_correction">Corrección de lente</string>
     <string name="photo_editor_tiff_geometry_unsupported">El recorte, la rotación, el volteo y el enderezado requieren salida JPEG para fotos RAW.</string>
     <string name="photo_editor_warning_png">Copia guardada como PNG para conservar la resolución completa</string>
-    <string name="photo_editor_warning_hdr_metadata">Los metadatos HDR y del contenedor no se conservaron en la copia</string>
+    <string name="photo_editor_warning_hdr_metadata">La copia no conserva el HDR ni algunos datos adicionales de la foto</string>
     <string name="photo_editor_error_decode">No se pudo leer esta foto</string>
     <string name="photo_editor_error_save">No se pudo guardar la copia</string>
     <string name="photo_editor_error_raw_too_large">Este RAW es demasiado grande para exportarlo como JPEG. Elige TIFF de 16 bits.</string>
@@ -49,35 +49,35 @@
     <string name="photo_editor_object_eraser">Borrador de objetos</string>
     <string name="photo_editor_subject_clip">Recorte de sujeto</string>
     <string name="photo_editor_experimental_tool">%1$s · Experimental</string>
-    <string name="photo_editor_eraser_model_offer">Descarga el modelo del borrador una sola vez (%1$d MB). Funciona en este dispositivo y tus fotos no salen de él.</string>
+    <string name="photo_editor_eraser_model_offer">Descarga el borrador con IA una sola vez (%1$d MB). Funciona en este dispositivo y tus fotos nunca salen de él.</string>
     <string name="photo_editor_eraser_model_download">Descargar</string>
     <string name="photo_editor_eraser_quality_basic">Calidad básica</string>
     <string name="photo_editor_eraser_quality_basic_body">Rellena con colores cercanos; puede fallar en texturas o bordes complejos.</string>
     <string name="photo_editor_eraser_model_offer_title">Mejora el resultado con IA</string>
     <string name="photo_editor_eraser_model_wifi_only">Solo con Wi-Fi</string>
     <string name="photo_editor_eraser_model_any_network">Wi-Fi o datos móviles</string>
-    <string name="photo_editor_eraser_model_downloading">Descargando modelo de IA</string>
+    <string name="photo_editor_eraser_model_downloading">Descargando el borrador con IA</string>
     <string name="photo_editor_eraser_model_paused">Descarga en pausa</string>
     <string name="photo_editor_eraser_model_keep_editing">Puedes seguir editando mientras tanto.</string>
-    <string name="photo_editor_eraser_model_ready">Modelo de IA listo</string>
+    <string name="photo_editor_eraser_model_ready">Borrador con IA listo</string>
     <string name="photo_editor_eraser_model_ready_body">Funciona en este dispositivo; las fotos no salen de él.</string>
     <string name="photo_editor_eraser_marked">Zona marcada. Toca Aplicar para quitar el objeto.</string>
-    <string name="photo_editor_eraser_model_failed">Falló la descarga del modelo.</string>
+    <string name="photo_editor_eraser_model_failed">No se pudo descargar el borrador con IA.</string>
     <string name="photo_editor_eraser_model_retry">Reintentar</string>
     <string name="photo_editor_eraser_model_progress">%1$d de %2$d MB</string>
     <string name="photo_editor_eraser_model_queued">Iniciando la descarga…</string>
     <string name="photo_editor_eraser_model_waiting_network">Esperando conexión</string>
     <string name="photo_editor_eraser_model_waiting_wifi">Esperando Wi-Fi</string>
-    <string name="photo_editor_eraser_model_waiting_battery">Batería por debajo del mínimo de análisis</string>
+    <string name="photo_editor_eraser_model_waiting_battery">Batería demasiado baja para continuar</string>
     <string name="photo_editor_eraser_model_cancel">Cancelar</string>
     <string name="photo_editor_eraser_model_remove">Quitar</string>
     <string name="photo_editor_eraser_generative_offer_title">Borrador generativo</string>
     <string name="photo_editor_eraser_generative_offer">Rellena áreas más grandes con detalle recién generado. Más lento; funciona en este dispositivo. Descarga única (%1$d MB).</string>
-    <string name="photo_editor_eraser_generative_downloading">Descargando modelo generativo</string>
+    <string name="photo_editor_eraser_generative_downloading">Descargando el borrador generativo</string>
     <string name="photo_editor_eraser_generative_ready">Borrador generativo listo</string>
     <string name="photo_editor_eraser_generative_ready_body">Rellena áreas más grandes con detalle recién generado. Más lento; funciona en este dispositivo.</string>
-    <string name="photo_editor_eraser_generative_failed">Falló la descarga del modelo generativo.</string>
-    <string name="photo_editor_clip_fallback">Calidad alternativa: conserva los píxeles de color parecido al punto tocado. El resultado es aproximado.</string>
+    <string name="photo_editor_eraser_generative_failed">No se pudo descargar el borrador generativo.</string>
+    <string name="photo_editor_clip_fallback">Modo simple: elige los píxeles de color parecido al punto que tocaste. El resultado es aproximado.</string>
     <string name="photo_editor_eraser_hint">Pinta sobre el objeto que quieres quitar y toca Aplicar. Guardar copia no modifica el original.</string>
     <string name="photo_editor_clip_hint">Toca el sujeto para previsualizar el recorte. Se guarda como un PNG nuevo con fondo transparente.</string>
     <string name="photo_editor_eraser_apply">Aplicar</string>
@@ -85,9 +85,9 @@
     <string name="photo_editor_clip_save">Guardar recorte</string>
     <string name="photo_editor_eraser_mask_description">Zonas marcadas para borrar</string>
     <string name="photo_editor_eraser_generating">Generando la imagen con inteligencia artificial…</string>
-    <string name="photo_editor_eraser_preparing">Cargando el modelo de inteligencia artificial…</string>
+    <string name="photo_editor_eraser_preparing">Preparando el borrador con IA…</string>
     <string name="photo_editor_experimental_too_large">Esta foto es demasiado grande para la herramienta experimental</string>
-    <string name="photo_editor_eraser_reset">Se quitaron las zonas borradas porque cambió la geometría de la foto</string>
+    <string name="photo_editor_eraser_reset">Se quitaron las zonas borradas porque la foto se recortó, giró o volteó</string>
     <string name="photo_editor_clip_no_subject">No se encontró ningún sujeto en ese punto. Toca un objeto o una zona bien diferenciada.</string>
     <string name="photo_editor_raw_camera_framing">Encuadre de la cámara</string>
     <string name="photo_editor_raw_full_sensor">Sensor completo</string>
@@ -181,7 +181,7 @@
     <string name="photo_editor_draw_all_emoji">Todos los emojis</string>
     <string name="photo_editor_draw_delete_layer">Eliminar capa</string>
     <string name="photo_editor_draw_transform_handle">Cambiar tamaño y girar</string>
-    <string name="photo_editor_draw_overlay_description">Superficie de dibujo</string>
+    <string name="photo_editor_draw_overlay_description">Área de dibujo</string>
     <string name="photo_editor_draw_width">Grosor</string>
     <string name="photo_editor_draw_opacity">Opacidad</string>
     <string name="photo_editor_draw_intensity">Intensidad</string>
@@ -199,4 +199,21 @@
     <string name="photo_editor_draw_eraser_hint">Arrastra sobre los dibujos para quitarlos, o toca uno.</string>
     <string name="photo_editor_draw_select_hint">Toca una capa en la foto para seleccionarla.</string>
     <string name="photo_editor_draw_selected_hint">Arrastra la selección para moverla. Usa los tiradores de las esquinas para cambiar el tamaño, girar o eliminar.</string>
+    <string name="photo_editor_saving_preparing">Preparando tu copia…</string>
+    <string name="photo_editor_saving_copy">Guardando tu copia…</string>
+    <string name="photo_editor_saving_library">Añadiéndola a tus fotos…</string>
+    <string name="photo_editor_saving_percent">%1$d %%</string>
+    <string name="photo_editor_saving_wait">Ya casi está. Espera a que tu copia esté lista.</string>
+    <string name="photo_editor_saving_background">Seguir en segundo plano</string>
+    <string name="photo_editor_saving_background_hint">Puedes seguir usando la app. La copia aparece en Fotos cuando está lista.</string>
+    <string name="photo_editor_background_saved">Copia guardada</string>
+    <string name="photo_editor_saved_without_location">Copia guardada sin la ubicación de la foto. Para incluirla la próxima vez, permite el acceso a las fotos en los ajustes del teléfono.</string>
+    <string name="photo_editor_background_failed">No se pudo guardar tu copia editada. Abre la foto e inténtalo de nuevo.</string>
+    <string name="photo_editor_zoom_fit">Ajustar</string>
+    <string name="photo_editor_zoom_fill">Llenar</string>
+    <string name="photo_editor_hide_options">Ocultar opciones</string>
+    <string name="photo_editor_hide_tools">Ocultar herramientas</string>
+    <string name="photo_editor_show_tools">Mostrar herramientas</string>
+    <string name="photo_editor_free_move">Mover la foto libremente</string>
+    <string name="photo_editor_free_move_body">Puedes llevar la foto más allá de los bordes de la pantalla para llegar a las esquinas. Si lo desactivas, se detiene en sus bordes.</string>
 </resources>

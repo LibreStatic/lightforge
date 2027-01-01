@@ -22,12 +22,11 @@
     <string name="picker_locked_title">Lightforge Studio è bloccato</string>
     <string name="picker_locked_body">Sblocca per scegliere foto e video per un’altra app.</string>
     <string name="picker_unlock">Sblocca</string>
-    <string name="picker_lock_unavailable">Configura un blocco schermo o la biometria per sbloccare Lightforge Studio.</string>
+    <string name="picker_lock_unavailable">Configura un blocco schermo, un’impronta o un volto per sbloccare Lightforge Studio.</string>
     <string name="picker_error_title">Impossibile caricare la libreria</string>
     <string name="picker_error_body">Si è verificato un problema durante la lettura di foto e video.</string>
     <string name="picker_retry">Riprova</string>
     <string name="picker_photo">Foto</string>
-    <string name="picker_video">Video</string>
     <string name="picker_storage_root">Memoria del dispositivo</string>
     <string name="picker_library">Libreria foto</string>
     <string name="picker_documents_summary">Foto e video</string>

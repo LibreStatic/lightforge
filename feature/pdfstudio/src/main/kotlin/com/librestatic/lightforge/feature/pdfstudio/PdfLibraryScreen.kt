@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.pdfstudio
 
+import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.Image
@@ -16,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -39,15 +41,25 @@ import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
 import com.librestatic.lightforge.core.designsystem.GalleryMenuDivider
 import com.librestatic.lightforge.core.designsystem.GalleryMenuIcons
+import com.librestatic.lightforge.core.designsystem.ReservedLinesText
+import com.librestatic.lightforge.core.model.NaturalOrder
 
-internal enum class PdfLibrarySort {
-    Recent,
-    Name,
+internal enum class PdfLibrarySort(val label: Int, val icon: ImageVector) {
+    Recent(R.string.pdf_library_sort_recent, GalleryIcons.History),
+    Oldest(R.string.pdf_library_sort_oldest, GalleryMenuIcons.SortOldest),
+    /** Numbers count by value: "Invoice 2" before "Invoice 10". */
+    Name(R.string.pdf_library_sort_name, GalleryMenuIcons.SortName),
+    NameDescending(R.string.pdf_library_sort_name_desc, GalleryMenuIcons.SortName),
+    /** Character by character: "Invoice 10" before "Invoice 2". */
+    NameExact(R.string.pdf_library_sort_name_exact_asc, GalleryMenuIcons.SortName),
+    NameExactDescending(R.string.pdf_library_sort_name_exact_desc, GalleryMenuIcons.SortName),
+    MostPages(R.string.pdf_library_sort_most_pages, GalleryMenuIcons.SortLargest),
+    FewestPages(R.string.pdf_library_sort_fewest_pages, GalleryMenuIcons.SortLargest),
 }
 
 /** Pure filter/sort for the library list, split out from the composable so it has a plain JVM
- * unit test (see PdfLibraryScreenTest). Name search is case-insensitive substring; Name sort is
- * case-insensitive too, so "abc" and "ABC" interleave by their natural order, not ASCII order. */
+ * unit test (see PdfLibraryScreenTest). Name search is case-insensitive substring; the name sorts
+ * ignore capital letters and accents too. */
 internal fun filterAndSortProjects(
     projects: List<PdfProjectRow>,
     query: String,
@@ -57,7 +69,13 @@ internal fun filterAndSortProjects(
         projects.filter { foldForSearch(it.name).contains(needle) }.let { list ->
             when (sort) {
                 PdfLibrarySort.Recent -> list.sortedByDescending { it.updated }
-                PdfLibrarySort.Name -> list.sortedBy { foldForSearch(it.name) }
+                PdfLibrarySort.Oldest -> list.sortedBy { it.updated }
+                PdfLibrarySort.Name -> list.sortedWith(compareBy(NaturalOrder) { it.name })
+                PdfLibrarySort.NameDescending -> list.sortedWith(compareByDescending(NaturalOrder) { it.name })
+                PdfLibrarySort.NameExact -> list.sortedBy { foldForSearch(it.name) }
+                PdfLibrarySort.NameExactDescending -> list.sortedByDescending { foldForSearch(it.name) }
+                PdfLibrarySort.MostPages -> list.sortedByDescending { it.pageCount }
+                PdfLibrarySort.FewestPages -> list.sortedBy { it.pageCount }
             }
         }
     }
@@ -139,6 +157,7 @@ internal fun ColumnScope.PdfLibraryScreen(
                         row = row,
                         vm = vm,
                         busy = busy,
+                        evenHeight = wide,
                         onOpen = { vm.open(row.id) },
                         onRename = { renameTarget = row },
                         onDuplicate = { vm.duplicate(row.id) },
@@ -148,12 +167,7 @@ internal fun ColumnScope.PdfLibraryScreen(
                 }
                 if (visible.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(R.string.pdf_library_no_results),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
+                        GalleryInlineEmpty(stringResource(R.string.pdf_library_no_results), icon = GalleryIcons.Search)
                     }
                 } else if (wide) {
                     LazyVerticalGrid(
@@ -269,16 +283,15 @@ private fun PdfLibrarySearchAndSort(
                 Icon(GalleryIcons.Sort, contentDescription = null)
             }
             GalleryDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                GalleryMenuItem(
-                    text = stringResource(R.string.pdf_library_sort_recent),
-                    onClick = { onSort(PdfLibrarySort.Recent); menu = false },
-                    icon = GalleryIcons.History,
-                )
-                GalleryMenuItem(
-                    text = stringResource(R.string.pdf_library_sort_name),
-                    onClick = { onSort(PdfLibrarySort.Name); menu = false },
-                    icon = GalleryMenuIcons.SortName,
-                )
+                PdfLibrarySort.entries.forEach { option ->
+                    GalleryMenuItem(
+                        text = stringResource(option.label),
+                        onClick = { onSort(option); menu = false },
+                        icon = option.icon,
+                        checked = option == sort,
+                        radio = true,
+                    )
+                }
             }
         }
     }
@@ -408,12 +421,14 @@ private fun ColumnScope.PdfLibraryWideEmptyState(
 
 /** A rich library card: cached first-page thumbnail, name, "N pages · size · relative time", the
  * whole card tappable, plus a visible "Open" text action (kept for PdfGallerySelectionUiDeviceTest
- * and verify_pdf_screen_flow.py, which locate it by the pdf_open string) and an overflow menu. */
+ * and verify_pdf_screen_flow.py, which locate it by the pdf_open string) and an overflow menu.
+ * [evenHeight] keeps room for two lines of name, so the cards of a grid row have the same height. */
 @Composable
 private fun PdfLibraryCard(
     row: PdfProjectRow,
     vm: PdfStudioViewModel,
     busy: Boolean,
+    evenHeight: Boolean,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDuplicate: () -> Unit,
@@ -450,18 +465,7 @@ private fun PdfLibraryCard(
             Column(Modifier.weight(1f)) {
                 // Two lines + ellipsis: a single clipped line hid word-wrapped suffixes such as
                 // "(copy)", leaving a project and its duplicate visually identical.
-                Text(
-                    row.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-                Text(
-                    summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                PdfProjectCardText(row.name, summary, evenHeight)
             }
             TextButton(onClick = onOpen, enabled = !busy) { Text(stringResource(R.string.pdf_open)) }
             Box {
@@ -500,6 +504,26 @@ private fun PdfLibraryCard(
             }
         }
     }
+}
+
+@Composable
+internal fun PdfProjectCardText(name: String, summary: String, evenHeight: Boolean) {
+    if (evenHeight) {
+        ReservedLinesText(name, style = MaterialTheme.typography.titleMedium, lines = 2)
+    } else {
+        Text(
+            name,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+    }
+    ReservedLinesText(
+        summary,
+        style = MaterialTheme.typography.bodySmall,
+        lines = 1,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Renders the project's cover page: the first source page's rendered preview when it has one
@@ -750,7 +774,7 @@ internal fun PdfNewProjectSheetContent(
                 // count COMPUTED (never hardcoded). "Free grid" (null) keeps the pre-existing
                 // columns/photos-per-page tiles.
                 Text(stringResource(R.string.pdf_print_size_label), style = MaterialTheme.typography.labelLarge)
-                PdfPrintSizeSelector(selected = printSize, enabled = true) { printSize = it }
+                PdfPrintSizeSelector(selected = printSize, enabled = true, unit = PdfUnit.Millimeter) { printSize = it }
                 val fit = slotFit
                 val slotFitValid = if (fit != null) PdfPrintSizeCountLine(fit) else true
                 if (printSize == null) {

@@ -4,7 +4,9 @@ import android.view.KeyEvent
 import com.librestatic.lightforge.core.preferences.GestureSettings
 import com.librestatic.lightforge.core.preferences.VideoDoubleTapAction
 import com.librestatic.lightforge.core.preferences.VideoHoldAction
+import com.librestatic.lightforge.core.designsystem.ZoomPanState
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sign
 
 /** What a vertical drag on the media does once its direction is known. */
@@ -34,7 +36,8 @@ internal const val VIEWER_SWIPE_FLING_VELOCITY = 1_400f
 /**
  * Whether a vertical drag that started at ([startX], [startY]) may become a viewer swipe: it must
  * start in the middle third, above the bottom chrome ([bottomExcludedPx], covering the scrubber
- * and thumbnail strip), and the photo must be neither zoomed nor in text selection.
+ * and thumbnail strip), and the photo must be neither zoomed nor in text selection. A side third
+ * counts too when it is free ([leftFree], [rightFree]): no brightness or volume to change there.
  */
 internal fun isViewerSwipeStart(
     startX: Float,
@@ -44,10 +47,12 @@ internal fun isViewerSwipeStart(
     bottomExcludedPx: Float,
     zoomed: Boolean,
     textSelecting: Boolean,
+    leftFree: Boolean = false,
+    rightFree: Boolean = false,
 ): Boolean {
     if (width <= 0f || height <= 0f || zoomed || textSelecting) return false
-    val center = startX >= width / 3f && startX <= width * 2f / 3f
-    return center && startY < height - bottomExcludedPx.coerceAtLeast(0f)
+    val inside = (leftFree || startX >= width / 3f) && (rightFree || startX <= width * 2f / 3f)
+    return inside && startY < height - bottomExcludedPx.coerceAtLeast(0f)
 }
 
 /**
@@ -164,6 +169,72 @@ internal fun viewerZone(x: Float, width: Float): ViewerZone = when {
     x > width * 2f / 3f -> ViewerZone.Right
     else -> ViewerZone.Center
 }
+
+/** The part of the width at each side where a tap shows the item before or after: a narrow band inside the side thirds. */
+internal const val VIEWER_SIDE_TAP_FRACTION = 7f
+private const val SIDE_TAP_MIN_DP = 40f
+private const val SIDE_TAP_MAX_DP = 120f
+
+/** -1 when a tap at [x] is in the band of the left side, 1 for the right one, 0 between them. */
+internal fun viewerTapSide(x: Float, width: Float, density: Float): Int {
+    if (width <= 0f) return 0
+    val band = (width / VIEWER_SIDE_TAP_FRACTION)
+        .coerceIn(SIDE_TAP_MIN_DP * density, SIDE_TAP_MAX_DP * density)
+        .coerceAtMost(width / 3f)
+    return when {
+        x < band -> -1
+        x > width - band -> 1
+        else -> 0
+    }
+}
+
+/** A tap this soon after a side tap changed the item, at the same side, is one more side tap. The double-tap time and a margin. */
+internal const val SIDE_TAP_RUN_MILLIS = 600L
+
+/** Side taps that follow each other: the [side] and when the last one was. */
+internal data class ViewerSideTapRun(val side: Int, val lastMillis: Long)
+
+/**
+ * Whether a tap at [side] goes on with [run]. Someone who goes quickly through the items does not mean
+ * a double tap when a video comes along; one that starts on a video already there is not in a run.
+ */
+internal fun continuesSideTaps(run: ViewerSideTapRun?, side: Int, nowMillis: Long): Boolean =
+    run != null && side != 0 && run.side == side && nowMillis - run.lastMillis <= SIDE_TAP_RUN_MILLIS
+
+/** Finger travel (dp) that doubles the zoom when one finger zooms; down is closer. */
+private const val FINGER_ZOOM_DOUBLE_DP = 120f
+
+internal fun fingerZoomFactor(dyPx: Float, density: Float): Float =
+    if (density <= 0f) 1f else 2f.pow(dyPx / (FINGER_ZOOM_DOUBLE_DP * density))
+
+/** Where a sideways drag of [dxPx] that began at [fromMillis] is in a video of [durationMillis]; the width is all of it. */
+internal fun dragSeekTargetMillis(fromMillis: Long, dxPx: Float, widthPx: Float, durationMillis: Long): Long {
+    val end = durationMillis.coerceAtLeast(0L)
+    if (widthPx <= 0f) return fromMillis.coerceIn(0L, end)
+    return (fromMillis + (dxPx.toDouble() / widthPx * end).toLong()).coerceIn(0L, end)
+}
+
+/**
+ * The scale at which one pixel of a photo of [width] x [height] takes one of the screen, when 1 shows
+ * it with [shownLongSide] pixels on its longer side. Null when that is not a zoom or is not known.
+ */
+internal fun realSizeScale(width: Int, height: Int, shownLongSide: Float, maxZoom: Float): Float? {
+    val longSide = maxOf(width, height)
+    if (longSide <= 0 || shownLongSide <= 0f) return null
+    return (longSide / shownLongSide).coerceAtMost(maxZoom).takeIf { it > 1.01f }
+}
+
+/**
+ * What a double tap zooms to when [realSize] has a turn of its own: from the whole photo to [first], as
+ * always, from there to the real size, and from anywhere else back to the whole photo.
+ */
+internal fun doubleTapTargetWithRealSize(current: Float, first: Float, realSize: Float?): Float = when {
+    current <= ZoomPanState.ZOOMED_THRESHOLD -> first
+    realSize != null && abs(realSize / first - 1f) > SAME_ZOOM && abs(current / first - 1f) <= SAME_ZOOM -> realSize
+    else -> 1f
+}
+
+private const val SAME_ZOOM = 0.02f
 
 internal fun GestureSettings.videoHoldActionFor(zone: ViewerZone): VideoHoldAction = when (zone) {
     ViewerZone.Left -> videoHoldLeft

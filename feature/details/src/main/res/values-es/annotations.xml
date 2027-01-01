@@ -4,9 +4,12 @@
     <string name="annotations_tag_hint">Añadir etiqueta</string>
     <string name="annotations_tag_add">Añadir etiqueta</string>
     <string name="annotations_tag_remove">Quitar etiqueta %1$s</string>
-    <string name="annotations_tags_empty">Aún no hay etiquetas</string>
-    <string name="annotations_rating">Valoración</string>
     <string name="annotations_rating_stars">%1$d de 5 estrellas</string>
     <string name="annotations_description">Descripción</string>
     <string name="annotations_description_hint">Añadir una descripción</string>
+    <string name="annotations_more_options">Más opciones</string>
+    <string name="annotations_edit_tags">Editar etiquetas</string>
+    <string name="annotations_write_xmp_hint">Modifica el archivo de la foto</string>
+    <string name="annotations_done">Listo</string>
+    <string name="annotations_edit_description">Editar descripción</string>
 </resources>

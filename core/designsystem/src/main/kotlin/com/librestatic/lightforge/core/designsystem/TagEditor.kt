@@ -14,15 +14,20 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -87,6 +92,12 @@ fun TagChipsEditor(
     modifier: Modifier = Modifier,
     emptyText: String? = null,
     testTagPrefix: String = "tag",
+    /** Focused when set, so a host that opens the editor on demand can put the cursor in the field. */
+    focusRequester: FocusRequester? = null,
+    /** With [onDone], an end-aligned button that commits the typed draft and then calls [onDone]. */
+    doneLabel: String? = null,
+    /** Also called when the keyboard's Done key is pressed on an empty draft. */
+    onDone: (() -> Unit)? = null,
 ) {
     var draft by remember { mutableStateOf("") }
     fun commit(text: String) {
@@ -98,7 +109,7 @@ fun TagChipsEditor(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (tags.isEmpty()) {
-            if (emptyText != null) Text(emptyText, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+            if (emptyText != null) Text(emptyText, style = MaterialTheme.typography.bodyMedium)
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 tags.forEach { tag ->
@@ -123,13 +134,18 @@ fun TagChipsEditor(
             label = { Text(label) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { commit(draft) }),
+            keyboardActions = KeyboardActions(
+                onDone = { if (onDone != null && tagKey(draft).isEmpty()) onDone() else commit(draft) },
+            ),
             trailingIcon = {
                 IconButton(onClick = { commit(draft) }, enabled = tagKey(draft).isNotEmpty()) {
                     Icon(Icons.Rounded.Add, contentDescription = addLabel)
                 }
             },
-            modifier = Modifier.fillMaxWidth().testTag("$testTagPrefix-input"),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .testTag("$testTagPrefix-input"),
         )
         val suggestions = tagSuggestions(draft, available, tags)
         if (suggestions.isNotEmpty()) {
@@ -142,6 +158,15 @@ fun TagChipsEditor(
                     )
                 }
             }
+        }
+        if (onDone != null && doneLabel != null) {
+            TextButton(
+                onClick = {
+                    commit(draft)
+                    onDone()
+                },
+                modifier = Modifier.align(Alignment.End).testTag("$testTagPrefix-done"),
+            ) { Text(doneLabel) }
         }
     }
 }

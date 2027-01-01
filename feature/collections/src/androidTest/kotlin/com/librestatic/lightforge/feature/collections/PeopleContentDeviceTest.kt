@@ -13,10 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
@@ -84,14 +87,18 @@ class PeopleContentDeviceTest {
         compose.onNode(hasText("Alex")).performClick()
         compose.onNode(hasText(context.getString(R.string.me_set_from_person))).performClick()
         assertEquals(1, setMeCount)
+        // The Me summary and the People menu live in the hub, not in one person's page.
+        compose.runOnIdle { selected = null }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag("me_section"))
         compose.onNode(hasText(context.getString(
             R.string.me_summary,
             context.resources.getQuantityString(R.plurals.me_summary_references, 1, 1),
             context.resources.getQuantityString(R.plurals.me_summary_matches, 4, 4),
         ))).assertIsDisplayed()
-        compose.onNode(hasText(context.getString(R.string.people_delete_all))).performClick()
+        compose.onNodeWithTag("people_menu").performClick()
+        compose.onNodeWithTag("people_delete_all").performClick()
         compose.onNode(hasText(context.getString(R.string.people_delete_body))).assertIsDisplayed()
-        compose.onNode(hasText(context.getString(R.string.people_delete_confirm))).performClick()
+        compose.onNodeWithTag("people_delete_confirm").performClick()
         assertEquals(1, deleteCount)
     }
 

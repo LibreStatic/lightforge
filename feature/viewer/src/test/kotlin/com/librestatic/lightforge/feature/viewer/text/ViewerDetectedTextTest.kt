@@ -40,10 +40,13 @@ class ViewerDetectedTextTest {
     }
 
     @Test
-    fun indexedPhotoWithoutTextIsNotScannedAgain() = runBlocking {
+    fun indexedPhotoWithBlankTextIsReadAgainFromTheDecodedPhoto() = runBlocking {
         var scans = 0
-        assertNull(resolveDetectedText("") { scans++; "Hello world" })
-        assertEquals(0, scans)
+        assertEquals("Hello world", resolveDetectedText("") { scans++; "Hello world" })
+        assertEquals(1, scans)
+        assertNull(resolveDetectedText("") { null })
+        assertEquals(false, hasUsableStoredText(""))
+        assertEquals(true, hasUsableStoredText("Hello world"))
     }
 
     @Test

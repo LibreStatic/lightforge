@@ -34,7 +34,7 @@ data class PickerMedia(
      */
     val contentUri: Uri
         get() = ContentUris.withAppendedId(
-            if (isVideo) MediaStore.Video.Media.getContentUri(key.volumeName)
+            if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(key.volumeName, key.mediaStoreId, isVideo)) MediaStore.Video.Media.getContentUri(key.volumeName)
             else MediaStore.Images.Media.getContentUri(key.volumeName),
             key.mediaStoreId,
         )

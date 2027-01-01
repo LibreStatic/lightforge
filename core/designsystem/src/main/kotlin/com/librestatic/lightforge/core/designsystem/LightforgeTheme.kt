@@ -86,7 +86,8 @@ fun galleryShowsSupportingPane(contentWidth: Dp): Boolean =
     contentWidth >= GalleryPaneMetrics.ThirdPaneMinContentWidth
 
 object GalleryGridMetrics {
-    val Gap = 4.dp
+    /** A hairline between photos: with square corners it is enough to tell them apart. */
+    val Gap = 2.dp
     val CompactCell = 112.dp
     val MediumCell = 92.dp
     val ExpandedCell = 88.dp
@@ -115,8 +116,8 @@ object GallerySidePanelMetrics {
 }
 
 /**
- * Root navigation chrome. [Floating] is the pill (Photos · Collections · Create) plus a separate
- * Search button over the bottom of the content; [Rail] is the side navigation rail.
+ * How wide the window is for navigation. The floating panel is the same in both: [Floating] is a
+ * narrow or short window (swipe between sections, Create as a sheet), [Rail] a wide one.
  */
 enum class GalleryNavigationType { Floating, Rail }
 
@@ -188,12 +189,9 @@ data class GalleryAdaptiveLayoutInfo(
     val foldInfo: GalleryFoldInfo? = null,
     /** Window height the policy was computed for; [Dp.Infinity] when only the width was known. */
     val windowHeight: Dp = Dp.Infinity,
-    /** Width left for content beside the navigation (the whole window with floating navigation). */
+    /** Width for content: the whole window, as the navigation floats over it. */
     val contentWidth: Dp = Dp.Infinity,
 )
-
-/** Width of the shell's navigation rail. */
-val GalleryNavigationRailWidth: Dp = 120.dp
 
 /**
  * The shell's current adaptive policy, provided around every library surface so screens can read
@@ -237,9 +235,8 @@ fun galleryAdaptiveLayoutInfo(
         supportsTwoPane = foldInfo?.enablesSideBySide == true || windowClass == GalleryWindowClass.Expanded,
         foldInfo = foldInfo,
         windowHeight = height,
-        contentWidth = if (navigationType == GalleryNavigationType.Rail) {
-            (width - GalleryNavigationRailWidth).coerceAtLeast(0.dp)
-        } else width,
+        // The navigation floats over the content, which keeps the whole window.
+        contentWidth = width,
     )
 }
 
@@ -264,6 +261,18 @@ private val SuccessDark = GallerySuccessColors(container = Color(0xFF1F5108), on
 
 val LocalGallerySuccessColors = staticCompositionLocalOf { SuccessLight }
 
+/**
+ * Container pair for something that stopped and needs the person, without being an error: a fixed amber tonal pair,
+ * tone 90 on tone 10 in light and tone 30 on tone 90 in dark. Always draw [onContainer] on [container].
+ */
+@Immutable
+data class GalleryAttentionColors(val container: Color, val onContainer: Color)
+
+private val AttentionLight = GalleryAttentionColors(container = Color(0xFFFFDDB3), onContainer = Color(0xFF291800))
+private val AttentionDark = GalleryAttentionColors(container = Color(0xFF633F00), onContainer = Color(0xFFFFDDB3))
+
+val LocalGalleryAttentionColors = staticCompositionLocalOf { AttentionLight }
+
 @Composable
 fun LightforgeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -277,7 +286,10 @@ fun LightforgeTheme(
     val colors = remember(context, palette, dark, pureBlack, dynamicColor) {
         lightforgeColorScheme(context, palette, dark, pureBlack, dynamicColor)
     }
-    CompositionLocalProvider(LocalGallerySuccessColors provides if (dark) SuccessDark else SuccessLight) {
+    CompositionLocalProvider(
+        LocalGallerySuccessColors provides if (dark) SuccessDark else SuccessLight,
+        LocalGalleryAttentionColors provides if (dark) AttentionDark else AttentionLight,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colors,
             motionScheme = MotionScheme.expressive(),

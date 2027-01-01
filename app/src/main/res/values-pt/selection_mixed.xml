@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="selection_mixed_trash">
+        <item quantity="one">%1$d item vai para a lixeira.</item>
+        <item quantity="many">%1$d de itens vão para a lixeira.</item>
+        <item quantity="other">%1$d itens vão para a lixeira.</item>
+    </plurals>
+    <plurals name="selection_mixed_action">
+        <item quantity="one">Isto vale só para %1$d item deste dispositivo.</item>
+        <item quantity="many">Isto vale só para %1$d de itens deste dispositivo.</item>
+        <item quantity="other">Isto vale só para %1$d itens deste dispositivo.</item>
+    </plurals>
+    <plurals name="selection_mixed_servers">
+        <item quantity="one">%1$d está em um servidor e fica lá como está.</item>
+        <item quantity="many">%1$d estão em um servidor e ficam lá como estão.</item>
+        <item quantity="other">%1$d estão em um servidor e ficam lá como estão.</item>
+    </plurals>
+</resources>

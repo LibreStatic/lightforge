@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
+    <!-- Not a real address: WebDavClient gives this name to the person's own server when they turned the protected
+         connection off for it. Everything else in the app still has to use TLS. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">own-server.invalid</domain>
+    </domain-config>
 </network-security-config>

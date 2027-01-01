@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="folders_internal_storage">Interner Speicher</string>
+    <string name="folders_on_servers">Auf deinen Servern</string>
     <string name="folders_files_in_folder">Dateien in diesem Ordner</string>
     <string name="folders_empty_title">Keine Ordner auf dem Gerät</string>
     <string name="folders_empty_body">Ordner mit Fotos und Videos erscheinen hier.</string>
@@ -57,8 +58,8 @@
     <string name="folders_photo">Foto</string>
     <string name="folders_revoked_action">Ordner einblenden</string>
     <plurals name="folders_revoked_notice">
-        <item quantity="one">Der Zugriff auf alle Dateien ist aus, aber %1$d Ordner ist noch von Lightforge versteckt. Blende ihn ein, um seine Fotos wieder zu sehen.</item>
-        <item quantity="other">Der Zugriff auf alle Dateien ist aus, aber %1$d Ordner sind noch von Lightforge versteckt. Blende sie ein, um ihre Fotos wieder zu sehen.</item>
+        <item quantity="one">Die Berechtigung zum Verwalten aller Dateien ist aus, aber %1$d Ordner ist noch von Lightforge ausgeblendet. Blende ihn wieder ein, um seine Fotos erneut zu sehen.</item>
+        <item quantity="other">Die Berechtigung zum Verwalten aller Dateien ist aus, aber %1$d Ordner sind noch von Lightforge ausgeblendet. Blende sie wieder ein, um ihre Fotos erneut zu sehen.</item>
     </plurals>
     <string name="folders_new_title">Neuer Ordner</string>
     <string name="folders_new_confirm">Erstellen</string>
@@ -135,8 +136,8 @@
         <item quantity="other">%1$d Unterordner</item>
     </plurals>
     <plurals name="folders_delete_other">
-        <item quantity="one">%1$d Datei ist kein Foto und kein Video (Dokument, Audio oder App-Daten)</item>
-        <item quantity="other">%1$d Dateien sind keine Fotos und Videos (Dokumente, Audio oder App-Daten)</item>
+        <item quantity="one">%1$d Datei ist kein Foto und kein Video (zum Beispiel ein Dokument oder eine Audiodatei)</item>
+        <item quantity="other">%1$d Dateien sind keine Fotos oder Videos (zum Beispiel Dokumente oder Audiodateien)</item>
     </plurals>
     <plurals name="folders_delete_hidden">
         <item quantity="one">%1$d Foto oder Video ist in der Galerie verborgen</item>
@@ -178,6 +179,7 @@
     <string name="folders_view_files_filter_header">Dateien anzeigen</string>
     <string name="folders_view_files_as_list">Dateien als Liste anzeigen</string>
     <string name="folders_view_files_as_list_supporting">Eine Datei pro Zeile mit Name, Größe und Datum</string>
+    <string name="folders_view_details_supporting">Zeigt Name, Größe und Datum unter jeder Datei. Das gilt für alle Seiten mit Fotos, nicht nur für diesen Ordner.</string>
     <string name="folders_file_sort_newest">Neueste zuerst</string>
     <string name="folders_file_sort_oldest">Älteste zuerst</string>
     <string name="folders_file_sort_name_asc">Name, A bis Z</string>
@@ -187,19 +189,21 @@
     <string name="folders_file_filter_all">Fotos und Videos</string>
     <string name="folders_file_filter_images">Nur Fotos</string>
     <string name="folders_file_filter_videos">Nur Videos</string>
+    <string name="folders_file_filter_audio">Nur Audio</string>
+    <string name="folders_audio_in_folder">Audio</string>
     <string name="batch_rename_title">Dateien umbenennen</string>
     <string name="batch_rename_pattern_label">Namensmuster</string>
-    <string name="batch_rename_hint">Platzhalter: {date}, {time}, {n:3} Nummerierung, {name} Originalname, {album}. Die Dateiendung bleibt erhalten.</string>
+    <string name="batch_rename_hint">Verwende {date}, {time}, {n:3} für eine Nummer, {name} für den Originalnamen und {album}. Die Dateiendung (z. B. .jpg) bleibt erhalten.</string>
     <string name="batch_rename_error_unclosedbrace">Das Muster enthält ein { ohne schließendes }.</string>
     <string name="batch_rename_error_unmatchedclosingbrace">Das Muster enthält ein } ohne öffnendes {.</string>
-    <string name="batch_rename_error_unknowntoken">Unbekannter Platzhalter. Verwende date, time, n, name oder album.</string>
+    <string name="batch_rename_error_unknowntoken">Unbekannter Code. Verwende date, time, n, name oder album.</string>
     <string name="batch_rename_error_baddateformat">Ungültiges Datums- oder Zeitformat.</string>
     <string name="batch_rename_error_badsequence">Ungültige Nummerierung. Verwende {n} oder {n:3}.</string>
     <string name="batch_rename_status_suffix">Nummer hinzugefügt</string>
     <string name="batch_rename_status_invalid">Ungültiger Name</string>
     <string name="batch_rename_status_unchanged">Unverändert</string>
-    <string name="batch_rename_sidecars_renamed">Begleitdateien (wie .xmp) werden zusammen mit ihren Fotos umbenannt.</string>
-    <string name="batch_rename_sidecars_untouched">Begleitdateien (wie .xmp) bleiben unverändert.</string>
+    <string name="batch_rename_sidecars_renamed">Begleitdateien (z. B. .xmp) werden zusammen mit ihren Fotos umbenannt.</string>
+    <string name="batch_rename_sidecars_untouched">Begleitdateien (z. B. .xmp) bleiben unverändert.</string>
     <string name="batch_rename_progress">%1$d von %2$d wird umbenannt</string>
     <string name="batch_rename_cancel">Abbrechen</string>
     <string name="batch_rename_preview">Vorschau</string>
@@ -207,4 +211,6 @@
         <item quantity="one">%1$d Datei umbenennen</item>
         <item quantity="other">%1$d Dateien umbenennen</item>
     </plurals>
+    <string name="folders_stop_showing_in_photos">Nicht mehr in Fotos zeigen</string>
+    <string name="folders_on_server">Auf %1$s</string>
 </resources>

@@ -111,10 +111,18 @@ class AlbumCollectionsFlowDeviceTest {
         var expectedHidden = prefsBefore.library.hiddenCollections
         val ownedLayouts = mutableSetOf(expectedOrder to expectedHidden)
         val ownedNames = setOf("Album-$uuid", "Renamed-$uuid")
-        val defaults = listOf("documents", "qr-codes", "people", "archive", "trash", "virtual-albums", "physical-albums",
-            "dogs", "cats", "memories", "all-memories", "create-album", "private-album", "memory-controls",
-            "smart-albums", "photo-stacks", "pdf-studio", "collage", "local-analysis")
-        fun normalized(input: List<String>) = input.filter { it in defaults }.distinct().let { known -> known + defaults.filterNot { it in known } }
+        val defaults = listOf("favorites", "people", "places", "archive", "trash", "documents", "qr-codes", "cleanup", "all-memories", "create-album",
+            "private-album", "memory-controls", "smart-albums", "photo-stacks", "pdf-studio", "collage", "import-device", "local-analysis",
+            "virtual-albums", "physical-albums", "dogs", "cats", "memories")
+        val sections = setOf("virtual-albums", "physical-albums", "dogs", "cats", "memories")
+        /** Saved shortcuts first and then sections, with Cats right after Dogs. */
+        fun normalized(input: List<String>): List<String> {
+            val known = input.filter { it in defaults }.distinct()
+            val all = known + defaults.filterNot { it in known }
+            val pets = all.first { it == "dogs" || it == "cats" }
+            return all.filterNot { it in sections } +
+                all.filter { it in sections && (it == pets || (it != "dogs" && it != "cats")) }.flatMap { if (it == pets) listOf("dogs", "cats") else listOf(it) }
+        }
         var ownAlbum: Long? = null
         var expectedName = "Album-$uuid"
         val db = GalleryDatabaseFactory.open(context)
@@ -152,6 +160,12 @@ class AlbumCollectionsFlowDeviceTest {
             fun collections() {
                 compose.onNodeWithText(context.getString(R.string.nav_collections)).performTouchInput { click() }
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("collections-manage").fetchSemanticsNodes().isNotEmpty() }
+            }
+            /** Opens the order screen on its sections; wide windows show both lists at once. */
+            fun manageSections() {
+                tap("collections-manage")
+                compose.waitForIdle()
+                if (compose.onAllNodesWithTag("collection-layout-tab-sections").fetchSemanticsNodes().isNotEmpty()) tap("collection-layout-tab-sections")
             }
             collections()
             compose.waitUntil(10_000) { compose.onAllNodesWithText(expectedName).fetchSemanticsNodes().isNotEmpty() }
@@ -192,35 +206,29 @@ class AlbumCollectionsFlowDeviceTest {
             await("cover-persisted") { runBlocking { db.libraryDao().virtualAlbum(ownAlbum!!)?.chosenCoverMediaStoreId == keys[0].mediaStoreId } }
             androidx.test.uiautomator.UiDevice.getInstance(instrumentation).pressBack()
             collections()
-            tap("collections-manage")
-            compose.onNodeWithTag("collection-layout-list").performScrollToNode(hasTestTag("collection-layout-down-virtual-albums"))
-            tap("collection-layout-down-virtual-albums")
-            compose.onNodeWithTag("collection-layout-list").performScrollToNode(hasTestTag("collection-layout-up-virtual-albums"))
-            tap("collection-layout-up-virtual-albums")
-            compose.onNodeWithTag("collection-layout-list").performScrollToNode(hasTestTag("collection-layout-toggle-virtual-albums"))
+            manageSections()
             tap("collection-layout-toggle-virtual-albums")
             expectedOrder = normalized(expectedOrder) + expectedOrder.filterNot { it in defaults }
             expectedHidden = if ("virtual-albums" in expectedHidden) expectedHidden - "virtual-albums" else expectedHidden + "virtual-albums"
             ownedLayouts += expectedOrder to expectedHidden
             record.put("ownedLayoutStates", JSONArray(ownedLayouts.map { JSONObject().put("order", JSONArray(it.first)).put("hidden", JSONArray(it.second.toList())) })); persist()
-            tap("collection-layout-save")
             await("layout-hidden") { runBlocking { "virtual-albums" in settings.settings.first().library.hiddenCollections } }
             runBlocking { settings.settings.first() }.library.let { check(it.collectionOrder == expectedOrder && it.hiddenCollections == expectedHidden) }
             scenario!!.close(); scenario = ActivityScenario.launch(MainActivity::class.java)
             scenario!!.onActivity { vm = ViewModelProvider(it)[GalleryViewModel::class.java] }
             collections()
             compose.onNodeWithText(expectedName).assertDoesNotExist()
-            tap("collections-manage")
-            compose.onNodeWithTag("collection-layout-list").performScrollToNode(hasTestTag("collection-layout-toggle-virtual-albums"))
+            manageSections()
             compose.onNodeWithTag("collection-layout-toggle-virtual-albums").assertIsOff()
             tap("collection-layout-toggle-virtual-albums")
             expectedOrder = normalized(expectedOrder) + expectedOrder.filterNot { it in defaults }
             expectedHidden = if ("virtual-albums" in expectedHidden) expectedHidden - "virtual-albums" else expectedHidden + "virtual-albums"
             ownedLayouts += expectedOrder to expectedHidden
             record.put("ownedLayoutStates", JSONArray(ownedLayouts.map { JSONObject().put("order", JSONArray(it.first)).put("hidden", JSONArray(it.second.toList())) })); persist()
-            tap("collection-layout-save")
             await("layout-shown") { runBlocking { "virtual-albums" !in settings.settings.first().library.hiddenCollections } }
             runBlocking { settings.settings.first() }.library.let { check(it.collectionOrder == expectedOrder && it.hiddenCollections == expectedHidden) }
+            androidx.test.uiautomator.UiDevice.getInstance(instrumentation).pressBack()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("collections-manage").fetchSemanticsNodes().isNotEmpty() }
             // Restoring a block preserves the existing lazy-list anchor; the block may be above it.
             record.put("shownTreeBeforeScroll", compose.onRoot(useUnmergedTree = true).printToString()); persist()
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(expectedName))
@@ -297,7 +305,6 @@ class AlbumCollectionsFlowDeviceTest {
             record.put("phase", if (failure == null) "pass-cleaned" else "failed-preserved")
             step("receipt") { persist() }
         }
-        db.close()
         failure?.let { throw it }
         check(record.getBoolean("cleanupComplete"))
     }

@@ -210,12 +210,23 @@ internal fun VideoTrackPickerControl(
     var open by remember { mutableStateOf(false) }
     TrackPickerButton(onClick = { onInteraction(); open = true })
     if (open) {
-        TrackPickerSheet(
-            tracks = ready.tracks,
-            onSelectAudio = controller::selectAudio,
-            onSelectSubtitle = controller::selectSubtitle,
-            onAddSubtitleFile = onAddSubtitleFile,
-            onDismiss = { open = false; onInteraction() },
-        )
+        VideoTrackPickerSheet(controller, ready, onAddSubtitleFile, onDismiss = { open = false; onInteraction() })
     }
+}
+
+/** The track sheet working on [controller]. */
+@Composable
+internal fun VideoTrackPickerSheet(
+    controller: VideoViewerController,
+    ready: VideoViewerState.Ready,
+    onAddSubtitleFile: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    TrackPickerSheet(
+        tracks = ready.tracks,
+        onSelectAudio = controller::selectAudio,
+        onSelectSubtitle = controller::selectSubtitle,
+        onAddSubtitleFile = onAddSubtitleFile,
+        onDismiss = onDismiss,
+    )
 }

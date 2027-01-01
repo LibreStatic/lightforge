@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_album_title">Álbum privado</string>
+    <string name="private_lost_title">Este álbum ya no se puede abrir</string>
+    <string name="private_lost_body">Esto pasa cuando se quita el bloqueo de pantalla del teléfono. Las fotos y los videos que tenía no se pueden recuperar, aunque vuelvas a poner el mismo bloqueo. Si hiciste una copia de seguridad cifrada, puedes restaurarla en un álbum nuevo.</string>
+    <string name="private_start_over">Empezar de nuevo</string>
+    <string name="private_start_over_title">¿Empezar de nuevo con un álbum vacío?</string>
+    <string name="private_start_over_body">Se borrará para siempre lo que quedó del álbum anterior. No se puede deshacer. El resto de tu galería no cambia.</string>
+    <string name="private_start_over_confirm">Borrar y empezar de nuevo</string>
+    <string name="private_start_over_failed">No se pudo borrar por completo el álbum anterior. Inténtalo de nuevo.</string>
+    <string name="private_key_protection_risk_new">Si quitas el bloqueo de pantalla del teléfono, necesitarás un código de recuperación para volver a abrir este álbum. Puedes guardarlo en el próximo paso. Puedes cambiar tu PIN, patrón o contraseña sin perder nada.</string>
+</resources>

@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
@@ -46,7 +47,7 @@ fun AllAlbumsContent(
             navigationContentDescription = stringResource(R.string.collections_albums_all_back),
             actions = { albumFolders?.let { AlbumSectionOverflow(it.onNewFolder) } },
         )
-        if (albums.itemCount + folders.size == 0) {
+        if (albums.itemCount + folders.size == 0 && albums.loadState.refresh !is LoadState.Loading) {
             GalleryEmptyState(
                 title = stringResource(R.string.collections_empty),
                 body = stringResource(R.string.collections_empty_body),

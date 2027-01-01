@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.thumbnail
 
+import com.librestatic.lightforge.core.mediastore.libraryType
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -31,7 +32,7 @@ internal class HeifFallbackDecoder(private val resolver: ContentResolver) {
     /** Cheap brand/mime sniff; never throws. */
     fun isHeif(uri: Uri): Boolean {
         val mime = try {
-            resolver.getType(uri).orEmpty().lowercase()
+            resolver.libraryType(uri).orEmpty().lowercase()
         } catch (_: RuntimeException) {
             ""
         }

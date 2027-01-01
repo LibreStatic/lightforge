@@ -156,6 +156,19 @@ class ExifDateWriterTest {
         assertTrue(bytes.contentEquals(file.readBytes()))
     }
 
+    /** MediaProvider refuses the unredacted original with this exception, not with a SecurityException. */
+    @Test fun originalWithheldByTheSystemFailsWithLocationAccess() = runBlocking {
+        val file = jpeg()
+        val bytes = file.readBytes()
+        val withheld: (String) -> ParcelFileDescriptor? = { mode ->
+            if (mode == "r") throw UnsupportedOperationException("Caller must hold ACCESS_MEDIA_LOCATION permission to access original")
+            else descriptor(file, mode)
+        }
+        val applied = ExifDateWriter.applyToDescriptor(withheld, newMillis, utc, folder.newFolder("cache"))
+        assertEquals(DateEditSkipReason.LocationAccess, (applied as DateEditWriteResult.Failed).reason)
+        assertTrue(bytes.contentEquals(file.readBytes()))
+    }
+
     @Test fun invalidDateIsRejectedWithoutTouchingFile() = runBlocking {
         val file = jpeg()
         val bytes = file.readBytes()

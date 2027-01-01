@@ -24,6 +24,76 @@ class VideoViewerControllerTest {
         assertEquals(1, ended)
     }
 
+    @Test
+    fun goingBackAfterTheEndDoesNotPlayByItself() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        val before = engine.pauses
+        engine.listener?.onEnded()
+        assertEquals("the player would go on after any seek", before + 1, engine.pauses)
+        controller.beginScrubbing()
+        controller.seekTo(3_000)
+        controller.endScrubbing()
+        assertEquals(before + 1, engine.pauses)
+        assertEquals(3_000L, engine.lastSeek)
+    }
+
+    @Test
+    fun draggingToTheEndAndBackGoesOnPlaying() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine)
+        val before = engine.pauses
+        controller.beginScrubbing()
+        controller.seekTo(10_000)
+        engine.listener?.onEnded()
+        controller.seekTo(3_000)
+        controller.endScrubbing()
+        assertEquals(before, engine.pauses)
+
+        controller.beginScrubbing()
+        engine.listener?.onEnded()
+        controller.endScrubbing()
+        assertEquals(before + 1, engine.pauses)
+    }
+
+    @Test
+    fun aServerThatStoppedAnsweringOffersToGoOnFromWhereItWas() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        var asked = 0
+        controller.isServerGone = { true }
+        controller.tryServerAgain = { asked++ }
+        controller.select(android.net.fakeUri(), autoplay = true)
+        engine.listener?.onReady(60_000L, true)
+        engine.position = 28_000L
+        engine.listener?.onFailure(2_000, unsupported = false, damaged = false, durationMillis = 60_000L)
+        assertTrue((controller.state.value as VideoViewerState.Failure).connectionLost)
+
+        val played = engine.plays
+        controller.retry()
+
+        assertEquals(1, asked)
+        assertTrue(controller.state.value is VideoViewerState.Loading)
+        assertEquals(28_000L, engine.lastSeek)
+        assertEquals(played + 1, engine.plays)
+    }
+
+    @Test
+    fun aDamagedFileIsStillCalledDamaged() {
+        fun failure(errorCode: Int, damaged: Boolean, serverGone: Boolean): VideoViewerState.Failure {
+            val engine = FakeVideoEngine()
+            val controller = VideoViewerController(engine)
+            controller.isServerGone = { serverGone }
+            controller.select(android.net.fakeUri())
+            engine.listener?.onFailure(errorCode, unsupported = false, damaged = damaged, durationMillis = 0L)
+            return controller.state.value as VideoViewerState.Failure
+        }
+        // A broken index, with and without the server; and a reading error while the server answers.
+        assertFalse(failure(3_001, damaged = true, serverGone = false).connectionLost)
+        assertFalse(failure(3_001, damaged = false, serverGone = true).connectionLost)
+        assertFalse(failure(2_000, damaged = false, serverGone = false).connectionLost)
+    }
+
     private fun readyController(engine: FakeVideoEngine, looping: Boolean = false): VideoViewerController {
         val controller = VideoViewerController(engine, initialLooping = looping)
         controller.select(android.net.fakeUri())
@@ -271,6 +341,39 @@ class VideoViewerControllerTest {
         engine.listener?.onTracksChanged(VideoTracks(text = listOf(text(0, null, id))))
 
         assertEquals(listOf(id), engine.selectedText.map { it?.id })
+    }
+
+    @Test
+    fun addingASubtitleFileFindsItUnderItsReloadedIdAndKeepsTheChosenAudio() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.select(android.net.fakeUri())
+        engine.listener?.onTracksChanged(
+            VideoTracks(listOf(audio(0, "en"), audio(1, "fr", selected = true)), listOf(text(2, "en"))),
+        )
+
+        controller.addSubtitleFile(android.net.fakeUri(), "movie.es.srt", "application/x-subrip", "es", show = true)
+        val id = "1:${engine.addedSubtitles.single().id}"
+        engine.listener?.onTracksChanged(VideoTracks())
+        engine.listener?.onTracksChanged(
+            VideoTracks(listOf(audio(0, "en", selected = true), audio(1, "fr")), listOf(text(2, "en"), text(3, "es", id))),
+        )
+
+        assertEquals(listOf("fr"), engine.selectedAudio.map { it.language })
+        assertEquals(listOf(id), engine.selectedText.map { it?.id })
+    }
+
+    @Test
+    fun aSidecarFoundLaterKeepsTheSubtitlesOnScreen() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.select(android.net.fakeUri())
+        engine.listener?.onTracksChanged(VideoTracks(text = listOf(text(0, "en"), text(1, "fr").copy(selected = true))))
+
+        controller.addSubtitleFile(android.net.fakeUri(), "movie.es.srt", "application/x-subrip", "es", show = false)
+        engine.listener?.onTracksChanged(VideoTracks(text = listOf(text(0, "en"), text(1, "fr"), text(2, "es"))))
+
+        assertEquals(listOf("fr"), engine.selectedText.map { it?.language })
     }
 
     @Test
@@ -524,7 +627,7 @@ class VideoViewerControllerTest {
     }
 }
 
-private class FakeVideoEngine : VideoEngine {
+internal class FakeVideoEngine : VideoEngine {
     override var listener: VideoEngine.Listener? = null
     val selectedAudio = mutableListOf<TrackOption>()
     val selectedText = mutableListOf<TrackOption?>()
@@ -543,7 +646,8 @@ private class FakeVideoEngine : VideoEngine {
     override fun prepare() = Unit
     var plays = 0
     override fun play() { plays++ }
-    override fun pause() = Unit
+    var pauses = 0
+    override fun pause() { pauses++ }
     var exitedBackground = 0
     override fun enterBackgroundAudio(title: String?, artwork: ByteArray?): androidx.media3.common.Player? =
         java.lang.reflect.Proxy.newProxyInstance(

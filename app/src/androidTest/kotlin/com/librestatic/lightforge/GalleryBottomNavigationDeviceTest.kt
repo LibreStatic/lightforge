@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,25 +23,28 @@ class GalleryBottomNavigationDeviceTest {
     val compose = createComposeRule()
 
     @Test
-    fun compactNavigationFloatsDestinationsCreateAndSearch() {
+    fun navigationPanelHasDestinationsCreateAndSearch() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         var selected by mutableStateOf(RootTab.Photos)
 
         compose.setContent {
             LightforgeTheme(darkTheme = false, dynamicColor = false) {
-                GalleryShellFloatingNavigation(
-                    selectedRoot = selected,
-                    onRoot = { selected = it },
+                ShellNavigationPanel(
+                    section = selected,
+                    expanded = true,
+                    onLeft = false,
+                    onSection = { selected = it },
                     onCreate = {},
+                    onShowNames = {},
                 )
             }
         }
 
-        compose.onNodeWithText(context.getString(R.string.nav_photos)).assertIsDisplayed().assertIsSelected()
-        compose.onNodeWithText(context.getString(R.string.nav_collections)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.nav_create)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(context.getString(R.string.nav_search)).performClick().assertIsSelected()
-        compose.onNodeWithText(context.getString(R.string.nav_photos)).assertIsNotSelected()
+        compose.onNodeWithTag("nav-photos").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithTag("nav-collections").assertIsDisplayed()
+        compose.onNodeWithTag("nav-create").assertIsDisplayed()
+        compose.onNodeWithTag("nav-search").performClick().assertIsSelected()
+        compose.onNodeWithTag("nav-photos").assertIsNotSelected()
         compose.onNodeWithText(context.getString(R.string.nav_ask)).assertDoesNotExist()
     }
 }

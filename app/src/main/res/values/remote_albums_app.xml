@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_albums_channel">Files from and to your servers</string>
+    <string name="remote_albums_sending">Uploading %1$d of %2$d</string>
+    <string name="remote_albums_saving">Downloading %1$d of %2$d</string>
+</resources>

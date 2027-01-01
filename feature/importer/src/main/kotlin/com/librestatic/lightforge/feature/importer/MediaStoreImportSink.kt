@@ -1,8 +1,7 @@
 package com.librestatic.lightforge.feature.importer
 
+import com.librestatic.lightforge.core.mediastore.asNamed
 import android.content.ContentResolver
-import android.content.ContentValues
-import android.provider.MediaStore
 import com.librestatic.lightforge.core.mediastore.DestinationSpaceProbe
 import com.librestatic.lightforge.core.mediastore.MediaWriteSpec
 import com.librestatic.lightforge.core.mediastore.PendingMediaWriter
@@ -17,7 +16,7 @@ import java.util.UUID
  * uniquifies on collision, so nothing is ever overwritten. Bytes are copied unchanged (EXIF/GPS kept).
  */
 class MediaStoreImportSink(
-    private val resolver: ContentResolver,
+    resolver: ContentResolver,
     private val cacheDir: File,
     spaceProbe: DestinationSpaceProbe = DestinationSpaceProbe { null },
 ) : ImportSink {
@@ -39,21 +38,10 @@ class MediaStoreImportSink(
                 displayName = item.name.replace('/', '_').replace('\\', '_'),
                 mimeType = item.mimeType,
                 relativePath = target.relativePath,
-            )
-            val published = writer.publishFile(temp, spec)
-            runCatching { applyDates(published.uri, item.dateMillis) }
-            return published.bytes
+            ).asNamed()
+            return writer.publishFile(temp, spec, modifiedMillis = item.dateMillis).bytes
         } finally {
             temp.delete()
         }
-    }
-
-    private fun applyDates(uri: android.net.Uri, dateMillis: Long) {
-        if (dateMillis <= 0) return
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DATE_MODIFIED, dateMillis / 1000)
-            put(MediaStore.MediaColumns.DATE_TAKEN, dateMillis)
-        }
-        resolver.update(uri, values, null, null)
     }
 }

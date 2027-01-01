@@ -1,8 +1,35 @@
 package com.librestatic.lightforge.feature.folders
 
-import android.graphics.Bitmap
+import com.librestatic.lightforge.feature.photos.GridDates
+import com.librestatic.lightforge.feature.photos.GridDays
+import com.librestatic.lightforge.feature.photos.ReturningHeader
+import com.librestatic.lightforge.feature.photos.rememberDayActions
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import com.librestatic.lightforge.core.designsystem.ShowNavigationPanelFor
+import com.librestatic.lightforge.core.designsystem.FolderTile
+import com.librestatic.lightforge.feature.photos.rememberTimelineDensityState
+import com.librestatic.lightforge.feature.photos.rememberGridScrollLabels
+import com.librestatic.lightforge.feature.photos.hasEveryPlace
+import com.librestatic.lightforge.feature.photos.GridScrollLabels
+import com.librestatic.lightforge.feature.photos.FolderGridScope
+import com.librestatic.lightforge.feature.photos.FolderGrid
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
+import com.librestatic.lightforge.core.designsystem.fadingHorizontalScroll
+import com.librestatic.lightforge.core.designsystem.rememberCoverPicture
+import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalConfiguration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.text.format.DateUtils
@@ -13,7 +40,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,20 +57,13 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.paging.LoadState
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -96,22 +115,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
-import com.librestatic.lightforge.core.designsystem.AnimatedMediaTile
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
-import com.librestatic.lightforge.core.designsystem.MediaTileBadges
-import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
-import com.librestatic.lightforge.core.designsystem.mediaStoreImageUri
-import com.librestatic.lightforge.core.designsystem.mediaDragOut
-import com.librestatic.lightforge.core.designsystem.mediaTileDescription
-import com.librestatic.lightforge.core.designsystem.videoDurationDescription
+import com.librestatic.lightforge.core.designsystem.MediaGridTilePlaceholder
 import com.librestatic.lightforge.core.model.AlbumSummary
 import com.librestatic.lightforge.core.model.MediaKey
-import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
@@ -121,8 +132,10 @@ import com.librestatic.lightforge.core.designsystem.GalleryMenuDivider
 
 private const val PrimaryVolume = "external_primary"
 
-/** Folder cards span this many columns of the folder grid; file tiles span one. */
-private const val CardSpan = 2
+/** Between the rows of a list. */
+private val FolderRowGap = 8.dp
+
+/** Of a file in the list. */
 
 private const val TileThumbnailPx = 256
 
@@ -164,6 +177,16 @@ private sealed interface FolderDialog {
  * inline grid. Stateless; the host owns the [FolderLocation] and feeds the matching [state] (see
  * [buildFolderExplorerUiState]). [actions] is null unless the advanced storage mode is on.
  */
+/** The audio of the folder that is shown; the host lists it, plays it and says why there is none. */
+class FolderAudio(
+    val count: Int,
+    val key: (Int) -> Any,
+    /** In place of the files while there are none, such as when the audio of the device was not allowed yet. */
+    val message: @Composable (Modifier) -> Unit,
+    val scrollLabel: (Int) -> String?,
+    val tile: @Composable (index: Int, edgePx: Int) -> Unit,
+)
+
 @Composable
 fun FolderExplorerContent(
     state: FolderExplorerUiState,
@@ -183,9 +206,17 @@ fun FolderExplorerContent(
     scrollMemory: ScrollMemory = remember { InMemoryScrollMemory() },
     /** The tree pane rows; shown beside the content once the width allows it (plan 7.11). */
     tree: FolderTreeUi? = null,
+    /** Folders on the user's servers, below the ones of the device at the first level. */
+    servers: ServerFolderSection? = null,
+    audio: FolderAudio? = null,
+    /** The dates of the files of the folder that is open. */
+    dates: GridDates? = null,
 ) {
+    // Each folder starts with the navigation panel in view, also one too short to scroll.
+    ShowNavigationPanelFor((state as? FolderExplorerUiState.Folder)?.crumbs?.last()?.location)
     val picking = mode as? ExplorerMode.PickDestination
     val drag = remember { ExplorerDragState() }
+    var treeDialog by remember { mutableStateOf<FolderDialog?>(null) }
     Column(modifier.fillMaxSize()) {
         if (revokedWithHidden > 0 && picking == null) RevokedNotice(revokedWithHidden, onUnhideFolders)
         // Placeholders sit in this weighted box, never in a list item, so they centre in what is left.
@@ -203,7 +234,23 @@ fun FolderExplorerContent(
                         accepts = { payload, destination -> payload.canDropOn(destination, filesIn, selection.advanced) },
                         onDrop = browse?.onDrop,
                         modifier = Modifier.width(TreePaneWidth).fillMaxHeight(),
+                        menu = browse?.let { { folder -> FolderMenuButton(folder, actions, it) { treeDialog = it } } },
                     )
+                    treeDialog?.let { current ->
+                        FolderDialogs(
+                            current,
+                            close = { treeDialog = null },
+                            // The ones beside it, which have the same folder above them.
+                            siblings = { folder ->
+                                tree.rows.filter { it.card != null && it.key != folder.key && parentPath(it.location) == parentPath(folder.location) }
+                                    .mapNotNull { it.name }
+                            },
+                            volumeLabel = { volume -> tree.rows.firstOrNull { it.volumeName == volume && it.card == null }?.volumeLabel },
+                            actions = actions,
+                            browse = browse,
+                            fileCount = 0,
+                        )
+                    }
                     VerticalDivider()
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -233,10 +280,20 @@ fun FolderExplorerContent(
                                 }
                             },
                         )
-                        is FolderExplorerUiState.Volumes -> FolderGrid(Modifier) {
-                            items(state.volumes, key = { it.volumeName }) { volume ->
-                                VolumeCard(volume, thumbnails) { onEnter(volume.location) }
+                        is FolderExplorerUiState.Volumes -> FolderGrid(
+                            gridState = rememberLazyGridState(),
+                            densityState = rememberTimelineDensityState(),
+                            tileCount = state.volumes.size,
+                            tag = "folder-explorer-grid",
+                            narrowWhenFew = false,
+                            topPadding = 8.dp,
+                            bottomPadding = 24.dp,
+                        ) {
+                            rows(state.volumes.size, key = { state.volumes[it].volumeName }) { index ->
+                                val volume = state.volumes[index]
+                                Box(inset.padding(bottom = FolderRowGap)) { VolumeRow(volume, thumbnails) { onEnter(volume.location) } }
                             }
+                            if (picking == null) serverFolders(servers)
                         }
                         is FolderExplorerUiState.Folder -> FolderLevel(
                             state = state,
@@ -251,6 +308,9 @@ fun FolderExplorerContent(
                             selection = selection,
                             scrollMemory = scrollMemory,
                             drag = drag,
+                            servers = servers?.takeIf { state.isStart && picking == null && state.query.isEmpty() },
+                            audio = audio,
+                            dates = dates,
                         )
                     }
                 }
@@ -275,6 +335,9 @@ private fun FolderLevel(
     selection: ExplorerSelection,
     scrollMemory: ScrollMemory,
     drag: ExplorerDragState,
+    servers: ServerFolderSection?,
+    audio: FolderAudio?,
+    dates: GridDates?,
 ) {
     var dialog by remember { mutableStateOf<FolderDialog?>(null) }
     var pathEntryOpen by remember { mutableStateOf(false) }
@@ -319,54 +382,76 @@ private fun FolderLevel(
         if (browse != null && browse.searching && picking == null) {
             FolderSearchField(state.query, browse.onQueryChange, browse.onCloseSearch)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Breadcrumb(
-                state.crumbs, onEnter, upActions, Modifier.weight(1f), onEditPath = { pathEntryOpen = true },
-                drag = drag, accepts = accepts, onDrop = currentDrop,
-            )
-            state.rootSpace?.let { space ->
-                val free = space.freeBytes
-                val total = space.totalBytes
-                if (free != null && total != null) {
-                    val context = LocalContext.current
-                    Text(
-                        stringResource(
-                            R.string.folders_storage_space,
-                            Formatter.formatShortFileSize(context, free),
-                            Formatter.formatShortFileSize(context, total),
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.padding(end = 16.dp).testTag("folder-volume-space"),
-                    )
+        val page = MaterialTheme.colorScheme.background
+        val path: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth().background(page), verticalAlignment = Alignment.CenterVertically) {
+                Breadcrumb(
+                    state.crumbs, onEnter, upActions, Modifier.weight(1f), onEditPath = { pathEntryOpen = true },
+                    drag = drag, accepts = accepts, onDrop = currentDrop,
+                )
+                state.rootSpace?.let { space ->
+                    val free = space.freeBytes
+                    val total = space.totalBytes
+                    if (free != null && total != null) {
+                        val context = LocalContext.current
+                        Text(
+                            stringResource(
+                                R.string.folders_storage_space,
+                                Formatter.formatShortFileSize(context, free),
+                                Formatter.formatShortFileSize(context, total),
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(end = 16.dp).testTag("folder-volume-space"),
+                        )
+                    }
                 }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (picking != null && state.folders.none { it.location !in picking.sourceFolders }) {
+            val message = when {
+                picking != null -> state.folders.none { it.location !in picking.sourceFolders }
+                state.query.isNotBlank() -> state.folders.isEmpty()
+                else -> state.isEmpty && servers?.folders.isNullOrEmpty()
+            }
+            // Each folder keeps its own scroll position: entering one starts at its top, going back restores the parent.
+            // The host owns the memory, so it also survives leaving the screen and the process.
+            val locationKey = here.let { "${it.volumeName}|${it.relativePath}" }
+            val saved = remember(locationKey) { scrollMemory.get(locationKey) }
+            val gridState = remember(locationKey) {
+                saved?.let { (index, offset) -> LazyGridState(index, offset) } ?: LazyGridState()
+            }
+            ReturningHeader(
+                grid = gridState.takeIf { !message },
+                key = locationKey,
+                header = path,
+                // What is dragged can be left on any part of the path.
+                held = drag.dragging,
+            ) { top ->
+            if (picking != null && message) {
                 // Nothing to open below this level; the destination can still be chosen or created here.
                 GalleryStateContent(
                     title = stringResource(R.string.folders_picker_no_subfolders_title),
                     body = stringResource(R.string.folders_picker_no_subfolders_body),
                     illustrationDescription = stringResource(R.string.folders_picker_no_subfolders_title),
-                    modifier = Modifier.fillMaxSize().testTag("folder-picker-no-subfolders"),
+                    modifier = Modifier.fillMaxSize().padding(top = top).testTag("folder-picker-no-subfolders"),
                     heroIcon = GalleryIcons.Folder,
                 )
-            } else if (picking == null && state.query.isNotBlank() && state.folders.isEmpty()) {
+            } else if (message && state.query.isNotBlank()) {
                 GalleryStateContent(
                     title = stringResource(R.string.folders_search_empty_title),
                     body = stringResource(R.string.folders_search_empty_body, state.query),
                     illustrationDescription = stringResource(R.string.folders_search_empty_title),
-                    modifier = Modifier.fillMaxSize().testTag("folder-search-empty"),
+                    modifier = Modifier.fillMaxSize().padding(top = top).testTag("folder-search-empty"),
                     heroIcon = GalleryIcons.Search,
                 )
-            } else if (picking == null && state.isEmpty) {
+            } else if (message) {
                 GalleryStateContent(
                     title = stringResource(R.string.folders_folder_empty_title),
                     body = stringResource(R.string.folders_folder_empty_body),
                     illustrationDescription = stringResource(R.string.folders_folder_empty_title),
-                    modifier = Modifier.fillMaxSize().testTag("folder-explorer-folder-empty"),
+                    modifier = Modifier.fillMaxSize().padding(top = top).testTag("folder-explorer-folder-empty"),
                     heroIcon = GalleryIcons.Folder,
                 )
             } else {
@@ -387,7 +472,15 @@ private fun FolderLevel(
                     drag = drag,
                     accepts = accepts,
                     onDrop = currentDrop,
+                    servers = servers,
+                    audio = audio,
+                    dates = dates,
+                    top = top,
+                    locationKey = locationKey,
+                    saved = saved,
+                    gridState = gridState,
                 )
+            }
             }
             if (picking == null && selection.selectingFolders) {
                 val selected = selectedCards
@@ -408,6 +501,10 @@ private fun FolderLevel(
                     onAddToAlbum = { browse?.onAddFoldersToAlbum?.invoke(selected) },
                     onChooseCover = { selected.singleOrNull()?.let { browse?.onChooseCover?.invoke(it) } },
                     onResetCover = { selected.singleOrNull()?.let { browse?.onResetCover?.invoke(it) } },
+                    onShowEvenIfHidden = {
+                        selected.singleOrNull()?.let { actions?.onToggleShowEvenIfHidden?.invoke(it) }
+                        selection.onClear()
+                    },
                     onShortcut = { selected.singleOrNull()?.let { browse?.onCreateShortcut?.invoke(it) } },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -426,34 +523,61 @@ private fun FolderLevel(
         )
     }
     dialog?.let { current ->
-        val close = { dialog = null }
-        when (current) {
-            is FolderDialog.Rename -> RenameDialog(
-                folder = current.folder,
-                siblings = state.folders.filter { it.key != current.folder.key }.map { it.name },
-                onDismiss = close,
-                onConfirm = { name -> close(); actions?.onRename?.invoke(current.folder, name) },
-            )
-            is FolderDialog.Delete -> DeleteDialog(
-                folders = current.folders,
-                summarize = actions?.summarizeDelete ?: { null },
-                alsoFiles = if (current.withFiles) selection.fileCount else 0L,
-                onDismiss = close,
-                onConfirm = { close(); actions?.onDelete?.invoke(current.folders, current.withFiles) },
-            )
-            is FolderDialog.Properties -> PropertiesDialog(current.folder, state.crumbs, close)
-            is FolderDialog.SelectionProperties -> SelectionPropertiesDialog(current.folders, selection.fileCount, close)
-            is FolderDialog.Exclude -> ExcludeDialog(
-                folder = current.folder,
-                onDismiss = close,
-                onConfirm = { target -> close(); browse?.onSetExcluded?.invoke(target, true) },
-            )
-            is FolderDialog.Include -> IncludeDialog(
-                folder = current.folder,
-                onDismiss = close,
-                onConfirm = { close(); browse?.onSetExcluded?.invoke(current.folder.location, false) },
-            )
-        }
+        FolderDialogs(
+            current,
+            close = { dialog = null },
+            siblings = { folder -> state.folders.filter { it.key != folder.key }.map { it.name } },
+            volumeLabel = { state.crumbs.firstOrNull()?.volumeLabel },
+            actions = actions,
+            browse = browse,
+            fileCount = selection.fileCount,
+        )
+    }
+}
+
+/** The folder that holds the one at [location], in the same storage. */
+private fun parentPath(location: FolderLocation): Pair<String?, String?> =
+    location.volumeName to location.relativePath?.trimEnd('/')?.substringBeforeLast('/', "")
+
+/** Whatever was asked about a folder, from the grid or from the list beside it. */
+@Composable
+private fun FolderDialogs(
+    dialog: FolderDialog,
+    close: () -> Unit,
+    /** The names beside a folder, which it cannot take. */
+    siblings: (FolderCardUi) -> List<String>,
+    volumeLabel: (volumeName: String) -> String?,
+    actions: FolderExplorerActions?,
+    browse: FolderBrowseActions?,
+    /** The files that are selected too. */
+    fileCount: Long,
+) {
+    when (dialog) {
+        is FolderDialog.Rename -> RenameDialog(
+            folder = dialog.folder,
+            siblings = siblings(dialog.folder),
+            onDismiss = close,
+            onConfirm = { name -> close(); actions?.onRename?.invoke(dialog.folder, name) },
+        )
+        is FolderDialog.Delete -> DeleteDialog(
+            folders = dialog.folders,
+            summarize = actions?.summarizeDelete ?: { null },
+            alsoFiles = if (dialog.withFiles) fileCount else 0L,
+            onDismiss = close,
+            onConfirm = { close(); actions?.onDelete?.invoke(dialog.folders, dialog.withFiles) },
+        )
+        is FolderDialog.Properties -> PropertiesDialog(dialog.folder, volumeLabel, close)
+        is FolderDialog.SelectionProperties -> SelectionPropertiesDialog(dialog.folders, fileCount, close)
+        is FolderDialog.Exclude -> ExcludeDialog(
+            folder = dialog.folder,
+            onDismiss = close,
+            onConfirm = { target -> close(); browse?.onSetExcluded?.invoke(target, true) },
+        )
+        is FolderDialog.Include -> IncludeDialog(
+            folder = dialog.folder,
+            onDismiss = close,
+            onConfirm = { close(); browse?.onSetExcluded?.invoke(dialog.folder.location, false) },
+        )
     }
 }
 
@@ -475,14 +599,16 @@ private fun FolderLevelGrid(
     drag: ExplorerDragState,
     accepts: (ExplorerDragPayload, FolderLocation) -> Boolean,
     onDrop: ((ExplorerDragPayload, FolderLocation) -> Unit)?,
+    servers: ServerFolderSection?,
+    audio: FolderAudio?,
+    dates: GridDates?,
+    /** What the path takes above the first row. */
+    top: Dp,
+    locationKey: String,
+    /** Where the list was the last time. */
+    saved: Pair<Int, Int>?,
+    gridState: LazyGridState,
 ) {
-    // Each folder keeps its own scroll position: entering one starts at its top, going back restores the parent.
-    // The host owns the memory, so it also survives leaving the screen and the process.
-    val locationKey = state.crumbs.last().location.let { "${it.volumeName}|${it.relativePath}" }
-    val saved = remember(locationKey) { scrollMemory.get(locationKey) }
-    val gridState = remember(locationKey) {
-        saved?.let { (index, offset) -> LazyGridState(index, offset) } ?: LazyGridState()
-    }
     // After a process death the folders are there before the paged files are, and a grid that is too short
     // clamps the saved index. Until the saved place exists, the grid is not recorded and is moved there once
     // enough items have loaded (or the files have finished loading and the place is gone).
@@ -519,28 +645,79 @@ private fun FolderLevelGrid(
             state.options.fileSort,
             pagedCount,
             pagedLoaded,
+            read = pagedMedia?.itemSnapshotList?.let { it.placeholdersBefore until it.placeholdersBefore + it.items.size } ?: (0 until pagedCount),
         ) { index ->
-            pagedMedia?.peek(index)?.let { FileOrderKey(it.timelineSortMillis, it.displayName.orEmpty(), it.sizeBytes) }
+            pagedMedia?.peek(index)?.orderKey()
         }
     }
     val hiddenSlots = remember(placements) { IntArray(placements.size) { placements[it].mergedIndex } }
-    LazyVerticalGrid(
-        columns = FolderLevelCells,
-        state = gridState,
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("folder-explorer-grid")
-            .semantics { customActions = upActions },
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp, top = 8.dp,
-            // Room for the selection bar so the last row stays reachable.
-            bottom = if (selection.selecting) 96.dp else 24.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    val cards = if (picking == null) state.folders else state.folders.filter { it.location !in picking.sourceFolders }
+    val pathLines = remember(cards) { cards.any { it.pathLabel != null } }
+    val scope = state.media
+    val hasFiles = picking == null && (scope != null && media != null || placements.isNotEmpty())
+    val fileCount = if (hasFiles) pagedCount + placements.size else 0
+    val sounds = audio?.takeIf { picking == null && state.sounds != null }
+    val soundCount = sounds?.count ?: 0
+    val labels = rememberGridScrollLabels()
+    val counted = LocalContext.current.resources
+    val scrollLabel: (Int) -> String? = { tile ->
+        if (soundCount > 0) {
+            sounds?.scrollLabel?.invoke(tile)
+        } else if (hasFiles) {
+            val slot = hiddenSlots.binarySearch(tile)
+            if (slot >= 0) state.options.fileSort.scrollLabel(placements[slot].item.orderKey(), labels)
+            else pagedMedia?.let { files ->
+                (tile - (-slot - 1)).takeIf { it in 0 until files.itemCount }?.let(files::peek)
+                    ?.let { state.options.fileSort.scrollLabel(it.orderKey(), labels) }
+            }
+        } else {
+            cards.getOrNull(tile)?.let { folder ->
+                state.options.sort.scrollLabel(folder, labels) {
+                    counted.getQuantityString(R.plurals.folders_item_count, it.toIntClamped(), it.toIntClamped())
+                }
+            }
+        }
+    }
+    val days = dates?.takeIf { hasFiles && !filesAsList }
+    val gridDays = remember(days?.days, days?.grouping, placements) {
+        days?.takeIf { it.days.isNotEmpty() }?.let { GridDays.of(daysWithHidden(it.days, placements, state.options.fileSort), it.grouping) }
+    }
+    // The titles count the hidden files too, which cannot be selected.
+    val libraryDays = remember(days, hiddenSlots) {
+        days?.let { all ->
+            GridDates(all.days, all.grouping, all.onGroupingChange) { places ->
+                val from = places.first - hiddenSlots.count { it < places.first }
+                val until = places.last + 1 - hiddenSlots.count { it <= places.last }
+                if (until > from) all.photosAt(from until until) else emptyList()
+            }
+        }
+    }
+    val dayActions = libraryDays.rememberDayActions(
+        selecting = selection.selecting,
+        photoAt = { place ->
+            val slot = hiddenSlots.binarySearch(place)
+            if (slot >= 0) null else (place + slot + 1).takeIf { it in 0 until pagedCount }?.let { pagedMedia?.peek(it) }
+        },
+        isSelected = { selection.isMediaSelected(it.key) },
+        onSelect = { item, _ -> selection.onToggleMedia(item) },
+    )
+    FolderGrid(
+        gridState = gridState,
+        densityState = key(locationKey) { rememberTimelineDensityState() },
+        tileCount = cards.size + fileCount + soundCount,
+        tag = "folder-explorer-grid",
+        // The folders and the files are two parts, each with its heading.
+        narrowWhenFew = false,
+        pinches = soundCount > 0 || !(listMode && (filesAsList || fileCount == 0)),
+        gridModifier = Modifier.semantics { customActions = upActions },
+        scrollLabel = scrollLabel.takeIf { !hasFiles || pagedMedia == null || pagedMedia.hasEveryPlace() },
+        topPadding = top + 8.dp,
+        // Room for the selection bar so the last row stays reachable.
+        bottomPadding = if (selection.selecting) 96.dp else 24.dp,
     ) {
-        val cards = if (picking == null) state.folders else state.folders.filter { it.location !in picking.sourceFolders }
-        items(cards, key = { it.key }, span = { GridItemSpan(if (listMode) maxLineSpan else CardSpan) }) { folder ->
+        val folderKey = { index: Int -> cards[index].key }
+        val folderItem: @Composable LazyGridItemScope.(Int) -> Unit = { index ->
+            val folder = cards[index]
             val open = {
                 when (val action = folder.action) {
                     is FolderAction.Enter -> onEnter(action.location)
@@ -548,8 +725,6 @@ private fun FolderLevelGrid(
                     is FolderAction.OpenFiles -> if (picking != null) onEnter(folder.location) else onOpenFiles(action.album)
                 }
             }
-            val activeActions = if (picking == null) actions else null
-            val activeBrowse = if (picking == null) browse else null
             val dnd = if (picking == null && onDrop != null) {
                 Modifier
                     .explorerDragSource(
@@ -561,12 +736,13 @@ private fun FolderLevelGrid(
             } else {
                 Modifier
             }
-            Box(dnd) {
+            Box((if (listMode) inset.padding(bottom = FolderRowGap) else Modifier).then(dnd), propagateMinConstraints = true) {
                 FolderEntry(
                     folder = folder,
+                    pathLines = pathLines,
                     loader = thumbnails,
-                    actions = activeActions,
-                    browse = activeBrowse,
+                    actions = if (picking == null) actions else null,
+                    browse = if (picking == null) browse else null,
                     onDialog = onDialog,
                     picking = picking != null,
                     listMode = listMode,
@@ -575,31 +751,40 @@ private fun FolderLevelGrid(
                 )
             }
         }
-        if (picking != null) return@LazyVerticalGrid
-        val scope = state.media
-        if (scope != null && media != null || placements.isNotEmpty()) {
-            sectionHeader("files-header", R.string.folders_files_in_folder, null)
+        if (listMode) rows(cards.size, folderKey, content = folderItem) else tiles(cards.size, folderKey, content = folderItem)
+        if (picking != null) return@FolderGrid
+        serverFolders(servers)
+        if (hasFiles) {
+            sectionHeader("files-header", R.string.folders_files_in_folder)
             val pagedKey = pagedMedia?.itemKey { "media:${it.key.volumeName}:${it.key.mediaStoreId}" }
-            items(
-                count = pagedCount + placements.size,
-                key = { index ->
-                    val slot = hiddenSlots.binarySearch(index)
-                    if (slot >= 0) {
-                        placements[slot].item.let { "hidden:${it.volumeName}:${it.mediaStoreId}" }
-                    } else {
-                        pagedKey?.invoke(index - (-slot - 1)) ?: index
-                    }
-                },
-                span = { GridItemSpan(if (filesAsList) maxLineSpan else 1) },
-            ) { index ->
+            val fileKey = { index: Int ->
                 val slot = hiddenSlots.binarySearch(index)
                 if (slot >= 0) {
-                    val item = placements[slot].item
-                    val open = { if (!selection.selecting) actions?.onOpenHiddenItem?.invoke(item) }
-                    if (filesAsList) HiddenRow(item, thumbnails, open) else HiddenTile(item, thumbnails, open)
-                    return@items
+                    placements[slot].item.let { "hidden:${it.volumeName}:${it.mediaStoreId}" }
+                } else {
+                    val paged = index - (-slot - 1)
+                    // The paged list can shrink between composition and measure (a trash, a refresh).
+                    if (pagedMedia != null && pagedKey != null && paged in 0 until pagedMedia.itemCount) pagedKey(paged) else "gap:$index"
                 }
-                pagedMedia?.get(index - (-slot - 1))?.let { item ->
+            }
+            val fileItem: @Composable LazyGridItemScope.(Int) -> Unit = file@{ index ->
+                val slot = hiddenSlots.binarySearch(index)
+                val place = if (filesAsList) inset.padding(bottom = FolderRowGap) else Modifier
+                if (slot >= 0) {
+                    val item = placements[slot].item
+                    val open: () -> Unit = { if (!selection.selecting) actions?.onOpenHiddenItem?.invoke(item) }
+                    Box(place, propagateMinConstraints = true) {
+                        if (filesAsList) HiddenRow(item, thumbnails, open) else FolderHiddenTile(item, thumbnails, tileEdgePx, open)
+                    }
+                    return@file
+                }
+                val paged = index - (-slot - 1)
+                val loaded = pagedMedia?.takeIf { paged in 0 until it.itemCount }?.get(paged)
+                if (loaded == null) {
+                    // As tall as the ones that are here, so that the place in the list does not change.
+                    if (filesAsList) Box(place.height(FolderListRowHeight)) else MediaGridTilePlaceholder(supportingLines = FileSupportingLines)
+                }
+                loaded?.let { item ->
                     val tileSelected = selection.isMediaSelected(item.key)
                     val dnd = if (onDrop != null) {
                         Modifier.explorerDragSource(
@@ -610,67 +795,67 @@ private fun FolderLevelGrid(
                     } else {
                         Modifier
                     }
-                    Box(dnd) {
+                    Box(place.then(dnd), propagateMinConstraints = true) {
                         // A ticked tile's long press starts a touch drag, so it must not untick it.
                         val longClick = { if (!tileSelected || onDrop == null) selection.onToggleMedia(item) }
                         val click: () -> Unit = { if (selection.selecting) selection.onToggleMedia(item) else if (scope != null) onMediaClick(item, scope) }
                         if (filesAsList) {
-                            MediaRow(item, thumbnails, selection.selecting, tileSelected, longClick, click)
+                            FolderMediaRow(item, thumbnails, selection.selecting, tileSelected, longClick, click)
                         } else {
-                            MediaTile(item, thumbnails, selection.selecting, tileSelected, longClick, click, dragOut = onDrop == null)
+                            FolderMediaTile(item, thumbnails, tileEdgePx, selection.selecting, tileSelected, longClick, click, dragOut = onDrop == null)
                         }
                     }
                 }
             }
-        } else {
+            if (filesAsList) rows(fileCount, fileKey, media = true, content = fileItem)
+            else tiles(fileCount, fileKey, media = true, days = gridDays, dayActions = dayActions, content = fileItem)
+        } else if (sounds == null) {
             state.files?.let { files ->
-                item(key = "files", span = { GridItemSpan(maxLineSpan) }) {
-                    FilesCard(files) { (files.action as? FolderAction.OpenFiles)?.let { onOpenFiles(it.album) } }
+                line("files") {
+                    Box(inset) { FilesCard(files) { (files.action as? FolderAction.OpenFiles)?.let { onOpenFiles(it.album) } } }
                 }
             }
+        }
+        if (sounds != null && (soundCount > 0 || state.media == null)) {
+            sectionHeader("audio-header", R.string.folders_audio_in_folder)
+            if (soundCount > 0) tiles(soundCount, sounds.key, media = true) { index -> sounds.tile(index, tileEdgePx) }
+            else line("audio-message") { sounds.message(inset) }
         }
     }
 }
 
-private fun LazyGridScope.sectionHeader(key: String, title: Int, count: Long?) {
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) {
-        Text(
-            if (count == null) stringResource(title) else "${stringResource(title)} · ${countText(count)}",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = 4.dp).semantics { heading() }.testTag("folder-$key"),
-        )
-    }
-}
-
-@Composable
-private fun FolderGrid(
-    modifier: Modifier,
-    content: LazyGridScope.() -> Unit,
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(168.dp),
-        modifier = modifier.fillMaxSize().testTag("folder-explorer-grid"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
+internal fun FolderGridScope.sectionHeader(key: String, title: Int) = line(key) {
+    Text(
+        stringResource(title),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = inset.padding(top = 12.dp, bottom = 8.dp).semantics { heading() }.testTag("folder-$key"),
     )
 }
 
-/**
- * Cards are at least 168 dp wide, as in the volume grid; file tiles are half a card, so a card spans
- * two columns and its edges line up with the tiles around it.
- */
-private object FolderLevelCells : GridCells {
-    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val cardColumns = ((availableSize + spacing) / (168.dp.roundToPx() + spacing)).coerceAtLeast(1)
-        val columns = cardColumns * CardSpan
-        val usable = availableSize - spacing * (columns - 1)
-        val base = usable / columns
-        val remainder = usable % columns
-        return List(columns) { base + if (it < remainder) 1 else 0 }
-    }
+private fun TimelineMedia.orderKey() = FileOrderKey(
+    timelineSortMillis, displayName.orEmpty(), sizeBytes, dateModifiedSeconds * 1_000, relativePath.orEmpty(),
+)
+
+/** What the handle says of a file, by the order of the files. */
+private fun FolderFileSort.scrollLabel(file: FileOrderKey, labels: GridScrollLabels): String? = when (this) {
+    FolderFileSort.NewestFirst, FolderFileSort.OldestFirst -> labels.date(file.sortMillis)
+    FolderFileSort.ModifiedNewest, FolderFileSort.ModifiedOldest -> labels.date(file.modifiedMillis)
+    FolderFileSort.NameAscending, FolderFileSort.NameDescending,
+    FolderFileSort.NameExactAscending, FolderFileSort.NameExactDescending -> labels.name(file.name)
+    FolderFileSort.PathAscending, FolderFileSort.PathDescending -> file.folder.trimEnd('/').substringAfterLast('/').ifEmpty { null }
+    FolderFileSort.SizeAscending, FolderFileSort.SizeDescending -> labels.size(file.sizeBytes)
+    FolderFileSort.Random -> null
+}
+
+/** What the handle says of a folder, by the order of the folders. */
+private fun FolderSortKey.scrollLabel(folder: FolderCardUi, labels: GridScrollLabels, count: (Long) -> String): String? = when (this) {
+    FolderSortKey.Name, FolderSortKey.NameExact -> labels.name(folder.name)
+    FolderSortKey.Changed -> folder.maxModifiedMillis?.let(labels::date)
+    FolderSortKey.Date -> folder.maxSortMillis?.let(labels::date)
+    FolderSortKey.Items -> count(folder.itemCount)
+    FolderSortKey.Size -> labels.size(folder.sizeBytes)
+    FolderSortKey.Random -> null
 }
 
 @Composable
@@ -697,7 +882,7 @@ private fun Breadcrumb(
     val currentLabel = stringResource(R.string.folders_current_folder)
     Row(
         modifier
-            .horizontalScroll(scroll)
+            .fadingHorizontalScroll(scroll)
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .testTag("folder-breadcrumb")
             .semantics {
@@ -775,26 +960,20 @@ private fun RevokedNotice(count: Int, onUnhide: () -> Unit) {
 
 @Composable
 internal fun Cover(cover: MediaKey?, loader: ThumbnailLoader?, modifier: Modifier) {
-    val request = cover?.let { ThumbnailRequest(it, 0, 256, 256) }
-    val bitmap by produceState(
-        initialValue = request?.let { loader?.let { l -> l.cached(it) ?: l.bestCached(it.mediaKey, it.generationModified) } },
-        request,
-        loader,
-    ) {
-        if (request != null && loader != null) runCatching { loader.load(request) }.getOrNull()?.let { value = it }
-    }
+    val (bitmap, failed) = rememberCoverPicture(loader, cover)
     Box(
         modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
         bitmap?.let {
             Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-        } ?: Icon(GalleryIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        } ?: if (failed) BrokenMediaPlate(isVideo = false)
+        else Icon(GalleryIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun countText(count: Long): String {
+internal fun countText(count: Long): String {
     val clamped = count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     return pluralStringResource(R.plurals.folders_item_count, clamped, clamped)
 }
@@ -816,10 +995,24 @@ private fun dateRangeText(min: Long?, max: Long?): String? {
 
 private fun Long.toIntClamped(): Int = coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
+/** The actions of one folder, in a row of a list. */
+@Composable
+private fun FolderMenuButton(folder: FolderCardUi, actions: FolderExplorerActions?, browse: FolderBrowseActions?, onDialog: (FolderDialog) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag("folder-card-menu-${folder.key}")) {
+            Icon(GalleryIcons.More, contentDescription = stringResource(R.string.folders_more_options_for, folder.name))
+        }
+        FolderMenu(folder, actions, browse, open, { open = false }, onDialog)
+    }
+}
+
 /** A folder as a card or, in list view, a row; owns its overflow menu and its selection look. */
 @Composable
 private fun FolderEntry(
     folder: FolderCardUi,
+    /** Some folder of the grid says where it is, so all of them keep room for it. */
+    pathLines: Boolean,
     loader: ThumbnailLoader?,
     actions: FolderExplorerActions?,
     browse: FolderBrowseActions?,
@@ -829,25 +1022,12 @@ private fun FolderEntry(
     selection: ExplorerSelection,
     onClick: () -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val isAndroidTree = folder.location.relativePath?.let { isAndroidAppTree(it) } == true
     val hasMenu = !picking && (browse != null || (actions != null && !isAndroidTree))
-    val moreDescription = stringResource(R.string.folders_more_options_for, folder.name)
     val selecting = selection.selecting
     val selected = folder.key in selection.folders
     val canSelect = !picking && browse != null
-    val menu: (@Composable () -> Unit)? = if (hasMenu) {
-        {
-            Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("folder-card-menu-${folder.key}")) {
-                    Icon(GalleryIcons.More, contentDescription = moreDescription)
-                }
-                FolderMenu(folder, actions, browse, menuOpen, { menuOpen = false }, onDialog)
-            }
-        }
-    } else {
-        null
-    }
+    val menu: (@Composable () -> Unit)? = if (hasMenu) ({ FolderMenuButton(folder, actions, browse, onDialog) }) else null
     val click = { if (selecting) selection.onToggleFolder(folder) else onClick() }
     val longClick = if (canSelect) ({ if (!(selected && browse?.onDrop != null && selection.advanced)) selection.onToggleFolder(folder) }) else null
     // The dimmed card's badge is a shortcut back to the library: it opens the Include dialog.
@@ -859,76 +1039,78 @@ private fun FolderEntry(
     if (listMode) {
         FolderRow(folder, loader, selecting, selected, picking, click, longClick, menu, include)
     } else {
-        FolderCard(folder, loader, picking, selecting, selected, click, longClick, menu, moreDescription, include)
+        FolderCardTile(folder, pathLines, loader, picking, selecting, selected, click, longClick, include)
     }
 }
 
+/** A folder of the device in the grid. Its actions are in the bar that a long press opens. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderCard(
+private fun FolderCardTile(
     folder: FolderCardUi,
+    pathLines: Boolean,
     loader: ThumbnailLoader?,
     picking: Boolean,
     selecting: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
-    menu: (@Composable () -> Unit)?,
-    moreDescription: String,
-    onInclude: (() -> Unit)? = null,
+    onInclude: (() -> Unit)?,
 ) {
-    val colors = MaterialTheme.colorScheme
     val selectedState = stringResource(R.string.folders_selected_state)
     val selectLabel = stringResource(R.string.folders_select_action)
-    Card(
+    val includeLabel = stringResource(R.string.folders_excluded_badge_include)
+    val counts = cardCountText(folder)
+    val dates = shortDateRangeText(folder.minSortMillis, folder.maxSortMillis)
+    val hidden = folder.isHidden && !picking
+    val description = listOfNotNull(
+        folder.name, folder.pathLabel, counts, dates,
+        if (folder.isPinned) stringResource(R.string.folders_pinned_description) else null,
+        if (hidden) stringResource(R.string.folders_hidden_badge) else null,
+        if (folder.isExcluded) stringResource(R.string.folders_excluded_badge) else null,
+    ).joinToString(", ")
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    FolderTile(
+        name = folder.name,
+        previews = folder.pictures,
+        picture = { rememberCoverPicture(loader, it).bitmap },
+        identity = folder.key,
+        dimmed = folder.isExcluded,
+        below = folder.pathLabel,
+        facts = listOfNotNull(counts, dates).joinToString("\n"),
+        supportingLines = if (pathLines) 3 else 2,
+        selected = selected,
+        selecting = selecting,
+        hovered = hovered && onLongClick != null,
+        onAffordanceToggle = onLongClick,
+        overlay = {
+            Row(Modifier.align(Alignment.TopEnd).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (folder.isPinned) FolderMark(GalleryIcons.Pin, "folder-pinned-badge")
+                if (hidden) FolderMark(GalleryIcons.VisibilityOff, "folder-hidden-badge")
+                if (folder.isExcluded) FolderMark(GalleryIcons.Block, "folder-excluded-badge")
+            }
+        },
         modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (folder.isExcluded) 0.6f else 1f)
             .testTag("folder-card-${folder.key}")
-            .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(
-                role = Role.Button,
-                onLongClickLabel = selectLabel,
-                onLongClick = onLongClick,
-                onClick = onClick,
-            )
-            .semantics { if (selecting) { this.selected = selected; if (selected) stateDescription = selectedState } },
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
-        border = if (selected) BorderStroke(2.dp, colors.primary) else null,
-    ) {
-        Box {
-            Cover(folder.cover, loader, Modifier.fillMaxWidth().aspectRatio(1.5f))
-            Row(
-                Modifier.align(Alignment.TopStart).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (selecting) SelectionCheck(selected)
-                if (folder.isPinned) PinnedBadge()
-                if (folder.isHidden && !picking) HiddenBadge(Modifier)
-                if (folder.isExcluded) ExcludedBadge(onInclude = onInclude)
-            }
-        }
-        Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (menu != null) 4.dp else 12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(folder.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                folder.pathLabel?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                CardSummary(folder)
-            }
-            menu?.invoke()
-        }
-    }
+            .hoverable(interaction)
+            .combinedClickable(role = Role.Button, onLongClickLabel = selectLabel, onLongClick = onLongClick, onClick = onClick)
+            .semantics {
+                contentDescription = description
+                if (selecting) { this.selected = selected; if (selected) stateDescription = selectedState }
+                if (folder.isExcluded && onInclude != null) customActions = listOf(CustomAccessibilityAction(includeLabel) { onInclude(); true })
+            },
+    )
 }
 
+/** What is special about a folder, as a small mark on its tile; the tile says it in words. */
 @Composable
-private fun CardSummary(folder: FolderCardUi) {
-    val colors = MaterialTheme.colorScheme
-    val style = MaterialTheme.typography.bodySmall
-    Text(cardCountText(folder), style = style, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    shortDateRangeText(folder.minSortMillis, folder.maxSortMillis)?.let {
-        Text(it, style = style, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun FolderMark(icon: ImageVector, tag: String) {
+    Box(
+        Modifier.size(20.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(12.dp))
     }
 }
 
@@ -1345,11 +1527,10 @@ private fun DeleteSummaryLines(summary: FolderDeleteSummary, size: String) {
 }
 
 @Composable
-private fun PropertiesDialog(folder: FolderCardUi, crumbs: List<CrumbUi>, onDismiss: () -> Unit) {
+private fun PropertiesDialog(folder: FolderCardUi, volumeLabel: (String) -> String?, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val volume = crumbs.firstOrNull()
     val path = buildString {
-        append(volume?.let { volumeName(it.volumeName, it.volumeLabel) } ?: folder.location.volumeName.orEmpty())
+        append(folder.location.volumeName?.let { volumeName(it, volumeLabel(it)) }.orEmpty())
         folder.location.relativePath?.trim('/')?.takeIf { it.isNotEmpty() }?.let { append('/').append(it) }
     }
     AlertDialog(
@@ -1409,172 +1590,41 @@ private fun PropertyRow(label: String, value: String) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun MediaTile(
-    media: TimelineMedia,
-    loader: ThumbnailLoader?,
-    selecting: Boolean,
-    selected: Boolean,
-    onLongClick: () -> Unit,
-    onClick: () -> Unit,
-    dragOut: Boolean = false,
-) {
-    val request = ThumbnailRequest(media.key, media.generationModified, TileThumbnailPx, TileThumbnailPx)
-    val bitmap by produceState(loader?.cached(request), request, loader) {
-        if (value == null && loader != null) value = runCatching { loader.load(request) }.getOrNull()
-    }
-    val isVideo = media.kind == MediaKind.Video
-    val selectLabel = stringResource(R.string.folders_select_action)
-    val description = mediaTileDescription(
-        if (isVideo) videoDurationDescription(media.durationMillis, media.detailsPending) else stringResource(R.string.folders_photo),
-        media.isFavorite,
-        media.displayName,
-        isVideo,
-    )
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .clearAndSetSemantics {
-                contentDescription = description
-                if (selecting) this.selected = selected
-                this.onClick { onClick(); true }
-                this.onLongClick(selectLabel) { onLongClick(); true }
-            }
-            .testTag("folder-media-${media.key.volumeName}-${media.key.mediaStoreId}")
-            .combinedClickable(onLongClickLabel = selectLabel, onLongClick = onLongClick, onClick = onClick)
-            // Mouse or stylus only: the explorer's own selection is not the library selection, so a tile carries itself.
-            .mediaDragOut(media.key, media.kind, selected = false, thumbnail = bitmap, enabled = dragOut && !media.isTrashed && !media.isHiddenOverlay, touchAllowed = false),
-    ) {
-        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        if (!isVideo) {
-            AnimatedMediaTile(
-                uri = mediaStoreImageUri(media.key.volumeName, media.key.mediaStoreId),
-                displayName = media.displayName,
-                sizePx = TileThumbnailPx,
-            )
-        }
-        MediaTileBadges(
-            isFavorite = media.isFavorite,
-            displayName = media.displayName,
-            isVideo = isVideo,
-            modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
-        )
-        if (isVideo) {
-            VideoDurationBadge(
-                media.durationMillis, Modifier.align(Alignment.BottomEnd).padding(4.dp),
-                pending = media.detailsPending,
-            )
-        }
-        if (selecting) SelectionCheck(selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
-    }
-}
 
-/** One file as a row for the list view: small thumbnail, name, then size and date. */
-@OptIn(ExperimentalFoundationApi::class)
+/** The thumbnail of a hidden item: the shared loader first, then the file itself. Failed when neither works. */
 @Composable
-private fun MediaRow(
-    media: TimelineMedia,
-    loader: ThumbnailLoader?,
-    selecting: Boolean,
-    selected: Boolean,
-    onLongClick: () -> Unit,
-    onClick: () -> Unit,
-) {
-    val request = ThumbnailRequest(media.key, media.generationModified, TileThumbnailPx, TileThumbnailPx)
-    val bitmap by produceState(loader?.cached(request), request, loader) {
-        if (value == null && loader != null) value = runCatching { loader.load(request) }.getOrNull()
+internal fun hiddenThumbnail(item: HiddenItemUi, loader: ThumbnailLoader?, sizePx: Int = TileThumbnailPx): MediaTilePicture {
+    val request = remember(item.volumeName, item.mediaStoreId, sizePx) {
+        ThumbnailRequest(MediaKey(item.volumeName, item.mediaStoreId), 1L, sizePx, sizePx)
     }
-    val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val isVideo = media.kind == MediaKind.Video
-    val selectLabel = stringResource(R.string.folders_select_action)
-    val selectedState = stringResource(R.string.folders_selected_state)
-    val description = mediaTileDescription(
-        if (isVideo) videoDurationDescription(media.durationMillis, media.detailsPending) else stringResource(R.string.folders_photo),
-        media.isFavorite,
-        media.displayName,
-        isVideo,
-    )
-    val date = DateUtils.formatDateTime(
-        context,
-        media.timelineSortMillis,
-        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
-    )
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("folder-media-${media.key.volumeName}-${media.key.mediaStoreId}")
-            .clip(MaterialTheme.shapes.medium)
-            .clearAndSetSemantics {
-                contentDescription = description
-                if (selecting) {
-                    this.selected = selected
-                    if (selected) stateDescription = selectedState
-                }
-                this.onClick { onClick(); true }
-                this.onLongClick(selectLabel) { onLongClick(); true }
-            }
-            .combinedClickable(onLongClickLabel = selectLabel, onLongClick = onLongClick, onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
-        border = if (selected) BorderStroke(2.dp, colors.primary) else null,
-    ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(colors.surfaceContainerHighest)) {
-                bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                if (selecting) SelectionCheck(selected, Modifier.align(Alignment.TopStart).padding(2.dp))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    media.displayName.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    Formatter.formatShortFileSize(context, media.sizeBytes) + " · " + date,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/** The thumbnail of a hidden item: the shared loader first, then the file itself. Null while it loads or when neither works. */
-@Composable
-private fun hiddenThumbnail(item: HiddenItemUi, loader: ThumbnailLoader?): Bitmap? {
-    val request = remember(item.volumeName, item.mediaStoreId) {
-        ThumbnailRequest(MediaKey(item.volumeName, item.mediaStoreId), 1L, TileThumbnailPx, TileThumbnailPx)
-    }
-    val bitmap by produceState(loader?.cached(request), request, loader, item.absolutePath) {
-        if (value == null && loader != null) value = runCatching { loader.load(request) }.getOrNull()
+    val picture by produceState(MediaTilePicture(loader?.cached(request)), request, loader, item.absolutePath) {
         val path = item.absolutePath
-        if (value == null && path != null) {
-            value = withContext(Dispatchers.IO) { decodeFileThumbnail(path, item.isVideo, TileThumbnailPx) }
-        }
+        if (value.bitmap != null || (loader == null && path == null)) return@produceState
+        val bitmap = try { loader?.load(request) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { null }
+            ?: path?.let { withContext(Dispatchers.IO) { decodeFileThumbnail(it, item.isVideo, sizePx) } }
+        value = MediaTilePicture(bitmap, failed = bitmap == null)
     }
-    return bitmap
+    return picture
 }
 
+/** What TalkBack says for a hidden file: its name first, because the grid does not show it. */
 @Composable
-private fun hiddenDescription(item: HiddenItemUi): String {
+internal fun hiddenDescription(item: HiddenItemUi, sizeShown: Boolean): String {
     val date = DateUtils.formatDateTime(
         LocalContext.current,
         item.dateMillis,
         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
     )
-    return stringResource(if (item.isVideo) R.string.folders_hidden_video_description else R.string.folders_hidden_photo_description, date)
+    val type = stringResource(if (item.isVideo) R.string.folders_hidden_video_description else R.string.folders_hidden_photo_description, date)
+    val size = if (sizeShown) Formatter.formatShortFileSize(LocalContext.current, item.sizeBytes) else null
+    return listOfNotNull(item.name.takeIf { it.isNotBlank() }, type, size).joinToString(", ")
 }
 
 /** The small "hidden" marker on the corner of a hidden file: a container chip with the crossed-out eye. */
 @Composable
-private fun HiddenFileChip(modifier: Modifier = Modifier) {
+internal fun HiddenFileChip(modifier: Modifier = Modifier) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -1585,61 +1635,12 @@ private fun HiddenFileChip(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * A hidden file in the file grid: the same tile as the other files, with its own thumbnail, faded, and a hidden
- * marker. The system gallery excludes it, so a tap opens it in whichever app handles the file.
- */
-@Composable
-private fun HiddenTile(item: HiddenItemUi, loader: ThumbnailLoader?, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val bitmap = hiddenThumbnail(item, loader)
-    val description = hiddenDescription(item)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .background(colors.surfaceContainerHighest)
-            .clearAndSetSemantics {
-                contentDescription = description
-                this.onClick { onClick(); true }
-            }
-            .testTag("folder-hidden-item-${item.mediaStoreId}")
-            .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        Box(Modifier.fillMaxSize().background(colors.surface.copy(alpha = HiddenFileScrimAlpha)))
-        MediaTileBadges(
-            isFavorite = false,
-            displayName = item.name,
-            isVideo = item.isVideo,
-            modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
-        )
-        HiddenFileChip(Modifier.align(Alignment.BottomStart).padding(6.dp))
-        if (item.isVideo) {
-            Surface(
-                shape = CircleShape,
-                color = colors.secondaryContainer,
-                contentColor = colors.onSecondaryContainer,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-            ) {
-                Icon(GalleryIcons.Video, contentDescription = null, modifier = Modifier.padding(4.dp).size(14.dp))
-            }
-        }
-    }
-}
-
 /** A hidden file as a row of the list view, shaped like the rows of the other files. */
 @Composable
 private fun HiddenRow(item: HiddenItemUi, loader: ThumbnailLoader?, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val bitmap = hiddenThumbnail(item, loader)
-    val description = hiddenDescription(item)
-    val date = DateUtils.formatDateTime(
-        context,
-        item.dateMillis,
-        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
-    )
+    val (bitmap, failed) = hiddenThumbnail(item, loader)
+    val description = hiddenDescription(item, sizeShown = true)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1656,11 +1657,12 @@ private fun HiddenRow(item: HiddenItemUi, loader: ThumbnailLoader?, onClick: () 
             Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(colors.surfaceContainerHighest)) {
                 bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 Box(Modifier.fillMaxSize().background(colors.surface.copy(alpha = HiddenFileScrimAlpha)))
+                if (failed) BrokenMediaPlate(item.isVideo, Modifier.align(Alignment.Center))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(item.name, style = MaterialTheme.typography.titleSmall, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    Formatter.formatShortFileSize(context, item.sizeBytes) + " · " + date,
+                    fileSummaryText(item.sizeBytes, item.dateMillis),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
@@ -1673,7 +1675,7 @@ private fun HiddenRow(item: HiddenItemUi, loader: ThumbnailLoader?, onClick: () 
 }
 
 /** How much of the surface colour covers a hidden file's thumbnail. */
-private const val HiddenFileScrimAlpha = 0.6f
+internal const val HiddenFileScrimAlpha = 0.6f
 
 @Composable
 private fun FilesCard(files: FolderCardUi, onClick: () -> Unit) {
@@ -1698,8 +1700,9 @@ private fun FilesCard(files: FolderCardUi, onClick: () -> Unit) {
     }
 }
 
+/** A storage of the device: how much it has and how much room is left are why somebody picks one. */
 @Composable
-private fun VolumeCard(volume: VolumeCardUi, loader: ThumbnailLoader?, onClick: () -> Unit) {
+private fun VolumeRow(volume: VolumeCardUi, loader: ThumbnailLoader?, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     Card(
@@ -1707,34 +1710,24 @@ private fun VolumeCard(volume: VolumeCardUi, loader: ThumbnailLoader?, onClick: 
         modifier = Modifier.fillMaxWidth().testTag("folder-volume-${volume.volumeName}"),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
     ) {
-        Cover(volume.cover, loader, Modifier.fillMaxWidth().aspectRatio(1.5f))
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                volumeName(volume.volumeName, volume.label),
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                summaryText(volume.itemCount, volume.sizeBytes),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val free = volume.freeBytes
-            val total = volume.totalBytes
-            if (free != null && total != null) {
-                Text(
-                    stringResource(
-                        R.string.folders_storage_space,
-                        Formatter.formatShortFileSize(context, free),
-                        Formatter.formatShortFileSize(context, total),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                )
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Cover(volume.cover, loader, Modifier.size(72.dp).clip(MaterialTheme.shapes.small))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(volumeName(volume.volumeName, volume.label), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(summaryText(volume.itemCount, volume.sizeBytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                val free = volume.freeBytes
+                val total = volume.totalBytes
+                if (free != null && total != null) {
+                    Text(
+                        stringResource(
+                            R.string.folders_storage_space,
+                            Formatter.formatShortFileSize(context, free),
+                            Formatter.formatShortFileSize(context, total),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

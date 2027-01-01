@@ -33,6 +33,7 @@ import com.librestatic.lightforge.core.designsystem.galleryAdaptiveLayoutInfo
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.ViewerMedia
+import com.librestatic.lightforge.core.preferences.VideoScrubbingMode
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.feature.details.DetailsContent
 import com.librestatic.lightforge.feature.details.DetailsPreviewData
@@ -151,10 +152,25 @@ fun ViewerSlowMotionPlayingPreview() = ViewerPreviewFrame(selected = 12, details
     )
 }
 
-/** The paused video chrome: thumbnail strip with its labelled More toggle, speed chip, save frame and mute. */
+/** The paused video chrome: thumbnail strip, speed chip, save frame and mute. */
 @Preview
 @Composable
 fun ViewerVideoPipButtonPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false)
+
+/** The frame strip under a paused video, closed: click the middle thumbnail to open it into frames. */
+@Preview
+@Composable
+fun ViewerVideoFilmstripPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false, filmstrip = true, withTracks = true)
+
+/** The same strip on the first item, with nothing to its left. */
+@Preview
+@Composable
+fun ViewerVideoFilmstripFirstPreview() = ViewerPreviewFrame(selected = 0, detailsOpen = false, filmstrip = true, firstIsVideo = true)
+
+/** The strip's controls at 1.5x with an A-B loop on. */
+@Preview
+@Composable
+fun ViewerVideoFilmstripLoopPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false, filmstrip = true, loop = true, speed = 1.5f)
 
 /** The playing video chrome: the thumbnail strip and the save-frame camera are hidden. */
 @Preview
@@ -274,11 +290,18 @@ internal fun fakePhoto(width: Int, height: Int, seed: Long): Bitmap {
     return bitmap
 }
 
+/** Made-up frames, each with its own colour. */
+private val PreviewFrameReader = FilmstripFrameReader { _, _, _, count, onFrame ->
+    repeat(count) { onFrame(it, fakePhoto(320, 180, 20L + it)) }
+    count
+}
+
 /** Paused at 4 s of a 13 s clip; play/pause only flips the reported state. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class PreviewVideoEngine(private val withTracks: Boolean = false) : VideoEngine {
     override var listener: VideoEngine.Listener? = null
     private var playing = false
+    private var position = 4_000L
     private var audioIndex = 0
     private var textIndex: Int? = if (withTracks) 0 else null
     private val audioLanguages = listOf("en", "es", "ja")
@@ -306,14 +329,14 @@ private class PreviewVideoEngine(private val withTracks: Boolean = false) : Vide
     override fun play() { playing = true; listener?.onPlayingChanged(true, 13_400) }
     override fun pause() { playing = false; listener?.onPlayingChanged(false, 13_400) }
     override fun setScrubbingModeEnabled(enabled: Boolean) = Unit
-    override fun seekTo(positionMillis: Long) = Unit
+    override fun seekTo(positionMillis: Long) { position = positionMillis }
     override fun stopAndClear() = Unit
     override fun release() = Unit
     override fun attachSurface(surfaceView: SurfaceView?) = Unit
     override fun setVolume(volume: Float) = Unit
     override fun setRepeatEnabled(enabled: Boolean) = Unit
     override fun setVideoEffects(effects: List<Effect>) = Unit
-    override fun currentPositionMillis(): Long = 4_000
+    override fun currentPositionMillis(): Long = position
 }
 
 @Composable
@@ -329,9 +352,16 @@ internal fun ViewerPreviewFrame(
     withTracks: Boolean = false,
     /** Starts the fake video playing, so the chrome shows its playing layout. */
     playing: Boolean = false,
+    /** A decoded photo to show instead of the generated one. */
+    photoBitmap: Bitmap? = null,
+    /** Moves through the video with the frame strip instead of the seek bar. */
+    filmstrip: Boolean = false,
+    loop: Boolean = false,
+    speed: Float = 1f,
+    firstIsVideo: Boolean = false,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) = LightforgeTheme {
-    val items = previewItems
+    val items = remember { if (firstIsVideo) previewItems.drop(12) else previewItems }
     var current by remember { mutableStateOf(items[selected]) }
     var favorite by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(detailsOpen) }
@@ -349,9 +379,14 @@ internal fun ViewerPreviewFrame(
     }
     DisposableEffect(video) { onDispose { video?.close() } }
     LaunchedEffect(video, playing) { if (playing) video?.play() }
+    LaunchedEffect(video, loop) {
+        if (!loop || video == null) return@LaunchedEffect
+        video.seekTo(2_000); video.setLoopA(); video.seekTo(9_000); video.setLoopB(); video.seekTo(4_000)
+    }
     val photo = remember(current.viewerId) {
         val bitmap = fakePhoto(1200, 900, current.mediaKey?.mediaStoreId ?: 0)
-        if (qr == null) PhotoLoadState.Thumbnail(bitmap)
+        if (photoBitmap != null) PhotoLoadState.Thumbnail(photoBitmap)
+        else if (qr == null) PhotoLoadState.Thumbnail(bitmap)
         else PhotoLoadState.Ready(
             drawable = android.graphics.drawable.BitmapDrawable(null, qr.paint(bitmap)),
             isAnimated = false,
@@ -368,7 +403,10 @@ internal fun ViewerPreviewFrame(
         state = detailsState,
         viewer = {
             Box(Modifier.fillMaxSize()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalFilmstripFrameReader provides PreviewFrameReader) {
                 ViewerContent(
+                    videoScrubbingMode = if (filmstrip) VideoScrubbingMode.Filmstrip else VideoScrubbingMode.LegacySeekBar,
+                    playbackSpeed = speed,
                     media = current,
                     mediaItems = items,
                     photoState = if (current.kind == MediaKind.Image) photo else null,
@@ -406,6 +444,7 @@ internal fun ViewerPreviewFrame(
                     onEnterPip = {},
                     modifier = Modifier.fillMaxSize(),
                 )
+                }
                 overlay?.invoke(this)
             }
         },
@@ -424,6 +463,23 @@ internal fun ViewerPreviewFrame(
         },
     )
 }
+
+/** A white photo with a dark stripe down the middle, so both sides of the bar's contrast show. */
+private fun brightPhoto(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(android.graphics.Color.WHITE)
+    canvas.drawRect(width * 0.45f, 0f, width * 0.6f, height.toFloat(), Paint().apply { color = android.graphics.Color.rgb(90, 60, 30) })
+}
+
+/** The bar over a white photo that reaches the top of the window. */
+@Preview
+@Composable
+fun ViewerBrightPhotoPreview() = ViewerPreviewFrame(selected = 13, detailsOpen = false, motion = true, photoBitmap = remember { brightPhoto(900, 2000) })
+
+/** The bar over the black band above a white landscape photo. */
+@Preview
+@Composable
+fun ViewerBrightLandscapePhotoPreview() = ViewerPreviewFrame(selected = 13, detailsOpen = false, photoBitmap = remember { brightPhoto(1600, 900) })
 
 private enum class PreviewHinge { None, Vertical }
 

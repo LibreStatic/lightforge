@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_audio_mixed">Show audio with photos and videos</string>
+    <string name="portable_audio_kinds">Audio shown</string>
+    <string name="portable_audio_in_backups">Copy audio too</string>
+    <string name="portable_audio_queue_folder">Play the rest of the folder</string>
+    <string name="audio_kind_music">Music</string>
+    <string name="audio_kind_recordings">Recordings</string>
+    <string name="audio_kind_voice_notes">Voice notes</string>
+    <string name="audio_kind_spoken">Podcasts and audiobooks</string>
+    <string name="audio_kind_ringtones">Ringtones</string>
+    <string name="audio_kind_system_sounds">Notification and alarm sounds</string>
+    <string name="settings_card_audio">Audio</string>
+    <string name="settings_audio_mixed_summary">Audio also appears in Photos and in the albums. Off keeps it in its own Audio filter.</string>
+    <string name="settings_audio_queue_folder_summary">When you tap an audio file, the ones after it in the folder play next. Off plays only that file.</string>
+    <string name="settings_audio_kinds_done">Done</string>
+</resources>

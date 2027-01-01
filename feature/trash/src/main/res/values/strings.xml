@@ -5,16 +5,20 @@
     <string name="trash_restore">Restore</string>
     <string name="trash_delete_permanently">Delete permanently</string>
     <string name="trash_expires_on">Deleted automatically on %1$s</string>
+    <string name="trash_until">Until %1$s</string>
     <string name="trash_expiry_unknown">Automatic deletion date unavailable</string>
     <string name="trash_empty_title">Trash is empty</string>
     <string name="trash_empty_description">Deleted items illustration</string>
     <string name="trash_unnamed_item">Untitled item</string>
-    <string name="trash_select">Select</string><string name="trash_retention_info">Items remain in Android’s trash until the system-provided expiration date, soonest-expiring first. Restore anything you want to keep before then.</string><string name="trash_photo_description">Deleted photo</string><string name="trash_video_description">Deleted video</string>
+    <string name="trash_select">Select</string><string name="trash_retention_info">Each item shows how many days are left before it is deleted for good. The ones with the least time left come first. Restore anything you want to keep before then.</string><string name="trash_photo_description">Deleted photo</string><string name="trash_video_description">Deleted video</string>
     <plurals name="trash_selected">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="trash_expires_today">Expires today</string>
+    <!-- For small tiles: the shortest form of "3 days left" and "Expires today". -->
+    <string name="trash_days_left_short">%1$d d</string>
+    <string name="trash_expires_today_short">Today</string>
     <plurals name="trash_days_left">
         <item quantity="one">%1$d day left</item>
         <item quantity="other">%1$d days left</item>

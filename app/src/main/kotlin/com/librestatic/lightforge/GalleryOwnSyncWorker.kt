@@ -21,7 +21,8 @@ class GalleryOwnSyncWorker(context: Context, parameters: WorkerParameters) : Cor
     companion object {
         fun services(context: Context) = OwnSyncServices(
             { RemoteBackupProfiles.read(context) }, OwnStorageConnectionFactory(),
-            AndroidRemoteCredentialVault(context), { ownStorageNetworkAllowed(context) })
+            AndroidRemoteCredentialVault(context), { ownStorageNetworkAllowed(context) },
+            identityScreen = { profile, onClose -> OwnSyncIdentityScreen(profile, onClose) })
         fun controller(context: Context) = OwnSyncController(context,services(context)) { schedule(context,it) }
         fun schedule(context: Context,id: String) {
             require(validOfflineWorkId(id))

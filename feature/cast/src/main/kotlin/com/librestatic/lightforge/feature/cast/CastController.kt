@@ -2,6 +2,7 @@ package com.librestatic.lightforge.feature.cast
 
 import android.content.Context
 import android.content.Intent
+import android.media.session.MediaSession
 import androidx.core.content.ContextCompat
 import com.librestatic.lightforge.feature.cast.jupnp.JupnpCastEngine
 import java.io.IOException
@@ -81,6 +82,10 @@ internal class CastRuntime(
 @OptIn(ExperimentalCoroutinesApi::class)
 object CastController {
     private const val SEARCH_TIMEOUT_MS = 12_000L
+    private const val WIFI_CHECK_MS = 700L
+
+    /** Discovery is UDP, and TVs that are waking up or on a weak signal miss the first question: ask again. */
+    private val SEARCH_AGAIN_AFTER_MS = listOf(1_500L, 2_500L, 4_000L)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -90,6 +95,9 @@ object CastController {
     private val devices = MutableStateFlow<List<RendererDevice>>(emptyList())
     private val timedOut = MutableStateFlow(false)
     private val runtime = MutableStateFlow<CastRuntime?>(null)
+
+    /** The system's view of the running cast; null while nothing is cast. */
+    internal val mediaSession = MutableStateFlow<MediaSession.Token?>(null)
 
     private var discoveryJob: Job? = null
     private var launch: CastLaunch? = null
@@ -119,14 +127,20 @@ object CastController {
 
     fun startDiscovery(context: Context) {
         if (discoveryJob?.isActive == true) return
-        wifi.value = WifiState.Off
+        wifi.value = WifiState.Checking
         val app = context.applicationContext
         devices.value = emptyList()
         timedOut.value = false
         localNetworkGranted.value = CastLocalNetwork.isGranted(app)
         searching.value = true
         discoveryJob = scope.launch {
-            launch { wifiStates(app).collect { wifi.value = it } }
+            launch {
+                wifiStates(app).collectLatest {
+                    // "Off" is also what comes first, before the system reports the link: give it a moment.
+                    if (it is WifiState.Off && wifi.value is WifiState.Checking) delay(WIFI_CHECK_MS)
+                    wifi.value = it
+                }
+            }
             combine(wifi, localNetworkGranted) { w, g -> w to g }
                 .distinctUntilChanged()
                 .collectLatest { (w, granted) -> if (w is WifiState.Connected && granted) discover(app, w) }
@@ -155,6 +169,9 @@ object CastController {
         try {
             withContext(Dispatchers.IO) { found.start() }
             engine = found
+            launch(Dispatchers.IO) {
+                SEARCH_AGAIN_AFTER_MS.forEach { delay(it); found.searchAgain() }
+            }
             found.devices.collect { devices.value = it }
         } catch (e: CancellationException) {
             throw e
@@ -186,6 +203,7 @@ object CastController {
         if (items.isEmpty()) return false
         // A quick second tap reuses the engine the service has not taken yet: only a different, abandoned one is closed.
         staleEngine(launch?.engine, found)?.close()
+        launch?.items?.let(::endPermits)
         launch = CastLaunch(device, items, startIndex, w, slideshowIntervalMs, found)
         handedOff = found
         found.stopSearching()
@@ -203,6 +221,7 @@ object CastController {
 
     /** A finished session disappears; a failed one stays until [dismiss] so the sheet can explain it. */
     internal fun detach(old: CastRuntime) {
+        endPermits(old.queue.state.value.items)
         if (runtime.value === old && old.session.state.value !is CastState.Error) runtime.value = null
     }
 
@@ -211,6 +230,9 @@ object CastController {
         val rt = runtime.value ?: return
         if (rt.session.state.value is CastState.Error) runtime.value = null
     }
+
+    /** What a server lends for one cast is over with it. */
+    private fun endPermits(items: List<CastItem>) = items.forEach { it.permit?.end() }
 
     fun togglePlayPause() {
         val rt = runtime.value ?: return
@@ -224,6 +246,7 @@ object CastController {
 
     fun seekTo(positionMs: Long) { runtime.value?.session?.seekTo(positionMs) }
     fun setVolume(percent: Int) { runtime.value?.session?.setVolume(percent) }
+    fun adjustVolume(deltaPercent: Int) { runtime.value?.session?.adjustVolume(deltaPercent) }
     fun next() { runtime.value?.next() }
     fun previous() { runtime.value?.previous() }
 

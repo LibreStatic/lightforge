@@ -2,6 +2,10 @@
 
 package com.librestatic.lightforge.feature.ownsync
 
+import com.librestatic.lightforge.core.remotestorage.RemoteFailure
+import com.librestatic.lightforge.core.remotestorage.RemoteProfile
+import androidx.activity.compose.BackHandler
+import android.provider.DocumentsContract
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -46,6 +50,7 @@ fun OwnSyncContent(
     var error by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var grantRun by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf<RemoteProfile?>(null) }
     fun action(block: suspend () -> Unit) {
         if (working) return
         working = true
@@ -68,6 +73,13 @@ fun OwnSyncContent(
             if (uri != null && id != null) action { controller.regrant(id, uri) }
         }
     LaunchedEffect(controller) { controller.reconcile() }
+    val identityScreen = controller.identityScreen
+    val checkedServer = checking
+    if (checkedServer != null && identityScreen != null) {
+        BackHandler { checking = null }
+        identityScreen(checkedServer) { checking = null }
+        return
+    }
     Surface(
         modifier =
             Modifier.fillMaxSize()
@@ -133,10 +145,8 @@ fun OwnSyncContent(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(job.name, style = MaterialTheme.typography.titleMedium)
-                        Text(job.tree)
-                        Text(
-                            "→ ${job.profile.host}:${job.profile.port}/${job.profile.share}${job.profile.root}/${job.namespace}"
-                        )
+                        Text(folderName(job.tree))
+                        Text("→ ${job.profile.name} · ${serverFolder(job.profile, job.namespace)}")
                         Text(
                             stringResource(
                                 if (job.policy == OwnSyncPolicy.Additive) R.string.own_sync_additive
@@ -156,10 +166,7 @@ fun OwnSyncContent(
                                 Text(
                                     stringResource(
                                         R.string.own_sync_quarantined,
-                                        output.path
-                                            .dropLast(1)
-                                            .plus(output.quarantine!!)
-                                            .joinToString("/"),
+                                        output.path.joinToString("/"),
                                     )
                                 )
                                 TextButton(
@@ -186,7 +193,12 @@ fun OwnSyncContent(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(jobs.firstOrNull { it.id == run.jobId }?.name ?: run.id)
-                        Text(stringResource(statusLabel(run.status)))
+                        Text(
+                            stringResource(
+                                if (run.refusedByServer && run.status == OwnSyncStatus.WaitingPermission) R.string.own_sync_attention
+                                else statusLabel(run.status)
+                            )
+                        )
                         val done = run.plan.count { it.done }
                         val total = run.plan.count {
                             it.action in
@@ -200,14 +212,25 @@ fun OwnSyncContent(
                             stringResource(
                                 R.string.own_sync_progress,
                                 pluralStringResource(R.plurals.own_sync_progress_operations, total, done, total),
-                                pluralStringResource(
-                                    R.plurals.own_sync_progress_bytes,
-                                    run.bytesDone.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
-                                    run.bytesDone,
+                                stringResource(
+                                    R.string.own_sync_progress_bytes,
+                                    android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, run.bytesDone),
                                 ),
                             )
                         )
-                        if (run.failure != null) Text(stringResource(R.string.own_sync_attention))
+                        val job = jobs.firstOrNull { it.id == run.jobId }
+                        if (run.stoppedForIdentity && job != null) {
+                            Text(stringResource(R.string.own_sync_identity))
+                            if (controller.identityScreen != null)
+                                Button(
+                                    onClick = { checking = job.profile },
+                                    modifier = Modifier.testTag("own-sync-identity-${run.id}"),
+                                ) {
+                                    Text(stringResource(R.string.own_sync_identity_check))
+                                }
+                        } else if (run.failure == RemoteFailure.NO_SPACE.name) Text(stringResource(R.string.own_sync_full))
+                        else if (run.refusedByServer) Text(stringResource(R.string.own_sync_refused))
+                        else if (run.failure != null) Text(stringResource(R.string.own_sync_attention))
                         if (run.status == OwnSyncStatus.AwaitingReview)
                             Button(
                                 onClick = { reviewId = run.id },
@@ -236,7 +259,7 @@ fun OwnSyncContent(
                             ) {
                                 Text(stringResource(R.string.own_sync_resume))
                             }
-                        if (run.status == OwnSyncStatus.WaitingPermission)
+                        if (run.status == OwnSyncStatus.WaitingPermission && !run.refusedByServer)
                             TextButton(
                                 onClick = {
                                     grantRun = run.id
@@ -257,11 +280,13 @@ fun OwnSyncContent(
                             ) {
                                 Text(stringResource(R.string.own_sync_cancel))
                             }
-                        if (run.residuals.isNotEmpty()) {
-                            Text(stringResource(R.string.own_sync_residuals))
-                            run.residuals.forEach {
-                                Text(it, style = MaterialTheme.typography.bodySmall)
-                            }
+                        if (run.status != OwnSyncStatus.Running) {
+                            val there = run.residuals.count { it in run.found }
+                            val unchecked = run.residuals.size - there
+                            if (there > 0)
+                                Text(pluralStringResource(R.plurals.own_sync_unfinished, there, there))
+                            if (unchecked > 0)
+                                Text(pluralStringResource(R.plurals.own_sync_maybe_unfinished, unchecked, unchecked))
                         }
                         if (run.terminal)
                             run.plan
@@ -271,12 +296,7 @@ fun OwnSyncContent(
                                         it.staging != null
                                 }
                                 .forEach { pending ->
-                                    Text(
-                                        pending.path
-                                            .dropLast(1)
-                                            .plus(pending.staging!!)
-                                            .joinToString("/")
-                                    )
+                                    Text(pending.path.joinToString("/"))
                                     TextButton(
                                         onClick = { reviewId = "recover:${run.id}:${pending.id}" },
                                         enabled =
@@ -321,7 +341,7 @@ fun OwnSyncContent(
                         ) {
                             Text(stringResource(R.string.own_sync_source))
                         }
-                        tree?.let { Text(it.toString()) }
+                        tree?.let { Text(folderName(it.toString())) }
                     }
                     items(profiles, key = { it.id }) { profile ->
                         Row(
@@ -337,10 +357,10 @@ fun OwnSyncContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = profileId == profile.id, onClick = null)
-                            Text(
-                                "${profile.name} · ${profile.protocol} · ${profile.host}",
-                                Modifier.weight(1f),
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(profile.name)
+                                Text(serverDetail(profile), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                     item {
@@ -485,6 +505,31 @@ fun OwnSyncContent(
                 }
             },
         )
+    }
+}
+
+/** The chosen folder by its name, never by the address Android keeps for it. */
+@Composable
+private fun folderName(tree: String): String {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val unnamed = stringResource(R.string.own_sync_folder)
+    return remember(tree, unnamed) {
+        runCatching {
+                val uri = Uri.parse(tree)
+                val id = DocumentsContract.getTreeDocumentId(uri)
+                phoneFolderPath(uri.authority, id)
+                    ?: context.contentResolver
+                        .query(
+                            DocumentsContract.buildDocumentUriUsingTree(uri, id),
+                            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                            null,
+                            null,
+                            null,
+                        )
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: unnamed
     }
 }
 

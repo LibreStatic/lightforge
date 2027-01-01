@@ -1,0 +1,22 @@
+<resources>
+    <string name="repair_title">This file is damaged, but it may be recoverable</string>
+    <string name="repair_hint">Choose a working video recorded with the same camera and settings. Your original stays unchanged.</string>
+    <string name="repair_choose">Choose another video</string>
+    <string name="repair_failed">This video didn’t work. Try another recording from the same camera.</string>
+    <string name="repair_working">Recovering video…</string>
+    <string name="repair_save">Save copy</string>
+    <string name="repair_saved">Copy saved in Movies/Lightforge.</string>
+    <string name="repair_save_failed">Couldn’t save the copy. Check your free space and try again.</string>
+    <string name="repair_temporary">Temporary repair</string>
+    <string name="repair_silent">Temporary repair without sound. Check the picture.</string>
+    <string name="repair_change">Try another video</string>
+    <string name="repair_check">Does the picture look right?</string>
+    <string name="repair_check_hint">Check these frames before saving. Leaving the viewer while saving cancels the copy.</string>
+    <string name="repair_warning">Some frames look blank or nearly one color. Try another recording if the picture looks wrong.</string>
+    <string name="repair_unchecked">Some frames couldn’t be checked. Check playback before saving.</string>
+    <string name="repair_connection">Couldn’t read the video from the server. Check your connection and try again.</string>
+    <string name="repair_retry">Retry</string>
+    <string name="repair_space">Not enough space. Free up space and try again.</string>
+    <string name="repair_saving">Saving the copy… Leaving the viewer cancels the copy.</string>
+    <string name="repair_review">Check picture</string>
+</resources>

@@ -83,13 +83,9 @@ internal fun ViewerTooltip(
 }
 
 /**
- * Dark gradients behind the top and bottom chrome so the date, the buttons and the scrubber stay
- * readable over bright photos (bug 21), without the flat bar that covered the media before.
+ * Dark gradient behind the bottom chrome so the scrubber and the actions stay readable over bright
+ * photos (bug 21), without the flat bar that covered the media before. The top one adapts to the photo.
  */
-internal fun Modifier.viewerTopScrim(): Modifier = background(
-    Brush.verticalGradient(0f to GalleryOverlayTokens.ScrimTop, 1f to Color.Transparent),
-)
-
 internal fun Modifier.viewerBottomScrim(): Modifier = background(
     Brush.verticalGradient(0f to Color.Transparent, 0.35f to GalleryOverlayTokens.ScrimMiddle, 1f to GalleryOverlayTokens.ScrimBottom),
 )
@@ -110,19 +106,19 @@ internal fun ViewerActionPill(
     restoreLabel: String? = null,
     onDelete: (() -> Unit)? = null,
     deleteLabel: String? = null,
-    /** Icon-only buttons for a short window; the names stay in tooltips and accessibility. */
+    /** Plain icons for the top bar of a short window; the names stay in tooltips and accessibility. */
     compact: Boolean = false,
 ) {
     if (onShare == null && onEdit == null && onToggleFavorite == null && onRestore == null && onDelete == null) return
     Surface(
-        color = GalleryOverlayTokens.ControlSurface,
+        color = if (compact) Color.Transparent else GalleryOverlayTokens.ControlSurface,
         contentColor = GalleryOverlayTokens.Content,
         shape = RoundedCornerShape(28.dp),
         modifier = modifier,
     ) {
         // Equal-width buttons, as wide as the widest label allows within the screen.
         Row(
-            Modifier.width(IntrinsicSize.Max).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.width(IntrinsicSize.Max).padding(horizontal = if (compact) 0.dp else 6.dp, vertical = if (compact) 0.dp else 4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -176,7 +172,7 @@ private fun RowScope.ViewerPillAction(
     // An equal share of the pill, so a long localized label ellipsizes instead of pushing Delete
     // off a narrow phone.
     Box(Modifier.weight(1f)) {
-        ViewerTooltip(label = fullLabel, shortcut = shortcut, above = true) {
+        ViewerTooltip(label = fullLabel, shortcut = shortcut, above = !compact) {
             Column(
                 Modifier
                     .fillMaxWidth()

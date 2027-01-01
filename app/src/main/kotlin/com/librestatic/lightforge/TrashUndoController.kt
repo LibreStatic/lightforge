@@ -24,6 +24,8 @@ class TrashUndoController(
     private val scope: CoroutineScope,
     private val windowMillis: Long = DefaultWindowMillis,
     private val delayFn: suspend (Long) -> Unit = { delay(it) },
+    /** The window of these targets ended without an undo: the move to trash is final. */
+    private val onWindowClosed: (List<MediaActionTarget>) -> Unit = {},
     private val cleanup: suspend (List<Pair<String, String>>) -> Unit,
 ) {
     private val pendingTargets = ArrayList<MediaActionTarget>()
@@ -74,10 +76,12 @@ class TrashUndoController(
     /** Closes the window without an undo and runs the deferred clean-up. */
     fun expireNow() {
         val parents = offeredParents
+        val closed = mutableOffer.value?.targets.orEmpty()
         val job = expiry
         expiry = null
         offeredParents = emptyList()
         mutableOffer.value = null
+        if (closed.isNotEmpty()) onWindowClosed(closed)
         job?.cancel()
         if (parents.isNotEmpty()) scope.launch { cleanup(parents) }
     }

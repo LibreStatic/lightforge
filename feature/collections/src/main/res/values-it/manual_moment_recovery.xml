@@ -1,13 +1,13 @@
 <resources>
     <string name="manual_recovery_committed">Il ricordo è già stato salvato</string>
-    <string name="manual_recovery_missing">Il ricordo non è stato salvato</string>
-    <string name="manual_recovery_conflict">La bozza è diversa dal ricordo salvato</string>
+    <string name="manual_recovery_missing">Impossibile salvare il ricordo</string>
+    <string name="manual_recovery_conflict">È già salvata un’altra versione di questo ricordo</string>
     <string name="manual_recovery_unavailable">Non è stato possibile verificare se è stato salvato</string>
     <string name="manual_recovery_dismiss_info">Le tue foto non verranno eliminate</string>
     <string name="manual_recovery_open">Apri ricordo</string>
     <string name="manual_recovery_retry">Salva ora</string>
     <string name="manual_recovery_check">Riprova</string>
-    <string name="manual_recovery_dismiss">Scarta bozza</string>
+    <string name="manual_recovery_dismiss">Scarta</string>
     <string name="manual_recovery_later">Più tardi</string>
     <string name="manual_recovery_untitled">Ricordo senza titolo</string>
     <plurals name="manual_recovery_photo_count"><item quantity="one">%1$d foto</item><item quantity="many">%1$d foto</item><item quantity="other">%1$d foto</item></plurals>

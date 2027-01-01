@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
+import com.librestatic.lightforge.core.designsystem.GalleryNoticePage
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -82,26 +83,15 @@ fun PublicationRecoveriesContent(onBack: () -> Unit, modifier: Modifier = Modifi
                 icon = GalleryIcons.History,
                 hero = true,
                 modifier = Modifier.weight(1f).fillMaxWidth().testTag("publication-recoveries-empty"),
-            ) else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("publication-recoveries-list"), contentPadding = PaddingValues(16.dp),
+            ) else if (state.entries.isEmpty()) GalleryNoticePage(
+                Modifier.weight(1f).testTag("publication-recoveries-list"), PaddingValues(16.dp),
+            ) {
+                if (state.busy || !state.initialized) RecoveriesBusy()
+                state.message?.let { RecoveriesMessage(it) }
+            } else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("publication-recoveries-list"), contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (state.busy || !state.initialized) item("busy") {
-                    Column {
-                        GalleryIndeterminateProgressIndicator(Modifier.fillMaxWidth().testTag("publication-recoveries-busy"))
-                        Text(stringResource(R.string.publication_recoveries_loading))
-                    }
-                }
-                state.message?.let { message -> item("message") {
-                    val success = message == PublicationRecoveryMessage.Completed
-                    Surface(color = if (success) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                        contentColor = if (success) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer) {
-                        Text(stringResource(when (message) {
-                            PublicationRecoveryMessage.LoadError -> R.string.publication_recoveries_error
-                            PublicationRecoveryMessage.Changed -> R.string.publication_recoveries_changed
-                            PublicationRecoveryMessage.Failed -> R.string.publication_recoveries_failed
-                            PublicationRecoveryMessage.Completed -> R.string.publication_recoveries_completed
-                        }), Modifier.padding(12.dp).testTag("publication-recoveries-message"))
-                    }
-                } }
+                if (state.busy || !state.initialized) item("busy") { RecoveriesBusy() }
+                state.message?.let { message -> item("message") { RecoveriesMessage(message) } }
                 items(state.entries, key = { it.key }) { entry ->
                     val selected = entry.key == state.selectedKey
                     Surface(Modifier.fillMaxWidth().selectable(selected, enabled = !state.busy, role = Role.RadioButton,
@@ -128,8 +118,7 @@ fun PublicationRecoveriesContent(onBack: () -> Unit, modifier: Modifier = Modifi
                             permissions.backingFileMissing -> "MissingBacking"
                             else -> proof.status ?: proof.entry.phase
                         })))
-                        proof.pendingHash?.let { Text(stringResource(R.string.publication_recoveries_hash, it)) }
-                        proof.pendingSize?.let { Text(stringResource(R.string.publication_recoveries_bytes, it)) }
+                        proof.pendingSize?.let { Text(stringResource(R.string.publication_recoveries_bytes, android.text.format.Formatter.formatFileSize(context, it))) }
                         preview?.let { bitmap ->
                             Image(bitmap.asImageBitmap(), stringResource(R.string.publication_recoveries_preview),
                                 Modifier.fillMaxWidth().heightIn(max = 300.dp).testTag("publication-recoveries-preview"), contentScale = ContentScale.Fit)
@@ -160,8 +149,7 @@ fun PublicationRecoveriesContent(onBack: () -> Unit, modifier: Modifier = Modifi
                     }))
                     Text(stringResource(R.string.publication_recoveries_id, confirmation.proof.entry.id))
                     Text(confirmation.proof.destinationName ?: stringResource(R.string.publication_recoveries_no_destination))
-                    confirmation.proof.pendingHash?.let { Text(stringResource(R.string.publication_recoveries_hash, it)) }
-                    confirmation.proof.pendingSize?.let { Text(stringResource(R.string.publication_recoveries_bytes, it)) }
+                    confirmation.proof.pendingSize?.let { Text(stringResource(R.string.publication_recoveries_bytes, android.text.format.Formatter.formatFileSize(context, it))) }
                 }
             },
             confirmButton = { TextButton(onClick = model::confirm, enabled = !state.busy, modifier = Modifier.testTag("publication-recoveries-confirm")) { Text(stringResource(R.string.publication_recoveries_confirm)) } },
@@ -197,4 +185,26 @@ private fun recoveryActionLabel(action: PublicationRecoveryAction) = when (actio
     PublicationRecoveryAction.Complete -> R.string.publication_recoveries_complete
     PublicationRecoveryAction.RemovePending -> R.string.publication_recoveries_remove
     PublicationRecoveryAction.Forget -> R.string.publication_recoveries_forget
+}
+
+@Composable
+private fun RecoveriesBusy() {
+    Column {
+        GalleryIndeterminateProgressIndicator(Modifier.fillMaxWidth().testTag("publication-recoveries-busy"))
+        Text(stringResource(R.string.publication_recoveries_loading))
+    }
+}
+
+@Composable
+private fun RecoveriesMessage(message: PublicationRecoveryMessage) {
+    val success = message == PublicationRecoveryMessage.Completed
+    Surface(color = if (success) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+        contentColor = if (success) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer) {
+        Text(stringResource(when (message) {
+            PublicationRecoveryMessage.LoadError -> R.string.publication_recoveries_error
+            PublicationRecoveryMessage.Changed -> R.string.publication_recoveries_changed
+            PublicationRecoveryMessage.Failed -> R.string.publication_recoveries_failed
+            PublicationRecoveryMessage.Completed -> R.string.publication_recoveries_completed
+        }), Modifier.padding(12.dp).testTag("publication-recoveries-message"))
+    }
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_mode_all_folders">All folders</string>
+    <string name="remote_saving_full">The phone is almost full</string>
+    <string name="remote_saving_full_detail">Photos and thumbnails are no longer being saved here. The ones already saved are still shown, and the rest open from the server.</string>
+    <string name="remote_saving_small">Saving small photos · %1$,d of %2$,d</string>
+    <string name="remote_saving_no_limit">No limit</string>
+    <string name="remote_saving_floor_help">Saving pauses while the phone has about 1 GB free or less. What you open is still shown.</string>
+    <string name="remote_saving_used">%1$s used</string>
+    <string name="remote_saving_thumbnails">Thumbnails: %1$s</string>
+    <string name="remote_saving_photos">Complete photos: %1$s</string>
+    <string name="remote_saving_videos">Beginnings of videos: %1$s</string>
+    <string name="remote_saving_small_count">Small photos saved: %1$,d</string>
+    <string name="remote_net_roaming">Mobile data while roaming</string>
+    <string name="remote_net_photos">Download complete photos on screen</string>
+    <string name="remote_net_photos_help">Also the ones just above and below</string>
+    <string name="remote_net_small">Download small photos</string>
+    <string name="remote_net_small_help">Under 100 KB. All the ones in the open folder, or in the whole album in “All files”.</string>
+    <string name="remote_net_videos">Download the beginning of videos on screen</string>
+    <string name="remote_net_videos_help">The first 5 seconds, so that they play at once</string>
+    <string name="remote_net_size">Largest photo to download by itself</string>
+    <string name="remote_net_nothing">Only what you open</string>
+    <string name="remote_net_sum_thumbnails">thumbnails</string>
+    <string name="remote_net_sum_photos">photos up to %1$s</string>
+    <string name="remote_net_sum_small">small photos</string>
+    <string name="remote_net_sum_videos">beginnings of videos</string>
+    <string name="remote_net_by_itself">By itself: %1$s</string>
+    <string name="remote_saving_levels_help">Every folder below the open one. With many folders on the server it can take long and use more data.</string>
+    <string name="remote_mode_files_short">Files</string>
+    <string name="remote_mode_folders_short">Subfolders</string>
+</resources>

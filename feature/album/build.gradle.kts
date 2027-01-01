@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":core:navigation"))
     implementation(project(":core:database"))
     implementation(project(":core:thumbnail"))
+    implementation(project(":feature:photos"))
     implementation(project(":core:selection"))
     implementation(libs.androidx.paging.compose)
     implementation(platform(libs.compose.bom))

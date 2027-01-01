@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_video_waiting">En attente du chargement de la vidéo</string>
+    <string name="viewer_waiting_for_server">En attente du serveur…</string>
+</resources>

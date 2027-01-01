@@ -56,6 +56,7 @@ object PortableOrganizationCodec {
             if (snapshot.schemaVersion >= 2) list(snapshot.photoRecipes, ::PortablePhotoRecipe)
             if (snapshot.schemaVersion >= 5) list(snapshot.annotations, ::PortableMediaAnnotation)
             if (snapshot.schemaVersion >= 6) list(snapshot.albumFolders, ::PortableAlbumFolder)
+            if (snapshot.schemaVersion >= 7) list(snapshot.serverMarks, ::PortableServerMark)
         }
         return bytes.toByteArray()
     }
@@ -68,7 +69,7 @@ object PortableOrganizationCodec {
         require(header.contentEquals(magic))
         return Reader(input).run {
             val version = i()
-            require(version in 1..6)
+            require(version in 1..PortableOrganizationSnapshot.CurrentSchema)
             val snapshot =
                 PortableOrganizationSnapshot(
                     version,
@@ -92,6 +93,7 @@ object PortableOrganizationCodec {
                     else emptyList(),
                     if (version >= 5) annotations() else emptyList(),
                     if (version >= 6) albumFolders() else emptyList(),
+                    if (version >= 7) serverMarks() else emptyList(),
                 )
             require(input.read() == -1) { "Trailing organization bytes" }
             snapshot.validate()
@@ -289,6 +291,14 @@ object PortableOrganizationCodec {
             }
         }
 
+        fun PortableServerMark(v: PortableServerMark) {
+            s(v.server)
+            s(v.folder)
+            s(v.name)
+            b(v.isFavorite)
+            nl(v.archivedAtMillis)
+        }
+
         fun PortableAutoArchiveReview(v: PortableAutoArchiveReview) {
             b(v.enabled)
             s(v.category)
@@ -480,6 +490,15 @@ object PortableOrganizationCodec {
                         PortableDeviceAlbumRef(s(), l(), ns())
                     },
                 )
+            }
+        }
+
+        /** Own bounds, like annotations. */
+        fun serverMarks(): List<PortableServerMark> {
+            val n = i()
+            require(n in 0..com.librestatic.lightforge.core.model.PortableServerMark.Maximum && n <= input.available())
+            return List(n) {
+                com.librestatic.lightforge.core.model.PortableServerMark(s(), s(), s(), b(), nl())
             }
         }
 

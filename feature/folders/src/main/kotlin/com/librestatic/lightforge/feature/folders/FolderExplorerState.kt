@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.folders
 
+import com.librestatic.lightforge.core.model.folders.FolderPicture
 import com.librestatic.lightforge.core.model.AlbumAvailability
 import com.librestatic.lightforge.core.model.AlbumKey
 import com.librestatic.lightforge.core.model.AlbumSummary
@@ -110,6 +111,8 @@ data class FolderCardUi(
     val directCount: Long = 0,
     val minSortMillis: Long? = null,
     val maxSortMillis: Long? = null,
+    /** When the last changed item was changed. */
+    val maxModifiedMillis: Long? = null,
     /** The folder rules leave this folder out of the library; it is shown dimmed so it can be included again. */
     val isExcluded: Boolean = false,
     val isPinned: Boolean = false,
@@ -119,6 +122,8 @@ data class FolderCardUi(
     val showEvenIfHidden: Boolean = false,
     /** Search results only: the folder's parent path, so equally named folders can be told apart. */
     val pathLabel: String? = null,
+    /** The pictures that stand for the folder, at most three: the chosen cover, then the newest. */
+    val pictures: List<MediaKey> = listOfNotNull(cover),
 )
 
 /**
@@ -200,14 +205,18 @@ sealed interface FolderExplorerUiState {
         val files: FolderCardUi?,
         val folders: List<FolderCardUi>,
         val media: FolderMediaScope? = null,
+        /** The folder whose audio is listed after its photos and videos, or alone with [FolderFileFilter.Audio]. */
+        val sounds: FolderMediaScope? = null,
         val hiddenItems: List<HiddenItemUi> = emptyList(),
         val rootSpace: VolumeSpace? = null,
         val options: FolderViewOptions = FolderViewOptions(),
         /** The name filter applied to the folders below; blank when not searching. */
         val query: String = "",
+        /** The first level of the explorer: the root of the only volume. */
+        val isStart: Boolean = false,
     ) : FolderExplorerUiState {
         /** Nothing to show below the breadcrumb: a placeholder takes the whole viewport. */
-        val isEmpty: Boolean get() = files == null && media == null && folders.isEmpty() && hiddenItems.isEmpty()
+        val isEmpty: Boolean get() = files == null && media == null && sounds == null && folders.isEmpty() && hiddenItems.isEmpty()
     }
 }
 
@@ -264,6 +273,8 @@ fun buildFolderExplorerUiState(
     showEvenIfHidden: Set<String> = emptySet(),
     /** Covers the user chose, by pin key. */
     covers: Map<String, MediaKey> = emptyMap(),
+    /** The person wants audio among photos and videos. */
+    audioWithPhotos: Boolean = false,
 ): FolderExplorerUiState {
     if (tree.volumes.isEmpty()) return FolderExplorerUiState.Empty
     val resolved = resolveLocation(tree, location)
@@ -292,8 +303,9 @@ fun buildFolderExplorerUiState(
         ?.takeIf { it.directCount > 0 && it.bucketId != null }
         ?.let { filesCard(node, it) }
     // The volume root has no folder path to query, so its files are never listed inline.
-    val media = path?.takeIf { files != null || (includeSubfolders && tree.totals(node).totalCount > 0) }
+    val listed = path?.takeIf { files != null || (includeSubfolders && tree.totals(node).totalCount > 0) }
         ?.let { FolderMediaScope(volumeName, it, includeSubfolders, options.fileFilter, options.fileSort) }
+    val onlyAudio = options.fileFilter == FolderFileFilter.Audio
     val here = path?.let(::normalizedFolderPath)
     return FolderExplorerUiState.Folder(
         crumbs = crumbs(tree, volumeName, path, spaces[volumeName]?.label, compactChains),
@@ -301,19 +313,21 @@ fun buildFolderExplorerUiState(
         folders = sortFolderCards(
             if (query.isBlank()) {
                 node.children.map { if (compactChains) it.compactSingleChildChains() else it }
-                    .map { card(tree, it, isRecordedHide, isExcluded, pinned, showEvenIfHidden, covers) }
+                    .map { folderCard(tree, it, isRecordedHide, isExcluded, pinned, showEvenIfHidden, covers) }
             } else {
                 searchCards(tree, node, query.trim(), isRecordedHide, isExcluded, pinned, showEvenIfHidden, covers)
             },
             options,
         ),
-        media = media,
+        media = listed.takeIf { !onlyAudio },
+        sounds = listed.takeIf { onlyAudio || audioWithPhotos && options.fileFilter == FolderFileFilter.All },
         hiddenItems = if (here == null) emptyList() else hiddenItems.filter {
             it.volumeName == volumeName && normalizedFolderPath(it.relativePath) == here
         },
         rootSpace = if (path == null && tree.volumes.size == 1) spaces[volumeName] else null,
         options = options,
         query = query.trim(),
+        isStart = path == null && tree.volumes.size == 1,
     )
 }
 
@@ -333,7 +347,7 @@ private fun searchCards(
         for (child in node.children) {
             if (child.name.contains(query, ignoreCase = true)) {
                 val parent = child.relativePath.orEmpty().trim('/').substringBeforeLast('/', "")
-                found += card(tree, child, isRecordedHide, isExcluded, pinned, showEvenIfHidden, covers).copy(pathLabel = parent.takeIf { it.isNotEmpty() })
+                found += folderCard(tree, child, isRecordedHide, isExcluded, pinned, showEvenIfHidden, covers).copy(pathLabel = parent.takeIf { it.isNotEmpty() })
             }
             walk(child)
         }
@@ -393,9 +407,10 @@ private fun filesCard(node: FolderNode<FolderStats>, stats: FolderStats) = Folde
     directCount = stats.directCount,
     minSortMillis = stats.minSortMillis,
     maxSortMillis = stats.maxSortMillis,
+    maxModifiedMillis = stats.maxModifiedMillis.takeIf { it > 0 },
 )
 
-private fun card(
+internal fun folderCard(
     tree: FolderTree,
     node: FolderNode<FolderStats>,
     isRecordedHide: (FolderLocation) -> Boolean,
@@ -424,6 +439,8 @@ private fun card(
         sizeBytes = totals.totalBytes,
         subfolderCount = node.children.size,
         cover = customCover ?: totals.cover(node.volumeName),
+        pictures = (listOfNotNull(customCover) + totals.newest.map { MediaKey(node.volumeName, it.mediaStoreId) })
+            .ifEmpty { listOfNotNull(totals.cover(node.volumeName)) }.distinct().take(FolderPicture.PerFolder),
         action = action,
         location = location,
         hasCustomCover = customCover != null,
@@ -433,6 +450,7 @@ private fun card(
         directCount = stats?.directCount ?: 0,
         minSortMillis = totals.minSortMillis,
         maxSortMillis = totals.maxSortMillis,
+        maxModifiedMillis = totals.maxModifiedMillis,
         isExcluded = isExcluded(node.volumeName, stats?.bucketId, node.relativePath.orEmpty()),
         isPinned = pinKeyOf(location) in pinned,
         showEvenIfHidden = pinKeyOf(location) in showEvenIfHidden,

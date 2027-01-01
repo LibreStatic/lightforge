@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="creation_collage_publication_uncertain">Der Export ist noch ungeklärt. Die Wiederherstellungsdaten bleiben erhalten. Erneut prüfen oder zurückgehen; eine weitere Kopie bleibt gesperrt.</string>
+    <string name="creation_collage_publication_uncertain">Wir konnten nicht bestätigen, ob die Collage gespeichert wurde. Nichts ist verloren. Prüfe erneut oder gehe zurück; bis das geklärt ist, kann keine weitere Kopie erstellt werden.</string>
     <string name="creation_collage_keep_editing">Weiter bearbeiten</string>
-    <string name="creation_collage_publication_not_started">Für diesen Versuch wurde keine veröffentlichte Kopie gefunden. Wähle Weiter bearbeiten, um ohne Export zum Entwurf zurückzukehren.</string>
-    <string name="creation_collage_publication_conflict">Der Exporteintrag oder die gespeicherte Kopie passt nicht zu dieser Collage. Die Wiederherstellungsdaten bleiben erhalten; es wird keine weitere Kopie erstellt.</string>
-    <string name="creation_collage_publication_unreadable">Der vorherige Export konnte nicht geprüft werden. Die Wiederherstellungsdaten bleiben erhalten. Erneut prüfen oder später zurückkehren.</string>
-    <string name="creation_collage_check_export">Export prüfen</string>
-    <string name="creation_collage_sources_unavailable">Die Originalfotos sind nicht verfügbar oder wurden geändert. Gespeicherte Kopien lassen sich prüfen, aber eine weitere Kopie bleibt gesperrt.</string>
-    <string name="creation_collage_published_new_draft">Um eine weitere Kopie zu bearbeiten, gehe zurück und starte eine neue Collage. Diese gespeicherte PNG-Datei bleibt erhalten.</string>
+    <string name="creation_collage_publication_not_started">Für diesen Versuch wurde keine gespeicherte Kopie gefunden. Wähle Weiter bearbeiten, um ohne Speichern zu deinem Entwurf zurückzukehren.</string>
+    <string name="creation_collage_publication_conflict">Die gespeicherte Kopie passt nicht zu dieser Collage. Nichts ist verloren, und es wird keine neue Kopie erstellt.</string>
+    <string name="creation_collage_publication_unreadable">Das frühere Speichern konnte nicht geprüft werden. Nichts ist verloren. Prüfe erneut oder komme später wieder.</string>
+    <string name="creation_collage_check_export">Gespeicherte Kopie prüfen</string>
+    <string name="creation_collage_sources_unavailable">Die Originalfotos sind nicht verfügbar oder haben sich geändert. Du kannst gespeicherte Kopien noch prüfen, aber keine weitere erstellen.</string>
+    <string name="creation_collage_published_new_draft">Um eine weitere Kopie zu bearbeiten, gehe zurück und beginne eine neue Collage. Diese gespeicherte Collage bleibt erhalten.</string>
     <string name="creation_collage_discard_export">Verwerfen und neu beginnen</string>
 </resources>

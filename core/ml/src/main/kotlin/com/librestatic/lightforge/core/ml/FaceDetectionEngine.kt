@@ -203,12 +203,7 @@ class FaceDetectionMlEngine(
                 continue
             }
             val accepted = try {
-                inference.infer(inferenceBitmap)
-                    .sortedWith(compareBy<RawDetectedFace> { it.boundingBox.top }.thenBy { it.boundingBox.left })
-                    .mapNotNull { face ->
-                        val quality = FaceQualityFilter.evaluate(face, inferenceBitmap.width, inferenceBitmap.height)
-                        if (!quality.accepted) null else face to quality
-                    }
+                inference.facesOf(inferenceBitmap, candidate.key(), modelVersion)
             } catch (_: android.graphics.ImageDecoder.DecodeException) {
                 // A hardware-backed thumbnail can defer its decode until the detector reads the
                 // pixels, so the same permanently-undecodable file can surface here instead of at
@@ -231,12 +226,7 @@ class FaceDetectionMlEngine(
                 candidate.volumeName, candidate.mediaStoreId, candidate.generationModified,
                 modelVersion, accepted.size, nowMillis(),
             )
-            dao.replaceFaceDetection(
-                run,
-                accepted.mapIndexed { ordinal, (face, quality) ->
-                    face.entity(candidate, ordinal, quality, modelVersion, bitmapWidth, bitmapHeight)
-                },
-            )
+            dao.replaceFaceDetection(run, accepted)
         }
         if (candidates.size == limit) MlChunkOutcome.More(candidates.last().key(), candidates.size)
         else MlChunkOutcome.Complete(candidates.size)
@@ -254,8 +244,18 @@ class FaceDetectionMlEngine(
     }
 }
 
+/** The faces of a photo that are good enough to know people by, from top to bottom. */
+internal suspend fun FaceDetectionInference.facesOf(bitmap: Bitmap, key: MediaKey, modelVersion: String): List<DetectedFaceEntity> =
+    infer(bitmap)
+        .sortedWith(compareBy<RawDetectedFace> { it.boundingBox.top }.thenBy { it.boundingBox.left })
+        .mapNotNull { face ->
+            val quality = FaceQualityFilter.evaluate(face, bitmap.width, bitmap.height)
+            if (!quality.accepted) null else face to quality
+        }
+        .mapIndexed { ordinal, (face, quality) -> face.entity(key, ordinal, quality, modelVersion, bitmap.width, bitmap.height) }
+
 private fun RawDetectedFace.entity(
-    media: MediaItemEntity,
+    media: MediaKey,
     ordinal: Int,
     quality: FaceQualityResult,
     modelVersion: String,
@@ -279,5 +279,6 @@ private fun RawDetectedFace.entity(
 
 private fun MediaItemEntity.key() = MediaKey(volumeName, mediaStoreId)
 private fun MediaItemEntity.uri() = ContentUris.withAppendedId(
-    MediaStore.Images.Media.getContentUri(volumeName), mediaStoreId,
+    (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(volumeName, mediaStoreId, false)) MediaStore.Video.Media.getContentUri(volumeName)
+            else MediaStore.Images.Media.getContentUri(volumeName)), mediaStoreId,
 )

@@ -6,6 +6,7 @@ import com.librestatic.lightforge.core.preferences.activeFilters
 import com.librestatic.lightforge.core.preferences.withFilterToggled
 import com.librestatic.lightforge.core.preferences.LibrarySettings
 import com.librestatic.lightforge.core.preferences.LibrarySort
+import com.librestatic.lightforge.core.preferences.withSort
 import com.librestatic.lightforge.feature.photos.PhotosFilter
 import com.librestatic.lightforge.feature.photos.PhotosGrouping
 import com.librestatic.lightforge.feature.photos.PhotosSort
@@ -27,6 +28,8 @@ private fun PhotosFilter.toLibrary(): LibraryFilter = when (this) {
     PhotosFilter.Videos -> LibraryFilter.Videos
     PhotosFilter.Animated -> LibraryFilter.Animated
     PhotosFilter.Raw -> LibraryFilter.Raw
+    // It is a list of its own and not a kind of photo: see [rememberPhotosAudio].
+    PhotosFilter.Audio -> LibraryFilter.All
 }
 
 /** The chosen type chips; empty means All. */
@@ -52,18 +55,30 @@ internal fun LibrarySettings.withPhotosGrouping(value: PhotosGrouping): LibraryS
     },
 )
 
-/** Settings combinations the menu does not offer (oldest-modified, Z to A…) show as their field's default order. */
+/** Every order of the settings has its entry in the menu; random has no direction. */
 internal fun LibrarySettings.photosSort(): PhotosSort = when (sort) {
     LibrarySort.DateTaken -> if (ascending) PhotosSort.Oldest else PhotosSort.Newest
-    LibrarySort.DateModified -> PhotosSort.RecentlyModified
-    LibrarySort.Name -> PhotosSort.Name
-    LibrarySort.Size -> PhotosSort.Largest
+    LibrarySort.DateModified -> if (ascending) PhotosSort.LeastRecentlyModified else PhotosSort.RecentlyModified
+    LibrarySort.Name -> if (ascending) PhotosSort.Name else PhotosSort.NameDescending
+    LibrarySort.NameExact -> if (ascending) PhotosSort.NameExact else PhotosSort.NameExactDescending
+    LibrarySort.Path -> if (ascending) PhotosSort.Folder else PhotosSort.FolderDescending
+    LibrarySort.Size -> if (ascending) PhotosSort.Smallest else PhotosSort.Largest
+    LibrarySort.Random -> PhotosSort.Random
 }
 
 internal fun LibrarySettings.withPhotosSort(value: PhotosSort): LibrarySettings = when (value) {
-    PhotosSort.Newest -> copy(sort = LibrarySort.DateTaken, ascending = false)
-    PhotosSort.Oldest -> copy(sort = LibrarySort.DateTaken, ascending = true)
-    PhotosSort.RecentlyModified -> copy(sort = LibrarySort.DateModified, ascending = false)
-    PhotosSort.Name -> copy(sort = LibrarySort.Name, ascending = true)
-    PhotosSort.Largest -> copy(sort = LibrarySort.Size, ascending = false)
+    PhotosSort.Newest -> withSort(LibrarySort.DateTaken, ascending = false)
+    PhotosSort.Oldest -> withSort(LibrarySort.DateTaken, ascending = true)
+    PhotosSort.RecentlyModified -> withSort(LibrarySort.DateModified, ascending = false)
+    PhotosSort.LeastRecentlyModified -> withSort(LibrarySort.DateModified, ascending = true)
+    PhotosSort.Name -> withSort(LibrarySort.Name, ascending = true)
+    PhotosSort.NameDescending -> withSort(LibrarySort.Name, ascending = false)
+    PhotosSort.NameExact -> withSort(LibrarySort.NameExact, ascending = true)
+    PhotosSort.NameExactDescending -> withSort(LibrarySort.NameExact, ascending = false)
+    PhotosSort.Folder -> withSort(LibrarySort.Path, ascending = true)
+    PhotosSort.FolderDescending -> withSort(LibrarySort.Path, ascending = false)
+    PhotosSort.Largest -> withSort(LibrarySort.Size, ascending = false)
+    PhotosSort.Smallest -> withSort(LibrarySort.Size, ascending = true)
+    // Date headings, when shown, keep the newest day on top.
+    PhotosSort.Random -> withSort(LibrarySort.Random, ascending = false)
 }

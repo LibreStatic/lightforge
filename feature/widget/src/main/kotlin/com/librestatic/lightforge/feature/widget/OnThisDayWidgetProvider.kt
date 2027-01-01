@@ -30,7 +30,11 @@ class OnThisDayWidgetProvider : MemoryWidgetProvider() {
         }
         if (!ticket.isActive) return null
         val bitmap = memory?.let {
-            val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it.coverMediaStoreId)
+            val uri = ContentUris.withAppendedId(
+                if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo("external", it.coverMediaStoreId, false)) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                it.coverMediaStoreId,
+            )
             decode(context, manager, id, uri, ticket, TAG)
         }
         if (!ticket.isActive) return null

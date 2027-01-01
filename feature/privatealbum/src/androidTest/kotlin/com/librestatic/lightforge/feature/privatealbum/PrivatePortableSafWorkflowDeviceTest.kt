@@ -146,6 +146,8 @@ class PrivatePortableSafWorkflowDeviceTest {
         }
     }
     private fun click(tag: String) {
+        // The backup is in the menu of the top bar.
+        if (tag == "private-portable-open") compose.onNodeWithTag("private-more").performClick()
         val node = compose.onNodeWithTag(tag)
         if (tag !in setOf("private-portable-open", "private-portable-close")) node.performScrollTo()
         node.assertIsEnabled().performClick()

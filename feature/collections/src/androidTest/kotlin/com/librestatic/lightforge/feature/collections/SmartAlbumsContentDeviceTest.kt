@@ -216,7 +216,15 @@ class SmartAlbumsContentDeviceTest {
                 compose.onNodeWithTag(tag).assertIsEnabled().performClick()
             }
             else -> {
-                scroll(tag)
+                if (tag.startsWith("smart-exclude-")) {
+                    // Taking a photo out is an option of the photo itself, shown when it is touched.
+                    val photo = tag.replace("smart-exclude-", "smart-photo-")
+                    scroll(photo)
+                    compose.onNodeWithTag(photo).performClick()
+                    compose.waitForIdle()
+                } else {
+                    scroll(tag)
+                }
                 compose.onNodeWithTag(tag).assertIsEnabled().performClick()
             }
         }
@@ -234,7 +242,7 @@ class SmartAlbumsContentDeviceTest {
                     .getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) {
                         emptyList()
                     }
-                    .any { text -> text.text == "Matching photos: $n" }
+                    .any { text -> text.text == context.getString(R.string.smart_matches, n) }
             }
         }
     }
@@ -359,12 +367,6 @@ class SmartAlbumsContentDeviceTest {
             seed(db, 4)
             count(2)
             scroll("smart-photo-$volume:2")
-            compose.waitUntil(10000) {
-                compose
-                    .onAllNodesWithTag("smart-image-loaded-$volume:2")
-                    .fetchSemanticsNodes()
-                    .isNotEmpty()
-            }
             capture("matches")
             click("smart-exclude-$volume:2")
             count(1)

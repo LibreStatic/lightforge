@@ -1,8 +1,8 @@
 package com.librestatic.lightforge.feature.photoeditor
 
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.runtime.CompositionLocalProvider
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -29,7 +29,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.pinch
+import com.librestatic.lightforge.core.designsystem.InMemoryMediaEditorLayoutStore
+import com.librestatic.lightforge.core.model.DrawLayer
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import com.librestatic.lightforge.core.editing.image.PhotoAutoEnhancementSuggestions
 import com.librestatic.lightforge.core.model.AdjustKey
 import com.librestatic.lightforge.core.model.ColorMixHue
@@ -57,6 +65,23 @@ class PhotoEditorContentDeviceTest {
     }
 
     @Test
+    fun copyCannotBeSavedWithoutADecodedPhoto() {
+        compose.setContent {
+            LightforgeTheme {
+                PhotoEditorContent(
+                    state = PhotoEditorContentState(),
+                    onBack = {},
+                    onSaveCopy = {},
+                    onApply = {},
+                    onUndo = {},
+                    onRedo = {},
+                )
+            }
+        }
+        compose.onNode(hasText("Save copy")).assertIsNotEnabled()
+    }
+
+    @Test
     fun filtersHistoryAndCopyActionAreExposed() {
         var applied: EditOperation.Look? = null
         var undoCount = 0
@@ -64,7 +89,8 @@ class PhotoEditorContentDeviceTest {
         compose.setContent {
             LightforgeTheme {
                 PhotoEditorContent(
-                    state = PhotoEditorContentState(canUndo = true),
+                    // Saving needs a decoded photo.
+                    state = PhotoEditorContentState(canUndo = true, preview = Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)),
                     onBack = {},
                     onSaveCopy = { saveCount++ },
                     onApply = {},
@@ -179,7 +205,7 @@ class PhotoEditorContentDeviceTest {
         compose.setContent {
             LightforgeTheme {
                 PhotoEditorContent(
-                    state = PhotoEditorContentState(),
+                    state = PhotoEditorContentState(preview = Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)),
                     onBack = {},
                     onSaveCopy = { events += "save" },
                     onApply = {
@@ -255,31 +281,218 @@ class PhotoEditorContentDeviceTest {
     }
 
     @Test
-    fun squareFoldablePlacesToolsBesidePreviewInEitherOrientation() {
+    fun nearSquareWindowPutsTheToolsInARailOverAFullScreenPhoto() {
         val preview = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(900.dp, 1_000.dp))) {
+                LightforgeTheme {
+                    PhotoEditorContent(
+                        state = PhotoEditorContentState(preview = preview, originalPreview = preview),
+                        onBack = {},
+                        onSaveCopy = {},
+                        onApply = {},
+                        onUndo = {},
+                        onRedo = {},
+                    )
+                }
+            }
+        }
+
+        fun bounds(tag: String) = compose.onNode(hasTestTag(tag)).fetchSemanticsNode().boundsInRoot
+        val stage = bounds("photo-editor-preview")
+        val automatic = bounds("photo-editor-tab-automatic")
+        val crop = bounds("photo-editor-tab-crop")
+        val options = bounds("photo-editor-options")
+        assertTrue("The tools must be stacked in a rail", crop.top >= automatic.bottom)
+        assertTrue("The rail must be at the end side", crop.left > stage.center.x)
+        assertTrue("The options must be beside the rail", options.right <= crop.left)
+        assertTrue("The photo must keep the whole window", stage.right >= crop.right)
+    }
+
+    @Test
+    fun toolsFoldInTwoStepsAndComeBack() {
         compose.setContent {
             LightforgeTheme {
                 PhotoEditorContent(
-                    state = PhotoEditorContentState(preview = preview),
+                    state = PhotoEditorContentState(),
                     onBack = {},
                     onSaveCopy = {},
                     onApply = {},
                     onUndo = {},
                     onRedo = {},
-                    modifier = Modifier.requiredSize(width = 900.dp, height = 1_000.dp),
                 )
             }
         }
 
-        val previewBounds = compose.onNode(hasContentDescription("Photo edit preview"))
-            .assertIsDisplayed()
-            .fetchSemanticsNode()
-            .boundsInRoot
-        val toolsBounds = compose.onNode(hasTestTag("photo-editor-tab-crop"))
-            .fetchSemanticsNode().boundsInRoot
+        compose.onNode(hasTestTag("photo-editor-options")).assertIsDisplayed()
+        compose.onNode(hasContentDescription("Hide options")).performClick()
+        compose.onNode(hasTestTag("photo-editor-options")).assertDoesNotExist()
+        compose.onNode(hasTestTag("photo-editor-tab-crop")).assertIsDisplayed()
+        compose.onNode(hasContentDescription("Hide tools")).performClick()
+        compose.onNode(hasTestTag("photo-editor-tab-crop")).assertDoesNotExist()
+        compose.onNode(hasContentDescription("Undo")).assertIsDisplayed()
+        compose.onNode(hasContentDescription("Show tools")).performClick()
+        compose.onNode(hasTestTag("photo-editor-options")).assertIsDisplayed()
+    }
 
-        // A near-square window gets media | inspector whichever way it is held (bug 23).
-        assertTrue("Square foldable tools must sit beside the preview", toolsBounds.left >= previewBounds.right)
+    @Test
+    fun choosingFillAfterAPinchGoesToItsPositionAndResetKeepsIt() {
+        val preview = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+        compose.setContent {
+            LightforgeTheme {
+                PhotoEditorContent(
+                    state = PhotoEditorContentState(preview = preview, originalPreview = preview),
+                    onBack = {},
+                    onSaveCopy = {},
+                    onApply = {},
+                    onUndo = {},
+                    onRedo = {},
+                    layoutStore = InMemoryMediaEditorLayoutStore(),
+                )
+            }
+        }
+        fun pinch() = compose.onNode(hasTestTag("photo-editor-preview")).performTouchInput {
+            val middle = Offset(centerX, height * 0.35f)
+            pinch(middle - Offset(40f, 0f), middle - Offset(200f, 0f), middle + Offset(40f, 0f), middle + Offset(200f, 0f))
+        }
+
+        compose.onNode(hasTestTag("photo-editor-zoom-reset")).assertIsNotEnabled()
+        pinch()
+        compose.onNode(hasTestTag("photo-editor-zoom-reset")).assertIsEnabled()
+        compose.onNode(hasTestTag("photo-editor-fill-toggle")).performClick()
+        compose.onNode(hasTestTag("photo-editor-zoom-reset")).assertIsNotEnabled()
+        pinch()
+        compose.onNode(hasTestTag("photo-editor-zoom-reset")).performClick()
+        compose.onNode(hasTestTag("photo-editor-zoom-reset")).assertIsNotEnabled()
+        compose.onNode(hasTestTag("photo-editor-fill-toggle")).assertIsSelected()
+    }
+
+    @Test
+    fun withoutFreeMovementThePhotoStopsAtItsEdgesInEveryToolAndTheMoreTabTurnsItBackOn() {
+        val preview = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+        val setting = mutableStateOf(false)
+        compose.setContent {
+            LightforgeTheme {
+                CompositionLocalProvider(LocalPhotoFreeMove provides PhotoFreeMove(setting)) {
+                    PhotoEditorContent(
+                        state = PhotoEditorContentState(preview = preview, originalPreview = preview),
+                        onBack = {},
+                        onSaveCopy = {},
+                        onApply = {},
+                        onUndo = {},
+                        onRedo = {},
+                        onOpenWith = {},
+                        layoutStore = InMemoryMediaEditorLayoutStore(),
+                    )
+                }
+            }
+        }
+        val description = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.photo_editor_preview_description)
+        fun photoLeft(): Float {
+            compose.waitForIdle()
+            return compose.onNode(hasContentDescription(description)).fetchSemanticsNode().positionInRoot.x
+        }
+        fun drag() = compose.onNode(hasTestTag("photo-editor-preview")).performTouchInput {
+            val start = Offset(width * 0.3f, height * 0.25f)
+            val travel = Offset(width * 0.25f, 0f)
+            val apart = Offset(120f, 0f)
+            pinch(start, start + travel, start + apart, start + apart + travel)
+        }
+        for (tab in listOf("automatic", "adjust", "draw", "more")) {
+            scrolledTo("photo-editor-tab-$tab").performClick()
+            val before = photoLeft()
+            drag()
+            assertEquals("$tab must keep the photo at its edges", before, photoLeft(), 2f)
+        }
+        val before = photoLeft()
+        scrolledTo("photo-editor-free-move").performClick()
+        assertTrue(setting.value)
+        drag()
+        assertTrue(photoLeft() > before + 50f)
+        // Off again: the photo comes back by itself.
+        compose.onNode(hasTestTag("photo-editor-free-move")).performClick()
+        assertEquals(before, photoLeft(), 2f)
+    }
+
+    @Test
+    fun whileDrawingTwoFingersTakeTheCornerToTheMiddleAndOneFingerDrawsThere() {
+        val preview = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+        var layers by mutableStateOf(emptyList<DrawLayer>())
+        compose.setContent {
+            LightforgeTheme {
+                PhotoEditorContent(
+                    state = PhotoEditorContentState(preview = preview, originalPreview = preview, drawLayers = layers),
+                    onBack = {},
+                    onSaveCopy = {},
+                    onApply = { if (it is EditOperation.Draw) layers = it.layers },
+                    onUndo = {},
+                    onRedo = {},
+                    layoutStore = InMemoryMediaEditorLayoutStore(),
+                )
+            }
+        }
+        scrolledTo("photo-editor-tab-draw").performClick()
+        // The options would cover the middle of the screen, where the stroke below starts.
+        compose.onNode(hasContentDescription("Hide options")).performClick()
+        val stage = compose.onNode(hasTestTag("photo-editor-preview"))
+        // Both fingers go down and right together: the photo's top left corner moves to the middle of the screen.
+        repeat(3) {
+            stage.performTouchInput {
+                val start = Offset(width * 0.3f, height * 0.25f)
+                val travel = Offset(width * 0.4f, height * 0.2f)
+                val apart = Offset(120f, 0f)
+                pinch(start, start + travel, start + apart, start + apart + travel)
+            }
+        }
+        compose.waitForIdle()
+        assertTrue("Two fingers must not draw", layers.isEmpty())
+        // Left of the middle there is no photo any more.
+        stage.performTouchInput { swipe(Offset(width * 0.1f, height * 0.45f), Offset(width * 0.3f, height * 0.45f), 200) }
+        compose.waitForIdle()
+        assertTrue("Drawing must only start on the photo", layers.isEmpty())
+        stage.performTouchInput { swipe(Offset(width * 0.6f, height * 0.52f), Offset(width * 0.8f, height * 0.54f), 200) }
+        compose.waitForIdle()
+        assertEquals(1, layers.size)
+        val first = (layers.single() as DrawLayer.Stroke).points.first()
+        assertTrue("The stroke must start near the top left corner: $first", first.x < 0.35f && first.y < 0.35f)
+    }
+
+    @Test
+    fun theOptionsTurnSeeThroughWhileAStrokeGoesUnderThemAndComeBack() {
+        val preview = Bitmap.createBitmap(300, 600, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
+        compose.setContent {
+            LightforgeTheme(darkTheme = false) {
+                PhotoEditorContent(
+                    state = PhotoEditorContentState(preview = preview, originalPreview = preview),
+                    onBack = {},
+                    onSaveCopy = {},
+                    onApply = {},
+                    onUndo = {},
+                    onRedo = {},
+                    layoutStore = InMemoryMediaEditorLayoutStore(),
+                )
+            }
+        }
+        scrolledTo("photo-editor-tab-draw").performClick()
+        val options = compose.onNode(hasTestTag("photo-editor-options"))
+        // How much of the red photo comes through the panel's plain start edge.
+        fun redness(): Float {
+            val pixels = options.captureToImage().toPixelMap()
+            return pixels[12, pixels.height / 2].let { it.red - it.green }
+        }
+        val atRest = redness()
+        val panel = options.fetchSemanticsNode().boundsInRoot
+        val stage = compose.onNode(hasTestTag("photo-editor-preview"))
+        stage.performTouchInput {
+            down(Offset(centerX, panel.top - 300f))
+            moveTo(Offset(centerX, panel.top - 150f))
+            moveTo(Offset(centerX, panel.top + 60f))
+        }
+        val under = redness()
+        stage.performTouchInput { up() }
+        val after = redness()
+        assertTrue("rest=$atRest under=$under", atRest < 0.15f && under > atRest + 0.3f)
+        assertEquals(atRest, after, 0.02f)
     }
 
     @Test

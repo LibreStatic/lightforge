@@ -10,6 +10,8 @@ internal fun surfaceIsFullBleed(route: SurfaceRoute): Boolean = when (route) {
     SurfaceRoute.VideoEditor,
     SurfaceRoute.PrivateAlbum,
     SurfaceRoute.PrivateAlbumPicker,
+    // Its photos open in the same route, full screen; the other screens apply the insets themselves.
+    SurfaceRoute.RemoteAlbums,
     -> true
     else -> false
 }
@@ -46,12 +48,10 @@ internal fun surfaceControlsNeedTopInset(route: SurfaceRoute): Boolean =
     surfaceIsFullBleed(route) || surfaceOwnsTopBar(route)
 
 /**
- * Routes that keep the navigation rail beside them when the window has one. Every library and
- * collection screen keeps it, so opening Places, Memories, People, PDF Studio, Cleanup or Smart
- * albums never drops the rail; focal tasks (viewer, editors, creation flows, the private album)
- * take the whole window instead.
+ * Viewers, editors, creation flows and the private album take the whole window: no navigation panel
+ * and no player bar.
  */
-internal fun surfaceShowsNavigationRail(route: SurfaceRoute): Boolean = when (route) {
+internal fun surfaceIsFocalTask(route: SurfaceRoute): Boolean = when (route) {
     SurfaceRoute.Viewer,
     SurfaceRoute.PhotoEditor,
     SurfaceRoute.VideoEditor,
@@ -64,6 +64,35 @@ internal fun surfaceShowsNavigationRail(route: SurfaceRoute): Boolean = when (ro
     SurfaceRoute.MomentEdit,
     SurfaceRoute.PrivateAlbum,
     SurfaceRoute.PrivateAlbumPicker,
+    -> true
+    else -> false
+}
+
+/** The section the panel marks: results opened from a Collections tile still belong to Collections. */
+internal fun markedSection(tab: RootTab, searchFromCollections: Boolean): RootTab =
+    if (tab == RootTab.Search && searchFromCollections) RootTab.Collections else tab
+
+/** Where Back leads from a section other than Photos. */
+internal fun rootBackTarget(tab: RootTab, searchFromCollections: Boolean): RootTab =
+    if (markedSection(tab, searchFromCollections) != tab) RootTab.Collections else RootTab.Photos
+
+/**
+ * Routes that keep the floating navigation panel: Photos, Collections, Search and every list opened
+ * from them, on the device or on a server. Forms and setup flows go without it, as their switches
+ * and buttons sit where the panel would. Screens inside these that need the whole window hide it
+ * themselves with HideNavigationPanel.
+ */
+internal fun surfaceShowsNavigationPanel(route: SurfaceRoute): Boolean = !surfaceIsFocalTask(route) && when (route) {
+    SurfaceRoute.Settings,
+    SurfaceRoute.About,
+    SurfaceRoute.LocalBackup,
+    SurfaceRoute.LocalBackupTasks,
+    SurfaceRoute.RemoteBackup,
+    SurfaceRoute.OwnSync,
+    SurfaceRoute.LocalSharing,
+    SurfaceRoute.PublicationRecoveries,
+    SurfaceRoute.Import,
+    SurfaceRoute.PdfStudio,
     -> false
     else -> true
 }

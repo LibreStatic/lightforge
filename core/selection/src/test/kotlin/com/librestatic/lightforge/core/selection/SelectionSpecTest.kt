@@ -1,6 +1,8 @@
 package com.librestatic.lightforge.core.selection
 
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.RemoteVolume
+import com.librestatic.lightforge.core.model.ServerVolume
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -13,6 +15,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SelectionSpecTest {
+    @Test
+    fun `photos of a stack join right behind its cover and share its number`() {
+        val picked = SelectionSpec.explicit(listOf(key(1), key(10), key(2)))
+        val whole = SelectionReducer.insertAfter(picked, key(10), listOf(key(10), key(11), key(12)))
+        assertEquals(listOf(1L, 10L, 11L, 12L, 2L), whole.keys.map { it.mediaStoreId })
+
+        val stack = listOf(10L, 11L, 12L).associate { key(it) to "burst" }
+        val numbers = SelectionReducer.pickNumbers(whole.keys, stack)
+        assertEquals(listOf(1, 2, 2, 2, 3), whole.keys.map { numbers[it] })
+        // A photo picked before the rest of its stack keeps its place.
+        val again = SelectionReducer.insertAfter(whole, key(10), listOf(key(12), key(13)))
+        assertEquals(listOf(1L, 10L, 13L, 11L, 12L, 2L), again.keys.map { it.mediaStoreId })
+    }
+
     @Test
     fun `set selected is idempotent in explicit and query all modes`() {
         val explicit = SelectionSpec.explicit(listOf(key(1)))
@@ -147,4 +163,46 @@ class SelectionSpecTest {
     }
 
     private fun key(id: Long) = MediaKey("external_primary", id)
+
+    @Test
+    fun `everything on the device never includes a photo of a server`() {
+        for (volume in listOf(ServerVolume, RemoteVolume, "server:nas", "audio:external_primary", "cloud")) {
+            val server = MediaKey(volume, 3)
+            val all = SelectionReducer.selectAll(MediaQuery())
+            assertFalse(SelectionReducer.isSelected(all, server))
+            assertSame(all, SelectionReducer.toggle(all, server))
+            assertSame(all, SelectionReducer.setSelected(all, server, true))
+            // Picked by hand it is one more, and never the one of the device with its number.
+            val one = SelectionReducer.toggle(SelectionSpec.explicit(), server)
+            assertTrue(SelectionReducer.isSelected(one, server))
+            assertFalse(SelectionReducer.isSelected(one, key(3)))
+        }
+    }
+
+    private val everywhere = SelectionReducer.selectAll(MediaQuery(), servers = true) as SelectionSpec.Everywhere
+
+    private fun onServer(id: Long) = MediaKey(ServerVolume, id)
+
+    @Test
+    fun `everything with servers takes both and each one can be left out`() {
+        assertTrue(SelectionReducer.isSelected(everywhere, onServer(1), true))
+        assertTrue(SelectionReducer.isSelected(everywhere, key(1), true))
+        assertFalse(SelectionReducer.isSelected(everywhere, onServer(1), false))
+
+        val without = SelectionReducer.toggle(SelectionReducer.toggle(everywhere, onServer(1), true), key(2), true) as SelectionSpec.Everywhere
+        assertEquals(setOf(onServer(1)), without.serverExclusions)
+        assertEquals(setOf(key(2)), without.device.exclusions)
+        assertFalse(SelectionReducer.isSelected(without, onServer(1), true))
+        assertTrue("the same number on the device", SelectionReducer.isSelected(without, key(1), true))
+        assertEquals(9L + 4L, SelectionReducer.count(without, queryMatchCount = 10, serverMatchCount = 5))
+        assertEquals(everywhere, SelectionReducer.toggle(SelectionReducer.toggle(without, onServer(1), true), key(2), true))
+    }
+
+    @Test
+    fun `the part of the device never names a photo of a server`() = runBlocking {
+        val without = SelectionReducer.toggle(everywhere, onServer(1), true) as SelectionSpec.Everywhere
+        assertEquals(SelectionSpec.queryAll(MediaQuery()), without.device)
+        assertEquals(SelectionSpec.queryAll(MediaQuery()), SelectionReducer.selectAll(MediaQuery()))
+        assertTrue(runCatching { SelectionSpec.everywhere(without.device, listOf(key(1))) }.isFailure)
+    }
 }

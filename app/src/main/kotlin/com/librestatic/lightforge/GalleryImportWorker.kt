@@ -1,14 +1,14 @@
 package com.librestatic.lightforge
 
-import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import androidx.core.app.NotificationCompat
@@ -16,6 +16,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.librestatic.lightforge.core.mediastore.DestinationSpaceProbe
@@ -23,15 +24,14 @@ import com.librestatic.lightforge.core.mediastore.PendingMediaWriter
 import com.librestatic.lightforge.feature.importer.FileImportLedgerStore
 import com.librestatic.lightforge.feature.importer.ImportEngine
 import com.librestatic.lightforge.feature.importer.ImportEvent
-import com.librestatic.lightforge.feature.importer.ImportProgress
 import com.librestatic.lightforge.feature.importer.ImportProgressUiState
 import com.librestatic.lightforge.feature.importer.ImportResult
-import com.librestatic.lightforge.feature.importer.ImportOptions
+import com.librestatic.lightforge.feature.importer.ImportRun
 import com.librestatic.lightforge.feature.importer.MediaStoreImportSink
-import com.librestatic.lightforge.feature.importer.sanitizeDeviceLabel
 import com.librestatic.lightforge.feature.importer.sanitizeDestination
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.librestatic.lightforge.feature.importer.R as ImportR
@@ -53,61 +53,79 @@ class GalleryImportWorker(context: Context, parameters: WorkerParameters) : Coro
         manager.cancel(ResultId)
         // This is unique work, so nothing else is staging files now.
         ImportFiles.clearStaging(context)
-        ImportRunStore.publish(ImportProgressUiState.Running(label, ImportProgress(0, request.keys.size, "", 0, 0)))
-        runCatching { setForeground(foreground(label, 0, request.keys.size)) }
-        val destination = request.destination?.let { sanitizeDestination(it, label) }
-        recoverOrphans(context, destination ?: "${ImportOptions.ROOT}/${sanitizeDeviceLabel(label)}")
-        // Cancelling (the notification action or the screen) throws out of here; the screen resets the store.
-        val result = run(context, request, label, destination)
-        ImportRunStore.publish(ImportProgressUiState.Finished(label, result))
+        val destination = request.folder()
+        val before = request.keys.size - request.lost(FileImportLedgerStore(ImportFiles.ledgerFile(context)).load()).remaining
+        val status = ImportRunStatus(
+            ImportRun(label, destination, request.keys.size, before, ImportedPhotos.recent(context, destination, before.coerceAtMost(RecentCount))),
+        )
+        status.publish()
+        runCatching { setForeground(foreground(label, before, request.keys.size)) }
+        recoverOrphans(context, destination)
+        val result = try {
+            run(context, request, destination, status)
+        } catch (cancelled: CancellationException) {
+            // Cancelled from the notification: nothing else would tell the screen. A stop by the system runs again.
+            if (Build.VERSION.SDK_INT < 31 || stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) ImportRunStore.publish(null)
+            throw cancelled
+        }
+        var finished = ImportProgressUiState.Finished(status.state.run, result)
+        finished = finished.copy(
+            run = finished.run.copy(recent = ImportedPhotos.recent(context, destination, finished.copied.coerceAtMost(RecentCount))),
+        )
+        ImportRunStore.publish(finished)
         // A request with failed items stays so "Retry failed" can run it again; finished items are skipped.
         if (result is ImportResult.Completed && result.failed.isEmpty()) ImportFiles.clearRequest(context)
-        notifyResult(label, result)
+        notifyResult(finished)
         Result.success()
     }
 
     private suspend fun run(
         context: Context,
         request: ImportRequest,
-        label: String,
-        destination: String?,
+        destination: String,
+        status: ImportRunStatus,
     ): ImportResult {
+        val ledgers = FileImportLedgerStore(ImportFiles.ledgerFile(context))
+        fun lost() = request.lost(ledgers.load())
         val opened = try {
             ImportSources.open(context, request.source)
         } catch (_: IOException) {
-            return ImportResult.SourceLost(0, request.keys.size)
+            return lost()
         } catch (_: SecurityException) {
-            return ImportResult.SourceLost(0, request.keys.size)
+            return lost()
         }
         opened.use {
-            val items = try {
-                request.select(opened.source.list())
+            val listed = try {
+                opened.source.list()
             } catch (_: IOException) {
-                return ImportResult.SourceLost(0, request.keys.size)
+                return lost()
             } catch (_: SecurityException) {
-                return ImportResult.SourceLost(0, request.keys.size)
+                return lost()
             }
+            val missing = request.missing(listed, ledgers.load())
             val sink = MediaStoreImportSink(context.contentResolver, ImportFiles.stageDir(context), spaceProbe)
             val engine = ImportEngine(
-                opened.source, sink, FileImportLedgerStore(ImportFiles.ledgerFile(context)), spaceProbe,
+                opened.source, sink, ledgers, spaceProbe, status::bytes,
             )
             var result: ImportResult? = null
-            engine.run(items, request.deleteAfter, destination).collect { event ->
+            engine.run(request.select(listed), request.deleteAfter, destination, listed).collect { event ->
                 when (event) {
                     is ImportEvent.Progress -> {
-                        ImportRunStore.publish(ImportProgressUiState.Running(label, event.progress))
+                        status.file(event.progress, opened.source) {
+                            ImportedPhotos.recent(context, destination, status.state.copied.coerceAtMost(RecentCount))
+                        }
                         val now = System.currentTimeMillis()
                         if (now - lastForegroundUpdate >= 1_000) {
                             lastForegroundUpdate = now
                             runCatching {
-                                setForegroundAsync(foreground(label, event.progress.done, event.progress.total))
+                                setForegroundAsync(foreground(request.source.label, status.state.copied, status.state.run.total))
                             }
                         }
                     }
                     is ImportEvent.Finished -> result = event.result
                 }
             }
-            return result ?: ImportResult.Completed(0, emptyList(), 0)
+            return request.settle(result ?: ImportResult.Completed(0, emptyList(), 0), missing, ledgers.load())
         }
     }
 
@@ -168,14 +186,26 @@ class GalleryImportWorker(context: Context, parameters: WorkerParameters) : Coro
         return ForegroundInfo(ForegroundId, builder.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
-    private fun notifyResult(label: String, result: ImportResult) {
+    @SuppressLint("MissingPermission") // Checked for every version by areNotificationsEnabled.
+    private fun notifyResult(finished: ImportProgressUiState.Finished) {
         val context = applicationContext
+        val label = finished.run.deviceLabel
+        val result = finished.result
         // Without the notification permission the in-app progress screen is the only report.
-        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return
         val resources = context.resources
         val (title, text) = when (result) {
-            is ImportResult.Completed -> context.getString(ImportR.string.importer_complete_title) to
-                resources.getQuantityString(ImportR.plurals.importer_result_imported, result.imported, result.imported)
+            is ImportResult.Completed -> {
+                val imported =
+                    resources.getQuantityString(ImportR.plurals.importer_result_imported, finished.copied, finished.copied)
+                val failed = finished.run.total - finished.copied
+                if (failed == 0) {
+                    context.getString(ImportR.string.importer_finished_title) to imported
+                } else {
+                    context.getString(ImportR.string.importer_incomplete_title) to imported + " · " +
+                        resources.getQuantityString(ImportR.plurals.importer_result_failed, failed, failed)
+                }
+            }
             is ImportResult.SourceLost -> context.getString(ImportR.string.importer_lost_title) to
                 resources.getQuantityString(
                     ImportR.plurals.importer_lost_body, result.remaining, result.imported, result.remaining,
@@ -204,6 +234,11 @@ class GalleryImportWorker(context: Context, parameters: WorkerParameters) : Coro
         private const val ForegroundId = 0x50000011
         private const val ResultId = 0x50000012
 
+        /** As many as the end of an import shows. */
+        private const val RecentCount = 6
+
+        private fun ImportRequest.folder(): String = sanitizeDestination(destination.orEmpty(), source.label)
+
         /** Free space of the primary volume, which is where every import lands. */
         private val spaceProbe = DestinationSpaceProbe {
             runCatching { StatFs(Environment.getExternalStorageDirectory().path).availableBytes }.getOrNull()
@@ -212,9 +247,10 @@ class GalleryImportWorker(context: Context, parameters: WorkerParameters) : Coro
         /** Saves [request] and starts (or restarts) the import; resuming is the same call. */
         internal fun enqueue(context: Context, request: ImportRequest) {
             ImportFiles.writeRequest(context, request)
-            ImportRunStore.publish(
-                ImportProgressUiState.Running(request.source.label, ImportProgress(0, request.keys.size, "", 0, 0)),
-            )
+            // A resumed import goes on from its count instead of showing zero for a moment.
+            val last = (ImportRunStore.state.value as? ImportProgressUiState.Finished)?.takeIf { it.run.total == request.keys.size }
+            val run = last?.run?.copy(before = last.copied) ?: ImportRun(request.source.label, request.folder(), request.keys.size)
+            ImportRunStatus(run).publish()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 WorkName, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<GalleryImportWorker>().build(),
             )

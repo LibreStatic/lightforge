@@ -110,6 +110,27 @@ class OwnSyncStore(context: Context) {
             after
         }
 
+    /**
+     * Gives the identity the person accepted for [server] to the jobs of that server that still hold the one accepted
+     * until then, and lets the runs that stopped for it go on; their ids are returned to be scheduled. Each file is
+     * written at once. A run left behind by a cut halfway goes on with the next accept.
+     */
+    fun takeIdentity(server: RemoteProfile, shown: String): List<String> =
+        synchronized(lock) {
+            jobs().forEach { job -> job.takingIdentity(server, shown)?.let(::save) }
+            val accepted =
+                jobs()
+                    .filter { it.profile.isSameSavedServer(server) && it.profile.trustedHostKey == shown }
+                    .map { it.id }
+                    .toSet()
+            runs()
+                .filter { it.jobId in accepted && it.afterAcceptedIdentity() != null }
+                .mapNotNull { run ->
+                    val after = update(run.id) { it.afterAcceptedIdentity() ?: it }
+                    after.id.takeIf { after.status == OwnSyncStatus.Queued }
+                }
+        }
+
     private fun validateNamespace(job: OwnSyncJob) {
         require(job.outputs.all { it.path.firstOrNull() == job.namespace })
     }
@@ -198,6 +219,7 @@ class OwnSyncStore(context: Context) {
                 .put("cancel", run.cancelRequested)
                 .put("failure", run.failure)
                 .put("residuals", JSONArray(run.residuals))
+                .put("found", JSONArray(run.found))
                 .put("restoration", run.restoration),
         )
     }
@@ -276,6 +298,7 @@ class OwnSyncStore(context: Context) {
             j.nullString("failure"),
             strings(j, "residuals", 30000),
             j.getBoolean("restoration"),
+            if (j.has("found")) strings(j, "found", 30000) else emptyList(),
         )
 
     companion object {

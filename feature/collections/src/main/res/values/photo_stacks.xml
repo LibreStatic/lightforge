@@ -6,7 +6,7 @@
     <string name="stacks_suggested">Suggested</string>
     <string name="stacks_separated">Separated</string>
     <string name="stacks_create_hint">Select 2–100 photos in Photos, then choose Create stack. Each photo belongs to one saved stack.</string>
-    <string name="stacks_suggestions_hint">Review groups from existing local similarity analysis. Saving a stack preserves your choices independently of analysis.</string>
+    <string name="stacks_suggestions_hint">Review groups of similar photos found on this device. Once you save a stack, it stays as you made it.</string>
     <string name="stacks_separated_hint">Separated photos stay out of stack suggestions until you allow them again.</string>
     <string name="stacks_analysis">Local analysis settings</string>
     <string name="stacks_empty">No stacks here yet</string>
@@ -19,15 +19,15 @@
     <string name="stacks_allow">Allow stack suggestions</string>
     <string name="stacks_back">Back</string>
     <string name="stacks_photo">Photo</string>
-    <string name="stacks_unavailable">Photos are unavailable. Saved references remain.</string>
-    <string name="stacks_cover">Cover</string>
+    <string name="stacks_unavailable">These photos aren’t available right now. The stack is kept.</string>
+    <string name="stacks_cover">Main photo</string>
     <string name="stacks_selected">Selected photo</string>
     <string name="stacks_dimensions">%1$d × %2$d · %3$s</string>
-    <string name="stacks_detail_score">Local edge detail: %1$.1f</string>
+    <string name="stacks_detail_score">Sharpness: %1$.1f</string>
     <string name="stacks_zoom">Zoom: %1$d%%</string>
     <string name="stacks_close_compare">Close comparison</string>
-    <string name="stacks_save">Save with selected cover</string>
-    <string name="stacks_choose_cover">Choose as cover</string>
+    <string name="stacks_save">Save with this main photo</string>
+    <string name="stacks_choose_cover">Set as main photo</string>
     <string name="stacks_compare">Compare photos</string>
     <string name="stacks_separate">Separate selected photo</string>
     <string name="stacks_unstack">Unstack all photos</string>
@@ -37,12 +37,12 @@
     <string name="stacks_save_name">Save name</string>
     <string name="stacks_rename">Rename</string>
     <string name="stacks_changed">This group changed. Reopen it and try again.</string>
-    <string name="stacks_error">The stack action did not finish. Check that the photos are available and not already in another stack.</string>
+    <string name="stacks_error">That didn’t work. Make sure the photos are still there and not already in another stack.</string>
     <string name="stacks_create">Create stack</string>
-    <string name="stacks_collection_hint">Review similar photos, choose a cover and keep your groups on this device.</string>
+    <string name="stacks_collection_hint">Review similar photos, choose a main photo and keep your groups on this device.</string>
     <string name="stacks_missing_title">This stack isn\'t available</string>
     <string name="stacks_more">More options</string>
     <string name="stacks_group_bursts">Group bursts automatically</string>
-    <string name="stacks_group_bursts_body">Camera bursts are stacked from their file names. Your own stacks are never changed.</string>
+    <string name="stacks_group_bursts_body">Burst shots from your camera are stacked together automatically. Your own stacks are never changed.</string>
     <string name="stacks_burst">Burst</string>
 </resources>

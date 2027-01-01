@@ -86,8 +86,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             PortableLocationOverrideEntity::class,
             AlbumFolderEntity::class,
             AlbumFolderMemberEntity::class,
+            AudioItemEntity::class,
+            AudioCheckpointEntity::class,
+            ServerItemEntity::class,
+            ServerSourceEntity::class,
         ],
-    version = 43,
+    version = 48,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
@@ -134,6 +138,10 @@ abstract class GalleryDatabase : RoomDatabase() {
     abstract fun placesDao(): PlacesDao
 
     abstract fun activityDao(): ActivityDao
+
+    abstract fun audioDao(): AudioDao
+
+    abstract fun serverItemsDao(): ServerItemsDao
 }
 
 object GalleryDatabaseFactory {
@@ -701,6 +709,156 @@ object GalleryDatabaseFactory {
         }
     }
 
+    /**
+     * Orders by name and by path read a stored key. The library scan leaves unchanged items alone, so the items already
+     * here get theirs now; [refreshSortKeys] goes through them in the order they are stored, a block at a time.
+     */
+    val Migration45To46 = object : Migration(45, 46) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE media_items ADD COLUMN nameSortKey TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE media_items ADD COLUMN pathSortKey TEXT NOT NULL DEFAULT ''")
+            refreshSortKeys(db)
+        }
+    }
+
+    /** Audio has tables of its own; they are filled from MediaStore once the person allows it. */
+    val Migration46To47 = object : Migration(46, 47) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `audio_items` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, " +
+                "`kind` TEXT NOT NULL, `mimeType` TEXT, `displayName` TEXT, `title` TEXT, `artist` TEXT, `album` TEXT, " +
+                "`albumId` INTEGER, `trackNumber` INTEGER, `sizeBytes` INTEGER NOT NULL, `durationMillis` INTEGER NOT NULL, " +
+                "`dateTakenMillis` INTEGER, `dateAddedSeconds` INTEGER NOT NULL, `dateModifiedSeconds` INTEGER NOT NULL, " +
+                "`timelineSortMillis` INTEGER NOT NULL, `generationAdded` INTEGER NOT NULL, " +
+                "`generationModified` INTEGER NOT NULL, `bucketId` INTEGER, `bucketDisplayName` TEXT, `relativePath` TEXT, " +
+                "`isFavorite` INTEGER NOT NULL, `isTrashed` INTEGER NOT NULL, `dateExpiresSeconds` INTEGER, " +
+                "`isAccessible` INTEGER NOT NULL, `lastSeenScanId` INTEGER NOT NULL, `nameSortKey` TEXT NOT NULL, " +
+                "`pathSortKey` TEXT NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`))",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audio_timeline_keyset` ON `audio_items` (`timelineSortMillis` DESC, `mediaStoreId` DESC, `volumeName` DESC)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audio_volume_bucket` ON `audio_items` (`volumeName`, `bucketId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audio_volume_relative_path` ON `audio_items` (`volumeName`, `relativePath`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `audio_checkpoints` (`volumeName` TEXT NOT NULL, " +
+                "`providerVersion` TEXT NOT NULL, `generation` INTEGER NOT NULL, `lastScannedId` INTEGER NOT NULL, " +
+                "`activeScanId` INTEGER, `scanState` TEXT NOT NULL, `lastSuccessfulSyncMillis` INTEGER, " +
+                "PRIMARY KEY(`volumeName`))",
+            )
+        }
+    }
+
+    /** The photos of servers that Photos shows; empty until the collections are read. */
+    val Migration47To48 = object : Migration(47, 48) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `server_items` (`itemId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`connectionId` TEXT NOT NULL, `folder` TEXT NOT NULL, `displayName` TEXT NOT NULL, " +
+                "`mediaType` INTEGER NOT NULL, `mimeType` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, " +
+                "`modifiedMillis` INTEGER NOT NULL, `dateTakenMillis` INTEGER, `timelineSortMillis` INTEGER NOT NULL, " +
+                "`width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `durationMillis` INTEGER NOT NULL, " +
+                "`isAnimated` INTEGER NOT NULL, `isFavorite` INTEGER NOT NULL, `archivedAtMillis` INTEGER, " +
+                "`firstSeenMillis` INTEGER NOT NULL, `missingSinceMillis` INTEGER, `nameSortKey` TEXT NOT NULL, " +
+                "`pathSortKey` TEXT NOT NULL, `pictureVersion` INTEGER NOT NULL)",
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_server_items_place` ON `server_items` (`connectionId`, `folder`, `displayName`)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_server_items_timeline` ON `server_items` " +
+                "(`missingSinceMillis` ASC, `archivedAtMillis` ASC, `timelineSortMillis` DESC, `itemId` DESC)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_server_items_name` ON `server_items` " +
+                    "(`missingSinceMillis`, `archivedAtMillis`, `nameSortKey`, `itemId`)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_name` ON `media_items` (`nameSortKey`, `mediaStoreId`, `volumeName`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `server_sources` (`connectionId` TEXT NOT NULL, `root` TEXT NOT NULL, " +
+                "`address` TEXT NOT NULL, `rules` TEXT NOT NULL, `completedAtMillis` INTEGER NOT NULL, `isCut` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`connectionId`, `root`))",
+            )
+            letMemoriesAndFacesHaveServerPhotos(db)
+        }
+    }
+
+    /** The same tables without the key that only let in photos of the device; every row, index and trigger stays. */
+    private fun letMemoriesAndFacesHaveServerPhotos(db: SupportSQLiteDatabase) {
+        val key = Regex(""",\s*FOREIGN KEY\s*\([^)]*\)\s*REFERENCES\s*[`"]?media_items[`"]?\s*\([^)]*\)[^,)]*""", RegexOption.IGNORE_CASE)
+        for (table in listOf("moment_members", "moment_covers", "moment_run_candidates", "face_detection_runs", "document_annotations", "memory_person_sources")) {
+            fun texts(sql: String) = db.query(sql, arrayOf<Any>(table)).use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0)) } }
+            val before = texts("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").single()
+            val others = texts("SELECT sql FROM sqlite_master WHERE type IN ('index','trigger') AND tbl_name=? AND sql IS NOT NULL")
+            db.execSQL("CREATE TABLE `_new_$table` " + before.substring(before.indexOf('(')).replace(key, ""))
+            db.execSQL("INSERT INTO `_new_$table` SELECT * FROM `$table`")
+            db.execSQL("DROP TABLE `$table`")
+            db.execSQL("ALTER TABLE `_new_$table` RENAME TO `$table`")
+            others.forEach(db::execSQL)
+        }
+        // Last: SQLite looks at every trigger when it renames a table.
+        AnalysedPhotos.install(db)
+        MomentDiscoverySchema.installSources(db)
+    }
+
+    /** Writes the sort keys of every item from its name and folder. */
+    internal fun refreshSortKeys(db: SupportSQLiteDatabase) {
+        db.compileStatement("UPDATE media_items SET nameSortKey=?, pathSortKey=? WHERE rowid=?").use { update ->
+            var last = Long.MIN_VALUE
+            while (true) {
+                var read = 0
+                db.query(
+                    "SELECT rowid, volumeName, relativePath, displayName FROM media_items WHERE rowid>? ORDER BY rowid LIMIT 1000",
+                    arrayOf<Any>(last),
+                ).use { rows ->
+                    while (rows.moveToNext()) {
+                        read++
+                        last = rows.getLong(0)
+                        val name = if (rows.isNull(3)) null else rows.getString(3)
+                        update.bindString(1, nameSortKey(name))
+                        update.bindString(2, pathSortKey(rows.getString(1), if (rows.isNull(2)) null else rows.getString(2), name))
+                        update.bindLong(3, last)
+                        update.executeUpdateDelete()
+                    }
+                }
+                if (read == 0) return
+            }
+        }
+    }
+
+    /**
+     * Items without a capture date used to sit on the day they came to the phone; now an earlier file date counts.
+     * Only those still on that day move, so a date the person chose stays. No table changes.
+     */
+    val Migration44To45 = object : Migration(44, 45) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """UPDATE media_items SET timelineSortMillis = dateModifiedSeconds * 1000
+                    WHERE dateTakenMillis IS NULL AND timelineSortMillis = dateAddedSeconds * 1000
+                    AND dateModifiedSeconds >= 631152000 AND dateModifiedSeconds < dateAddedSeconds
+                    AND NOT EXISTS (
+                        SELECT 1 FROM portable_timeline_overrides o
+                        WHERE o.volumeName = media_items.volumeName AND o.mediaStoreId = media_items.mediaStoreId
+                    )""".trimIndent(),
+            )
+        }
+    }
+
+    /**
+     * A photo with a dog and a cat used to keep only the surer one. Photos with either label are analysed again; the
+     * rest of the library is left alone. No table changes.
+     */
+    val Migration43To44 = object : Migration(43, 44) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (table in listOf("media_label_runs", "media_labels")) {
+                db.execSQL(
+                    """UPDATE $table SET modelVersion=modelVersion || '$LabelRecheckSuffix'
+                        WHERE modelVersion NOT LIKE '%$LabelRecheckSuffix' AND EXISTS (
+                            SELECT 1 FROM media_labels AS pet
+                            WHERE pet.volumeName=$table.volumeName AND pet.mediaStoreId=$table.mediaStoreId
+                            AND pet.canonicalLabel IN ('dog','cat')
+                        )""".trimIndent(),
+                )
+            }
+        }
+    }
+
     val Migration42To43 = object : Migration(42, 43) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `album_folders` (`folderId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `parentFolderId` INTEGER, `name` TEXT NOT NULL, `normalizedName` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, FOREIGN KEY(`parentFolderId`) REFERENCES `album_folders`(`folderId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
@@ -861,6 +1019,7 @@ object GalleryDatabaseFactory {
             // Runtime, local workers and other app connections must observe the same writes.
             .enableMultiInstanceInvalidation()
             .addCallback(MomentDiscoverySchema.Callback)
+            .addCallback(AnalysedPhotos.Callback)
             .addCallback(SearchIndexJournalSchema.Callback)
             .addMigrations(
                 Migration1To2,
@@ -905,6 +1064,11 @@ object GalleryDatabaseFactory {
                 Migration40To41,
                 Migration41To42,
                 Migration42To43,
+                Migration43To44,
+                Migration44To45,
+                Migration45To46,
+                Migration46To47,
+                Migration47To48,
             )
             .build()
 }

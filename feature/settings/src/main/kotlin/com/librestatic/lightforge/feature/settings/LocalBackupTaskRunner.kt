@@ -247,9 +247,11 @@ class LocalBackupTaskRunner(
         }
         val archive = store.archive(id)
         val manifest = LocalBackupArchive.inspect(archive, check)
-        val sidecar = LocalBackupArchive.readOrganization(archive, manifest, check)
         val task = requireNotNull(store.read(id))
-        val session = adapter.resumeRestore(id, sidecar, manifest, task.options)
+        val session =
+            adapter.resumeGalleryRestore(id, manifest, task.options) {
+                LocalBackupArchive.readOrganization(archive, manifest, check)
+            }
         var committed = false
         try {
             store.update(id) {
@@ -471,12 +473,9 @@ class LocalBackupTaskRunner(
             val archive = store.archive(id)
             val manifest = LocalBackupArchive.inspect(archive)
             val session =
-                adapter.resumeRestore(
-                    id,
-                    LocalBackupArchive.readOrganization(archive, manifest),
-                    manifest,
-                    task.options,
-                )
+                adapter.resumeGalleryRestore(id, manifest, task.options) {
+                    LocalBackupArchive.readOrganization(archive, manifest)
+                }
             try {
                 ZipFile(archive).use { zip ->
                     manifest.entries.forEach { entry ->

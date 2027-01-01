@@ -7,6 +7,7 @@ import androidx.paging.PagingState
 import androidx.room.withTransaction
 import com.librestatic.lightforge.core.database.NativeGeneratedMomentIdSql
 import com.librestatic.lightforge.core.database.GalleryDatabase
+import com.librestatic.lightforge.core.database.MomentCandidateRow
 import com.librestatic.lightforge.core.database.MomentCoverEntity
 import com.librestatic.lightforge.core.database.MomentDiscoveryChanged
 import com.librestatic.lightforge.core.database.MomentDiscoverySchema
@@ -20,8 +21,13 @@ import java.util.UUID
 import java.util.WeakHashMap
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -156,6 +162,8 @@ class MomentRepository(
         // Existing direct Room clients may not install the production factory callback. Initial
         // inputs still receive revision zero; subsequent real changes must be observed durably.
         MomentDiscoverySchema.install(database.openHelper.writableDatabase)
+        MomentDiscoverySchema.installSources(database.openHelper.writableDatabase)
+        discovery.takeServerChanges()
         database.withTransaction {
             // Adopt only our historical automatic heuristic. Keep IDs and every user decision;
             // imported/manual stories retain their own algorithm provenance.
@@ -226,13 +234,7 @@ class MomentRepository(
         var generated = 0
         while (true) {
             coroutineContext.ensureActive()
-            val page =
-                dao.candidatePage(
-                    run.afterTimelineSortMillis,
-                    run.afterMediaStoreId,
-                    run.afterVolumeName,
-                    pageSize,
-                )
+            val page = candidates(run, pageSize)
             if (page.isEmpty()) {
                 accumulator.finish()?.let { if (persist(it, run)) generated++ }
                 val complete =
@@ -277,6 +279,30 @@ class MomentRepository(
             if (page.size < pageSize) continue
         }
     }
+
+    /** The next photos of the device and of servers together. Each table is read by its own index. */
+    private suspend fun candidates(run: MomentRunEntity, limit: Int): List<MomentCandidateRow> {
+        val millis = run.afterTimelineSortMillis
+        val device = dao.candidatePage(millis, run.afterMediaStoreId, run.afterVolumeName, limit)
+        val servers = dao.serverCandidatePage(millis, run.afterMediaStoreId, run.afterVolumeName, limit)
+        if (servers.isEmpty()) return device
+        return (device + servers)
+            .sortedWith(compareBy({ it.media.timelineSortMillis }, { it.media.mediaStoreId }, { it.media.volumeName }))
+            .take(limit)
+    }
+
+    /**
+     * When to look for memories again. Changes on the device count at once. Those of servers go on for as long as a
+     * collection is being read, so they are taken together now and then.
+     */
+    fun changes(serverEveryMillis: Long = 10 * 60_000L): Flow<Unit> =
+        merge(
+            discovery.observeRevision().distinctUntilChanged(),
+            discovery.observeServerRevision().distinctUntilChanged().conflate().transform {
+                emit(it)
+                delay(serverEveryMillis)
+            },
+        ).map {}
 
     /** Reconcile only after a real indexed input change; old imports restart from the beginning. */
     suspend fun generateIfNeeded(

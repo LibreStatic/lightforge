@@ -60,7 +60,7 @@ internal object BackgroundAudio {
         if (owner !== controller) return
         owner = null
         player = null
-        appContext?.let { it.stopService(Intent(it, BackgroundAudioService::class.java)) }
+        appContext?.let(BackgroundAudioService::videoReleased)
         appContext = null
     }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_card_hidden">Scheda nascosta</string>
+    <string name="memory_cards_off">Ricordi nascosti. Puoi riattivarli in Impostazioni.</string>
+    <string name="memory_cards_undo">Annulla</string>
+    <string name="memory_cards_shown_again">Le schede nascoste sono di nuovo visibili</string>
+</resources>

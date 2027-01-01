@@ -16,7 +16,8 @@ import java.util.UUID
 
 /**
  * Opens [uri] for reading through [MediaStore.setRequireOriginal] so Android's GPS redaction is never written
- * back; other modes use the plain uri. Throws [SecurityException] when ACCESS_MEDIA_LOCATION is not granted.
+ * back; other modes use the plain uri. Without ACCESS_MEDIA_LOCATION, opening for reading throws
+ * [UnsupportedOperationException] (what MediaProvider does) or [SecurityException].
  */
 internal fun originalOpener(resolver: ContentResolver, uri: Uri): (String) -> ParcelFileDescriptor? = { mode ->
     if (mode == "r") {
@@ -45,6 +46,9 @@ internal sealed interface SafeRewriteResult<out T> {
  *
  * [open] is supplied by the caller and receives `"r"` for the read step and `"rw"` for the write step, so a
  * caller can read a different view of the file than it writes (e.g. the unredacted original).
+ *
+ * The file keeps its last-modified time (see [PreservedModifiedTime]): every in-place edit of an original goes
+ * through [overwrite], so none of them moves the photo to today. [path] is the file's path when it is known.
  */
 internal object SafeExifRewrite {
     suspend fun <T> rewrite(
@@ -53,6 +57,7 @@ internal object SafeExifRewrite {
         cachePrefix: String,
         transform: (File) -> T,
         verify: (File, T) -> Boolean,
+        path: String? = null,
     ): SafeRewriteResult<T> = withContext(Dispatchers.IO) {
         val token = UUID.randomUUID().toString()
         val backup = File(cacheDir, "$cachePrefix-$token.orig")
@@ -62,9 +67,16 @@ internal object SafeExifRewrite {
             val source = try { open("r") } catch (e: SecurityException) {
                 // The unredacted original is not readable (no ACCESS_MEDIA_LOCATION): writing the redacted bytes would strip the GPS.
                 return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.LocationAccess, e)
+            } catch (e: UnsupportedOperationException) {
+                // The same refusal, as MediaProvider reports it for a file this app does not own.
+                return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.LocationAccess, e)
             } catch (e: IOException) { return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.ReadOnly, e) }
                 ?: return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.IoError)
-            source.use { FileInputStream(it.fileDescriptor).use { input -> backup.outputStream().use { out -> input.copyTo(out) } } }
+            val modified = source.use {
+                val time = PreservedModifiedTime.of(it, path)
+                FileInputStream(it.fileDescriptor).use { input -> backup.outputStream().use { out -> input.copyTo(out) } }
+                time
+            }
             ensureActive()
             backup.copyTo(work, overwrite = true)
             val original = try { transform(work) } catch (e: Exception) {
@@ -79,10 +91,10 @@ internal object SafeExifRewrite {
                 return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.ReadOnly, e)
             } ?: return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.ReadOnly)
             try {
-                target.use { overwrite(it, work) }
+                target.use { overwrite(it, work, modified) }
             } catch (e: Exception) {
                 // Best effort: put the original bytes back so a half-written file is not left behind.
-                runCatching { open("rw")?.use { overwrite(it, backup) } }
+                runCatching { open("rw")?.use { overwrite(it, backup, modified) } }
                 return@withContext SafeRewriteResult.Failed(SafeRewriteFailure.IoError, e)
             }
             SafeRewriteResult.Written(original)
@@ -96,7 +108,8 @@ internal object SafeExifRewrite {
         }
     }
 
-    internal fun overwrite(descriptor: ParcelFileDescriptor, bytes: File) {
+    /** Replaces the contents behind [descriptor] and gives the file its old time back while it is still open. */
+    internal fun overwrite(descriptor: ParcelFileDescriptor, bytes: File, modified: PreservedModifiedTime) {
         FileOutputStream(descriptor.fileDescriptor).use { out ->
             val channel = out.channel
             channel.truncate(0)
@@ -105,5 +118,7 @@ internal object SafeExifRewrite {
             out.flush()
             out.fd.sync()
         }
+        // Before the caller closes the descriptor: MediaProvider scans the file when it is closed.
+        modified.restore(descriptor, bytes.length())
     }
 }

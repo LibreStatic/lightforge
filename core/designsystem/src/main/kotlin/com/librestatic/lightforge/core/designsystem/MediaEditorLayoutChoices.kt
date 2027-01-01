@@ -43,9 +43,10 @@ class MediaEditorLayoutChoices internal constructor(
         store.saveFill(bucket, fill)
     }
 
+    /** Remembers a dragged share; NaN forgets it, so the split is automatic again. */
     fun setMediaFraction(fraction: Float) {
         val current = arrangement
-        draggedFractions[current] = fraction
+        if (fraction.isNaN()) draggedFractions.remove(current) else draggedFractions[current] = fraction
         store.saveMediaFraction(bucket, current, fraction)
     }
 }

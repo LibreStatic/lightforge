@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_picker_title">Choose another video</string>
+    <string name="repair_picker_hint">Choose an MP4 recorded with the same camera.</string>
+    <string name="repair_picker_local">On this device</string>
+    <string name="repair_picker_servers">Saved servers</string>
+    <string name="repair_picker_server">Server</string>
+    <string name="repair_picker_no_servers">No servers have been added.</string>
+    <string name="repair_picker_servers_error">Saved servers could not be read.</string>
+    <string name="repair_picker_loading_servers">Looking for saved servers…</string>
+    <string name="repair_picker_loading">Looking for videos…</string>
+    <string name="repair_picker_loading_folder">Opening folder…</string>
+    <string name="repair_picker_empty_local">There are no other MP4 videos on this device.</string>
+    <string name="repair_picker_empty_folder">There are no other MP4 videos in this folder.</string>
+    <string name="repair_picker_other_folder">Other</string>
+    <string name="repair_picker_local_error">Videos on this device could not be read. Try again.</string>
+    <string name="repair_picker_permission">Allow access to videos to see them here, then try again.</string>
+    <string name="repair_picker_remote_error">This folder could not be opened. Check the connection and try again.</string>
+    <string name="repair_picker_retry">Try again</string>
+    <string name="repair_picker_cancel">Cancel</string>
+    <string name="repair_picker_back">Back</string>
+    <string name="repair_picker_truncated">Only the first videos in this folder are shown.</string>
+    <plurals name="repair_picker_video_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+</resources>

@@ -1,6 +1,8 @@
 package com.librestatic.lightforge.feature.photos
 
-import android.graphics.Bitmap
+import com.librestatic.lightforge.core.designsystem.BrokenMediaIcon
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -159,7 +161,7 @@ internal fun TimelineDatePickerContent(
                 state = yearState,
                 contentPadding = PaddingValues(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 8.dp).sidewaysFade(yearState),
             ) {
                 itemsIndexed(years, key = { _, year -> year }) { _, year ->
                     FilterChip(
@@ -270,12 +272,12 @@ private fun DayTile(
     val description = pluralStringResource(R.plurals.date_picker_day_description, bucket.count, label, bucket.count)
     val cover = bucket.cover
     val request = cover?.let { ThumbnailRequest(it.key, it.generationModified, sizePx, sizePx) }
-    val bitmap: Bitmap? by key(request, loader) {
-        produceState(request?.let(loader::cached), request) {
-            if (value == null && request != null) {
-                try { value = loader.load(request) }
+    val picture by key(request, loader) {
+        produceState(MediaTilePicture(request?.let(loader::cached)), request) {
+            if (value.bitmap == null && request != null) {
+                value = try { MediaTilePicture(loader.load(request)) }
                 catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                catch (_: Exception) { value = null }
+                catch (_: Exception) { MediaTilePicture(null, failed = true) }
             }
         }
     }
@@ -289,13 +291,17 @@ private fun DayTile(
             .semantics { contentDescription = description }
             .testTag("date_picker_day_${bucket.epochDay}"),
     ) {
-        bitmap?.let {
+        picture.bitmap?.let {
             Image(
                 it.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        if (picture.failed) {
+            // Clear of the day number.
+            Box(Modifier.fillMaxSize().padding(bottom = 16.dp), Alignment.Center) { BrokenMediaIcon(isVideo = false) }
         }
         Surface(
             color = MaterialTheme.colorScheme.inverseSurface,

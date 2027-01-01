@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tap_sides">Tocar los costados para cambiar de foto</string>
+    <string name="settings_tap_sides_summary">Un toque cerca del costado izquierdo o derecho de la pantalla muestra la foto o el video anterior o siguiente.</string>
+    <string name="settings_one_to_one_zoom">Dos toques dobles para ver el tamaño real</string>
+    <string name="settings_one_to_one_zoom_summary">El primer toque doble acerca, el segundo muestra la foto en su tamaño real y el tercero vuelve atrás.</string>
+    <string name="settings_one_finger_zoom">Acercar con un dedo</string>
+    <string name="settings_one_finger_zoom_summary">Haz un toque doble, deja el dedo apoyado y muévelo hacia arriba o hacia abajo.</string>
+    <string name="settings_video_tap_times">Tocar los tiempos de un video para saltar</string>
+    <string name="settings_video_tap_times_summary">Toca el tiempo actual de un video para retroceder, o su duración total para adelantar.</string>
+    <string name="settings_video_drag_seek">Arrastrar a los lados para recorrer un video</string>
+    <string name="settings_video_drag_seek_summary">Con esto activado, deslizar a los lados sobre un video no pasa a otro. Usa los costados de la pantalla o la tira.</string>
+    <string name="settings_summary_tap_sides">Toques en los costados</string>
+</resources>

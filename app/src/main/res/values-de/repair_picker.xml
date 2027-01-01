@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_picker_title">Anderes Video auswählen</string>
+    <string name="repair_picker_hint">Wähle ein MP4-Video, das mit derselben Kamera aufgenommen wurde.</string>
+    <string name="repair_picker_local">Auf diesem Gerät</string>
+    <string name="repair_picker_servers">Gespeicherte Server</string>
+    <string name="repair_picker_server">Server</string>
+    <string name="repair_picker_no_servers">Es wurden keine Server hinzugefügt.</string>
+    <string name="repair_picker_servers_error">Gespeicherte Server konnten nicht gelesen werden.</string>
+    <string name="repair_picker_loading_servers">Gespeicherte Server werden gesucht…</string>
+    <string name="repair_picker_loading">Videos werden gesucht…</string>
+    <string name="repair_picker_loading_folder">Ordner wird geöffnet…</string>
+    <string name="repair_picker_empty_local">Auf diesem Gerät gibt es keine weiteren MP4-Videos.</string>
+    <string name="repair_picker_empty_folder">In diesem Ordner gibt es keine weiteren MP4-Videos.</string>
+    <string name="repair_picker_other_folder">Andere</string>
+    <string name="repair_picker_local_error">Die Videos auf diesem Gerät konnten nicht gelesen werden. Versuche es erneut.</string>
+    <string name="repair_picker_permission">Erlaube den Zugriff auf Videos, um sie hier zu sehen, und versuche es dann erneut.</string>
+    <string name="repair_picker_remote_error">Dieser Ordner konnte nicht geöffnet werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="repair_picker_retry">Erneut versuchen</string>
+    <string name="repair_picker_cancel">Abbrechen</string>
+    <string name="repair_picker_back">Zurück</string>
+    <string name="repair_picker_truncated">Es werden nur die ersten Videos in diesem Ordner angezeigt.</string>
+    <plurals name="repair_picker_video_count">
+        <item quantity="one">%d Video</item>
+        <item quantity="other">%d Videos</item>
+    </plurals>
+</resources>

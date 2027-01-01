@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.semanticsearch
 import android.content.Context
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
+import com.librestatic.lightforge.core.ml.LocalAnalysisForegroundState
 import com.librestatic.lightforge.core.ml.UserHardwareWorkloadGate
 
 /** Suspends only semantic embedding work; model downloads remain unaffected. */
@@ -31,7 +32,7 @@ object SemanticAnalysisPriority {
         WorkManager.getInstance(appContext).enqueueUniqueWork(
             SemanticIndexWorker.uniqueName(indexId),
             ExistingWorkPolicy.REPLACE,
-            SemanticIndexWorker.request(modelId, indexId, mode),
+            SemanticIndexWorker.request(modelId, indexId, mode, LocalAnalysisForegroundState.waitForNewWork()),
         )
     }
 }

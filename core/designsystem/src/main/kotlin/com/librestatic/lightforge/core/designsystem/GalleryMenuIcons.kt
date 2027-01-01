@@ -103,6 +103,7 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SlowMotionVideo
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.Speed
@@ -148,6 +149,7 @@ object GalleryMenuIcons {
     val SortRecentlyModified: ImageVector get() = Icons.Outlined.EditCalendar
     val SortName: ImageVector get() = Icons.Outlined.SortByAlpha
     val SortLargest: ImageVector get() = Icons.Outlined.PhotoSizeSelectLarge
+    val SortRandom: ImageVector get() = Icons.Outlined.Shuffle
 
     // Photos grouping entry and options.
     val GroupBy: ImageVector get() = Icons.Outlined.CalendarMonth

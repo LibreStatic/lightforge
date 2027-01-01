@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
@@ -71,6 +72,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.foundation.border
 import androidx.compose.ui.platform.testTag
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.pluralStringResource
@@ -82,6 +89,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.state.ToggleableState
 import com.librestatic.lightforge.core.preferences.AppearanceSettings
 import com.librestatic.lightforge.core.preferences.AutoGridColumns
+import com.librestatic.lightforge.core.preferences.GridSpacing
+import com.librestatic.lightforge.core.preferences.withColumnsPerScreen
+import com.librestatic.lightforge.core.preferences.withColumnsOn
+import com.librestatic.lightforge.core.preferences.columnsOn
+import com.librestatic.lightforge.core.preferences.ThumbnailSettings
+import com.librestatic.lightforge.core.designsystem.LocalGridScreen
+import android.content.pm.PackageManager
 import com.librestatic.lightforge.core.preferences.MaxGridColumns
 import com.librestatic.lightforge.core.preferences.MinGridColumns
 import com.librestatic.lightforge.core.preferences.DismissibleWarning
@@ -94,6 +108,7 @@ import com.librestatic.lightforge.core.preferences.FolderSelectionTarget
 import com.librestatic.lightforge.core.preferences.LibraryFilter
 import com.librestatic.lightforge.core.preferences.LibraryGrouping
 import com.librestatic.lightforge.core.preferences.LibrarySort
+import com.librestatic.lightforge.core.preferences.withSort
 import com.librestatic.lightforge.core.preferences.ThemeMode
 import com.librestatic.lightforge.core.preferences.ThemePalette
 import com.librestatic.lightforge.core.preferences.FrameInterpolationEngine
@@ -108,8 +123,6 @@ import com.librestatic.lightforge.core.designsystem.GalleryShapeIllustration
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
 import com.librestatic.lightforge.core.designsystem.GalleryAdaptiveLayoutInfo
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
-import com.librestatic.lightforge.core.designsystem.GalleryValueChip
-import com.librestatic.lightforge.core.designsystem.GalleryLabelValueLayout
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveButton
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
@@ -185,7 +198,10 @@ data class SemanticModelSettingsUiState(
 )
 
 /** Nested settings destinations. [Root] lists categories; every other value is a detail page. */
-internal enum class SettingsPage { Root, Library, LibraryFolders, Playback, Gestures, Thumbnails, Appearance, Operations, Security, Backup, AiAnalysis, Warnings, StorageAccess }
+internal enum class SettingsPage { Root, Library, LibraryFolders, Playback, Gestures, Thumbnails, Appearance, NavigationPanel, Operations, Security, Backup, AiAnalysis, Warnings, StorageAccess }
+
+/** How many cards above Photos were hidden one by one; the row that brings them back shows only while there are some. */
+data class HiddenMemoryCardsRow(val count: Int, val onShowAgain: () -> Unit)
 
 /** The QR codes analysis switch and its state; the row is omitted where the host passes none. */
 data class QrCodeSwitch(val enabled: Boolean, val onChange: (Boolean) -> Unit)
@@ -205,12 +221,14 @@ fun RecognitionSettingsContent(
     onHideCatResults: () -> Unit,
     onRestorePetResults: () -> Unit,
     settings: GallerySettings = GallerySettings(),
+    hiddenMemoryCards: HiddenMemoryCardsRow? = null,
     dspAvailable: Boolean = false,
     folderOptions: List<GalleryFolderOption> = emptyList(),
     onSettingsChange: ((GallerySettings) -> GallerySettings) -> Unit = {},
     onExportSettings: () -> Unit = {},
     onLocalBackup: (() -> Unit)? = null,
     onRemoteBackup: (() -> Unit)? = null,
+    onRemoteAlbums: (() -> Unit)? = null,
     onLocalSharing: (() -> Unit)? = null,
     onPetIdentity: (() -> Unit)? = null,
     petIdentity: PetIdentitySettingsUi = PetIdentitySettingsUi(),
@@ -247,6 +265,8 @@ fun RecognitionSettingsContent(
     /** Opens on the viewer gestures page instead of the list; for previews and tests. */
     startOnGestures: Boolean = false,
     startOnAiAnalysis: Boolean = false,
+    openAnalysis: Boolean = false,
+    onAnalysisOpened: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // The master grows from 300 to 360 dp out of the detail's spare room; below 660 dp of content
@@ -255,6 +275,12 @@ fun RecognitionSettingsContent(
     val twoPane = adaptiveInfo != null && adaptiveInfo.windowClass != GalleryWindowClass.Compact && masterWidth != null
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(if (startOnGestures) SettingsPage.Gestures else if (startOnAiAnalysis) SettingsPage.AiAnalysis else SettingsPage.Root) }
+    LaunchedEffect(openAnalysis) {
+        if (openAnalysis) {
+            page = SettingsPage.AiAnalysis
+            onAnalysisOpened()
+        }
+    }
     LaunchedEffect(openStorageAccess, storageAccess != null) {
         if (openStorageAccess && storageAccess != null) {
             page = SettingsPage.StorageAccess
@@ -267,12 +293,15 @@ fun RecognitionSettingsContent(
     val resources = LocalResources.current
     // A page opened from the results covers them; going back returns to the search.
     val searching = page == SettingsPage.Root && query.isNotBlank()
-    val unavailable = unavailableStorageSettings(storageAccess?.state) + buildSet {
+    val unavailable = unavailableStorageSettings(storageAccess?.state) +
+        unavailableGridSettings(hasSeveralGridScreens(settings.thumbnails), settings.thumbnails.gridColumnsPerScreen) + buildSet {
+        if (!settings.navigationPanel.dimWhenIdle) add(R.string.navigation_panel_idle_after)
         if (storageAccess?.state?.advancedSupported != true || !settings.security.appLockEnabled) add(R.string.settings_protect_hidden_items)
         if (onLocalSharing == null) add(R.string.local_sharing_entry)
         if (onOwnSync == null) add(R.string.own_sync_entry)
         if (onOfflinePlaces == null) add(R.string.offline_places_entry)
         if (onRemoteBackup == null) add(R.string.remote_backup_entry)
+        if (onRemoteAlbums == null) add(R.string.remote_albums_entry)
         if (onLocalBackup == null) add(R.string.local_backup_title)
         if (qrCodeSwitch == null) add(R.string.local_analysis_qr)
         if (!peopleAnalysisEnabled) addAll(listOf(R.string.face_analysis_all, R.string.face_analysis_delete))
@@ -320,6 +349,7 @@ fun RecognitionSettingsContent(
                     folderPath = null
                     page = SettingsPage.LibraryFolders
                 }
+                AudioSection(settings.audio, { change -> onSettingsChange { it.copy(audio = change(it.audio)) } })
             }
             SettingsPage.LibraryFolders -> FolderSelectionPage(
                 settings = settings,
@@ -333,11 +363,16 @@ fun RecognitionSettingsContent(
             SettingsPage.Playback -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Play, title = stringResource(R.string.settings_playback), onBack = { page = SettingsPage.Root }) {
                 PlaybackSection(settings, onSettingsChange, dspAvailable)
             }
-            SettingsPage.Gestures -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Tune, title = stringResource(R.string.settings_gestures), onBack = { page = SettingsPage.Root }) {
+            SettingsPage.Gestures -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Tune, title = stringResource(R.string.settings_viewer), onBack = { page = SettingsPage.Root }) {
                 GesturesSection(settings, onSettingsChange)
             }
             SettingsPage.Thumbnails -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Image, title = stringResource(R.string.settings_thumbnails), onBack = { page = SettingsPage.Root }) {
-                ThumbnailsSection(settings, onSettingsChange)
+                ThumbnailsSection(settings, hiddenMemoryCards, onSettingsChange)
+            }
+            SettingsPage.NavigationPanel -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Collections, title = stringResource(R.string.navigation_panel_title), onBack = { page = SettingsPage.Root }) {
+                NavigationPanelSection(settings.navigationPanel) { change ->
+                    onSettingsChange { it.copy(navigationPanel = change(it.navigationPanel)) }
+                }
             }
             SettingsPage.Appearance -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Palette, title = stringResource(R.string.settings_appearance), onBack = { page = SettingsPage.Root }) {
                 AppearanceSection(settings, onSettingsChange)
@@ -355,7 +390,7 @@ fun RecognitionSettingsContent(
                 storageAccess?.let { StorageAccessSettingsContent(it.state, it.actions) }
             }
             SettingsPage.Backup -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.Download, title = stringResource(R.string.settings_backup), onBack = { page = SettingsPage.Root }) {
-                BackupSection(onExportSettings, onImportSettings, onResetSettings, onLocalBackup, onRemoteBackup, onOwnSync, onOfflinePlaces, onLocalSharing)
+                BackupSection(onExportSettings, onImportSettings, onResetSettings, onLocalBackup, onRemoteBackup, onRemoteAlbums, onOwnSync, onOfflinePlaces, onLocalSharing)
             }
             SettingsPage.AiAnalysis -> SettingsSubPage(embedded = twoPane, illustration = GalleryIcons.AutoAwesome, title = stringResource(R.string.settings_page_ai), onBack = { page = SettingsPage.Root }) {
                 AiAnalysisSection(
@@ -516,6 +551,9 @@ private fun SettingsCategoryList(
         LibrarySort.DateTaken -> R.string.settings_sort_date_taken
         LibrarySort.DateModified -> R.string.settings_sort_date_modified
         LibrarySort.Name -> R.string.settings_sort_name
+        LibrarySort.NameExact -> R.string.settings_sort_name_exact
+        LibrarySort.Path -> R.string.settings_sort_folder
+        LibrarySort.Random -> R.string.settings_sort_random
         LibrarySort.Size -> R.string.settings_sort_size
     })
     val filterLabel = stringResource(when (settings.library.filter) {
@@ -526,8 +564,8 @@ private fun SettingsCategoryList(
         LibraryFilter.Raw -> R.string.settings_filter_raw
     })
     val playbackSummary = playbackSummary(settings.playback).text()
-    val gesturesSummary = gesturesSummary(settings.gestures).text()
-    val thumbnailsSummary = thumbnailsSummary(settings.thumbnails).text()
+    val gesturesSummary = gesturesSummary(settings.gestures, settings.playback).text()
+    val thumbnailsSummary = thumbnailsSummary(settings.thumbnails, LocalGridScreen.current).text()
     val operationsSummary = operationsSummary(settings.operations).text()
     val warningsSummary = warningsSummary(settings.operations.dismissedWarnings.size).text()
     val securityOn = settings.security.appLockEnabled || settings.security.destructiveActionLockEnabled
@@ -556,12 +594,12 @@ private fun SettingsCategoryList(
                 chevron = !twoPane,
                 matches = matches[SettingsPage.Playback]?.size ?: 0,
             ) { onOpen(SettingsPage.Playback) }
-            SettingsCategoryRow(GalleryIcons.Tune, stringResource(R.string.settings_gestures), gesturesSummary, 2, 4, selected = selected(SettingsPage.Gestures), chevron = !twoPane, matches = matches[SettingsPage.Gestures]?.size ?: 0) { onOpen(SettingsPage.Gestures) }
+            SettingsCategoryRow(GalleryIcons.Tune, stringResource(R.string.settings_viewer), gesturesSummary, 2, 4, selected = selected(SettingsPage.Gestures), chevron = !twoPane, matches = matches[SettingsPage.Gestures]?.size ?: 0) { onOpen(SettingsPage.Gestures) }
             SettingsCategoryRow(GalleryIcons.Image, stringResource(R.string.settings_thumbnails), thumbnailsSummary, 3, 4, selected = selected(SettingsPage.Thumbnails), chevron = !twoPane, matches = matches[SettingsPage.Thumbnails]?.size ?: 0) { onOpen(SettingsPage.Thumbnails) }
         }
         SettingsCategoryGroup(stringResource(R.string.settings_group_management)) {
             SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_operations), operationsSummary, 0, managementRows, selected = selected(SettingsPage.Operations), chevron = !twoPane, matches = matches[SettingsPage.Operations]?.size ?: 0) { onOpen(SettingsPage.Operations) }
-            SettingsCategoryRow(GalleryIcons.Lock, stringResource(R.string.settings_security), if (securityOn) onLabel else offLabel, 1, managementRows, selected = selected(SettingsPage.Security), chevron = !twoPane, matches = matches[SettingsPage.Security]?.size ?: 0) { onOpen(SettingsPage.Security) }
+            SettingsCategoryRow(GalleryIcons.Lock, stringResource(R.string.settings_security), stringResource(if (securityOn) R.string.settings_summary_lock_on else R.string.settings_summary_lock_off), 1, managementRows, selected = selected(SettingsPage.Security), chevron = !twoPane, matches = matches[SettingsPage.Security]?.size ?: 0) { onOpen(SettingsPage.Security) }
             SettingsCategoryRow(GalleryIcons.Warning, stringResource(R.string.settings_warnings), warningsSummary, 2, managementRows, selected = selected(SettingsPage.Warnings), chevron = !twoPane, matches = matches[SettingsPage.Warnings]?.size ?: 0) { onOpen(SettingsPage.Warnings) }
             SettingsCategoryRow(GalleryIcons.Download, stringResource(R.string.settings_backup), null, 3, managementRows, selected = selected(SettingsPage.Backup), chevron = !twoPane, matches = matches[SettingsPage.Backup]?.size ?: 0) { onOpen(SettingsPage.Backup) }
             if (storageAccessSummary != null) {
@@ -574,12 +612,23 @@ private fun SettingsCategoryList(
                 stringResource(R.string.settings_theme),
                 appearanceSummary(settings.appearance),
                 0,
-                1,
+                2,
                 Modifier.testTag("settings_appearance_row"),
                 selected = selected(SettingsPage.Appearance),
                 chevron = !twoPane,
                 matches = matches[SettingsPage.Appearance]?.size ?: 0,
             ) { onOpen(SettingsPage.Appearance) }
+            SettingsCategoryRow(
+                GalleryIcons.Collections,
+                stringResource(R.string.navigation_panel_title),
+                stringResource(settings.navigationPanel.side.label()),
+                1,
+                2,
+                Modifier.testTag("settings_navigation_panel_row"),
+                selected = selected(SettingsPage.NavigationPanel),
+                chevron = !twoPane,
+                matches = matches[SettingsPage.NavigationPanel]?.size ?: 0,
+            ) { onOpen(SettingsPage.NavigationPanel) }
         }
         AppLanguageGroup(chevron = !twoPane)
         SettingsCategoryGroup(stringResource(R.string.settings_group_intelligence)) {
@@ -644,7 +693,7 @@ internal fun AppLanguageGroup(chevron: Boolean = true) {
         AppLanguageTags.indexOf(language).coerceAtLeast(0)
     }
     var dialogVisible by rememberSaveable { mutableStateOf(false) }
-    SettingsCategoryGroup(stringResource(R.string.settings_language)) {
+    SettingsCategoryGroup(stringResource(R.string.settings_group_general)) {
         SettingsCategoryRow(
             Icons.Rounded.Language,
             stringResource(R.string.settings_language),
@@ -736,7 +785,9 @@ private fun SettingsCategoryRow(
         }
     } else null
     val supporting: (@Composable () -> Unit)? = summary?.let { value ->
-        { Text(value, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+        // The summary is the current value, so it takes the accent to read apart from the title at a
+        // glance. The selected row keeps the content color of its secondaryContainer fill.
+        { Text(value, color = if (selected) LocalContentColor.current else colors.primary, maxLines = 4, overflow = TextOverflow.Ellipsis) }
     }
     if (selected) {
         SegmentedListItem(
@@ -826,12 +877,23 @@ private fun SettingsSubPage(
  * emitted directly, so the single-pane layout is unchanged.
  */
 @Composable
-internal fun SettingsCard(title: String? = null, content: @Composable () -> Unit) {
+internal fun SettingsCard(title: String? = null, listHeader: Boolean = true, content: @Composable () -> Unit) {
     if (LocalSettingsFilter.current != null) {
         content()
         return
     }
     if (!LocalSettingsCards.current) {
+        // Phones: no card, but keep the group name as a section header.
+        if (title != null && listHeader) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth()
+                    .padding(start = GallerySpacing.Lg, end = GallerySpacing.Lg, top = GallerySpacing.Md, bottom = GallerySpacing.Xs)
+                    .semantics { heading() },
+            )
+        }
         content()
         return
     }
@@ -1143,6 +1205,9 @@ private fun LibrarySection(
         LibrarySort.DateTaken -> R.string.settings_sort_date_taken
         LibrarySort.DateModified -> R.string.settings_sort_date_modified
         LibrarySort.Name -> R.string.settings_sort_name
+        LibrarySort.NameExact -> R.string.settings_sort_name_exact
+        LibrarySort.Path -> R.string.settings_sort_folder
+        LibrarySort.Random -> R.string.settings_sort_random
         LibrarySort.Size -> R.string.settings_sort_size
     }
 
@@ -1185,7 +1250,7 @@ private fun LibrarySection(
             onClick = { groupDialogVisible = true },
         )
     }
-    SettingsCard(stringResource(R.string.settings_folders)) {
+    SettingsCard(stringResource(R.string.settings_folders), listHeader = false) {
         SettingsValueRow(
             stringResource(R.string.settings_folder_mode),
             stringResource(
@@ -1215,6 +1280,7 @@ private fun LibrarySection(
             label = stringResource(R.string.settings_folders),
             value = folderSummary,
             modifier = Modifier.testTag("folder_browser_row"),
+            kind = ValueRowKind.Navigate,
             onClick = onOpenFolders,
         )
     }
@@ -1235,7 +1301,7 @@ private fun LibrarySection(
             onDismiss = { sortDialogVisible = false },
         ) { index ->
             onSettingsChange { current ->
-                current.copy(library = current.library.copy(sort = LibrarySort.entries[index]))
+                current.copy(library = current.library.withSort(LibrarySort.entries[index]))
             }
             sortDialogVisible = false
         }
@@ -1291,7 +1357,7 @@ private fun LibrarySection(
 }
 
 @Composable
-private fun SettingsSingleChoiceDialog(
+internal fun SettingsSingleChoiceDialog(
     title: String,
     options: List<Int>,
     selectedOption: Int,
@@ -1403,30 +1469,6 @@ private fun PlaybackSection(
             supporting = stringResource(R.string.settings_cast_to_tv_summary),
         ) {
             onSettingsChange { current -> current.copy(playback = current.playback.copy(castToTv = it)) }
-        }
-        SettingsSwitchRow(stringResource(R.string.settings_max_brightness), settings.playback.maximumBrightness) {
-            onSettingsChange { current -> current.copy(playback = current.playback.copy(maximumBrightness = it)) }
-        }
-        SettingsSwitchRow(
-            stringResource(R.string.settings_viewer_hdr_photos),
-            settings.playback.viewerHdrPhotos,
-            supporting = stringResource(R.string.settings_viewer_hdr_photos_summary),
-        ) {
-            onSettingsChange { current -> current.copy(playback = current.playback.copy(viewerHdrPhotos = it)) }
-        }
-        SettingsSwitchRow(
-            stringResource(R.string.settings_slideshow_hdr_photos),
-            settings.slideshow.hdrPhotos,
-            supporting = stringResource(R.string.settings_slideshow_hdr_photos_summary),
-        ) {
-            onSettingsChange { current -> current.copy(slideshow = current.slideshow.copy(hdrPhotos = it)) }
-        }
-        SettingsSwitchRow(
-            stringResource(R.string.settings_slideshow_mirror),
-            settings.slideshow.mirrorToSharedView,
-            supporting = stringResource(R.string.settings_slideshow_mirror_summary),
-        ) {
-            onSettingsChange { current -> current.copy(slideshow = current.slideshow.copy(mirrorToSharedView = it)) }
         }
     }
     if (languageDialog != 0) {
@@ -1682,9 +1724,62 @@ private fun GesturesSection(
     onSettingsChange: ((GallerySettings) -> GallerySettings) -> Unit,
 ) {
     var choice by rememberSaveable { mutableStateOf<GestureChoice?>(null) }
+    // How photos and slideshows look; these used to sit under video playback.
+    SettingsCard(stringResource(R.string.settings_card_viewer_display)) {
+        SettingsSwitchRow(stringResource(R.string.settings_max_brightness), settings.playback.maximumBrightness) {
+            onSettingsChange { current -> current.copy(playback = current.playback.copy(maximumBrightness = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_viewer_hdr_photos),
+            settings.playback.viewerHdrPhotos,
+            supporting = stringResource(R.string.settings_viewer_hdr_photos_summary),
+        ) {
+            onSettingsChange { current -> current.copy(playback = current.playback.copy(viewerHdrPhotos = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_slideshow_hdr_photos),
+            settings.slideshow.hdrPhotos,
+            supporting = stringResource(R.string.settings_slideshow_hdr_photos_summary),
+        ) {
+            onSettingsChange { current -> current.copy(slideshow = current.slideshow.copy(hdrPhotos = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_slideshow_mirror),
+            settings.slideshow.mirrorToSharedView,
+            supporting = stringResource(R.string.settings_slideshow_mirror_summary),
+        ) {
+            onSettingsChange { current -> current.copy(slideshow = current.slideshow.copy(mirrorToSharedView = it)) }
+        }
+    }
     SettingsCard(stringResource(R.string.settings_card_photo_gestures)) {
+        SettingsSwitchRow(
+            stringResource(R.string.settings_tap_sides),
+            settings.gestures.tapSidesToChange,
+            supporting = stringResource(R.string.settings_tap_sides_summary),
+        ) {
+            onSettingsChange { current -> current.copy(gestures = current.gestures.copy(tapSidesToChange = it)) }
+        }
         SettingsSwitchRow(stringResource(R.string.settings_double_tap_zoom), settings.gestures.doubleTapZoom) {
             onSettingsChange { current -> current.copy(gestures = current.gestures.copy(doubleTapZoom = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_one_to_one_zoom),
+            settings.gestures.oneToOneZoom,
+            supporting = stringResource(R.string.settings_one_to_one_zoom_summary),
+            enabled = settings.gestures.doubleTapZoom,
+        ) {
+            onSettingsChange { current -> current.copy(gestures = current.gestures.copy(oneToOneZoom = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_one_finger_zoom),
+            settings.gestures.oneFingerZoom,
+            supporting = stringResource(R.string.settings_one_finger_zoom_summary),
+            // It starts where a double tap zooms, on a photo or in a part of a video.
+            enabled = with(settings.gestures) {
+                doubleTapZoom || VideoDoubleTapAction.Zoom in listOf(videoDoubleTapLeft, videoDoubleTapCenter, videoDoubleTapRight)
+            },
+        ) {
+            onSettingsChange { current -> current.copy(gestures = current.gestures.copy(oneFingerZoom = it)) }
         }
         SettingsSwitchRow(stringResource(R.string.settings_pinch_zoom), settings.gestures.pinchZoom) {
             onSettingsChange { current -> current.copy(gestures = current.gestures.copy(pinchZoom = it)) }
@@ -1701,7 +1796,21 @@ private fun GesturesSection(
         SettingsSwitchRow(stringResource(R.string.settings_rotate_photos), settings.gestures.rotatePhotos) {
             onSettingsChange { current -> current.copy(gestures = current.gestures.copy(rotatePhotos = it)) }
         }
-        SettingsValueRow(stringResource(R.string.settings_photo_zoom_limit), stringResource(R.string.settings_zoom_value, settings.gestures.photoMaxZoom.toInt())) {
+        SettingsSwitchRow(
+            stringResource(R.string.settings_panoramas_fill_screen),
+            settings.gestures.panoramasFillScreen,
+            supporting = stringResource(R.string.settings_panoramas_fill_screen_summary),
+        ) {
+            onSettingsChange { current -> current.copy(gestures = current.gestures.copy(panoramasFillScreen = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_move_photo_past_edges),
+            settings.gestures.movePhotoPastEdges,
+            supporting = stringResource(R.string.settings_move_photo_past_edges_summary),
+        ) {
+            onSettingsChange { current -> current.copy(gestures = current.gestures.copy(movePhotoPastEdges = it)) }
+        }
+        SettingsValueRow(stringResource(R.string.settings_photo_zoom_limit), stringResource(R.string.settings_zoom_value, settings.gestures.photoMaxZoom.toInt()), kind = ValueRowKind.Cycle) {
             val next = when (settings.gestures.photoMaxZoom.toInt()) { 2 -> 4f; 4 -> 8f; else -> 2f }
             onSettingsChange { current -> current.copy(gestures = current.gestures.copy(photoMaxZoom = next)) }
         }
@@ -1713,7 +1822,21 @@ private fun GesturesSection(
         SettingsSwitchRow(stringResource(R.string.settings_video_volume), settings.gestures.videoVolume) {
             onSettingsChange { current -> current.copy(gestures = current.gestures.copy(videoVolume = it)) }
         }
-        SettingsValueRow(stringResource(R.string.settings_video_zoom_limit), stringResource(R.string.settings_zoom_value, settings.gestures.videoMaxZoom.toInt())) {
+        SettingsSwitchRow(
+            stringResource(R.string.settings_video_tap_times),
+            settings.gestures.videoTapTimesToSkip,
+            supporting = stringResource(R.string.settings_video_tap_times_summary),
+        ) {
+            onSettingsChange { current -> current.copy(gestures = current.gestures.copy(videoTapTimesToSkip = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_video_drag_seek),
+            settings.gestures.videoDragToSeek,
+            supporting = stringResource(R.string.settings_video_drag_seek_summary),
+        ) {
+            onSettingsChange { current -> current.copy(gestures = current.gestures.copy(videoDragToSeek = it)) }
+        }
+        SettingsValueRow(stringResource(R.string.settings_video_zoom_limit), stringResource(R.string.settings_zoom_value, settings.gestures.videoMaxZoom.toInt()), kind = ValueRowKind.Cycle) {
             val next = when (settings.gestures.videoMaxZoom.toInt()) { 2 -> 4f; 4 -> 8f; else -> 2f }
             onSettingsChange { current -> current.copy(gestures = current.gestures.copy(videoMaxZoom = next)) }
         }
@@ -1778,7 +1901,7 @@ private fun GesturesSection(
             stringResource(gestures.videoDoubleTapRight.labelRes()),
             Modifier.testTag("video_double_tap_right_row"),
         ) { choice = GestureChoice.DoubleTapRight }
-        SettingsValueRow(stringResource(R.string.settings_skip_seconds), pluralStringResource(R.plurals.settings_seconds, gestures.videoSkipSeconds.toInt(), gestures.videoSkipSeconds)) {
+        SettingsValueRow(stringResource(R.string.settings_skip_seconds), pluralStringResource(R.plurals.settings_seconds, gestures.videoSkipSeconds.toInt(), gestures.videoSkipSeconds), kind = ValueRowKind.Cycle) {
             val next = when (gestures.videoSkipSeconds) { 5 -> 10; 10 -> 15; 15 -> 30; else -> 5 }
             onSettingsChange { current -> current.copy(gestures = current.gestures.copy(videoSkipSeconds = next)) }
         }
@@ -1948,14 +2071,55 @@ internal fun GesturesSettingsTestContent(
     Column { GesturesSection(settings, onSettingsChange) }
 }
 
+/** True on a foldable, and on any other device once the app has been shown on two different screens. */
+@Composable
+private fun hasSeveralGridScreens(thumbnails: ThumbnailSettings): Boolean {
+    val context = LocalContext.current
+    val folds = remember(context) {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+    }
+    return folds || thumbnails.gridScreens.size > 1
+}
+
 @Composable
 private fun ThumbnailsSection(
     settings: GallerySettings,
+    hiddenMemoryCards: HiddenMemoryCardsRow?,
     onSettingsChange: ((GallerySettings) -> GallerySettings) -> Unit,
 ) {
     SettingsCard {
-        SettingsSwitchRow(stringResource(R.string.settings_crop_thumbnails), settings.thumbnails.cropToFill) {
-            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(cropToFill = it)) }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_feature_photos),
+            settings.thumbnails.featurePhotos,
+            supporting = stringResource(R.string.settings_feature_photos_summary),
+        ) {
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(featurePhotos = it)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_show_memories),
+            settings.thumbnails.showMemories,
+            supporting = stringResource(R.string.settings_show_memories_summary),
+            modifier = Modifier.testTag("settings_show_memories"),
+        ) {
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(showMemories = it)) }
+        }
+        if (hiddenMemoryCards != null && hiddenMemoryCards.count > 0) {
+            SettingsActionRow(
+                GalleryIcons.VisibilityOff,
+                stringResource(R.string.settings_hidden_memories),
+                modifier = Modifier.testTag("settings_hidden_memories"),
+                summary = pluralStringResource(R.plurals.settings_hidden_memories_count, hiddenMemoryCards.count, hiddenMemoryCards.count),
+                onClick = hiddenMemoryCards.onShowAgain,
+            )
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_whole_photos),
+            !settings.thumbnails.cropToFill,
+            supporting = stringResource(com.librestatic.lightforge.core.designsystem.R.string.media_tile_whole_supporting),
+            modifier = Modifier.testTag("settings_whole_photos"),
+        ) {
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(cropToFill = !it)) }
         }
         SettingsSwitchRow(stringResource(R.string.settings_animate_media), settings.thumbnails.animateMedia) {
             onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(animateMedia = it)) }
@@ -1969,10 +2133,30 @@ private fun ThumbnailsSection(
         SettingsSwitchRow(stringResource(R.string.settings_mark_favorites), settings.thumbnails.markFavorites) {
             onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(markFavorites = it)) }
         }
-        val columns = settings.thumbnails.gridColumns
+        SettingsSwitchRow(
+            stringResource(R.string.settings_tile_details),
+            settings.thumbnails.showTileDetails,
+            supporting = stringResource(R.string.settings_tile_details_summary),
+            modifier = Modifier.testTag("settings_tile_details"),
+        ) {
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(showTileDetails = it)) }
+        }
+        val screen = LocalGridScreen.current
+        val severalScreens = hasSeveralGridScreens(settings.thumbnails)
+        if (severalScreens) SettingsSwitchRow(
+            stringResource(R.string.settings_grid_columns_per_screen),
+            settings.thumbnails.gridColumnsPerScreen,
+            supporting = stringResource(R.string.settings_grid_columns_per_screen_summary),
+            modifier = Modifier.testTag("settings_grid_columns_per_screen"),
+        ) {
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.withColumnsPerScreen(it, screen)) }
+        }
+        val columns = settings.thumbnails.columnsOn(screen)
+        val onThisScreen = severalScreens && settings.thumbnails.gridColumnsPerScreen
         SettingsValueRow(
-            stringResource(R.string.settings_grid_columns),
+            stringResource(if (onThisScreen) R.string.settings_grid_columns_this_screen else R.string.settings_grid_columns),
             if (columns == AutoGridColumns) stringResource(R.string.settings_grid_columns_auto) else columns.toString(),
+            kind = ValueRowKind.Cycle,
         ) {
             // Automatic -> Min..Max (the same range pinch-to-zoom stores) -> Automatic.
             val next = when {
@@ -1980,7 +2164,32 @@ private fun ThumbnailsSection(
                 columns >= MaxGridColumns -> AutoGridColumns
                 else -> columns + 1
             }
-            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(gridColumns = next)) }
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.withColumnsOn(screen, next)) }
+        }
+        val spacing = settings.thumbnails.spacing
+        SettingsValueRow(
+            stringResource(R.string.settings_grid_spacing),
+            stringResource(
+                when (spacing) {
+                    GridSpacing.None -> R.string.settings_grid_spacing_none
+                    GridSpacing.Small -> R.string.settings_grid_spacing_small
+                    GridSpacing.Medium -> R.string.settings_grid_spacing_medium
+                    GridSpacing.Large -> R.string.settings_grid_spacing_large
+                },
+            ),
+            modifier = Modifier.testTag("settings_grid_spacing"),
+            kind = ValueRowKind.Cycle,
+        ) {
+            val next = GridSpacing.entries[(spacing.ordinal + 1) % GridSpacing.entries.size]
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(spacing = next)) }
+        }
+        SettingsSwitchRow(
+            stringResource(R.string.settings_rounded_corners),
+            settings.thumbnails.roundedCorners,
+            supporting = stringResource(R.string.settings_rounded_corners_summary),
+            modifier = Modifier.testTag("settings_rounded_corners"),
+        ) {
+            onSettingsChange { current -> current.copy(thumbnails = current.thumbnails.copy(roundedCorners = it)) }
         }
     }
 }
@@ -2002,6 +2211,7 @@ private fun OperationsSection(
                 },
             ),
             modifier = Modifier.testTag("settings_start_screen_row"),
+            kind = ValueRowKind.Cycle,
         ) {
             val next = StartScreen.entries[(start.ordinal + 1) % StartScreen.entries.size]
             onSettingsChange { current -> current.copy(operations = current.operations.copy(startScreen = next)) }
@@ -2011,6 +2221,14 @@ private fun OperationsSection(
         }
         SettingsSwitchRow(stringResource(R.string.settings_keep_modified), settings.operations.keepLastModifiedWhenPossible) {
             onSettingsChange { current -> current.copy(operations = current.operations.copy(keepLastModifiedWhenPossible = it)) }
+        }
+        SettingsSwitchRow(
+            label = stringResource(R.string.settings_save_edits_in_background),
+            checked = settings.operations.saveEditsInBackground,
+            supporting = stringResource(R.string.settings_save_edits_in_background_summary),
+            modifier = Modifier.testTag("settings_save_edits_in_background"),
+        ) {
+            onSettingsChange { current -> current.copy(operations = current.operations.copy(saveEditsInBackground = it)) }
         }
         SettingsSwitchRow(stringResource(R.string.settings_skip_confirmation), settings.operations.skipAppDeleteConfirmation) {
             onSettingsChange { current -> current.copy(operations = current.operations.copy(skipAppDeleteConfirmation = it)) }
@@ -2114,7 +2332,7 @@ private fun SecuritySection(
             supporting = stringResource(R.string.settings_private_album_shortcut_supporting),
             modifier = Modifier.testTag("settings-private-album-shortcut"),
         ) { on -> onSettingsChange { current -> current.copy(security = current.security.copy(privateAlbumShortcut = on)) } }
-        SettingsValueRow(stringResource(R.string.settings_relock_timeout), stringResource(R.string.settings_minutes, settings.security.relockTimeoutMinutes)) {
+        SettingsValueRow(stringResource(R.string.settings_relock_timeout), stringResource(R.string.settings_minutes, settings.security.relockTimeoutMinutes), kind = ValueRowKind.Cycle) {
             val next = when (settings.security.relockTimeoutMinutes) { 0 -> 1; 1 -> 5; 5 -> 15; else -> 0 }
             onSettingsChange { current -> current.copy(security = current.security.copy(relockTimeoutMinutes = next)) }
         }
@@ -2128,6 +2346,7 @@ private fun BackupSection(
     onResetSettings: () -> Unit,
     onLocalBackup: (() -> Unit)?,
     onRemoteBackup: (() -> Unit)?,
+    onRemoteAlbums: (() -> Unit)?,
     onOwnSync: (() -> Unit)?,
     onOfflinePlaces: (() -> Unit)?,
     onLocalSharing: (() -> Unit)?,
@@ -2137,6 +2356,7 @@ private fun BackupSection(
         if (onOwnSync != null) SettingsActionRow(GalleryIcons.Link, stringResource(R.string.own_sync_entry), Modifier.testTag("settings-own-sync"), stringResource(R.string.backup_summary_own_sync), onClick = onOwnSync)
         if (onOfflinePlaces != null) SettingsActionRow(GalleryIcons.Place, stringResource(R.string.offline_places_entry), Modifier.testTag("settings-offline-places"), stringResource(R.string.backup_summary_offline_places), onClick = onOfflinePlaces)
         if (onRemoteBackup != null) SettingsActionRow(GalleryIcons.Archive, stringResource(R.string.remote_backup_entry), Modifier.testTag("settings-remote-backup"), stringResource(R.string.backup_summary_remote_backup), onClick = onRemoteBackup)
+        if (onRemoteAlbums != null) SettingsActionRow(GalleryIcons.Server, stringResource(R.string.remote_albums_entry), Modifier.testTag("settings-remote-albums"), stringResource(R.string.backup_summary_remote_albums), onClick = onRemoteAlbums)
         if (onLocalBackup != null) SettingsActionRow(GalleryIcons.Folder, stringResource(R.string.local_backup_title), Modifier.testTag("settings-local-backup"), stringResource(R.string.backup_summary_local_backup), onClick = onLocalBackup)
     }
     SettingsCard {
@@ -2239,13 +2459,17 @@ private fun AiAnalysisSection(
         style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier.semantics { heading() },
     )
-    if (!searchResult) Text(stringResource(R.string.local_analysis_privacy), style = MaterialTheme.typography.bodyLarge)
+    if (!searchResult) {
+        Text(stringResource(R.string.local_analysis_privacy), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.local_analysis_servers), style = MaterialTheme.typography.bodyMedium)
+    }
     SettingsValueRow(
         stringResource(R.string.local_analysis_minimum_battery),
         stringResource(
             R.string.local_analysis_battery_percent,
             settings.analysis.fullAnalysisMinimumBatteryPercent,
         ),
+        kind = ValueRowKind.Cycle,
     ) {
         val next = when (settings.analysis.fullAnalysisMinimumBatteryPercent) {
             20 -> 30
@@ -2494,7 +2718,7 @@ private fun SemanticModelsSection(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                model.error?.let { Text(stringResource(R.string.semantic_model_error, it), style = MaterialTheme.typography.bodySmall) }
+                model.error?.let { Text(stringResource(R.string.semantic_model_error), style = MaterialTheme.typography.bodySmall) }
                 if (state.buildingModelId == model.id) {
                     Text(
                         stringResource(
@@ -2640,37 +2864,85 @@ internal fun SettingsSwitchRow(
     ) { Text(label) }
 }
 
+/** What tapping a [SettingsValueRow] does; it picks the trailing icon. */
+internal enum class ValueRowKind {
+    /** Opens a list of options. */
+    Chooser,
+
+    /** Steps to the next value in place. */
+    Cycle,
+
+    /** Opens another page. */
+    Navigate,
+}
+
+/**
+ * A row that shows one current value and opens (or cycles) its chooser. The value always takes the
+ * primary accent so the selection reads at a glance: as supporting text under the label on a
+ * narrow page, and as an outlined dropdown-style field on the trailing side inside the roomy
+ * detail pane, where [LocalSettingsCards] is set. The whole row is one click target.
+ */
 @Composable
-private fun SettingsValueRow(
+internal fun SettingsValueRow(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    kind: ValueRowKind = ValueRowKind.Chooser,
     onClick: () -> Unit,
 ) {
     if (!settingsRowVisible(label)) return
-    val cards = LocalSettingsCards.current
+    val colors = MaterialTheme.colorScheme
+    val wide = LocalSettingsCards.current
+    val icon = when (kind) {
+        ValueRowKind.Cycle -> Icons.Rounded.Autorenew
+        ValueRowKind.Navigate -> Icons.AutoMirrored.Rounded.KeyboardArrowRight
+        ValueRowKind.Chooser -> if (wide) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight
+    }
     ListItem(
         onClick = onClick,
-        modifier = modifier.clip(MaterialTheme.shapes.large).heightIn(min = settingsRowMinHeight()),
-        // Inside a card the rows share the tone of the switch rows.
-        colors = if (cards) {
-            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-        } else ListItemDefaults.colors(),
-        trailingContent = if (cards) {
-            { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else null,
-    ) {
-        // The value sits beside the label when both fit and drops below it otherwise, so
-        // neither a long translation nor a narrow pane squeezes the label.
-        GalleryLabelValueLayout(
-            label = { Text(label) },
-            value = {
-                if (cards) {
-                    GalleryValueChip(value)
-                } else {
-                    Text(value, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+        modifier = modifier
+            .clip(MaterialTheme.shapes.large)
+            .heightIn(min = settingsRowMinHeight().coerceAtLeast(56.dp))
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                stateDescription = value
             },
-        )
+        // Inside a card the rows share the tone of the switch rows.
+        colors = if (wide) {
+            ListItemDefaults.colors(containerColor = colors.surfaceContainerHigh)
+        } else ListItemDefaults.colors(),
+        supportingContent = if (wide) null else {
+            { Text(value, color = colors.primary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        },
+        trailingContent = if (wide) null else {
+            { Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant) }
+        },
+    ) {
+        if (wide) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // About 40% of the row, clamped, so every field of a card lines up.
+                val fieldWidth = (maxWidth * 0.4f).coerceIn(144.dp, 280.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Lg)) {
+                    Text(label, Modifier.weight(1f))
+                    Row(
+                        Modifier.width(fieldWidth).heightIn(min = 48.dp)
+                            .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.small)
+                            .padding(start = 14.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            value,
+                            Modifier.weight(1f).padding(vertical = 8.dp),
+                            color = colors.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        } else {
+            Text(label)
+        }
     }
 }

@@ -13,7 +13,7 @@
     <string name="analysis_progress_preparing">Preparando a análise…</string>
     <string name="analysis_wait_battery">Aguardando bateria</string>
     <string name="analysis_wait_heat">Em pausa até o dispositivo esfriar</string>
-    <string name="pet_identity_summary_not_set_up">Não configurado — baixe o modelo</string>
+    <string name="pet_identity_summary_not_set_up">Não configurado: baixe os arquivos</string>
     <string name="show_library_status">Mostrar status em Fotos</string>
-    <string name="show_library_status_summary">Mostra cartões com o progresso de indexação e análise no topo de Fotos</string>
+    <string name="show_library_status_summary">Mostra o progresso da verificação e da análise da sua biblioteca no topo de Fotos</string>
 </resources>

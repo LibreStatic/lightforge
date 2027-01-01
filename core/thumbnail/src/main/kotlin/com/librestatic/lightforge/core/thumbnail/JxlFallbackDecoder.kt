@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.thumbnail
 
+import com.librestatic.lightforge.core.mediastore.libraryType
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
@@ -18,11 +19,14 @@ import java.io.IOException
  * BitmapFactory do not know the format. The result is sRGB with the codestream orientation
  * already applied, so EXIF orientation must not be applied again.
  */
-internal class JxlFallbackDecoder(private val resolver: ContentResolver) {
+internal class JxlFallbackDecoder(
+    private val resolver: ContentResolver,
+    private val diskCache: ThumbnailDiskCache? = null,
+) {
     /** Cheap mime/magic-number sniff; never throws. */
     fun isJxl(uri: Uri): Boolean {
         val mime = try {
-            resolver.getType(uri)
+            resolver.libraryType(uri)
         } catch (_: RuntimeException) {
             null
         }
@@ -43,7 +47,11 @@ internal class JxlFallbackDecoder(private val resolver: ContentResolver) {
     @Throws(IOException::class)
     fun decodeThumbnail(uri: Uri, size: Size, signal: CancellationSignal?): Bitmap {
         signal?.let { if (it.isCanceled) throw OperationCanceledException() }
-        return decode(uri, size.width, size.height)
+        val cacheKey = diskCache?.keyFor(resolver, uri, size.width, size.height)
+        if (diskCache != null && cacheKey != null) diskCache.get(cacheKey)?.let { return it }
+        val bitmap = decode(uri, size.width, size.height)
+        if (diskCache != null && cacheKey != null) diskCache.put(cacheKey, bitmap)
+        return bitmap
     }
 
     @Throws(IOException::class)
@@ -70,7 +78,7 @@ internal class JxlFallbackDecoder(private val resolver: ContentResolver) {
     /** The animation drawable for an animated JPEG XL; null for stills, other formats or any failure. */
     fun animatedDrawable(uri: Uri, targetWidth: Int, targetHeight: Int): Drawable? {
         val mime = try {
-            resolver.getType(uri)
+            resolver.libraryType(uri)
         } catch (_: RuntimeException) {
             null
         }

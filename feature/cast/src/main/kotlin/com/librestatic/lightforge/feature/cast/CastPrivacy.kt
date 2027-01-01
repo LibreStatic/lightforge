@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.cast
 
+import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -21,9 +23,49 @@ object CastPrivacy {
         moved += uris
     }
 
-    /** True for an item that is not a plain library item, or was moved into the private album. */
-    fun isPrivate(uri: String, scheme: String?, authority: String?): Boolean =
-        !isLibraryUri(scheme, authority) || uri in moved
+    /**
+     * True for an item that is not a plain library item, or was moved into the private album. The one exception is the
+     * photo or video of a server that the person chose to cast: [permit] says which one, and only until that cast ends.
+     */
+    fun isPrivate(uri: String, scheme: String?, authority: String?, permit: ServerCastPermit? = null): Boolean =
+        (!isLibraryUri(scheme, authority) && permit?.allows(uri) != true) || uri in moved
+
+    /**
+     * For the item of a server that is on screen when the person picks a TV. Null for any address that is not one of
+     * [serverAuthority], the provider of the server photos, so that nothing else can get through this way.
+     */
+    fun permitServerItem(uri: String, scheme: String?, authority: String?, serverAuthority: String): ServerCastPermit? =
+        if (scheme == "content" && authority == serverAuthority) ServerCastPermit(uri) else null
 
     internal fun forgetAllForTests() = moved.clear()
+}
+
+/** Lets one item of a server be cast, once: when that cast ends, or another one takes its place, it is over for good. */
+class ServerCastPermit internal constructor(private val uri: String) {
+    @Volatile private var over = false
+
+    val valid: Boolean get() = !over
+
+    fun allows(uri: String): Boolean = valid && uri == this.uri
+
+    internal fun end() {
+        over = true
+    }
+}
+
+/** Gives [source] only while [permit] lasts, whatever address the TV kept. */
+internal class PermittedCastSource(private val source: CastSource, private val permit: ServerCastPermit) : CastSource by source {
+    override suspend fun prepare() {
+        check()
+        source.prepare()
+    }
+
+    override fun openStream(offset: Long, length: Long?): InputStream {
+        check()
+        return source.openStream(offset, length)
+    }
+
+    private fun check() {
+        if (!permit.valid) throw IOException("This cast is over")
+    }
 }

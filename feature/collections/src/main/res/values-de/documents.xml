@@ -1,6 +1,6 @@
 <resources>
     <string name="documents_title">Dokumente</string>
-    <string name="documents_hint">Prüfe Fotos mit lokal erkanntem Text. Ordne die Kategorien selbst zu; Originale bleiben unverändert.</string>
+    <string name="documents_hint">Fotos von Papieren oder mit Text. Die Suche läuft auf diesem Gerät. Wähle die Kategorien selbst; deine Originale bleiben, wo sie sind.</string>
     <string name="documents_all">Alle</string>
     <string name="documents_suggested">Zu prüfen</string>
     <string name="documents_receipts">Belege</string>
@@ -12,9 +12,10 @@
     <string name="documents_prepare_pdf">PDF vorbereiten (%1$d)</string>
     <string name="documents_studio">PDF Studio öffnen</string>
     <string name="documents_clear_selection">Auswahl aufheben</string>
-    <string name="documents_selection_hint">Wähle bis zu 24 Fotos in Seitenreihenfolge. Zum Hinzufügen Fotos auswählen und Dokumente wählen.</string>
-    <string name="documents_empty">Keine passenden Dokumente. Fotos manuell zuordnen oder Ergebnisse der optionalen lokalen Texterkennung prüfen.</string>
-    <string name="documents_empty_body">Fotos manuell zuordnen oder Ergebnisse der optionalen lokalen Texterkennung prüfen.</string>
+    <string name="documents_selected_page">Ausgewählt, Seite %1$d</string>
+    <string name="documents_selection_hint">Halte ein Foto gedrückt, um es auszuwählen. Du kannst bis zu 24 wählen, in Seitenreihenfolge. Zum Hinzufügen Fotos auswählen und Dokumente wählen.</string>
+    <string name="documents_empty">Keine passenden Dokumente. Sortiere ausgewählte Fotos selbst oder prüfe, was die optionale Textsuche auf diesem Gerät findet.</string>
+    <string name="documents_empty_body">Sortiere ausgewählte Fotos selbst oder prüfe, was die optionale Textsuche auf diesem Gerät findet.</string>
     <string name="documents_empty_title">Noch keine Dokumente</string>
     <string name="documents_back">Zurück</string>
     <string name="documents_retry">Erneut versuchen</string>
@@ -23,18 +24,25 @@
     <string name="documents_undo">Rückgängig</string>
     <string name="documents_copied">Text kopiert</string>
     <string name="documents_untitled">Unbenanntes Foto</string>
-    <string name="documents_archived">Archiviert</string>
     <string name="documents_unavailable">Dokument wird geladen. Bei entzogenem Zugriff zur Liste zurückkehren.</string>
     <string name="documents_category">Kategorie</string>
-    <string name="documents_text">Erkannter Text · bis zu 20.000 Zeichen</string>
-    <string name="documents_no_text">Kein aktueller lokal erkannter Text. Manuelles Zuordnen und PDF-Erstellung bleiben verfügbar.</string>
+    <string name="documents_text">Im Foto gefundener Text</string>
+    <string name="documents_no_text">Noch kein Text gefunden. Du kannst trotzdem eine Kategorie wählen und ein PDF erstellen.</string>
     <string name="documents_copy">Text kopieren</string>
     <string name="documents_archive">Foto archivieren</string>
     <string name="documents_unarchive">Foto aus Archiv holen</string>
     <string name="documents_exclude">Aus Dokumenten ausschließen</string>
-    <string name="documents_reset">Meine Zuordnung zurücksetzen</string>
+    <string name="documents_reset">Meine Kategoriewahl zurücknehmen</string>
     <string name="documents_photo">Foto</string>
     <string name="documents_organize">Zu Dokumenten hinzufügen</string>
-    <plurals name="documents_collection_count"><item quantity="one">%1$d Foto · lokale Kategorien und Text</item><item quantity="other">%1$d Fotos · lokale Kategorien und Text</item></plurals>
+    <plurals name="documents_collection_count"><item quantity="one">%1$d Foto</item><item quantity="other">%1$d Fotos</item></plurals>
     <string name="documents_more_actions">Weitere Optionen</string>
+    <plurals name="documents_mixed_action">
+        <item quantity="one">Das gilt nur für %1$d Element auf diesem Gerät.</item>
+        <item quantity="other">Das gilt nur für %1$d Elemente auf diesem Gerät.</item>
+    </plurals>
+    <plurals name="documents_mixed_servers">
+        <item quantity="one">%1$d ist auf einem Server und bleibt dort unverändert.</item>
+        <item quantity="other">%1$d sind auf einem Server und bleiben dort unverändert.</item>
+    </plurals>
 </resources>

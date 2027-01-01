@@ -1,9 +1,9 @@
 package com.librestatic.lightforge.feature.collections
 
-import androidx.compose.foundation.BorderStroke
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
+import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,14 +72,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveButton
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
@@ -87,7 +88,19 @@ import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgress
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
 import com.librestatic.lightforge.core.designsystem.galleryWindowClass
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaGridTile
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItem
+import com.librestatic.lightforge.core.designsystem.ReservedLinesText
+import com.librestatic.lightforge.core.designsystem.headerInset
+import com.librestatic.lightforge.core.designsystem.mediaTileDate
+import com.librestatic.lightforge.core.designsystem.mediaTileDescription
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.core.designsystem.videoDurationDescription
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 import com.librestatic.lightforge.core.designsystem.GalleryProgressSlot
@@ -108,7 +121,22 @@ data class PersonCardUi(
 data class PersonMemberCardUi(
     val key: MediaKey,
     val faceOrdinal: Int,
-)
+    val displayName: String? = null,
+    val kind: MediaKind = MediaKind.Image,
+    val isFavorite: Boolean = false,
+    val durationMillis: Long = 0L,
+    val takenMillis: Long = 0L,
+    val generationModified: Long = 0L,
+) {
+    internal val faceId get() = PersonFaceId(key, faceOrdinal)
+}
+
+/** One face in one photo, whatever else changes about the photo. */
+internal data class PersonFaceId(val key: MediaKey, val faceOrdinal: Int)
+
+/** [selection] with [face] added, or removed when it was there. */
+internal fun toggledFace(selection: Set<PersonFaceId>, face: PersonFaceId): Set<PersonFaceId> =
+    if (face in selection) selection - face else selection + face
 
 data class LocalMeUiState(
     val referenceCount: Int = 0,
@@ -129,6 +157,8 @@ data class PeopleUiState(
     val selectedMembers: List<PersonMemberCardUi> = emptyList(),
     val me: LocalMeUiState? = null,
     val hiddenPeople: List<PersonCardUi> = emptyList(),
+    /** [people] has not been read yet, so its being empty means nothing. */
+    val loading: Boolean = false,
 )
 
 enum class PeopleAnalysisStage { Idle, FaceDetection, FaceEmbeddings, PersonClustering, Complete, Paused }
@@ -306,15 +336,14 @@ private fun PeopleHub(
         if (me != null) item(span = fullSpan) { MeCard(me, loader, onResetMe) }
         else if (state.people.isNotEmpty()) item(span = fullSpan) { MePrompt() }
         if (state.people.isEmpty()) {
-            item(span = fullSpan) {
-                Text(
+            if (!state.loading) item(span = fullSpan) {
+                GalleryInlineEmpty(
                     stringResource(
                         if (state.analysisStage == PeopleAnalysisStage.Complete) R.string.people_empty_complete
                         else R.string.people_empty,
                     ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp).testTag("people_empty"),
+                    modifier = Modifier.padding(vertical = 8.dp).testTag("people_empty"),
+                    icon = GalleryIcons.User,
                 )
             }
         } else {
@@ -641,14 +670,15 @@ private fun PersonAvatarTile(person: PersonCardUi, loader: ThumbnailLoader?, onC
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         PersonThumbnail(person.coverKey, loader, Modifier.fillMaxWidth().aspectRatio(1f), avatarShape())
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        // Always two lines and one line, so long and short names leave the cards of a row equally tall.
+        ReservedLinesText(title, style = MaterialTheme.typography.titleSmall, lines = 2, textAlign = TextAlign.Center)
+        ReservedLinesText(
+            count,
+            style = MaterialTheme.typography.bodySmall,
+            lines = 1,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -724,11 +754,13 @@ private fun PersonDetailScreen(
     var renaming by rememberSaveable(person.clusterId) { mutableStateOf(false) }
     var merging by rememberSaveable(person.clusterId) { mutableStateOf(false) }
     var splitting by rememberSaveable(person.clusterId) { mutableStateOf(false) }
-    var splitSelection by remember(person.clusterId) { mutableStateOf(setOf<PersonMemberCardUi>()) }
+    var splitSelection by remember(person.clusterId) { mutableStateOf(setOf<PersonFaceId>()) }
+    // Looked up in the current list: the rest of a card (name, favorite) can change while the face is chosen.
+    val chosenFaces = remember(members, splitSelection) { members.filter { it.faceId in splitSelection } }
     Column(modifier.fillMaxWidth()) {
         if (splitting) {
             GalleryTopAppBar(
-                title = pluralStringResource(R.plurals.people_split_selected, splitSelection.size, splitSelection.size),
+                title = pluralStringResource(R.plurals.people_split_selected, chosenFaces.size, chosenFaces.size),
                 onBack = { splitting = false; splitSelection = emptySet() },
                 navigationContentDescription = stringResource(R.string.people_cancel),
             )
@@ -749,6 +781,7 @@ private fun PersonDetailScreen(
                                 icon = GalleryIcons.Layers,
                                 testTag = "people_split",
                             )
+                            MediaTileDetailsMenuItem(onDone = { menuOpen = false })
                             GalleryMenuItem(
                                 text = stringResource(R.string.people_hide),
                                 onClick = { menuOpen = false; onHide(person.clusterId) },
@@ -761,20 +794,22 @@ private fun PersonDetailScreen(
             )
         }
         Box(Modifier.weight(1f)) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(104.dp),
-                modifier = Modifier.fillMaxSize().testTag("person_detail"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (splitting) 112.dp else 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            val density = LocalDensity.current.density
+            AdaptiveMediaGrid(
+                modifier = Modifier.fillMaxSize(),
+                gridModifier = Modifier.testTag("person_detail"),
+                topPadding = 8.dp,
+                bottomPadding = if (splitting) 112.dp else 24.dp,
+                details = LocalThumbnailTileSettings.current.showDetails,
+            ) { layout ->
+                val sizePx = layout.cellSizePx(density)
                 if (splitting) {
                     item(span = fullSpan) {
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             shape = MaterialTheme.shapes.large,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = layout.headerInset).padding(bottom = 8.dp),
                         ) {
                             Text(
                                 stringResource(R.string.people_split_hint),
@@ -793,6 +828,7 @@ private fun PersonDetailScreen(
                             onEditName = { renaming = true },
                             onSetAsMe = { onSetAsMe(person.clusterId) },
                             onMerge = { merging = true },
+                            modifier = Modifier.padding(horizontal = layout.headerInset),
                         )
                     }
                 }
@@ -801,10 +837,11 @@ private fun PersonDetailScreen(
                     PersonMemberTile(
                         member,
                         loader,
+                        sizePx,
                         selectable = splitting,
-                        selected = member in splitSelection,
+                        selected = member.faceId in splitSelection,
                         onClick = {
-                            if (splitting) splitSelection = if (member in splitSelection) splitSelection - member else splitSelection + member
+                            if (splitting) splitSelection = toggledFace(splitSelection, member.faceId)
                             else onMemberClick(member.key)
                         },
                     )
@@ -812,14 +849,14 @@ private fun PersonDetailScreen(
             }
             if (splitting) {
                 // A split must leave at least one face with this person.
-                val canSplit = splitSelection.isNotEmpty() && splitSelection.size < members.size
+                val canSplit = chosenFaces.isNotEmpty() && chosenFaces.size < members.size
                 HorizontalFloatingToolbar(
                     expanded = true,
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
                 ) {
                     GalleryExpressiveButton(
                         onClick = {
-                            onSplit(person.clusterId, splitSelection.toList())
+                            onSplit(person.clusterId, chosenFaces)
                             splitting = false
                             splitSelection = emptySet()
                         },
@@ -828,7 +865,7 @@ private fun PersonDetailScreen(
                     ) {
                         Icon(GalleryIcons.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(
-                            pluralStringResource(R.plurals.people_split_confirm, splitSelection.size, splitSelection.size),
+                            pluralStringResource(R.plurals.people_split_confirm, chosenFaces.size, chosenFaces.size),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -858,9 +895,10 @@ private fun PersonHero(
     onEditName: () -> Unit,
     onSetAsMe: () -> Unit,
     onMerge: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        modifier.fillMaxWidth().padding(bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1014,40 +1052,56 @@ private fun peopleStatusText(state: PeopleUiState): String = when {
     else -> stringResource(R.string.people_status_ready)
 }
 
+/** A photo this person is in: it opens the photo, or picks the face while [selectable]. */
 @Composable
 private fun PersonMemberTile(
     member: PersonMemberCardUi,
     loader: ThumbnailLoader?,
+    sizePx: Int,
     selectable: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val description = stringResource(R.string.people_open_photo)
-    Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small)
-            .then(
-                if (selected) Modifier.border(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), MaterialTheme.shapes.small)
-                else Modifier,
-            )
+    val (bitmap, failed) = rememberMediaTilePicture(loader, ThumbnailRequest(member.key, member.generationModified, sizePx, sizePx))
+    val isVideo = member.kind == MediaKind.Video
+    val openPhoto = stringResource(R.string.people_open_photo)
+    val date = mediaTileDate(member.takenMillis)
+    val description = mediaTileDescription(
+        base = listOfNotNull(
+            openPhoto,
+            member.displayName,
+            if (isVideo) videoDurationDescription(member.durationMillis) else null,
+            date,
+        ).joinToString(", "),
+        isFavorite = member.isFavorite,
+        displayName = member.displayName,
+        isVideo = isVideo,
+        failed = failed,
+    )
+    val press = rememberMediaTilePress()
+    MediaGridTile(
+        press = press,
+        mediaKey = member.key,
+        kind = member.kind,
+        title = member.displayName.orEmpty(),
+        displayName = member.displayName,
+        isFavorite = member.isFavorite,
+        durationMillis = member.durationMillis,
+        bitmap = bitmap,
+        failed = failed,
+        sizePx = sizePx,
+        modifier = Modifier
             .testTag("person_member_${member.key.mediaStoreId}_${member.faceOrdinal}")
-            .semantics {
+            .clearAndSetSemantics {
                 contentDescription = description
                 if (selectable) this.selected = selected
+                this.onClick { onClick(); true }
             }
-            .clickable(onClick = onClick),
-    ) {
-        PersonThumbnail(member.key, loader, Modifier.fillMaxSize(), MaterialTheme.shapes.small)
-        if (selectable) Surface(
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            shape = CircleShape,
-            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp),
-        ) {
-            if (selected) Box(contentAlignment = Alignment.Center) {
-                Icon(GalleryIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
+            .clickable(press.source, press.indication, onClick = onClick),
+        supportingText = date,
+        selected = selectable && selected,
+        selecting = selectable,
+    )
 }
 
 @Composable
@@ -1068,12 +1122,21 @@ internal fun PersonThumbnail(
     shape: Shape = MaterialTheme.shapes.medium,
 ) {
     var bitmap by remember(key) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(key) { mutableStateOf(false) }
     LaunchedEffect(key) {
-        bitmap = if (key == null || loader == null) null else runCatching {
+        failed = false
+        bitmap = if (key == null || loader == null) null else try {
             loader.load(ThumbnailRequest(key, 0, PeopleThumbSize, PeopleThumbSize)).asImageBitmap()
-        }.getOrNull()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+            null
+        }
     }
     val image = bitmap
-    if (image == null) Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant))
+    if (image == null) Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+        if (failed) BrokenMediaPlate(isVideo = false)
+    }
     else Image(image, contentDescription = null, modifier = modifier.clip(shape), contentScale = ContentScale.Crop)
 }

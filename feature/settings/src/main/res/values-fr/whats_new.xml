@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="news_header">Nouveautés · %1$d sur %2$d</string>
+    <string name="news_skip">Passer</string>
+    <string name="news_never">Ne plus afficher</string>
+    <string name="news_back">Retour</string>
+    <string name="news_next">Suivant</string>
+    <string name="news_fixes_action">Voir les correctifs</string>
+    <string name="news_done">Terminé</string>
+    <string name="news_fixes">Correctifs</string>
+    <string name="news_panel_title">La navigation à portée de main</string>
+    <string name="news_panel_lead">Un panneau flottant vous suit dans l’application, y compris dans les albums du serveur.</string>
+    <string-array name="news_panel_rows">
+        <item>{photos:Photos}, {collections:Collections}, {create:Créer} et {search:Rechercher}, toujours à portée de main.</item>
+        <item>**Faites défiler vers le bas** pour le masquer, **vers le haut** pour le retrouver.</item>
+        <item>**Changez son côté** dans {settings:Paramètres} › {panel}.</item>
+    </string-array>
+    <string name="news_server_title">Des albums depuis votre serveur</string>
+    <string name="news_server_lead">Voyez les albums de votre serveur dans l’application.</string>
+    <string-array name="news_server_rows">
+        <item>**Ouvrez** {collections:Collections} › {server:Sur vos serveurs}.</item>
+        <item>**Touchez** {add_server:Ajouter un serveur} et choisissez un dossier.</item>
+        <item>**Retrouvez** ces photos dans {photos:Photos}, avec les données utilisées.</item>
+    </string-array>
+    <string name="news_backup_title">Copies automatiques sur votre serveur</string>
+    <string name="news_backup_lead">Les nouveautés sont copiées toutes seules sur votre serveur.</string>
+    <string-array name="news_backup_rows">
+        <item>**Ouvrez** {settings:Paramètres} › {server_backup}.</item>
+        <item>**Choisissez** la fréquence des copies.</item>
+        <item>**Récupérez** vos photos depuis là au besoin.</item>
+    </string-array>
+    <string name="news_memories_title">Des souvenirs plus simples</string>
+    <string name="news_memories_lead">Créer et modifier des souvenirs est plus simple.</string>
+    <string-array name="news_memories_rows">
+        <item>**Ouvrez** {collections:Collections} › {all_memories:Voir tous les souvenirs}.</item>
+        <item>**Choisissez** un souvenir à voir ou à modifier.</item>
+        <item>**Changez** titre, couverture, photos et ordre sur un seul écran.</item>
+    </string-array>
+    <string name="news_memorycards_title">Des souvenirs en haut de Photos</string>
+    <string name="news_memorycards_lead">Vos souvenirs apparaissent tout en haut.</string>
+    <string-array name="news_memorycards_rows">
+        <item>**Regardez** dans {photos:Photos} les cartes de ce jour d’autres années, et les selfies.</item>
+        <item>**Touchez** une carte pour la voir.</item>
+        <item>**Masquez-les** dans {settings:Paramètres} avec {show_memories}.</item>
+    </string-array>
+    <string name="news_draw_title">Dessinez sur vos photos</string>
+    <string name="news_draw_lead">Dessinez et écrivez sur vos photos.</string>
+    <string-array name="news_draw_rows">
+        <item>**Ouvrez** une photo et touchez {edit:Modifier}.</item>
+        <item>**Choisissez** {draw:Dessiner}.</item>
+        <item>**Écrivez**, ajoutez formes ou autocollants et floutez des zones.</item>
+    </string-array>
+    <string name="news_split_title">Plus de place dans l’éditeur</string>
+    <string name="news_split_lead">Répartissez l’espace de l’éditeur à votre goût.</string>
+    <string-array name="news_split_rows">
+        <item>**Faites glisser** la barre entre l’image et les outils.</item>
+        <item>**Touchez** {layout} dans les deux éditeurs pour réorganiser.</item>
+    </string-array>
+    <string name="news_background_title">Continuez pendant l’enregistrement</string>
+    <string name="news_background_lead">Enregistrez sans attendre.</string>
+    <string-array name="news_background_rows">
+        <item>**Laissez** photos modifiées, vidéos, GIF et collages finir en arrière-plan.</item>
+        <item>**Touchez** {updates:Actualités} pour voir ce qui reste.</item>
+    </string-array>
+    <string name="news_saveframe_title">Gardez un instant d’une vidéo</string>
+    <string name="news_saveframe_lead">Transformez un instant d’une vidéo en photo.</string>
+    <string-array name="news_saveframe_rows">
+        <item>**Mettez en pause** où vous voulez.</item>
+        <item>**Touchez** {save_frame:Enregistrer l\'image} pour le garder.</item>
+    </string-array>
+    <string name="news_cast_title">Regardez-les sur votre téléviseur</string>
+    <string name="news_cast_lead">Affichez photos et vidéos sur votre téléviseur.</string>
+    <string-array name="news_cast_rows">
+        <item>**Ouvrez** une photo ou une vidéo.</item>
+        <item>**Touchez** {cast:Diffuser sur la TV} et choisissez le téléviseur.</item>
+        <item>**Connectez** téléphone et téléviseur compatible au même Wi-Fi.</item>
+    </string-array>
+    <string name="news_gestures_title">Plus de gestes</string>
+    <string name="news_gestures_lead">Parcourez et agrandissez les photos plus vite.</string>
+    <string-array name="news_gestures_rows">
+        <item>**Touchez** les côtés pour changer de photo.</item>
+        <item>**Zoomez** d’un seul doigt.</item>
+        <item>**Activez ou non** les gestes dans {settings:Paramètres} › {photo_gestures}.</item>
+    </string-array>
+    <string name="news_tracks_title">Audio et sous-titres</string>
+    <string name="news_tracks_lead">Choisissez comment écouter et lire vos vidéos.</string>
+    <string-array name="news_tracks_rows">
+        <item>**Ouvrez** {more:Plus d’options} pendant la vidéo et choisissez {tracks:Audio et sous-titres}.</item>
+        <item>**Choisissez** la langue et les sous-titres.</item>
+        <item>**Ajoutez** les vôtres avec {add_subtitles:Ajouter un fichier de sous-titres…}</item>
+    </string-array>
+    <string name="news_playback_title">Plus de contrôle sur les vidéos</string>
+    <string name="news_playback_lead">Plus de contrôle pendant vos vidéos.</string>
+    <string-array name="news_playback_rows">
+        <item>**Changez** la {speed:Vitesse de lecture} ou réglez une {loop:Boucle A–B}.</item>
+        <item>**Touchez** {pip:Image dans l\'image} pour continuer dans une petite fenêtre.</item>
+        <item>**Activez** {background_audio} dans {settings:Paramètres}.</item>
+    </string-array>
+    <string name="news_slideshow_title">Diaporamas</string>
+    <string name="news_slideshow_lead">Regardez vos photos en diaporama.</string>
+    <string-array name="news_slideshow_rows">
+        <item>**Ouvrez** une photo, un album ou une sélection.</item>
+        <item>**Touchez** {slideshow:Diaporama}.</item>
+        <item>**Choisissez** la durée, la transition et l’ordre.</item>
+    </string-array>
+    <string name="news_sphere_title">360° et panoramas</string>
+    <string name="news_sphere_lead">Des photos et des vidéos à explorer.</string>
+    <string-array name="news_sphere_rows">
+        <item>**Ouvrez** une photo ou une vidéo à 360°.</item>
+        <item>**Faites glisser** pour regarder autour.</item>
+        <item>**Remplissez** l’écran avec les larges panoramas.</item>
+    </string-array>
+    <string name="news_jxl_title">Photos JPEG XL</string>
+    <string name="news_jxl_lead">Les photos JPEG XL s’affichent, même animées.</string>
+    <string-array name="news_jxl_rows">
+        <item>**Ouvrez-les** comme les autres photos.</item>
+    </string-array>
+    <string name="news_ultrahdr_title">Des photos HDR plus lumineuses</string>
+    <string name="news_ultrahdr_lead">Les photos Ultra HDR montrent tout leur éclat.</string>
+    <string-array name="news_ultrahdr_rows">
+        <item>**Ouvrez-les** sur un écran compatible pour le voir.</item>
+    </string-array>
+    <string name="news_repair_title">Sauvez une vidéo abîmée</string>
+    <string name="news_repair_lead">Essayez de sauver un MP4 abîmé, du téléphone ou du serveur.</string>
+    <string-array name="news_repair_rows">
+        <item>**Touchez** {repair_choose:Choisir une autre vidéo}, avec un fichier sain de la même caméra et des mêmes réglages.</item>
+        <item>**Vérifiez** le résultat : échec ou son absent sont possibles.</item>
+        <item>**Touchez** {repair_save:Enregistrer une copie} ; l’original ne change pas.</item>
+    </string-array>
+    <string name="news_audio_title">Vos fichiers audio aussi</string>
+    <string name="news_audio_lead">Votre musique et vos enregistrements, au même endroit.</string>
+    <string-array name="news_audio_rows">
+        <item>**Touchez** {audio:Audio} dans {photos:Photos}.</item>
+        <item>**Continuez** à naviguer : un petit lecteur reste en bas.</item>
+    </string-array>
+    <string name="news_days_title">Les jours en un coup d’œil</string>
+    <string name="news_days_lead">Les titres disent Aujourd’hui, Hier ou le jour.</string>
+    <string-array name="news_days_rows">
+        <item>**Ouvrez** le menu d’un jour.</item>
+        <item>**Touchez** {day_select:Sélectionner le jour} ou {day_share:Partager le jour}.</item>
+        <item>**Touchez** {day_memory:Créer un souvenir du jour} pour le garder.</item>
+    </string-array>
+    <string name="news_grid_title">Une grille à votre goût</string>
+    <string name="news_grid_lead">Réglez la grille à votre goût.</string>
+    <string-array name="news_grid_rows">
+        <item>**Choisissez** {grid_spacing} dans {settings:Paramètres}.</item>
+        <item>**Activez** {per_screen}.</item>
+        <item>**Parcourez** vite albums et dossiers, avec de nouveaux tris.</item>
+    </string-array>
+    <string name="news_bursts_title">Les rafales réunies</string>
+    <string name="news_bursts_lead">Les rafales de votre appareil restent groupées.</string>
+    <string-array name="news_bursts_rows">
+        <item>**Ouvrez** une pile pour parcourir la rafale.</item>
+        <item>**Choisissez** la photo principale.</item>
+    </string-array>
+    <string name="news_folders_title">Des dossiers pour vos albums</string>
+    <string name="news_folders_lead">Rangez vos albums dans des dossiers.</string>
+    <string-array name="news_folders_rows">
+        <item>**Ouvrez** {collections:Collections}.</item>
+        <item>**Maintenez** les albums.</item>
+        <item>**Touchez** {move_folder:Déplacer vers un dossier}.</item>
+    </string-array>
+    <string name="news_home_title">Collections mieux rangées</string>
+    <string name="news_home_lead">Chaque rubrique n’affiche plus qu’une ligne.</string>
+    <string-array name="news_home_rows">
+        <item>**Ouvrez** {collections:Collections}.</item>
+        <item>**Touchez** {see_all:Tout afficher} pour voir le reste.</item>
+    </string-array>
+    <string name="news_drag_title">Glissez vers d’autres applis</string>
+    <string name="news_drag_lead">Glissez des photos vers une autre application.</string>
+    <string-array name="news_drag_rows">
+        <item>**Affichez** deux applications.</item>
+        <item>**Sélectionnez** les photos.</item>
+        <item>**Maintenez** l’une d’elles et faites-la glisser.</item>
+    </string-array>
+    <string name="news_dates_title">Cherchez par date</string>
+    <string name="news_dates_lead">Trouvez des photos par leur date.</string>
+    <string-array name="news_dates_rows">
+        <item>**Touchez** {search:Rechercher}.</item>
+        <item>**Saisissez** une date comme « été 2025 ».</item>
+    </string-array>
+    <string name="news_suggest_title">Une recherche qui vous aide</string>
+    <string name="news_suggest_lead">La recherche vous aide davantage.</string>
+    <string-array name="news_suggest_rows">
+        <item>**Touchez** {search:Rechercher} pour voir suggestions et recherches récentes.</item>
+        <item>**Lisez** pourquoi chaque photo apparaît.</item>
+        <item>**Cherchez** aussi selfies et photos RAW.</item>
+    </string-array>
+    <string name="news_tags_title">Mots-clés et étoiles</string>
+    <string name="news_tags_lead">Annotez vos photos pour les retrouver.</string>
+    <string-array name="news_tags_rows">
+        <item>**Ouvrez** une photo et touchez {details:Détails}.</item>
+        <item>**Ajoutez** libellés, étoiles et description.</item>
+        <item>**Retrouvez-les** avec {search:Rechercher}.</item>
+    </string-array>
+    <string name="news_qr_title">Codes QR</string>
+    <string name="news_qr_lead">Utilisez les codes QR de vos photos.</string>
+    <string-array name="news_qr_rows">
+        <item>**Ouvrez** une photo avec un code QR.</item>
+        <item>**Touchez** le bouton qui apparaît.</item>
+        <item>**Retrouvez-les** dans {collections:Collections} › {qr:Photos avec codes QR}, avec l’analyse sur le téléphone.</item>
+    </string-array>
+    <string name="news_text_title">Copiez le texte des photos</string>
+    <string name="news_text_lead">Récupérez le texte de vos photos.</string>
+    <string-array name="news_text_rows">
+        <item>**Ouvrez** une photo avec du texte.</item>
+        <item>**Touchez** {text:Texte}.</item>
+        <item>**Copiez**, partagez ou recherchez-le.</item>
+    </string-array>
+    <string name="news_batch_title">Corrigez date ou lieu</string>
+    <string name="news_batch_lead">Corrigez plusieurs photos d’un coup.</string>
+    <string-array name="news_batch_rows">
+        <item>**Sélectionnez** les photos.</item>
+        <item>**Touchez** {edit_date:Modifier la date et l’heure} pour la date.</item>
+        <item>**Touchez** {edit_location:Modifier le lieu} pour le lieu.</item>
+    </string-array>
+    <string name="news_rename_title">Renommez en série</string>
+    <string name="news_rename_lead">Renommez plusieurs fichiers ensemble.</string>
+    <string-array name="news_rename_rows">
+        <item>**Sélectionnez** les fichiers.</item>
+        <item>**Touchez** {rename:Renommer avec un modèle}.</item>
+        <item>**Vérifiez** l’aperçu avant d’appliquer.</item>
+    </string-array>
+    <string name="news_trash_title">Annulez dans la corbeille</string>
+    <string name="news_trash_lead">Récupérez plus vite ce que vous supprimez.</string>
+    <string-array name="news_trash_rows">
+        <item>**Touchez** {undo:Annuler} juste après.</item>
+        <item>**Utilisez** {restore_all:Tout restaurer} dans la {trash:Corbeille}.</item>
+        <item>**Voyez** d’abord ce qui expire bientôt.</item>
+    </string-array>
+    <string name="news_storage_title">Voyez ce qui prend de la place</string>
+    <string name="news_storage_lead">Voyez ce qui prend de la place.</string>
+    <string-array name="news_storage_rows">
+        <item>**Ouvrez** {collections:Collections} › {cleanup:Libérer de l’espace}.</item>
+        <item>**Regardez** le stockage par type et dossier.</item>
+        <item>**Choisissez** le doublon à garder.</item>
+    </string-array>
+    <string name="news_smart_title">Des albums intelligents tout prêts</string>
+    <string name="news_smart_lead">Des albums qui se remplissent seuls.</string>
+    <string-array name="news_smart_rows">
+        <item>**Ouvrez** {collections:Collections} › {smart:Albums intelligents}.</item>
+        <item>**Partez** d’un exemple, comme les captures du mois.</item>
+        <item>**Créez** vos règles avec plus d’options.</item>
+    </string-array>
+    <string name="news_import_title">Récupérez les photos de votre appareil</string>
+    <string name="news_import_lead">Importez les photos d’un appareil ou d’une carte SD.</string>
+    <string-array name="news_import_rows">
+        <item>**Ouvrez** {collections:Collections} › {import_device:Importer depuis un appareil}.</item>
+        <item>**Branchez** l’appareil ou la carte.</item>
+        <item>**Choisissez** quoi copier.</item>
+    </string-array>
+    <string name="news_maps_title">Vos photos sur la carte</string>
+    <string name="news_maps_lead">Voyez sur une carte où vous avez pris vos photos.</string>
+    <string-array name="news_maps_rows">
+        <item>**Touchez** {details:Détails} sur une photo pour sa carte.</item>
+        <item>**Ouvrez** {collections:Collections} › {places:Lieux}.</item>
+    </string-array>
+    <string name="news_wide_title">Pour les grands écrans</string>
+    <string name="news_wide_lead">L’application profite des tablettes et pliables ouverts.</string>
+    <string-array name="news_wide_rows">
+        <item>**Ouvrez** {collections:Collections}.</item>
+        <item>**Choisissez** un album, affiché à côté de la liste.</item>
+    </string-array>
+    <string name="news_widgets_title">Nouveaux widgets</string>
+    <string name="news_widgets_lead">Vos photos sur l’écran d’accueil.</string>
+    <string-array name="news_widgets_rows">
+        <item>**Maintenez** l’écran d’accueil et ouvrez les widgets.</item>
+        <item>**Ajoutez** {widget_day:Ce jour-là} ou {widget_person:Personne}.</item>
+    </string-array>
+    <string name="news_shortcuts_title">Raccourcis</string>
+    <string name="news_shortcuts_lead">Accédez plus vite à l’essentiel.</string>
+    <string-array name="news_shortcuts_rows">
+        <item>**Maintenez** l’icône de l’application.</item>
+        <item>**Touchez** {search:Rechercher} ou {trash:Corbeille}.</item>
+        <item>**Ajoutez** le bouton de recherche aux réglages rapides.</item>
+    </string-array>
+    <string name="news_recovery_title">Retrouvez l’album privé</string>
+    <string name="news_recovery_lead">Ne perdez pas votre album privé.</string>
+    <string-array name="news_recovery_rows">
+        <item>**Enregistrez** votre {recovery:Code de récupération}.</item>
+        <item>**Utilisez-le** pour rouvrir l’album si le verrouillage est retiré.</item>
+    </string-array>
+    <string name="news_settings_title">Cherchez dans les réglages</string>
+    <string name="news_settings_lead">Trouvez tout réglage aussitôt.</string>
+    <string-array name="news_settings_rows">
+        <item>**Ouvrez** {settings:Paramètres}.</item>
+        <item>**Saisissez** un nom dans la recherche.</item>
+        <item>**Touchez** le résultat.</item>
+    </string-array>
+    <string name="news_group_library">Photos et album privé</string>
+    <string-array name="news_fixes_library">
+        <item>Les photos et vidéos dont le nom se termine comme un autre type de fichier (par exemple une photo en .mp4) s’affichent désormais pour ce qu’elles sont.</item>
+        <item>Quand vous corrigez la fin d’un de ces noms, l’ancienne ne reste plus ajoutée derrière.</item>
+        <item>La première fois que vous placez une photo dans l’album privé depuis la visionneuse, l’erreur d’ajout impossible n’apparaît plus.</item>
+        <item>L’affichage des photos entières vaut désormais pour toutes les grilles, pas seulement Photos.</item>
+        <item>À l’ouverture d’un dossier, les photos du précédent n’apparaissent plus un instant.</item>
+        <item>Un dossier ne se dit plus vide pendant qu’il charge encore.</item>
+        <item>Quand vous renommez une photo avec un nom déjà pris, vous en êtes maintenant averti, au lieu de voir « (1) » ajouté.</item>
+        <item>Un album dont le filtre ne trouve rien n’indique plus que l’album est vide.</item>
+        <item>La synchronisation des dossiers affiche les noms des dossiers et des serveurs au lieu d’adresses internes.</item>
+        <item>Quand un serveur est plein, la synchronisation des dossiers et les copies manuelles indiquent maintenant qu’il n’y a plus de place, au lieu d’annoncer que le serveur est injoignable.</item>
+        <item>La synchronisation des dossiers ne signale plus de fichiers inachevés quand tout a été copié.</item>
+        <item>Quand vous cherchez des favoris, seulement des photos ou des vidéos, ou une date, des éléments simplement ressemblants ne s’ajoutent plus.</item>
+        <item>La recherche de mots comme « côte » trouve maintenant aussi les photos où ce mot est écrit.</item>
+        <item>Quand un serveur ne vous laisse pas enregistrer dans un dossier, la synchronisation des dossiers et les copies manuelles le disent maintenant, au lieu de demander une autorisation sur le téléphone.</item>
+    </string-array>
+    <string name="news_group_photo">Éditeur photo</string>
+    <string-array name="news_fixes_photo">
+        <item>Changer d’outil ne modifie plus la taille de la photo.</item>
+        <item>Les copies modifiées de photos sans date restent désormais à côté de l’original.</item>
+    </string-array>
+    <string name="news_group_video">Éditeur vidéo</string>
+    <string-array name="news_fixes_video">
+        <item>Les vignettes des filtres gardent leurs proportions.</item>
+        <item>« Rétablir l’original » est de nouveau lisible dans le résumé de la vidéo.</item>
+    </string-array>
+    <string name="news_group_viewer">Visionneuse</string>
+    <string-array name="news_fixes_viewer">
+        <item>Les messages ressortent sur les fonds sombres.</item>
+    </string-array>
+    <string name="news_group_large">Grands caractères</string>
+    <string-array name="news_fixes_large">
+        <item>Dans la corbeille, les jours restants ne sont plus coupés.</item>
+        <item>Dans les réglages, la valeur choisie n’est plus coupée.</item>
+        <item>Avec un grand texte sur les écrans larges, le bouton pour trier les photos n’est plus coupé.</item>
+    </string-array>
+    <plurals name="news_total">
+        <item quantity="one">%1$d problème résolu</item>
+        <item quantity="other">%1$d problèmes résolus</item>
+    </plurals>
+    <string name="news_expanded">Déplié</string>
+    <string name="news_collapsed">Replié</string>
+</resources>

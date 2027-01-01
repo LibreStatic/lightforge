@@ -9,6 +9,7 @@ import android.os.Process
 import android.util.Size
 import com.librestatic.lightforge.core.mediastore.MediaStoreUriFactory
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.isServer
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +36,13 @@ data class ThumbnailRequest(
 
 fun interface ThumbnailSource {
     fun load(request: ThumbnailRequest, cancellationSignal: CancellationSignal): Bitmap
+}
+
+/** Pictures kept from the last time the app ran, whatever their exact size. */
+interface SavedThumbnails {
+    fun get(key: MediaKey): Bitmap?
+    /** Waits for the picture while it is still being read; null when there is none. */
+    suspend fun await(key: MediaKey): Bitmap?
 }
 
 /** Small synchronized weighted LRU used to make the memory ceiling deterministic and testable. */
@@ -79,6 +87,12 @@ class ThumbnailLoader(
     private val executor: ExecutorService = priorityExecutor(threadCount),
     val prefetchPolicy: ThumbnailPrefetchPolicy? = null,
     private val callbackContext: Context? = null,
+    private val saved: SavedThumbnails? = null,
+    /**
+     * Has the pictures of what is on a server. It works on its own, so that waiting for a server never holds back the
+     * photos of the device.
+     */
+    private val servers: () -> ThumbnailLoader? = { null },
 ) : Closeable, ComponentCallbacks2 {
     private val cache = WeightedLruCache<ThumbnailRequest, Bitmap>(maxCacheBytes) {
         it.allocationByteCount.toLong()
@@ -95,7 +109,32 @@ class ThumbnailLoader(
         callbackContext?.registerComponentCallbacks(this)
     }
 
-    fun cached(request: ThumbnailRequest): Bitmap? = cache.get(request)
+    /** How many pictures are read at once. */
+    val threads: Int get() = (executor as? ThreadPoolExecutor)?.maximumPoolSize ?: 0
+
+    /** Changes [threads] while it runs. What waits keeps its order. */
+    fun setThreads(count: Int) {
+        require(count in 1..8)
+        val pool = executor as? ThreadPoolExecutor ?: return
+        synchronized(pool) {
+            // The pool never takes a smallest size above its largest one.
+            if (count > pool.maximumPoolSize) {
+                pool.maximumPoolSize = count
+                pool.corePoolSize = count
+            } else {
+                pool.corePoolSize = count
+                pool.maximumPoolSize = count
+            }
+        }
+    }
+
+    private fun serversFor(mediaKey: MediaKey): ThumbnailLoader? = if (mediaKey.isServer) servers() else null
+
+    fun cached(request: ThumbnailRequest): Bitmap? = cache.get(request) ?: serversFor(request.mediaKey)?.cached(request)
+
+    /** The picture the last launch showed for [mediaKey], to draw while the current one loads. */
+    fun saved(mediaKey: MediaKey): Bitmap? = saved?.get(mediaKey)
+    suspend fun awaitSaved(mediaKey: MediaKey): Bitmap? = saved?.await(mediaKey)
 
     fun bestCached(mediaKey: MediaKey, generationModified: Long): Bitmap? {
         val retained = synchronized(inFlightLock) {
@@ -110,6 +149,7 @@ class ThumbnailLoader(
             }
             .maxByOrNull { (request, _) -> request.widthPx.toLong() * request.heightPx }
             ?.second
+            ?: serversFor(mediaKey)?.bestCached(mediaKey, generationModified)
     }
 
     fun retainWindow(owner: Any, values: Map<ThumbnailRequest, Bitmap>) {
@@ -123,7 +163,7 @@ class ThumbnailLoader(
     suspend fun load(
         request: ThumbnailRequest,
         priority: ThumbnailLoadPriority = ThumbnailLoadPriority.Visible,
-    ): Bitmap = cache.get(request) ?: suspendCancellableCoroutine { continuation ->
+    ): Bitmap = cache.get(request) ?: serversFor(request.mediaKey)?.load(request, priority) ?: suspendCancellableCoroutine { continuation ->
         var taskToStart: PrioritizedDecodeTask? = null
         var taskToPromote: PrioritizedDecodeTask? = null
         synchronized(inFlightLock) {

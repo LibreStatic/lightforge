@@ -62,18 +62,18 @@ internal fun BurstAwarePhotoStacks(
     viewModel: GalleryViewModel,
     repository: GalleryPhotoStackRepository,
     thumbnailLoader: com.librestatic.lightforge.core.thumbnail.ThumbnailLoader?,
-    initialStackId: String?,
     onBack: () -> Unit,
     onAnalysis: () -> Unit,
+    onOpenStack: (String) -> Unit,
 ) {
     val settings by viewModel.gallerySettings.collectAsState()
     com.librestatic.lightforge.feature.collections.PhotoStacksContent(
         repository = repository,
         thumbnailLoader = thumbnailLoader,
-        initialStackId = initialStackId,
         onBack = onBack,
         onAnalysis = onAnalysis,
         groupBursts = settings.library.groupBurstsAutomatically,
         onGroupBurstsChange = viewModel::setGroupBurstsAutomatically,
+        onOpenStack = onOpenStack,
     )
 }

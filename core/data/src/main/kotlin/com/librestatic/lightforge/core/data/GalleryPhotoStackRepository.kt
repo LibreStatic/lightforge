@@ -5,11 +5,21 @@ import androidx.paging.PagingConfig
 import androidx.room.withTransaction
 import com.librestatic.lightforge.core.database.*
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.TimelineMedia
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Explicit user stacks survive replaceable similarity features and cluster IDs. */
 data class PhotoStackPreview
 internal constructor(val suggestion: PhotoStackSuggestion, val photos: List<PhotoStackPhoto>)
+
+/** A stack as it was before a change, so the change can be undone. */
+data class PhotoStackSnapshot
+internal constructor(internal val stack: PhotoStackEntity, internal val members: List<PhotoStackMemberEntity>) {
+    val revision: String get() = stack.revision
+}
 
 class PhotoStackChanged : IllegalStateException("PhotoStackChanged")
 
@@ -18,6 +28,11 @@ class GalleryPhotoStackRepository(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao = database.photoStackDao()
+
+    /** The stack of every photo that is in one. */
+    fun stackOfPhotos(): kotlinx.coroutines.flow.Flow<Map<MediaKey, String>> = dao.observeMembers().map { members ->
+        members.associate { MediaKey(it.volumeName, it.mediaStoreId) to it.stackId }
+    }
 
     fun saved() =
         Pager(
@@ -45,6 +60,59 @@ class GalleryPhotoStackRepository(
     fun observe(id: String) = dao.observe(id)
 
     fun members(id: String) = dao.members(id)
+
+    /** The photos of [id] that can be shown now, in the stack's order. */
+    fun photos(id: String): Flow<List<TimelineMedia>> = dao.members(id).map { rows -> rows.map { it.media.toTimelineMedia() } }
+
+    /** The photo that opens the stack: its cover, or the first photo when the cover is not available. */
+    suspend fun openingPhoto(id: String): TimelineMedia? {
+        val stack = dao.get(id) ?: return null
+        val photos = photos(id).first()
+        return photos.firstOrNull { it.key == MediaKey(stack.coverVolumeName, stack.coverMediaStoreId) } ?: photos.firstOrNull()
+    }
+
+    suspend fun snapshot(id: String): PhotoStackSnapshot? =
+        database.withTransaction { dao.get(id)?.let { PhotoStackSnapshot(it, dao.rawMembers(id)) } }
+
+    /**
+     * Whether moving [keys] to the trash leaves a stack with other photos to show. Then the index has to know at
+     * once: the grid shows a stack as one item and only the index can pick the photo that stands for the rest.
+     */
+    suspend fun leavesPartOfAStack(keys: Set<MediaKey>): Boolean = database.withTransaction {
+        keys.mapNotNullTo(HashSet()) { dao.membership(it.volumeName, it.mediaStoreId)?.stackId }
+            .any { id -> dao.rawMembers(id).any { MediaKey(it.volumeName, it.mediaStoreId) !in keys && it.isShown() } }
+    }
+
+    private suspend fun PhotoStackMemberEntity.isShown() = database.documentDao().get(volumeName, mediaStoreId) != null
+
+    /**
+     * Puts a changed or removed stack back as it was, with the photos that are still free to join it. Those in the
+     * trash or on a drive that is not connected stay in it too: they are part of the stack when they come back.
+     */
+    suspend fun restore(snapshot: PhotoStackSnapshot) =
+        database.withTransaction {
+            val id = snapshot.stack.stackId
+            val members = snapshot.members.filter { member ->
+                database.libraryDao().media(member.volumeName, member.mediaStoreId) != null &&
+                    dao.membership(member.volumeName, member.mediaStoreId).let { it == null || it.stackId == id }
+            }
+            if (members.size < 2) throw PhotoStackChanged()
+            val cover = members.firstOrNull {
+                it.volumeName == snapshot.stack.coverVolumeName && it.mediaStoreId == snapshot.stack.coverMediaStoreId
+            } ?: members.first()
+            // Its members go with it.
+            dao.dissolve(id)
+            dao.insert(
+                snapshot.stack.copy(
+                    coverVolumeName = cover.volumeName,
+                    coverMediaStoreId = cover.mediaStoreId,
+                    revision = UUID.randomUUID().toString(),
+                    updatedAtMillis = now(),
+                )
+            )
+            dao.insertMembers(members)
+            members.forEach { dao.allowSuggestion(it.volumeName, it.mediaStoreId) }
+        }
 
     suspend fun preview(suggestion: PhotoStackSuggestion): PhotoStackPreview =
         database.withTransaction {

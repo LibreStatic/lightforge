@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.core.thumbnail
 
+import com.librestatic.lightforge.core.mediastore.libraryType
+import com.librestatic.lightforge.core.mediastore.mislabelledType
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
@@ -22,6 +24,8 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.exifinterface.media.ExifInterface
 import com.librestatic.lightforge.core.jxl.JxlAnimatedDrawable
+import com.librestatic.lightforge.core.model.PartialPictureProbeDimension
+import com.librestatic.lightforge.core.model.pictureShowsNothing
 import java.io.IOException
 import kotlin.math.ceil
 import kotlin.math.max
@@ -29,14 +33,19 @@ import kotlin.math.max
 class NativeImageDecoder private constructor(
     private val resolver: ContentResolver,
     private val videoFallback: VideoThumbnailFallback?,
+    thumbnailDiskCache: ThumbnailDiskCache?,
 ) {
-    constructor(resolver: ContentResolver) : this(resolver, null)
+    constructor(resolver: ContentResolver) : this(resolver, null, null)
 
     /** Also thumbnails videos MediaProvider cannot parse (e.g. FLV) through Media3. */
-    constructor(context: Context) : this(context.contentResolver, VideoThumbnailFallback(context))
+    constructor(context: Context) : this(
+        context.contentResolver,
+        VideoThumbnailFallback(context),
+        ThumbnailDiskCache(java.io.File(context.cacheDir, "decoded-thumbnails")),
+    )
 
     private val heifFallback = HeifFallbackDecoder(resolver)
-    private val jxlFallback = JxlFallbackDecoder(resolver)
+    private val jxlFallback = JxlFallbackDecoder(resolver, thumbnailDiskCache)
 
     /**
      * MediaProvider rejects some valid HEIFs (e.g. iOS HDR gain-map HEICs); those fall back to an
@@ -45,6 +54,11 @@ class NativeImageDecoder private constructor(
     @WorkerThread
     fun thumbnail(uri: Uri, size: Size, signal: CancellationSignal): Bitmap {
         val key = uri.toString()
+        // MediaProvider would draw a mislabelled file as the kind its name says, and fail.
+        resolver.mislabelledType(uri)?.let { type ->
+            return if (type.startsWith("video/") && videoFallback != null) videoFallback.decodeThumbnail(uri, size, signal)
+            else decodeAsFarAsItGoes(uri, maxOf(size.width, size.height))
+        }
         if (key in rawFallbackThumbnailUris) return rawThumbnail(uri, size)
         if (key in jxlFallbackThumbnailUris) return jxlFallback.decodeThumbnail(uri, size, signal)
         if (videoFallback != null && key in videoFallbackThumbnailUris) {
@@ -103,7 +117,9 @@ class NativeImageDecoder private constructor(
                 videoFallbackThumbnailUris[key] = true
                 return video
             }
-            if (!isCameraRaw(uri)) throw original
+            if (!isCameraRaw(uri)) {
+                return cutShortThumbnail(uri, size, signal, original)
+            }
             val raw = try {
                 rawThumbnail(uri, size)
             } catch (e: IOException) {
@@ -113,6 +129,58 @@ class NativeImageDecoder private constructor(
             rawFallbackThumbnailUris[key] = true
             return raw
         }
+    }
+
+    /** MediaProvider draws no thumbnail for a picture missing its last bytes, which the viewer shows. */
+    private fun cutShortThumbnail(uri: Uri, size: Size, signal: CancellationSignal, original: IOException): Bitmap {
+        if (resolver.libraryType(uri)?.startsWith("image/") != true) throw original
+        signal.throwIfCanceled()
+        return try {
+            decodeAsFarAsItGoes(uri, maxOf(size.width, size.height))
+        } catch (e: IOException) {
+            original.addSuppressed(e)
+            throw original
+        }
+    }
+
+    /**
+     * The same rule as the editor: a picture is refused only when it cannot be read at all, or when part of it is
+     * missing and what was read shows nothing. A complete picture is never refused.
+     */
+    private fun decodeAsFarAsItGoes(uri: Uri, maxDimension: Int): Bitmap {
+        var partial = false
+        val picture = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val longest = maxOf(info.size.width, info.size.height)
+            decoder.setTargetSampleSize((longest / maxDimension.coerceAtLeast(1)).coerceAtLeast(1))
+            decoder.setOnPartialImageListener {
+                partial = true
+                true
+            }
+        }
+        if (partial && showsNothing(picture)) {
+            picture.recycle()
+            throw IOException("Image is cut short before anything shows")
+        }
+        return picture
+    }
+
+    private fun showsNothing(picture: Bitmap): Boolean {
+        val scale = minOf(1f, PartialPictureProbeDimension.toFloat() / maxOf(picture.width, picture.height))
+        val small = if (scale < 1f) {
+            Bitmap.createScaledBitmap(
+                picture,
+                (picture.width * scale).toInt().coerceAtLeast(1),
+                (picture.height * scale).toInt().coerceAtLeast(1),
+                false,
+            )
+        } else {
+            picture
+        }
+        val pixels = IntArray(small.width * small.height)
+        small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
+        if (small !== picture) small.recycle()
+        return pictureShowsNothing(pixels)
     }
 
     /** Sample before decode, then orient/fit the small preview; never materialize the full bitmap. */
@@ -151,6 +219,8 @@ class NativeImageDecoder private constructor(
                 },
             )
         } ?: return heifPreview(uri, targetWidth, targetHeight, IOException("Image decode failed"), preserveGainmap)
+        // BitmapFactory answers a file cut near its start with a blank picture and no error.
+        if (showsNothing(decoded)) decodeAsFarAsItGoes(uri, PartialPictureProbeDimension).recycle()
         val oriented = applyExifOrientation(uri, decoded)
         val scale = minOf(
             1.0,
@@ -173,7 +243,7 @@ class NativeImageDecoder private constructor(
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun gainmapPreview(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap? {
-        val mimeType = resolver.getType(uri).orEmpty().lowercase()
+        val mimeType = resolver.libraryType(uri).orEmpty().lowercase()
         // A blank type (file: URIs) is let through; the header scan and the decoded bitmap decide.
         if (mimeType.isNotEmpty() && mimeType !in GAINMAP_MIME_TYPES) return null
         if (!mayHaveGainmap(uri)) return null
@@ -254,7 +324,7 @@ class NativeImageDecoder private constructor(
     @WorkerThread
     fun screenDrawable(uri: Uri, targetWidth: Int, targetHeight: Int): Drawable {
         require(targetWidth > 0 && targetHeight > 0) { "Preview bounds must be positive" }
-        val mimeType = resolver.getType(uri).orEmpty().lowercase()
+        val mimeType = resolver.libraryType(uri).orEmpty().lowercase()
         jxlFallback.animatedDrawable(uri, targetWidth, targetHeight)?.let { return it }
         if (mimeType != "image/gif" && mimeType != "image/webp") {
             return BitmapDrawable(null, screenPreview(uri, targetWidth, targetHeight, preserveGainmap = true))
@@ -343,7 +413,7 @@ class NativeImageDecoder private constructor(
 
     private fun isCameraRaw(uri: Uri): Boolean = try {
         // Camera RAW types are all image/x-*; BMP and ICO never reach this fallback in practice.
-        resolver.getType(uri).orEmpty().lowercase().startsWith("image/x-")
+        resolver.libraryType(uri).orEmpty().lowercase().startsWith("image/x-")
     } catch (_: RuntimeException) {
         false
     }

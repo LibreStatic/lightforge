@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_album_title">Private album</string>
+    <string name="private_lost_title">This album can no longer be opened</string>
+    <string name="private_lost_body">This happens when the phone’s screen lock is removed. The photos and videos that were inside can’t be recovered, even if you set the same lock again. If you made an encrypted backup, you can restore it in a new album.</string>
+    <string name="private_start_over">Start over</string>
+    <string name="private_start_over_title">Start over with an empty album?</string>
+    <string name="private_start_over_body">What’s left of the old album will be deleted for good. This can’t be undone. The rest of your gallery won’t change.</string>
+    <string name="private_start_over_confirm">Delete and start over</string>
+    <string name="private_start_over_failed">The old album couldn’t be deleted completely. Try again.</string>
+    <string name="private_key_protection_risk_new">If you remove your phone’s screen lock, you’ll need a recovery code to open this album again. You can save it in the next step. You can change your PIN, pattern or password without losing anything.</string>
+</resources>

@@ -306,12 +306,12 @@ class PortablePhotoRecipeTest {
             PortableOrganizationCodec.decode(bytes.copyOf(length))
         }
         reject { PortableOrganizationCodec.decode(bytes + byteArrayOf(1)) }
-        for (version in listOf(-1, 0, 7, Int.MAX_VALUE)) reject {
+        for (version in listOf(-1, 0, 7, 8, Int.MAX_VALUE)) reject {
             PortableOrganizationCodec.decode(
                 bytes.copyOf().also { ByteBuffer.wrap(it, 8, 4).putInt(version) }
             )
         }
-        reject { snapshot().copy(schemaVersion = 7).validate() }
+        reject { snapshot().copy(schemaVersion = 8).validate() }
     }
 
     @Test

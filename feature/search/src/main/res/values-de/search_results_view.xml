@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_results_title">Ergebnisse</string>
+    <string name="search_no_dogs">Keine Hunde gefunden</string>
+    <string name="search_no_cats">Keine Katzen gefunden</string>
+    <string name="search_no_dogs_yet">Noch keine Hunde gefunden</string>
+    <string name="search_no_cats_yet">Noch keine Katzen gefunden</string>
+    <string name="search_pets_off_body">In deinen Fotos wurde noch nicht nach Hunden und Katzen gesucht. Schalte das ein, um sie zu finden; alles bleibt auf diesem Gerät.</string>
+    <string name="search_pets_turn_on">Einschalten</string>
+    <string name="search_pets_starting_body">Deine Fotos werden gerade nach Hunden und Katzen durchsucht. Versuch es in einer Weile noch einmal.</string>
+    <string name="search_pets_checking_body">Bisher wurden %1$d von %2$d Fotos geprüft. Gefundene erscheinen hier.</string>
+    <string name="search_pets_partial_body">%1$d von %2$d Fotos wurden nach Hunden und Katzen durchsucht.</string>
+    <string name="search_pets_check_all">Alle Fotos prüfen</string>
+    <string name="search_pets_done_body">Alle deine Fotos wurden geprüft. Fehlt eines, gib ihm einen Tag, dann findest du es hier mit diesem Wort.</string>
+</resources>

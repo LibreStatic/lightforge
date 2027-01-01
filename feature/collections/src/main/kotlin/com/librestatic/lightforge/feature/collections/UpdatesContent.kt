@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -63,11 +65,38 @@ fun UpdatesContent(
     showTitle: Boolean = false,
     interruptedSaves: Int = 0,
     onOpenInterruptedSaves: () -> Unit = {},
+    photoAccessMissing: Boolean = false,
+    onRequestAccess: () -> Unit = {},
+    libraryFailed: Boolean = false,
     onEventAction: (UpdatesAction) -> Unit = {},
 ) {
     val groups = remember(events) { groupActivityEvents(events) }
-    val interrupted: (@Composable () -> Unit)? = if (interruptedSaves > 0) {
-        { InterruptedSavesCard(interruptedSaves, onOpenInterruptedSaves) }
+    // The same problems that dot the bell, so opening it always shows why.
+    val notices: (@Composable () -> Unit)? = if (interruptedSaves > 0 || photoAccessMissing || libraryFailed) {
+        {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (photoAccessMissing) NoticeCard(
+                    icon = GalleryIcons.Warning,
+                    title = stringResource(R.string.updates_access_title),
+                    body = stringResource(R.string.updates_access_body),
+                    tag = "updates-access-card",
+                    onClick = onRequestAccess,
+                )
+                if (libraryFailed) NoticeCard(
+                    icon = GalleryIcons.Warning,
+                    title = stringResource(R.string.updates_library_error_title),
+                    body = stringResource(R.string.updates_library_error_body),
+                    tag = "updates-library-error-card",
+                )
+                if (interruptedSaves > 0) NoticeCard(
+                    icon = GalleryIcons.History,
+                    title = stringResource(R.string.updates_interrupted_saves_title),
+                    body = pluralStringResource(R.plurals.updates_interrupted_saves_body, interruptedSaves, interruptedSaves),
+                    tag = "interrupted-saves-card",
+                    onClick = onOpenInterruptedSaves,
+                )
+            }
+        }
     } else null
     val title: @Composable () -> Unit = {
         Text(
@@ -80,9 +109,9 @@ fun UpdatesContent(
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (galleryWindowClass(maxWidth) != GalleryWindowClass.Compact) {
-            UpdatesTwoPane(events, groups, showTitle, title, interrupted, onEventAction)
+            UpdatesTwoPane(events, groups, showTitle, title, notices, onEventAction)
         } else {
-            UpdatesSinglePane(events, groups, showTitle, title, interrupted, onEventAction)
+            UpdatesSinglePane(events, groups, showTitle, title, notices, onEventAction)
         }
     }
 }
@@ -93,7 +122,7 @@ private fun UpdatesTwoPane(
     groups: List<Pair<UpdatesGroup, List<GalleryActivityEvent>>>,
     showTitle: Boolean,
     title: @Composable () -> Unit,
-    interrupted: (@Composable () -> Unit)?,
+    notices: (@Composable () -> Unit)?,
     onEventAction: (UpdatesAction) -> Unit,
 ) {
     Row(
@@ -107,9 +136,9 @@ private fun UpdatesTwoPane(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (interrupted != null) {
+            if (notices != null) {
                 Spacer(Modifier.height(GallerySpacing.Lg))
-                interrupted()
+                notices()
             }
         }
         if (events.isEmpty()) {
@@ -151,7 +180,7 @@ private fun UpdatesSinglePane(
     groups: List<Pair<UpdatesGroup, List<GalleryActivityEvent>>>,
     showTitle: Boolean,
     title: @Composable () -> Unit,
-    interrupted: (@Composable () -> Unit)?,
+    notices: (@Composable () -> Unit)?,
     onEventAction: (UpdatesAction) -> Unit,
 ) {
     val modifier = Modifier
@@ -159,7 +188,7 @@ private fun UpdatesSinglePane(
         val updatesTitle = stringResource(R.string.updates_title)
         Column(modifier.fillMaxSize().padding(horizontal = if (showTitle) GallerySpacing.Lg else 0.dp)) {
             if (showTitle) title()
-            if (interrupted != null) Box(Modifier.padding(horizontal = if (showTitle) 0.dp else GallerySpacing.Lg)) { interrupted() }
+            if (notices != null) Box(Modifier.padding(horizontal = if (showTitle) 0.dp else GallerySpacing.Lg)) { notices() }
             // The whole screen is this state, so it gets real art instead of the small default icon.
             Column(
                 Modifier.weight(1f).fillMaxWidth().padding(GallerySpacing.Xxl),
@@ -196,7 +225,7 @@ private fun UpdatesSinglePane(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (showTitle) item { title() }
-        if (interrupted != null) item { interrupted() }
+        if (notices != null) item { notices() }
         item {
             Text(stringResource(R.string.updates_local_body), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
@@ -205,29 +234,29 @@ private fun UpdatesSinglePane(
     }
 }
 
-/** Surfaces saves that were interrupted; only composed while some are pending. */
+/** Something that needs a look; only composed while it does. Without [onClick] it only informs. */
 @Composable
-private fun InterruptedSavesCard(count: Int, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().testTag("interrupted-saves-card"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
-    ) {
+private fun NoticeCard(icon: ImageVector, title: String, body: String, tag: String, onClick: (() -> Unit)? = null) {
+    val modifier = Modifier.fillMaxWidth().testTag(tag)
+    val colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+    val content: @Composable ColumnScope.() -> Unit = {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(GalleryIcons.History, contentDescription = null)
+            Icon(icon, contentDescription = null)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.updates_interrupted_saves_title), style = MaterialTheme.typography.titleMedium)
-                Text(pluralStringResource(R.plurals.updates_interrupted_saves_body, count, count), style = MaterialTheme.typography.bodyMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(body, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
+    if (onClick == null) Card(modifier = modifier, colors = colors, content = content)
+    else Card(onClick = onClick, modifier = modifier, colors = colors, content = content)
 }
 
 /** A header per non-empty day group, then its events; keys are unique across headers and rows. */

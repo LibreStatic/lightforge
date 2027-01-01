@@ -1,9 +1,16 @@
 package com.librestatic.lightforge.core.designsystem
 
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SdCard
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.UsbOff
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Redo
@@ -47,6 +54,10 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GridOn
@@ -56,6 +67,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Brush
@@ -133,6 +145,9 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.PersonOff
+import androidx.compose.material.icons.rounded.QrCode
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Straighten
@@ -210,12 +225,25 @@ val GalleryIconSpeed: ImageVector get() = Icons.Rounded.Speed
 val GalleryIconVolume: ImageVector get() = Icons.AutoMirrored.Rounded.VolumeUp
 val GalleryIconVolumeOff: ImageVector get() = Icons.Rounded.VolumeOff
 val GalleryIconPictureInPicture: ImageVector get() = Icons.Rounded.PictureInPictureAlt
+val GalleryIconFolderTree: ImageVector get() = Icons.Rounded.AccountTree
 val GalleryIconMusic: ImageVector get() = Icons.Rounded.MusicNote
+val GalleryIconSkipNext: ImageVector get() = Icons.Rounded.SkipNext
+val GalleryIconSkipPrevious: ImageVector get() = Icons.Rounded.SkipPrevious
 val GalleryIconArchive: ImageVector get() = Icons.Rounded.Archive
 val GalleryIconUnarchive: ImageVector get() = Icons.Rounded.Unarchive
 val GalleryIconRestoreFromTrash: ImageVector get() = Icons.Rounded.RestoreFromTrash
 val GalleryIconAsk: ImageVector get() = Icons.Rounded.AutoAwesome
 val GalleryIconFolder: ImageVector get() = Icons.Rounded.Folder
+val GalleryIconUsb: ImageVector get() = Icons.Rounded.Usb
+val GalleryIconUsbOff: ImageVector get() = Icons.Rounded.UsbOff
+val GalleryIconSdCard: ImageVector get() = Icons.Rounded.SdCard
+val GalleryIconStorage: ImageVector get() = Icons.Rounded.Storage
+val GalleryIconServer: ImageVector get() = Icons.Rounded.Dns
+val GalleryIconUpload: ImageVector get() = Icons.Rounded.Upload
+val GalleryIconFolderUp: ImageVector get() = Icons.Rounded.ArrowUpward
+val GalleryIconOrderUp: ImageVector get() = Icons.Rounded.ArrowUpward
+val GalleryIconOrderDown: ImageVector get() = Icons.Rounded.ArrowDownward
+val GalleryIconCloudOff: ImageVector get() = Icons.Rounded.CloudOff
 val GalleryIconCreateNewFolder: ImageVector get() = Icons.Rounded.CreateNewFolder
 val GalleryIconVisibility: ImageVector get() = Icons.Rounded.Visibility
 val GalleryIconVisibilityOff: ImageVector get() = Icons.Rounded.VisibilityOff
@@ -338,6 +366,9 @@ val GalleryIconDriveFileMove: ImageVector get() = Icons.Rounded.DriveFileMove
 val GalleryIconContentCopy: ImageVector get() = Icons.Rounded.ContentCopy
 val GalleryIconDescription: ImageVector get() = Icons.Rounded.Description
 val GalleryIconReceipt: ImageVector get() = Icons.Rounded.Receipt
+val GalleryIconQrCode: ImageVector get() = Icons.Rounded.QrCode
+val GalleryIconPersonOff: ImageVector get() = Icons.Rounded.PersonOff
+val GalleryIconDragHandle: ImageVector get() = Icons.Rounded.DragHandle
 val GalleryIconGridView: ImageVector get() = Icons.Rounded.GridView
 val GalleryIconPhoto: ImageVector get() = Icons.Rounded.Photo
 val GalleryIconKeyboard: ImageVector get() = Icons.Rounded.Keyboard
@@ -458,12 +489,25 @@ object GalleryIcons {
     val Volume get() = GalleryIconVolume
     val VolumeOff get() = GalleryIconVolumeOff
     val PictureInPicture get() = GalleryIconPictureInPicture
+    val FolderTree get() = GalleryIconFolderTree
     val Music get() = GalleryIconMusic
+    val SkipNext get() = GalleryIconSkipNext
+    val SkipPrevious get() = GalleryIconSkipPrevious
     val Archive get() = GalleryIconArchive
     val Unarchive get() = GalleryIconUnarchive
     val RestoreFromTrash get() = GalleryIconRestoreFromTrash
     val Ask get() = GalleryIconAsk
     val Folder get() = GalleryIconFolder
+    val Usb get() = GalleryIconUsb
+    val UsbOff get() = GalleryIconUsbOff
+    val SdCard get() = GalleryIconSdCard
+    val Storage get() = GalleryIconStorage
+    val Server get() = GalleryIconServer
+    val Upload get() = GalleryIconUpload
+    val FolderUp get() = GalleryIconFolderUp
+    val OrderUp get() = GalleryIconOrderUp
+    val OrderDown get() = GalleryIconOrderDown
+    val CloudOff get() = GalleryIconCloudOff
     val CreateNewFolder get() = GalleryIconCreateNewFolder
     val Visibility get() = GalleryIconVisibility
     val VisibilityOff get() = GalleryIconVisibilityOff
@@ -509,6 +553,9 @@ object GalleryIcons {
     val ContentCopy get() = GalleryIconContentCopy
     val Description get() = GalleryIconDescription
     val Receipt get() = GalleryIconReceipt
+    val QrCode get() = GalleryIconQrCode
+    val PersonOff get() = GalleryIconPersonOff
+    val DragHandle get() = GalleryIconDragHandle
     val GridView get() = GalleryIconGridView
     val Photo get() = GalleryIconPhoto
     val Keyboard get() = GalleryIconKeyboard

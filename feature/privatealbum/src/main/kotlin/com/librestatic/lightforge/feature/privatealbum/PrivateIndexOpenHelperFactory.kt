@@ -6,7 +6,10 @@ import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SQLiteOpenHelper
 
 /** Lazy IO: constructing the repository on the UI thread never opens or converts its index. */
-internal class PrivateIndexOpenHelperFactory : SupportSQLiteOpenHelper.Factory {
+internal class PrivateIndexOpenHelperFactory(
+    /** Only for recovery, when the stored password can no longer be read. The caller keeps and clears its copy. */
+    private val knownPassword: ByteArray? = null,
+) : SupportSQLiteOpenHelper.Factory {
     override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper =
         object : SupportSQLiteOpenHelper {
             private var helper: SQLiteOpenHelper? = null
@@ -18,7 +21,9 @@ internal class PrivateIndexOpenHelperFactory : SupportSQLiteOpenHelper.Factory {
             @Synchronized private fun delegate(): SQLiteOpenHelper {
                 check(!closed) { "Private index is closed" }
                 helper?.let { return it }
-                val key = PrivateIndexStorage(configuration.context, databaseName).prepare()
+                val key = knownPassword?.also {
+                    check(configuration.context.getDatabasePath(databaseName).isFile) { "Private index main file is missing" }
+                }?.let { PrivateIndexConnectionKey(configuration.context, databaseName).derive(it) } ?: PrivateIndexStorage(configuration.context, databaseName).prepare()
                 try {
                     // The upstream SupportHelper passes a null DatabaseErrorHandler, which deletes
                     // a corrupt database. A vault must retain its evidence and containers instead.

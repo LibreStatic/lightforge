@@ -22,6 +22,7 @@ internal object WidgetAppIntents {
     const val EXTRA_DESTINATION_PERSON_ID = "com.librestatic.lightforge.extra.DESTINATION_PERSON_ID"
     const val DESTINATION_ON_THIS_DAY = "on_this_day"
     const val DESTINATION_PERSON = "person"
+    const val DESTINATION_PEOPLE = "people"
     private const val MAIN_ACTIVITY = "com.librestatic.lightforge.MainActivity"
 
     fun open(context: Context, widgetId: Int, destination: WidgetDestination?): PendingIntent {
@@ -40,7 +41,13 @@ internal object WidgetAppIntents {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    /** The People screen, for when there is nobody to choose yet. */
+    fun people(context: Context): Intent = destinationIntent(context).putExtra(EXTRA_DESTINATION, DESTINATION_PEOPLE)
+
     private fun destinationIntent(context: Context) = Intent(ACTION_OPEN_DESTINATION)
         .setComponent(ComponentName(context.packageName, MAIN_ACTIVITY))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Deliver it to the open window; otherwise Android may only bring the app forward.
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+        )
 }

@@ -7,4 +7,27 @@
     <string name="viewer_detected_text_share">Share</string>
     <string name="viewer_detected_text_clip_label">Text from photo</string>
     <string name="viewer_detected_text_copied">Text copied</string>
+    <string name="viewer_detected_text_show">Show text</string>
+    <string name="viewer_detected_text_hide">Hide text</string>
+    <string name="viewer_detected_text_hint">Tap text on the photo to pick it.</string>
+    <string name="viewer_detected_text_tab_text">Text</string>
+    <string name="viewer_detected_text_tab_values">Values</string>
+    <plurals name="viewer_detected_text_selected_count">
+        <item quantity="one">%1$d block selected</item>
+        <item quantity="other">%1$d blocks selected</item>
+    </plurals>
+    <string name="viewer_detected_text_clear_selection">Clear selection</string>
+    <string name="viewer_detected_text_more">More options</string>
+    <string name="viewer_detected_text_select_all">Select all text</string>
+    <string name="viewer_detected_text_copy_one_line">Copy as one line</string>
+    <string name="viewer_detected_text_copy_value">Copy %1$s</string>
+    <string name="viewer_detected_text_close">Close</string>
+    <string name="viewer_detected_text_photo">Photo with its text outlined</string>
+    <string name="viewer_detected_text_values_label">Tap a value to copy it</string>
+    <string name="viewer_detected_text_value_copied">Copied</string>
+    <string name="viewer_detected_text_copy_link">Copy link %1$s</string>
+    <string name="viewer_detected_text_copy_email">Copy email address %1$s</string>
+    <string name="viewer_detected_text_copy_phone">Copy phone number %1$s</string>
+    <string name="viewer_detected_text_copy_amount">Copy amount %1$s</string>
+    <string name="viewer_detected_text_copy_date">Copy date %1$s</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileWholeChange
+import com.librestatic.lightforge.core.preferences.withColumnsOn
+import com.librestatic.lightforge.core.designsystem.LocalMediaGridColumnsChange
 import android.os.Bundle
 import android.os.Build
 import android.content.Context
@@ -20,14 +23,23 @@ import androidx.compose.runtime.collectAsState
 import com.librestatic.lightforge.feature.photos.PhotosRoute
 import com.librestatic.lightforge.feature.photos.LibraryUiState
 import com.librestatic.lightforge.core.designsystem.LocalShowVideoDuration
+import com.librestatic.lightforge.core.designsystem.LocalGridScreen
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
 import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
-import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.tileSettings
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.preferences.knowsScreen
 import com.librestatic.lightforge.feature.permissions.PermissionCoordinator
 import com.librestatic.lightforge.feature.settings.LegacyAppLanguage
+import com.librestatic.lightforge.feature.cast.CastController
+import com.librestatic.lightforge.feature.cast.CastUiState
+import com.librestatic.lightforge.feature.cast.followCastVolumeKeys
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -104,6 +116,7 @@ class MainActivity : FragmentActivity() {
             intent.getBooleanExtra(BENCHMARK_ML_LOAD_EXTRA, false)
         usesProductionRuntime = !performanceBuild ||
             intent.getBooleanExtra(PRODUCTION_TIMELINE_EXTRA, false)
+        galleryViewModel.showPlacesIn(this)
         // A recreated activity replays its launch intent; a folder or destination shortcut must not reopen then.
         val replayedShortcut = savedInstanceState != null && intent.action in ReplayedActions
         if (usesProductionRuntime && !replayedShortcut) galleryViewModel.openExternal(intent)
@@ -113,12 +126,16 @@ class MainActivity : FragmentActivity() {
         } else {
             0
         }
+        val picturesDeadline = android.os.SystemClock.uptimeMillis() + SAVED_PICTURES_WAIT_MILLIS
         // Hold the star splash until the first screen is known instead of flashing a blank frame.
         splashScreen.setKeepOnScreenCondition {
             usesProductionRuntime &&
                 galleryViewModel.externalMedia.value == null &&
-                galleryViewModel.onboardingCompleted.value == null
+                // The saved first screen appears whole; its pictures take a moment to read.
+                (galleryViewModel.onboardingCompleted.value == null ||
+                    !galleryViewModel.launchView.pictures.ready && android.os.SystemClock.uptimeMillis() < picturesDeadline)
         }
+        lifecycleScope.launch { window.followCastVolumeKeys(this@MainActivity) }
         setContent {
             val appearance = galleryViewModel.gallerySettings.collectAsState().value.appearance
             LightforgeTheme(appearance) {
@@ -132,18 +149,42 @@ class MainActivity : FragmentActivity() {
                     )
                 } else {
                     val thumbnails = galleryViewModel.gallerySettings.collectAsState().value.thumbnails
+                    val gridScreen = rememberGridScreen()
+                    val changeTileDetails = remember(galleryViewModel) {
+                        { shown: Boolean ->
+                            galleryViewModel.updateGallerySettings { current ->
+                                current.copy(thumbnails = current.thumbnails.copy(showTileDetails = shown))
+                            }
+                        }
+                    }
+                    val changeWholePictures = remember(galleryViewModel) {
+                        { whole: Boolean ->
+                            galleryViewModel.updateGallerySettings { current ->
+                                current.copy(thumbnails = current.thumbnails.copy(cropToFill = !whole))
+                            }
+                        }
+                    }
+                    val changeGridColumns = remember(galleryViewModel, gridScreen) {
+                        { columns: Int ->
+                            galleryViewModel.updateGallerySettings { current ->
+                                current.copy(thumbnails = current.thumbnails.withColumnsOn(gridScreen, columns))
+                            }
+                        }
+                    }
                     CompositionLocalProvider(
                         LocalShowVideoDuration provides thumbnails.showVideoDuration,
                         LocalViewerPip provides pipController,
-                        LocalThumbnailTileSettings provides ThumbnailTileSettings(
-                            markFavorites = thumbnails.markFavorites,
-                            showFileType = thumbnails.showFileType,
-                            animateMedia = thumbnails.animateMedia,
-                        ),
+                        LocalThumbnailTileSettings provides thumbnails.tileSettings(gridScreen),
+                        LocalGridScreen provides gridScreen,
+                        LocalMediaTileDetailsChange provides changeTileDetails,
+                        LocalMediaTileWholeChange provides changeWholePictures,
+                        LocalMediaGridColumnsChange provides changeGridColumns,
                     ) {
                         // Media opened from another app is shown right away; the wizard waits.
                         val external = galleryViewModel.externalMedia.collectAsState().value != null
                         val onboardingCompleted = galleryViewModel.onboardingCompleted.collectAsState().value
+                        RememberGridScreenEffect(
+                            galleryViewModel, gridScreen, thumbnails.knowsScreen(gridScreen), ready = onboardingCompleted == true)
                         val root = when {
                             external || onboardingCompleted == true -> RootScreen.Gallery
                             onboardingCompleted == false -> RootScreen.Onboarding
@@ -171,7 +212,11 @@ class MainActivity : FragmentActivity() {
                             label = "root-screen",
                         ) { screen ->
                             when (screen) {
-                                RootScreen.Gallery -> MediaDragOutScope(galleryViewModel) { ProductionGalleryApp(galleryViewModel, permissionCoordinator) }
+                                RootScreen.Gallery -> MediaDragOutScope(galleryViewModel) {
+                                    PendingEditorSavesScope(galleryViewModel) { PhotosTimelineLookScope(galleryViewModel) {
+                                        DetailsLocationMapScope(galleryViewModel) { ProductionGalleryApp(galleryViewModel, permissionCoordinator) }
+                                    } }
+                                }
                                 RootScreen.Onboarding ->
                                     OnboardingHost(galleryViewModel, permissionCoordinator, splashHandoff.value)
                                 RootScreen.Pending -> Unit
@@ -212,7 +257,10 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+        // While casting the keys belong to the TV and must not turn the phone's sound back on.
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            CastController.state.value !is CastUiState.Casting
+        ) {
             galleryViewModel.onHardwareVolumeKey()
         }
         return super.onKeyDown(keyCode, event)
@@ -223,6 +271,8 @@ class MainActivity : FragmentActivity() {
         const val BENCHMARK_ML_LOAD_EXTRA = "com.librestatic.lightforge.extra.BENCHMARK_ML_LOAD"
         const val PRODUCTION_TIMELINE_EXTRA = "com.librestatic.lightforge.extra.PRODUCTION_TIMELINE"
         const val SPLASH_FADE_MILLIS = 200L
+        /** The longest the splash waits for the saved pictures. */
+        const val SAVED_PICTURES_WAIT_MILLIS = 600L
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -59,7 +60,8 @@ fun ExternalVideoAccessContent(
         Column(
             modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
                 .verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            // The only thing on the page, so it goes in the middle; it scrolls when it does not fit.
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
         ) {
             Text(stringResource(if (sourceChanged) R.string.external_video_access_source_changed
                 else R.string.external_video_access_body),

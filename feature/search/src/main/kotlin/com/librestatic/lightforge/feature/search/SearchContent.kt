@@ -1,21 +1,19 @@
 package com.librestatic.lightforge.feature.search
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,31 +21,23 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,21 +46,17 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.search.DateChip
@@ -79,25 +65,19 @@ import com.librestatic.lightforge.core.search.removeDateExpression
 import com.librestatic.lightforge.core.search.PlaceSuggestion
 import com.librestatic.lightforge.core.search.SearchSuggestions
 import com.librestatic.lightforge.core.search.TypeSuggestionKind
+import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
-import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
-import com.librestatic.lightforge.core.designsystem.mediaGridLayout
-import com.librestatic.lightforge.core.designsystem.GalleryContentWidths
+import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItem
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
 import com.librestatic.lightforge.core.designsystem.galleryWindowClass
-import com.librestatic.lightforge.core.designsystem.MediaTileBadges
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveIconButton
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
-import com.librestatic.lightforge.core.designsystem.RetainGridThumbnailViewport
-import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
 import com.librestatic.lightforge.core.designsystem.galleryAdaptiveLayoutInfo
-import com.librestatic.lightforge.core.designsystem.videoDurationDescription
-import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
-import com.librestatic.lightforge.core.thumbnail.ThumbnailPrefetchCandidate
-import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 
@@ -122,8 +102,11 @@ fun SearchContent(
     error: Boolean,
     semanticUnavailable: Boolean = false,
     detectedContentEnabled: Boolean,
-    petCollection: Pair<String, Long>? = null,
-    onOpenPetCollection: ((String) -> Unit)? = null,
+    // Set for a dog or cat search: with no result it says how far the search for pets got.
+    petStatus: SearchPetStatus? = null,
+    onCheckPhotosForPets: (() -> Unit)? = null,
+    // Null keeps the results open-only.
+    selection: SearchSelection? = null,
     onOpenPlaces: (() -> Unit)? = null,
     // Data-driven shortcuts from the local indexes; null while unavailable, then the static presets show.
     suggestions: SearchSuggestions? = null,
@@ -159,7 +142,6 @@ fun SearchContent(
     var showDetectedContent by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteDetected by rememberSaveable { mutableStateOf(false) }
     val textFieldState = rememberTextFieldState(query)
-    val searchBarState = rememberSearchBarState()
     val focusManager = LocalFocusManager.current
     val currentQuery by rememberUpdatedState(query)
     // Values sent to onQueryChange that the caller has not echoed back yet. While typing fast,
@@ -183,6 +165,7 @@ fun SearchContent(
             }
         }
     }
+    val resultsShown = !error && hits.isNotEmpty()
     val inputField: @Composable () -> Unit = {
         // A single field that never expands: the collapsed->expanded swap moved the IME
         // connection mid-typing and dropped or reordered keystrokes (R-04). Discovery is
@@ -206,19 +189,23 @@ fun SearchContent(
                         Icon(GalleryIcons.Mic, contentDescription = stringResource(R.string.search_voice))
                     }
                 }
-                onToggleSaveHistory?.let { toggle ->
+                // The results follow the app-wide detailed view, so the choice is offered while they show.
+                val offersDetails = resultsShown && query.isNotBlank() && LocalMediaTileDetailsChange.current != null
+                if (onToggleSaveHistory != null || offersDetails) {
                     Box {
                         GalleryExpressiveIconButton(onClick = { moreMenuOpen = true }, modifier = Modifier.testTag("search-more")) {
                             Icon(GalleryIcons.More, contentDescription = stringResource(R.string.search_more))
                         }
-                        DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(stringResource(if (saveHistory) R.string.search_history_off else R.string.search_history_on))
-                                },
-                                onClick = { moreMenuOpen = false; toggle() },
-                                modifier = Modifier.testTag("search-toggle-history"),
-                            )
+                        GalleryDropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
+                            if (offersDetails) MediaTileDetailsMenuItem(onDone = { moreMenuOpen = false })
+                            onToggleSaveHistory?.let { toggle ->
+                                GalleryMenuItem(
+                                    text = stringResource(if (saveHistory) R.string.search_history_off else R.string.search_history_on),
+                                    onClick = { moreMenuOpen = false; toggle() },
+                                    icon = GalleryIcons.History,
+                                    testTag = "search-toggle-history",
+                                )
+                            }
                         }
                     }
                 }
@@ -229,23 +216,30 @@ fun SearchContent(
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
       val horizontalGutter = searchHorizontalGutter(maxWidth)
       val wideDiscovery = galleryWindowClass(maxWidth) != GalleryWindowClass.Compact
-      Column(
+      Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+       // The text above keeps the page margins; the results below run as wide as the Photos grid.
+       Column(
           Modifier
-              .fillMaxSize()
-              .widthIn(max = GalleryContentWidths.Browsing)
+              .fillMaxWidth()
               .padding(horizontal = horizontalGutter)
               .testTag(SEARCH_CONTENT_COLUMN_TEST_TAG),
           verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
+       ) {
         Text(
             stringResource(R.string.search_title),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(top = 12.dp).semantics { heading() },
         )
-        SearchBar(
-            state = searchBarState,
-            inputField = inputField,
+        // Not the collapsed Material SearchBar: it blocks the soft keyboard because it expects
+        // the expanded container to own the real field, and this field never expands.
+        val searchBarColors = SearchBarDefaults.colors()
+        Surface(
             modifier = Modifier.fillMaxWidth(),
+            shape = SearchBarDefaults.inputFieldShape,
+            color = searchBarColors.containerColor,
+            tonalElevation = SearchBarDefaults.TonalElevation,
+            shadowElevation = SearchBarDefaults.ShadowElevation,
+            content = inputField,
         )
         val dateChip = remember(query, dateChipFor) { dateChipFor(query) }
         if (dateChip != null) {
@@ -271,7 +265,8 @@ fun SearchContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) { presetChips.forEach { presetChip(it) } }
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 16.dp)) {
+            val rowState = rememberLazyListState()
+            LazyRow(Modifier.sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 16.dp)) {
                 items(presetChips) { presetChip(it) }
             }
         }
@@ -279,6 +274,16 @@ fun SearchContent(
             Text(stringResource(R.string.search_partial_index), color = MaterialTheme.colorScheme.primary)
         }
         Text(stringResource(R.string.search_privacy), style = MaterialTheme.typography.bodySmall)
+        if (semanticUnavailable && !error && query.isNotBlank()) {
+            Text(
+                stringResource(R.string.search_semantic_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("search-semantic-unavailable"),
+            )
+        }
+        if (resultsShown) SearchResultsHeader()
+       }
         if (query.isBlank()) {
             SearchDiscovery(
                 recentSearches = recentSearches,
@@ -290,41 +295,29 @@ fun SearchContent(
                 suggestions = suggestions,
                 onSuggestionSearch = onSuggestionSearch ?: onPresetSearch,
                 onOpenPlace = onOpenPlace ?: { _ -> onOpenPlaces?.invoke(); Unit },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(horizontal = horizontalGutter),
                 wide = wideDiscovery,
-            )
-        }
-        if (semanticUnavailable && !error && query.isNotBlank()) {
-            Text(
-                stringResource(R.string.search_semantic_unavailable),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("search-semantic-unavailable"),
             )
         }
         if (query.isNotBlank() || hits.isNotEmpty()) when {
             error -> Row(
+                Modifier.padding(horizontal = horizontalGutter),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.search_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.search_retry)) }
             }
-            loading && !terminal && hits.isEmpty() -> SearchLoadingIndicatorRow()
+            // Nothing to show yet: centre a large indicator in the space the keyboard leaves free.
+            loading && !terminal && hits.isEmpty() ->
+                SearchLoadingIndicatorRow(Modifier.weight(1f).imePadding(), large = true)
             !terminal && hits.isEmpty() -> Unit
             hits.isEmpty() -> {
-                val collection = petCollection
-                if (collection != null && collection.second > 0 && onOpenPetCollection != null) {
-                    Card(modifier = Modifier.fillMaxWidth().clickable { onOpenPetCollection(collection.first) }) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.search_empty_collection_title), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                stringResource(R.string.search_empty_collection_body),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                val emptyModifier = Modifier.weight(1f).fillMaxWidth()
+                    .padding(horizontal = horizontalGutter)
+                    .padding(bottom = galleryBottomContentPadding(GallerySpacing.Lg))
+                if (petStatus != null) {
+                    SearchNoPets(petStatus, onCheckPhotosForPets, emptyModifier)
                 } else {
                     // Content queries (people, places, topics) find nothing until analysis has run.
                     GalleryEmptyState(
@@ -336,7 +329,7 @@ fun SearchContent(
                         hero = true,
                         actionLabel = if (detectedContentEnabled) null else stringResource(R.string.search_local_analysis),
                         onAction = if (detectedContentEnabled) null else ({ showDetectedContent = true }),
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = emptyModifier,
                     )
                 }
             }
@@ -348,6 +341,8 @@ fun SearchContent(
                 onLoadMore = onLoadMore,
                 onHit = onHit,
                 isArchived = isArchived,
+                selection = selection,
+                gutter = horizontalGutter,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -404,69 +399,7 @@ fun SearchContent(
 }
 
 @Composable
-private fun SearchResultsGrid(
-    hits: List<MediaSearchHit>,
-    loading: Boolean,
-    terminal: Boolean,
-    thumbnailLoader: ThumbnailLoader?,
-    onLoadMore: () -> Unit,
-    onHit: (MediaSearchHit) -> Unit,
-    isArchived: (MediaSearchHit) -> Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val gridState = rememberLazyGridState()
-    RequestNextPageOnApproachingEnd(
-        gridState = gridState,
-        resultCount = hits.size,
-        loading = loading,
-        terminal = terminal,
-        onLoadMore = onLoadMore,
-    )
-    BoxWithConstraints(modifier) {
-        // The results page already insets its content, so the grid adds no edge margin of its own.
-        val layout = mediaGridLayout(maxWidth, edgePadding = 0.dp, itemCount = hits.size)
-        val columns = layout.columns
-        val thumbnailSizePx = layout.cellSizePx(LocalDensity.current.density)
-        AdaptiveMediaGrid(
-            modifier = Modifier.fillMaxSize(),
-            state = gridState,
-            layout = layout,
-            // Results scroll under the floating navigation; the last row still clears it.
-            bottomPadding = galleryBottomContentPadding(GallerySpacing.Lg),
-            gridModifier = Modifier.testTag(SEARCH_RESULTS_GRID_TEST_TAG),
-        ) {
-            items(hits, key = { "${it.key.volumeName}:${it.key.mediaStoreId}" }) { hit ->
-                SearchResultCard(hit, thumbnailLoader, thumbnailSizePx, isArchived(hit)) { onHit(hit) }
-            }
-            if (loading && !terminal) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    SearchLoadingIndicatorRow(Modifier.padding(vertical = 12.dp))
-                }
-            }
-        }
-        if (thumbnailLoader != null) {
-            RetainGridThumbnailViewport(
-                state = gridState,
-                loader = thumbnailLoader,
-                columns = columns,
-                itemCount = hits.size,
-                contentKey = hits,
-                itemAtIndex = { index ->
-                    val hit = hits.getOrNull(index) ?: return@RetainGridThumbnailViewport null
-                    ThumbnailPrefetchCandidate(
-                        request = hit.thumbnailRequest(thumbnailSizePx),
-                        sourceWidth = hit.width,
-                        sourceHeight = hit.height,
-                        distanceFromViewportCenter = 0,
-                    )
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun RequestNextPageOnApproachingEnd(
+internal fun RequestNextPageOnApproachingEnd(
     gridState: LazyGridState,
     resultCount: Int,
     loading: Boolean,
@@ -484,14 +417,18 @@ private fun RequestNextPageOnApproachingEnd(
 }
 
 @Composable
-private fun SearchLoadingIndicatorRow(modifier: Modifier = Modifier) {
+internal fun SearchLoadingIndicatorRow(modifier: Modifier = Modifier, large: Boolean = false) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .testTag(SEARCH_LOADING_ROW_TEST_TAG),
         contentAlignment = Alignment.Center,
     ) {
-        GalleryLoadingIndicator(Modifier.testTag(SEARCH_LOADING_INDICATOR_TEST_TAG))
+        GalleryLoadingIndicator(
+            Modifier
+                .then(if (large) Modifier.size(64.dp) else Modifier)
+                .testTag(SEARCH_LOADING_INDICATOR_TEST_TAG),
+        )
     }
 }
 
@@ -639,81 +576,3 @@ private fun SearchDiscoverySection(
         }
     }
 }
-
-@Composable
-private fun SearchResultCard(
-    hit: MediaSearchHit,
-    loader: ThumbnailLoader?,
-    sizePx: Int,
-    archived: Boolean,
-    onClick: () -> Unit,
-) {
-    val request = hit.thumbnailRequest(sizePx)
-    val bitmap by produceState(loader?.cached(request), request, loader) {
-        if (value == null && loader != null) value = runCatching { loader.load(request) }.getOrNull()
-    }
-    val isVideo = hit.kind == MediaKind.Video
-    val mediaTypeDescription = if (isVideo) videoDurationDescription(hit.durationMillis) else null
-    val fallbackDescription = stringResource(R.string.search_result)
-    val ocrReason = hit.reasons.firstOrNull { it.snippet != null }
-    val description = com.librestatic.lightforge.core.designsystem.mediaTileDescription(
-        base = listOfNotNull(hit.displayName ?: fallbackDescription, mediaTypeDescription, hit.reasons.describe())
-            .joinToString(", "),
-        isFavorite = hit.favorite,
-        displayName = hit.displayName,
-        isVideo = isVideo,
-        isArchived = archived,
-    )
-    Card(
-        Modifier.clickable(onClick = onClick).clearAndSetSemantics {
-            contentDescription = description
-            this.onClick { onClick(); true }
-        },
-    ) {
-        val loaded = bitmap
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            if (loaded != null) {
-                Image(
-                    loaded.asImageBitmap(),
-                    null,
-                    Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            MediaTileBadges(
-                isFavorite = hit.favorite,
-                displayName = hit.displayName,
-                isVideo = isVideo,
-                isArchived = archived,
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-            )
-            if (isVideo) {
-                VideoDurationBadge(
-                    durationMillis = hit.durationMillis,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                )
-            }
-            hit.reasons.firstOrNull()?.let { ReasonBadge(it.kind, Modifier.align(Alignment.BottomStart).padding(6.dp)) }
-        }
-        Text(
-            hit.displayName ?: fallbackDescription,
-            Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = if (ocrReason == null) 8.dp else 2.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        ocrReason?.let { ReasonSnippet(it, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) }
-    }
-}
-
-private fun MediaSearchHit.thumbnailRequest(sizePx: Int) = ThumbnailRequest(
-    mediaKey = key,
-    generationModified = generationModified,
-    widthPx = sizePx,
-    heightPx = sizePx,
-)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_card_hide">Diese ausblenden</string>
+    <string name="memory_card_hide_all">Hier keine Erinnerungen mehr zeigen</string>
+</resources>

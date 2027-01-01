@@ -1,32 +1,36 @@
 package com.librestatic.lightforge.core.designsystem
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.luminance
 
 /**
- * The app's snackbar host. Snackbars also show over the viewer, which is black in every theme, so a
- * light theme's dark snackbar had no visible edge there. The outline is drawn in the snackbar's own
- * content colour, which always contrasts with its container and therefore with a backdrop like it.
+ * The app's snackbar host.
+ *
+ * @param overBlack for the viewer, which is black in every theme: a light theme's dark snackbar would have no visible
+ * edge there, so it uses the theme's light surface instead.
  */
 @Composable
-fun GallerySnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
+fun GallerySnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier, overBlack: Boolean = false) {
     SnackbarHost(hostState, modifier) { data ->
-        Snackbar(
-            snackbarData = data,
-            modifier = Modifier.border(
-                BorderStroke(1.dp, MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = SnackbarOutlineAlpha)),
-                SnackbarDefaults.shape,
-            ),
-        )
+        val colors = MaterialTheme.colorScheme
+        if (overBlack && colors.inverseSurface.luminance() < DarkContainerLuminance) {
+            Snackbar(
+                snackbarData = data,
+                containerColor = colors.surfaceContainerHigh,
+                contentColor = colors.onSurface,
+                actionColor = colors.primary,
+                actionContentColor = colors.primary,
+                dismissActionContentColor = colors.onSurfaceVariant,
+            )
+        } else {
+            Snackbar(data)
+        }
     }
 }
 
-private const val SnackbarOutlineAlpha = 0.38f
+private const val DarkContainerLuminance = 0.5f

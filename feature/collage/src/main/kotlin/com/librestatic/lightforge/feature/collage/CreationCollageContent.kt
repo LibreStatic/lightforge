@@ -54,6 +54,9 @@ fun CreationCollageContent(
     var exitConfirmation by remember(sessionId) { mutableStateOf(false) }
     var callbackError by remember(sessionId) { mutableStateOf(false) }
     var closing by remember(sessionId) { mutableStateOf(false) }
+    val host = LocalCreationExportHost.current
+    // Set when the export goes on without this screen, so leaving must not end it.
+    val left = remember(sessionId) { booleanArrayOf(false) }
     val activity = LocalContext.current.collageActivity()
     val latestExported by rememberUpdatedState(onExported)
     val supported = CreationCollageTemplate.forCount(sources.size).isNotEmpty() && identities.distinct().size == sources.size
@@ -64,7 +67,7 @@ fun CreationCollageContent(
         onDispose {
             // A retained ViewModel owns publication through configuration recreation. Route exit
             // still cancels work and drops snapshots; onCleared handles permanent Activity exit.
-            if (activity?.isChangingConfigurations != true) controller.detach()
+            if (activity?.isChangingConfigurations != true && !left[0]) controller.detach()
         }
     }
     LaunchedEffect(state.result) {
@@ -81,14 +84,21 @@ fun CreationCollageContent(
             }
         }
     }
+    fun continueInBackground() {
+        if (host?.leave(sessionId) == true) {
+            left[0] = true
+            onBack()
+        } else closeDraft()
+    }
+    LaunchedEffect(state.busy) { if (!state.busy) exitConfirmation = false }
     fun back() { if (state.busy) exitConfirmation = true else closeDraft() }
     BackHandler { back() }
     val editingEnabled = supported && !state.busy &&
         collageAllowsNewRender(state.publication, state.sourcesAvailable)
     val contentScroll = rememberScrollState()
-    // A finished export disables every editor control; without this the outcome stays below the fold
-    // and the screen is indistinguishable from one still working.
-    val revealsOutcome = collageRevealsOutcome(state.publication, state.busy)
+    // An export disables every editor control; without this its progress, the way to leave it in the
+    // background and the outcome stay below the fold.
+    val revealsOutcome = state.publishing || collageRevealsOutcome(state.publication, state.busy)
     LaunchedEffect(revealsOutcome) {
         if (!revealsOutcome) return@LaunchedEffect
         snapshotFlow { contentScroll.maxValue }.collect { maximum -> contentScroll.animateScrollTo(maximum) }
@@ -116,7 +126,12 @@ fun CreationCollageContent(
             onAcknowledgeInterruption = controller::acknowledgeInterruptedPublication,
             onDiscardInterruption = controller::discardInterruptedPublication,
             onRetry = { callbackError = false; controller.retry() },
-            onExport = controller::export,
+            onExport = {
+                val layout = state.layout
+                if (controller.export() && layout != null)
+                    host?.started(controller.running(CreationCollageOrder(sessionId, sources, layout)))
+            },
+            onContinueInBackground = host?.let { { continueInBackground() } },
             onCancelExport = { scope.launch { controller.cancelAndWait() } },
             onOpen = { handoff(onOpen) },
             onShare = { handoff(onShare) },
@@ -125,10 +140,19 @@ fun CreationCollageContent(
     )
     if (exitConfirmation) AlertDialog(onDismissRequest = { exitConfirmation = false },
         title = { Text(stringResource(R.string.creation_collage_leave)) },
-        text = { Text(stringResource(R.string.creation_collage_leave_hint)) },
-        confirmButton = { TextButton(onClick = { exitConfirmation = false; closeDraft() }) {
-            Text(stringResource(R.string.creation_collage_leave_confirm)) } },
-        dismissButton = { TextButton(onClick = { exitConfirmation = false }) { Text(stringResource(R.string.creation_collage_keep)) } })
+        text = { Text(stringResource(if (host != null && state.publishing) R.string.creation_leave_background_hint
+            else R.string.creation_collage_leave_hint)) },
+        confirmButton = {
+            if (host != null && state.publishing) TextButton(onClick = { exitConfirmation = false; continueInBackground() }) {
+                Text(stringResource(R.string.creation_continue_background)) }
+            else TextButton(onClick = { exitConfirmation = false; closeDraft() }) {
+                Text(stringResource(R.string.creation_collage_leave_confirm)) }
+        },
+        dismissButton = {
+            if (host != null && state.publishing) TextButton(onClick = { exitConfirmation = false; closeDraft() }) {
+                Text(stringResource(R.string.creation_collage_cancel)) }
+            else TextButton(onClick = { exitConfirmation = false }) { Text(stringResource(R.string.creation_collage_keep)) }
+        })
 }
 
 internal class CreationCollageEditorActions(
@@ -142,6 +166,7 @@ internal class CreationCollageEditorActions(
     val onRetry: () -> Unit = {},
     val onExport: () -> Unit = {},
     val onCancelExport: () -> Unit = {},
+    val onContinueInBackground: (() -> Unit)? = null,
     val onOpen: () -> Unit = {},
     val onShare: () -> Unit = {},
 )
@@ -310,8 +335,15 @@ private fun CollageStatus(
     if (state.publishing) {
         GalleryIndeterminateProgressIndicator(Modifier.fillMaxWidth())
         Text(stringResource(R.string.creation_collage_publishing))
-        TextButton(onClick = actions.onCancelExport, modifier = Modifier.testTag("creation-collage-cancel")) {
-            Text(stringResource(R.string.creation_collage_cancel))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            actions.onContinueInBackground?.let { leave ->
+                TextButton(onClick = leave, modifier = Modifier.testTag("creation-collage-background")) {
+                    Text(stringResource(R.string.creation_continue_background))
+                }
+            }
+            TextButton(onClick = actions.onCancelExport, modifier = Modifier.testTag("creation-collage-cancel")) {
+                Text(stringResource(R.string.creation_collage_cancel))
+            }
         }
     }
     state.result?.let {

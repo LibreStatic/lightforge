@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -320,6 +321,7 @@ fun VideoEditorContent(
     onTrackAnnotation: (String, Long) -> Unit = { _, _ -> },
     onCancelAnnotationTracking: () -> Unit = {},
     onCancelExport: () -> Unit = {},
+    onContinueInBackground: (() -> Unit)? = null,
     onPositionCheckpoint: (Long) -> Unit = {},
     onOutputSettingsChange: (VideoOutputSettings) -> Unit = {},
     /** Saves the paused frame as a still; the position is in source time (the controller plays the source). */
@@ -649,6 +651,23 @@ fun VideoEditorContent(
             MediaEditorShortcut.Cancel -> { requestBack(); true }
         }
     }
+    // An export card needs room for its actions: in a short window, or with large text, it takes the timeline's
+    // place and part of the preview's.
+    val windowHeightAtNormalText = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height.toDp() / fontScale.coerceAtLeast(1f)
+    }
+    val exportNeedsRoom = state.isExporting && windowHeightAtNormalText < ExportComfortHeight
+    val exportCard: @Composable () -> Unit = {
+        VideoExportProgressCard(
+            progress = state.exportProgress,
+            phase = state.exportPhase,
+            onCancel = onCancelExport,
+            onContinueInBackground = onContinueInBackground,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GallerySpacing.Lg, vertical = if (exportNeedsRoom) GallerySpacing.Sm else GallerySpacing.Md),
+        )
+    }
     MediaEditorScaffold(
         modifier = modifier
             .mediaEditorShortcuts(shortcuts)
@@ -660,14 +679,23 @@ fun VideoEditorContent(
         stackedInspectorWeight = 1f,
         mediaAspect = sourceAspect,
         arrangement = arrangement,
-        arrangementMediaFraction = mediaFraction,
+        arrangementMediaFraction =
+            if (exportNeedsRoom && arrangement != MediaEditorArrangement.Beside) {
+                minOf(mediaFraction ?: ExportMediaFraction, ExportMediaFraction)
+            } else {
+                mediaFraction
+            },
         onArrangementMediaFractionChange = layoutChoices::setMediaFraction,
         bottomBar = { barModifier ->
-            VideoEditorToolBar(
-                selected = VideoEditorTool.fromIndex(selectedTab),
-                onSelect = { selectedTab = it.index },
-                modifier = barModifier,
-            )
+            Column(barModifier) {
+                // The controls beside the media are too narrow for the card.
+                if (state.isExporting) exportCard()
+                VideoEditorToolBar(
+                    selected = VideoEditorTool.fromIndex(selectedTab),
+                    onSelect = { selectedTab = it.index },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         },
         topBar = {
             MediaEditorTopBar(
@@ -714,8 +742,8 @@ fun VideoEditorContent(
             )
         },
         // Beside the inspector the timeline stays under the preview, in the media pane.
-        mediaSupport = { timelineModifier, _ ->
-            Surface(
+        mediaSupport = { timelineModifier, layout ->
+            if (!exportNeedsRoom || layout.isSideBySide) Surface(
                 modifier = timelineModifier,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -742,6 +770,7 @@ fun VideoEditorContent(
                     state = state,
                     sideBySide = layout.isSideBySide,
                     showToolBar = !layout.toolsInBottomBar,
+                    exportFillsPanel = layout.isSideBySide && windowHeightAtNormalText < ExportComfortHeightBeside,
                     cropEditing = cropEditing,
                     onCropEditingChange = { cropEditing = it },
                     thumbnailFrame = filmstripFrames.middleFrame(),
@@ -760,7 +789,7 @@ fun VideoEditorContent(
                     onSelectSlowMotionSegment = onSelectSlowMotionSegment,
                     onUpdateSlowMotionSegment = onUpdateSlowMotionSegment,
                     onDeleteSlowMotionSegment = onDeleteSlowMotionSegment,
-                    onCancelExport = onCancelExport,
+                    exportCard = exportCard.takeIf { state.isExporting && !layout.toolsInBottomBar },
                     onOutputSettingsChange = onOutputSettingsChange,
                     selectedTab = selectedTab,
                     onTabChange = { selectedTab = it },
@@ -852,7 +881,7 @@ private fun VideoEditingPanel(
     onSelectSlowMotionSegment: (String) -> Unit,
     onUpdateSlowMotionSegment: (SlowMotionSegment) -> Unit,
     onDeleteSlowMotionSegment: (String) -> Unit,
-    onCancelExport: () -> Unit,
+    exportCard: (@Composable () -> Unit)?,
     onOutputSettingsChange: (VideoOutputSettings) -> Unit,
     selectedTab: Int,
     onTabChange: (Int) -> Unit,
@@ -860,7 +889,13 @@ private fun VideoEditingPanel(
     onAnnotationToolChange: (VideoAnnotationToolState) -> Unit,
     annotationActions: VideoAnnotationActions,
     modifier: Modifier = Modifier,
+    /** In a short window the tools and an export card do not fit in the panel together: the card goes alone. */
+    exportFillsPanel: Boolean = false,
 ) {
+    if (exportCard != null && exportFillsPanel) {
+        Box(modifier, contentAlignment = Alignment.Center) { exportCard() }
+        return
+    }
     Column(modifier.fillMaxWidth()) {
         // Beside the media the tools wrap at the top of the inspector; stacked, they are the bottom
         // bar. Either way every tool stays reachable, also in short landscape windows (bug 5).
@@ -901,7 +936,7 @@ private fun VideoEditingPanel(
             onSelectSlowMotionSegment = onSelectSlowMotionSegment,
             onUpdateSlowMotionSegment = onUpdateSlowMotionSegment,
             onDeleteSlowMotionSegment = onDeleteSlowMotionSegment,
-            onCancelExport = onCancelExport,
+            exportCard = exportCard,
             onOutputSettingsChange = onOutputSettingsChange,
             selectedTab = selectedTab,
             annotationTool = annotationTool,
@@ -1312,6 +1347,14 @@ private const val VideoEditorPreviewTag = "video-editor-preview"
 private const val VideoEditorPanelTag = "video-editor-panel"
 private const val VideoExportSheetTag = "video-export-sheet"
 private const val VideoExportSaveCopyTag = "video-export-save-copy"
+/** Below this height an export card takes the timeline's place. */
+private val ExportComfortHeight = 720.dp
+
+/** The same for a panel beside the media, where the card takes the place of the tools. */
+private val ExportComfortHeightBeside = 480.dp
+
+/** The preview's share of a short stacked body while a video is exported. */
+private const val ExportMediaFraction = 0.35f
 private const val VideoExportProgressCardTag = "video-export-progress-card"
 private const val VideoExportProgressIndicatorTag = "video-export-progress-indicator"
 
@@ -1336,7 +1379,7 @@ private fun VideoControls(
     onSelectSlowMotionSegment: (String) -> Unit,
     onUpdateSlowMotionSegment: (SlowMotionSegment) -> Unit,
     onDeleteSlowMotionSegment: (String) -> Unit,
-    onCancelExport: () -> Unit,
+    exportCard: (@Composable () -> Unit)?,
     onOutputSettingsChange: (VideoOutputSettings) -> Unit,
     selectedTab: Int,
     annotationTool: VideoAnnotationToolState,
@@ -1388,45 +1431,13 @@ private fun VideoControls(
                 )
                 VideoEditorTool.Output -> VideoOutputControls(state, onOutputSettingsChange, Modifier.fillMaxSize())
             }
-        }
-        state.statusMessage?.let { message ->
-            // Dismissible so a stale error or result does not keep covering the tool panel; a new
-            // message (or none in between) brings it back because the state is keyed on the text.
-            var dismissed by remember(message) { mutableStateOf(false) }
-            if (!dismissed) {
-                Surface(
-                    modifier = Modifier.padding(horizontal = GallerySpacing.Lg),
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            message,
-                            Modifier
-                                .weight(1f, fill = false)
-                                .padding(start = GallerySpacing.Md, top = GallerySpacing.Sm, bottom = GallerySpacing.Sm),
-                        )
-                        IconButton(onClick = { dismissed = true }) {
-                            Icon(
-                                GalleryIcons.Close,
-                                contentDescription = stringResource(R.string.video_editor_dismiss_message),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        if (state.isExporting) {
-            VideoExportProgressCard(
-                progress = state.exportProgress,
-                phase = state.exportPhase,
-                onCancel = onCancelExport,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = GallerySpacing.Lg, vertical = GallerySpacing.Md),
+            // Floats over the controls: a notice coming and going must not move them.
+            VideoEditorNotice(
+                message = state.statusMessage.takeIf { !state.isExporting },
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+        exportCard?.invoke()
     }
 }
 
@@ -1436,6 +1447,7 @@ internal fun VideoExportProgressCard(
     phase: VideoExportPhase?,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    onContinueInBackground: (() -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier.testTag(VideoExportProgressCardTag),
@@ -1447,49 +1459,58 @@ internal fun VideoExportProgressCard(
             Modifier.fillMaxWidth().padding(GallerySpacing.Lg),
             verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Md),
+            // With little height the texts scroll; the actions are always in sight.
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.video_editor_export_in_progress),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        stringResource(phase.exportLabel()),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Md),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.video_editor_export_in_progress),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            stringResource(phase.exportLabel()),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    progress?.let { value ->
+                        Text(
+                            stringResource(
+                                R.string.video_editor_export_progress_percent,
+                                (value.coerceIn(0f, 1f) * 100f).toInt(),
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
-                progress?.let { value ->
-                    Text(
-                        stringResource(
-                            R.string.video_editor_export_progress_percent,
-                            (value.coerceIn(0f, 1f) * 100f).toInt(),
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = GallerySpacing.Xs)
+                        .testTag(VideoExportProgressIndicatorTag),
+                ) {
+                    progress?.let { value ->
+                        GalleryProgressIndicator(
+                            progress = { value.coerceIn(0f, 1f) },
+                        )
+                    } ?: GalleryIndeterminateProgressIndicator()
+                }
+                if (onContinueInBackground != null) {
+                    Text(stringResource(R.string.video_export_background_hint), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = GallerySpacing.Xs)
-                    .testTag(VideoExportProgressIndicatorTag),
-            ) {
-                progress?.let { value ->
-                    GalleryProgressIndicator(
-                        progress = { value.coerceIn(0f, 1f) },
-                    )
-                } ?: GalleryIndeterminateProgressIndicator()
-            }
-            TextButton(
-                onClick = onCancel,
-                modifier = Modifier.align(Alignment.End),
-            ) {
-                Text(stringResource(R.string.video_editor_cancel_export))
-            }
+            ExportActions(
+                onCancel = onCancel,
+                onContinueInBackground = onContinueInBackground,
+                cancelTag = "video-export-cancel",
+                backgroundTag = "video-export-background",
+            )
         }
     }
 }

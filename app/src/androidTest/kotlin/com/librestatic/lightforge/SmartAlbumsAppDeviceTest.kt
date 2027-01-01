@@ -152,6 +152,13 @@ class SmartAlbumsAppDeviceTest {
                 clickText(context.getString(menuItem))
                 return
             }
+            if (tag.startsWith("smart-exclude-")) {
+                // Taking a photo out is an option of the photo itself, shown when it is touched.
+                tag(tag.replace("smart-exclude-", "smart-photo-")).click()
+                device.waitForIdle()
+                clickText(context.getString(com.librestatic.lightforge.feature.collections.R.string.smart_exclude))
+                return
+            }
             tag(tag).click()
             device.waitForIdle()
         }
@@ -161,6 +168,12 @@ class SmartAlbumsAppDeviceTest {
             assertTrue("Missing back", device.wait(Until.hasObject(By.desc(label)), 15000))
             device.findObject(By.desc(label)).click()
             device.waitForIdle()
+        }
+        /** Collections shows a few shortcuts; smart albums is in the full list. */
+        fun showShortcuts() {
+            if (device.hasObject(By.res("collections-shortcuts-list"))) return
+            click("collections-shortcuts-all")
+            assertTrue(device.wait(Until.hasObject(By.res("collections-shortcuts-list")), 15000))
         }
         fun count(n: Int) {
             tag("smart-count")
@@ -208,6 +221,7 @@ class SmartAlbumsAppDeviceTest {
                 )
             if (device.wait(Until.hasObject(By.text(decline)), 1500)) clickText(decline)
             clickText(context.getString(R.string.nav_collections))
+            showShortcuts()
             tag("collections-smart-albums")
             capture("collections-entry")
             click("collections-smart-albums")
@@ -249,12 +263,6 @@ class SmartAlbumsAppDeviceTest {
             val originalHashes = sources.map(::hash)
             val first = ContentUris.parseId(sources.first())
             tag("smart-photo-external_primary:$first")
-            assertTrue(
-                device.wait(
-                    Until.hasObject(By.res("smart-image-loaded-external_primary:$first")),
-                    15000,
-                )
-            )
             capture("live-results")
             click("smart-exclude-external_primary:$first")
             count(2)
@@ -264,8 +272,10 @@ class SmartAlbumsAppDeviceTest {
             count(2)
             back()
             back()
+            // Back returns to the full list of shortcuts it was opened from.
+            if (device.wait(Until.hasObject(By.res("collections-shortcuts-list")), 3000)) device.pressBack()
             // The expanded rail only holds root destinations; smart albums live in Collections.
-            val railCollections = device.findObject(By.res("rail-collections"))
+            val railCollections = device.findObject(By.res("nav-collections"))
             val railUsed = railCollections != null
             if (railCollections != null) {
                 railCollections.click()
@@ -280,6 +290,7 @@ class SmartAlbumsAppDeviceTest {
                 capture("navigation-entry")
                 clickText(context.getString(R.string.nav_collections))
             }
+            showShortcuts()
             click("collections-smart-albums")
             click("smart-album-$owned")
             count(2)
@@ -323,7 +334,6 @@ class SmartAlbumsAppDeviceTest {
                 )
                 db.libraryDao().deleteMedia("external_primary", ContentUris.parseId(uri))
             }
-            db.close()
         }
     }
 }

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="motion_publication_checking">Vérification du résultat enregistré…</string>
-    <string name="motion_publication_not_started">Aucun résultat n’a été publié. Vérifiez à nouveau ou revenez explicitement à la modification. Rien ne sera exporté automatiquement.</string>
-    <string name="motion_publication_incomplete">La publication est incomplète. La récupération est conservée. Vérifiez à nouveau ou revenez ; une nouvelle exportation est bloquée.</string>
-    <string name="motion_publication_conflict">Le résultat enregistré est absent ou a changé. L’ouverture, le partage et une nouvelle exportation sont bloqués. La récupération est conservée.</string>
-    <string name="motion_publication_unreadable">Le résultat enregistré n’a pas pu être vérifié. Vérifiez à nouveau ou revenez ; la récupération est conservée.</string>
-    <string name="motion_publication_saved">Le résultat est enregistré. Fermez cet écran ou créez explicitement un autre résultat ; le fichier enregistré sera conservé.</string>
-    <string name="motion_publication_source_unavailable">La photo animée originale est indisponible. Un résultat enregistré vérifié peut toujours être ouvert ou partagé ; les nouvelles exportations sont bloquées.</string>
+    <string name="motion_publication_not_started">Rien n’a été enregistré. Vérifiez à nouveau ou revenez à la modification. Rien ne sera enregistré automatiquement.</string>
+    <string name="motion_publication_incomplete">L’enregistrement ne s’est pas terminé. Rien n’est perdu. Vérifiez à nouveau ou revenez en arrière ; aucune autre copie ne peut être enregistrée tant que ce n’est pas réglé.</string>
+    <string name="motion_publication_conflict">Le résultat enregistré est introuvable ou a changé ; il ne peut donc pas être ouvert, partagé ni enregistré à nouveau. Rien n’est perdu.</string>
+    <string name="motion_publication_unreadable">Le résultat enregistré n’a pas pu être vérifié. Vérifiez à nouveau ou revenez en arrière. Rien n’est perdu.</string>
+    <string name="motion_publication_saved">Le résultat est enregistré. Fermez cet écran ou choisissez d’en créer un autre ; le fichier enregistré sera conservé.</string>
+    <string name="motion_publication_source_unavailable">La photo animée d’origine n’est pas disponible. Un résultat enregistré peut encore être ouvert ou partagé ; de nouvelles copies ne peuvent pas être créées.</string>
     <string name="motion_publication_check">Vérifier le résultat enregistré</string>
     <string name="motion_publication_keep_editing">Revenir à la modification</string>
     <string name="motion_publication_create_another">Créer un autre résultat</string>
-    <string name="motion_publication_preview">Résultat enregistré vérifié, aperçu statique</string>
+    <string name="motion_publication_preview">Résultat enregistré, aperçu fixe</string>
 </resources>

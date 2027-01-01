@@ -1,14 +1,18 @@
 package com.librestatic.lightforge
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.feature.cast.CastController
@@ -31,6 +36,10 @@ import com.librestatic.lightforge.feature.cast.CastSlideshowOption
 import com.librestatic.lightforge.feature.cast.CastSources
 import com.librestatic.lightforge.feature.cast.CastUiState
 import com.librestatic.lightforge.feature.cast.RendererDevice
+import com.librestatic.lightforge.feature.remotealbums.RemoteAlbumsEngine
+import com.librestatic.lightforge.feature.remotealbums.RemoteMedia
+import com.librestatic.lightforge.feature.remotealbums.RemoteMediaProvider
+import com.librestatic.lightforge.feature.viewer.VideoViewerController
 import kotlinx.coroutines.launch
 
 /**
@@ -46,18 +55,86 @@ internal fun rememberViewerCastAction(
     viewModel: GalleryViewModel,
     enabled: Boolean,
     stripLocation: Boolean,
+    videoController: VideoViewerController?,
 ): (() -> Unit)? {
+    PausePhoneWhileCasting(videoController)
     var sheetOpen by remember { mutableStateOf(false) }
     val open = remember { { sheetOpen = true } }
     if (enabled && sheetOpen) {
-        ViewerCastSheet(media, mediaItems, viewModel, stripLocation) { sheetOpen = false }
+        val context = LocalContext.current
+        ViewerCastSheet(
+            plan = { photosOnly ->
+                val all = viewModel.slideshowItems(SlideshowSource.Viewer(media, mediaItems))
+                    .takeIf { items -> items.any { it.viewerId == media.viewerId } } ?: listOf(media)
+                CastQueuePlan.build(all.map { it.toCastItem(viewModel, context, stripLocation) }, media.viewerId, photosOnly)
+            },
+            offerSlideshow = mediaItems.any { it.kind == MediaKind.Image },
+        ) { sheetOpen = false }
     }
     return open.takeIf { enabled }
 }
 
+/**
+ * The same for the photo or video of a server on screen, once [address] can be read. Only that one is cast: the rest of
+ * the folder stays where it is, also as a slideshow, and the TV loses it as soon as the cast ends ([CastPrivacy]).
+ */
+@Composable
+internal fun rememberServerCastAction(
+    media: RemoteMedia,
+    address: Uri?,
+    engine: RemoteAlbumsEngine,
+    enabled: Boolean,
+    stripLocation: Boolean,
+    videoController: VideoViewerController?,
+): (() -> Unit)? {
+    PausePhoneWhileCasting(videoController)
+    var sheetOpen by remember(media.viewerId) { mutableStateOf(false) }
+    val open = remember(media.viewerId) { { sheetOpen = true } }
+    if (enabled && sheetOpen && address != null) {
+        val context = LocalContext.current
+        ViewerCastSheet(
+            plan = { CastQueuePlan.build(listOf(media.toCastItem(context, engine, address, stripLocation)), media.viewerId) },
+            offerSlideshow = false,
+        ) { sheetOpen = false }
+    }
+    return open.takeIf { enabled && address != null }
+}
+
+private fun RemoteMedia.toCastItem(context: Context, engine: RemoteAlbumsEngine, address: Uri, stripLocation: Boolean): CastItem {
+    val video = kind == MediaKind.Video
+    val permit = CastPrivacy.permitServerItem(address.toString(), address.scheme, address.authority, RemoteMediaProvider.authority(context))
+    return CastItem(
+        id = viewerId,
+        title = displayName,
+        tvTitle = context.getString(
+            if (video) com.librestatic.lightforge.feature.cast.R.string.cast_tv_title_video
+            else com.librestatic.lightforge.feature.cast.R.string.cast_tv_title_photo,
+        ),
+        kind = if (video) CastKind.Video else CastKind.Image,
+        source = if (permit == null) CastSources.photo(context, address, stripLocation)
+        else CastSources.ofServer(context, address, permit, ServerVideo(context, engine, ref, address).takeIf { video }, video, stripLocation),
+        // Without a permit the plan leaves it out.
+        isPrivate = CastPrivacy.isPrivate(address.toString(), address.scheme, address.authority, permit),
+        fileName = displayName,
+        durationMs = durationMillis.takeIf { it > 0 },
+        permit = permit,
+    )
+}
+
+/**
+ * The video plays on the TV, so the phone's own player stops, and a video opened later starts paused.
+ * Playing one here on purpose still works.
+ */
+@Composable
+private fun PausePhoneWhileCasting(videoController: VideoViewerController?) {
+    val state by CastController.state.collectAsState()
+    val casting = state is CastUiState.Casting
+    LaunchedEffect(videoController, casting) { if (casting) videoController?.pause() }
+}
+
 private fun TimelineMedia.toCastItem(
     viewModel: GalleryViewModel,
-    context: android.content.Context,
+    context: Context,
     stripLocation: Boolean,
 ): CastItem {
     val uri = viewModel.mediaUri(this)
@@ -80,10 +157,9 @@ private fun TimelineMedia.toCastItem(
 
 @Composable
 private fun ViewerCastSheet(
-    media: TimelineMedia,
-    mediaItems: List<TimelineMedia>,
-    viewModel: GalleryViewModel,
-    stripLocation: Boolean,
+    /** What to cast, with only the photos for a slideshow. */
+    plan: suspend (photosOnly: Boolean) -> CastQueuePlan,
+    offerSlideshow: Boolean,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -102,19 +178,13 @@ private fun ViewerCastSheet(
 
     fun start(device: RendererDevice) {
         scope.launch {
-            val all = viewModel.slideshowItems(SlideshowSource.Viewer(media, mediaItems))
-                .takeIf { items -> items.any { it.viewerId == media.viewerId } } ?: listOf(media)
-            val plan = CastQueuePlan.build(
-                all.map { it.toCastItem(viewModel, context, stripLocation) },
-                currentId = media.viewerId,
-                photosOnly = slideshowOn,
-            )
-            if (plan.items.isNotEmpty()) {
+            val chosen = plan(slideshowOn)
+            if (chosen.items.isNotEmpty()) {
                 CastController.cast(
                     context,
                     device,
-                    plan.items,
-                    plan.startIndex,
+                    chosen.items,
+                    chosen.startIndex,
                     slideshowIntervalMs = if (slideshowOn) intervalSeconds * 1_000L else null,
                 )
             }
@@ -126,8 +196,23 @@ private fun ViewerCastSheet(
         pendingDevice?.let(::start)
         pendingDevice = null
     }
-    val localNetworkPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        CastController.retry(context)
+    val activity = LocalActivity.current
+    val localNetworkPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted || activity?.shouldShowRequestPermissionRationale(CastLocalNetwork.PERMISSION) != false) {
+            CastController.retry(context)
+        } else {
+            // Android no longer asks: only the app's settings page can allow it.
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+    // Back from the settings page with the permission allowed: search right away.
+    val waitingForPermission = state is CastUiState.PermissionNeeded
+    LifecycleResumeEffect(waitingForPermission) {
+        if (waitingForPermission && CastLocalNetwork.isGranted(context)) CastController.retry(context)
+        onPauseOrDispose { }
     }
 
     CastSheet(
@@ -161,6 +246,6 @@ private fun ViewerCastSheet(
             intervalSeconds = intervalSeconds,
             onEnabledChange = { slideshowOn = it },
             onIntervalChange = { intervalSeconds = it },
-        ).takeIf { mediaItems.any { it.kind == MediaKind.Image } },
+        ).takeIf { offerSlideshow },
     )
 }

@@ -35,7 +35,6 @@ object VerifiedMoveOperations {
     /** A missing source is accepted only for reconciliation, never for a new Delete request. */
     suspend fun verify(resolver: ContentResolver, proof: VerifiedMoveProof, allowMissingSource: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         proof.validated()
-        check(target(proof).mediaUri().toString() == proof.sourceUri)
         verifyDestination(resolver, proof)
         val source = Uri.parse(proof.sourceUri)
         val before = identity(resolver, source)

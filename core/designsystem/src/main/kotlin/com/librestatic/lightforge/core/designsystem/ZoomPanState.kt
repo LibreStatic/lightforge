@@ -141,8 +141,16 @@ class ZoomPanState(
     /**
      * Launches a velocity-driven fling: an exponential decay per axis that starts at the release
      * velocity and is stopped by that axis' pan bounds at the current zoom.
+     *
+     * It starts inside [scope], behind the gesture frames already launched there: a quick flick delivers
+     * its last move and the finger lift together, and that pending [applyGesture] would otherwise run
+     * after the fling had been set up and cancel it.
      */
     fun fling(velocity: Offset, scope: CoroutineScope) {
+        scope.launch { startFling(velocity, scope) }
+    }
+
+    private fun startFling(velocity: Offset, scope: CoroutineScope) {
         if (!isZoomed) return
         val bounds = maxOffsets(scale.value)
         if (bounds.x <= 0f && bounds.y <= 0f) return

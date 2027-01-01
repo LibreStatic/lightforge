@@ -10,6 +10,7 @@ import com.librestatic.lightforge.core.database.ArchivedMediaEntity
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.TimelineMedia
+import com.librestatic.lightforge.core.selection.MediaQuery
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -19,7 +20,8 @@ class GalleryArchiveRepository(
 ) {
     private val dao = database.libraryDao()
 
-    fun media(): Flow<PagingData<TimelineMedia>> =
+    /** With [servers], also the archived photos of the collections shown in Photos. */
+    fun media(servers: Boolean = false): Flow<PagingData<TimelineMedia>> =
         Pager(
                 config =
                     PagingConfig(
@@ -29,7 +31,13 @@ class GalleryArchiveRepository(
                         enablePlaceholders = false,
                         maxSize = 600,
                     ),
-                pagingSourceFactory = { ArchivePagingSource(database) },
+                pagingSourceFactory = {
+                    if (servers) {
+                        ServerQueryPagingSource(
+                            database, MediaQuery(archiveMode = MediaQuery.ArchiveMode.Only, grouping = MediaQuery.Grouping.None),
+                        )
+                    } else ArchivePagingSource(database)
+                },
             )
             .flow
             .map { page -> page.map { it.toTimelineMedia() } }

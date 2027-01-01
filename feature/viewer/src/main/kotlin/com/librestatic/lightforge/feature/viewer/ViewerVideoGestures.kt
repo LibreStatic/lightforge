@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToDown
+import kotlin.math.abs
 import kotlin.math.max
 
 /** What the viewer does for the touches [detectViewerGestures] recognises; no player calls live in the detector. */
@@ -27,11 +28,19 @@ internal interface ViewerGestureListener {
     /** The hold finished, was cancelled, or its pointer input was torn down. */
     fun onHoldEnd() = Unit
 
-    fun resolveTap(zone: ViewerZone, uptimeMillis: Long): ViewerTapResolution
-    fun onTap(position: Offset, zone: ViewerZone)
+    fun resolveTap(position: Offset, zone: ViewerZone, uptimeMillis: Long): ViewerTapResolution
+    /** A single tap; [uptimeMillis] is when it was known to be one, after the wait for a second one if there was any. */
+    fun onTap(position: Offset, zone: ViewerZone, uptimeMillis: Long)
     fun onRepeatTap(zone: ViewerZone, uptimeMillis: Long)
     fun onDoubleTap(position: Offset, zone: ViewerZone, uptimeMillis: Long)
     fun onTwoFingerTap()
+
+    /** Whether a second tap in [zone] that stays down and moves up or down zooms. */
+    fun canFingerZoom(zone: ViewerZone): Boolean = false
+
+    /** That finger moved by [dy] since the last call; [focus] is where it went down. */
+    fun onFingerZoom(focus: Offset, dy: Float) = Unit
+    fun onFingerZoomEnd() = Unit
 }
 
 private sealed interface Press {
@@ -137,9 +146,9 @@ private suspend fun AwaitPointerEventScope.handleTap(
     zone: ViewerZone,
     tap: Press.Tap,
 ) {
-    when (listener.resolveTap(zone, tap.uptimeMillis)) {
+    when (listener.resolveTap(tap.position, zone, tap.uptimeMillis)) {
         ViewerTapResolution.RepeatSeek -> listener.onRepeatTap(zone, tap.uptimeMillis)
-        ViewerTapResolution.Immediate -> listener.onTap(tap.position, zone)
+        ViewerTapResolution.Immediate -> listener.onTap(tap.position, zone, tap.uptimeMillis)
         ViewerTapResolution.AwaitDoubleTap -> {
             val minimumUptime = tap.uptimeMillis + DOUBLE_TAP_MIN_MILLIS
             val secondDown = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
@@ -150,17 +159,68 @@ private suspend fun AwaitPointerEventScope.handleTap(
                 change
             }
             if (secondDown == null) {
-                listener.onTap(tap.position, zone)
+                listener.onTap(tap.position, zone, tap.uptimeMillis + viewConfiguration.doubleTapTimeoutMillis)
                 return
             }
             // A long second press is not a double tap.
-            val secondUp = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+            val secondUp = if (listener.canFingerZoom(zone)) {
+                when (val second = awaitSecondTap(listener, secondDown)) {
+                    SecondTap.Zoomed -> return
+                    SecondTap.Ended -> null
+                    is SecondTap.Up -> second.change
+                }
+            } else {
+                withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+            }
             if (secondUp != null) {
                 secondUp.consume()
                 listener.onDoubleTap(secondUp.position, zone, secondUp.uptimeMillis)
             } else {
-                listener.onTap(tap.position, zone)
+                listener.onTap(tap.position, zone, secondDown.uptimeMillis)
             }
         }
+    }
+}
+
+private sealed interface SecondTap {
+    data class Up(val change: PointerInputChange) : SecondTap
+    data object Zoomed : SecondTap
+
+    /** Held too long, dragged sideways or joined by another finger. */
+    data object Ended : SecondTap
+}
+
+/**
+ * The second press where it may zoom. Until the finger moves up or down it is only watched; from then
+ * on every change is consumed before the pager, the pinch and the vertical drag see it.
+ */
+private suspend fun AwaitPointerEventScope.awaitSecondTap(listener: ViewerGestureListener, down: PointerInputChange): SecondTap {
+    val slop = viewConfiguration.touchSlop
+    var zooming = false
+    try {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return if (zooming) SecondTap.Zoomed else SecondTap.Ended
+            if (zooming) {
+                val dy = change.position.y - change.previousPosition.y
+                event.changes.forEach { it.consume() }
+                if (!change.pressed) return SecondTap.Zoomed
+                if (dy != 0f) listener.onFingerZoom(down.position, dy)
+                continue
+            }
+            if (event.changes.count { it.pressed } > 1) return SecondTap.Ended
+            if (!change.pressed) {
+                val quick = change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis
+                return if (quick && !change.isConsumed) SecondTap.Up(change) else SecondTap.Ended
+            }
+            val travel = change.position - down.position
+            if (travel.getDistance() > slop) {
+                if (abs(travel.x) >= abs(travel.y)) return SecondTap.Ended
+                zooming = true
+                event.changes.forEach { it.consume() }
+            }
+        }
+    } finally {
+        if (zooming) listener.onFingerZoomEnd()
     }
 }

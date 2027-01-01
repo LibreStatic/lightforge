@@ -35,6 +35,8 @@ import androidx.room.PrimaryKey
             name = "index_media_moment_scan",
             value = ["isAccessible", "isTrashed", "timelineSortMillis", "mediaStoreId", "volumeName"],
         ),
+        // To put the names of the device and of servers in one order without sorting them for each page.
+        Index(name = "index_media_name", value = ["nameSortKey", "mediaStoreId", "volumeName"]),
     ],
 )
 data class MediaItemEntity(
@@ -69,6 +71,10 @@ data class MediaItemEntity(
      * rows flagged here and clears the flag. Until then duration, size and [isAnimated] may be missing.
      */
     @ColumnInfo(defaultValue = "0") val needsProbe: Boolean = false,
+    /** Orders by name with numbers by value; derived from the name, and written again with every row ([withSortKeys]). */
+    @ColumnInfo(defaultValue = "") val nameSortKey: String = nameSortKey(displayName),
+    /** Orders by storage, folder and name; derived like [nameSortKey]. */
+    @ColumnInfo(defaultValue = "") val pathSortKey: String = pathSortKey(volumeName, relativePath, displayName),
 )
 
 data class KnownMediaGeneration(
@@ -79,6 +85,9 @@ data class KnownMediaGeneration(
     val isAnimated: Boolean,
     val height: Int = 0,
     val needsProbe: Boolean = false,
+    val dateTakenMillis: Long? = null,
+    val timelineSortMillis: Long = 0,
+    val generationAdded: Long = 0,
 )
 
 /** A row waiting for [LibraryDao.applyProbedDetails]. */
@@ -92,6 +101,20 @@ data class PendingProbeRow(
     val durationMillis: Long,
     val width: Int,
     val height: Int,
+    val dateTakenMillis: Long? = null,
+)
+
+/** What the index holds about a file whose name ending says the other kind; see [LibraryDao.mislabelledRows]. */
+data class MislabelledRow(
+    val volumeName: String,
+    val mediaStoreId: Long,
+    val mediaType: Int,
+    val mimeType: String,
+    val width: Int,
+    val height: Int,
+    val durationMillis: Long,
+    val sizeBytes: Long,
+    val dateModifiedSeconds: Long,
 )
 
 /** The details a probe found for one row; [generationModified] guards against a row rewritten meanwhile. */
@@ -103,6 +126,13 @@ data class ProbeResultRow(
     val width: Int,
     val height: Int,
     val isAnimated: Boolean,
+    /** The capture date found in the file; 0 when it has none or the row already had one. */
+    val dateTakenMillis: Long = 0,
+    /** The file was read and says nothing about when it was taken, as opposed to a file that could not be read. */
+    val hasNoCaptureDate: Boolean = false,
+    /** The file is the other kind than its name says: its real media type and MIME type; 0 and null otherwise. */
+    val mediaType: Int = 0,
+    val mimeType: String? = null,
 )
 
 @Entity(
@@ -243,6 +273,9 @@ data class FolderSummaryRow(
     val isAvailable: Boolean,
     /** Accessible, non-trashed, non-archived rows; 0 when the folder is hidden or its volume is gone. */
     val accessibleCount: Long,
+    val maxModifiedSeconds: Long = 0,
+    /** Up to three newest items that can be shown, "id:date" separated by commas, in no order. */
+    val newestItems: String? = null,
 )
 
 data class VirtualAlbumRow(

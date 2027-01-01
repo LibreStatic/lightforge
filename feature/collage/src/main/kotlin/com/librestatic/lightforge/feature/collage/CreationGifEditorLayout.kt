@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,8 @@ internal data class CreationGifEditorUi(
     val seconds: Int = GifFrameTiming.Default,
     val exportEnabled: Boolean = true,
     val running: Boolean = false,
+    /** Running because the person asked to save, not while checking an earlier attempt. */
+    val exporting: Boolean = false,
     val progress: Int = 0,
     val showError: Boolean = false,
     val cancelled: Boolean = false,
@@ -77,6 +82,7 @@ internal class CreationGifEditorActions(
     val onSeconds: (Int) -> Unit = {},
     val onExport: () -> Unit = {},
     val onCancelExport: () -> Unit = {},
+    val onContinueInBackground: (() -> Unit)? = null,
     val onCheckPublication: () -> Unit = {},
     val onKeepEditing: () -> Unit = {},
     val onDiscard: () -> Unit = {},
@@ -134,6 +140,7 @@ internal fun CreationGifEditorLayout(
                         contentScale = ContentScale.Fit,
                     )
                 }
+                GifExportStatus(ui, actions, Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth().padding(12.dp))
             }
         },
         mediaSupport = { supportModifier, _ -> GifFrameToolbar(ui, actions, supportModifier) },
@@ -205,7 +212,7 @@ private fun GifFrameToolbar(ui: CreationGifEditorUi, actions: CreationGifEditorA
     }
 }
 
-/** Timing, export progress and the outcome of the last export. */
+/** Timing and what is known about earlier exports. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GifProperties(ui: CreationGifEditorUi, actions: CreationGifEditorActions, modifier: Modifier) {
@@ -238,20 +245,6 @@ private fun GifProperties(ui: CreationGifEditorUi, actions: CreationGifEditorAct
             modifier = Modifier.testTag("creation-gif-fps-limit"),
         )
         Text(stringResource(R.string.creation_gif_note), style = MaterialTheme.typography.bodyMedium)
-        if (ui.showError) Surface(
-            color = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(stringResource(R.string.creation_gif_error), Modifier.padding(12.dp).testTag("creation-gif-error"))
-        }
-        if (ui.cancelled) Text(stringResource(R.string.creation_gif_cancelled), Modifier.testTag("creation-gif-cancelled"))
-        if (ui.running) {
-            GalleryProgressIndicator(progress = { ui.progress / 100f }, modifier = Modifier.fillMaxWidth().testTag("creation-gif-progress"))
-            TextButton(onClick = actions.onCancelExport, modifier = Modifier.testTag("creation-gif-cancel")) {
-                Text(stringResource(R.string.creation_gif_cancel))
-            }
-        }
         if (!ui.sourcesAvailable) Text(stringResource(R.string.gif_publication_sources_unavailable))
         ui.recoveryMessage?.let { message ->
             Surface(
@@ -277,6 +270,48 @@ private fun GifProperties(ui: CreationGifEditorUi, actions: CreationGifEditorAct
                                 colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
                             ) { Text(stringResource(R.string.gif_publication_keep_editing)) }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The export under way and how it ended, over the preview: the settings below can be scrolled away. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GifExportStatus(ui: CreationGifEditorUi, actions: CreationGifEditorActions, modifier: Modifier) {
+    // Not while it runs: the changing percentage would be read out without pause.
+    Column(if (ui.running) modifier else modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ui.showError) Surface(
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Text(stringResource(R.string.creation_gif_error), Modifier.padding(12.dp).testTag("creation-gif-error"))
+        }
+        if (ui.cancelled) Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Text(stringResource(R.string.creation_gif_cancelled), Modifier.padding(12.dp).testTag("creation-gif-cancelled"))
+        }
+        if (ui.running) Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp).padding(top = 16.dp, bottom = 4.dp)) {
+                GalleryProgressIndicator(progress = { ui.progress / 100f }, modifier = Modifier.fillMaxWidth().testTag("creation-gif-progress"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (ui.exporting) actions.onContinueInBackground?.let { leave ->
+                        TextButton(onClick = leave, modifier = Modifier.testTag("creation-gif-background")) {
+                            Text(stringResource(R.string.creation_continue_background))
+                        }
+                    }
+                    TextButton(onClick = actions.onCancelExport, modifier = Modifier.testTag("creation-gif-cancel")) {
+                        Text(stringResource(R.string.creation_gif_cancel))
                     }
                 }
             }

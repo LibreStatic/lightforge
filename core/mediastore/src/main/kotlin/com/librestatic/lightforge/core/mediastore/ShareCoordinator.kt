@@ -56,7 +56,7 @@ class ShareCoordinator(private val resolver: ContentResolver) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris.single())
             else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            clipData = ClipData.newUri(resolver, "Lightforge media", uris.first()).also { clip ->
+            clipData = resolver.mediaClip("Lightforge media", uris.first()).also { clip ->
                 uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
             }
         }
@@ -74,7 +74,7 @@ class ShareCoordinator(private val resolver: ContentResolver) {
     }
 
     private fun MediaActionTarget.uri(): Uri = ContentUris.withAppendedId(
-        when (kind) {
+        when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(key.volumeName, key.mediaStoreId, kind)) {
             MediaKind.Image -> MediaStore.Images.Media.getContentUri(key.volumeName)
             MediaKind.Video -> MediaStore.Video.Media.getContentUri(key.volumeName)
         },

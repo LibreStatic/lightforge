@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_work_photo">Salvataggio della foto</string>
+    <string name="background_work_gif">Creazione della GIF</string>
+    <string name="background_work_collage">Creazione del collage</string>
+    <string name="background_work_video">Creazione del video</string>
+    <string name="background_work_gif_done">GIF salvata</string>
+    <string name="background_work_collage_done">Collage salvato</string>
+    <string name="background_work_video_done">Video salvato</string>
+    <string name="background_work_open">Tocca per aprire</string>
+    <string name="background_work_hide">Nascondi</string>
+</resources>

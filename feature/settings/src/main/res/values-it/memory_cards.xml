@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_show_memories">Mostra i ricordi in cima a Foto</string>
+    <string name="settings_show_memories_summary">Schede con foto di questo giorno in altri anni, e selfie.</string>
+    <string name="settings_hidden_memories">Mostra di nuovo le schede nascoste</string>
+    <plurals name="settings_hidden_memories_count">
+        <item quantity="one">%d scheda nascosta</item>
+        <item quantity="other">%d schede nascoste</item>
+    </plurals>
+</resources>

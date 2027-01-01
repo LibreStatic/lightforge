@@ -2,7 +2,7 @@
 <resources>
     <string name="creation_collage_title">Collage</string>
     <string name="creation_collage_back">Back</string>
-    <string name="creation_collage_originals">Adjust the layout without changing your originals. The exported PNG matches this preview.</string>
+    <string name="creation_collage_originals">Your original photos are never changed. The saved image matches this preview.</string>
     <string name="creation_collage_preview">Collage preview</string>
     <string name="creation_collage_template">Layout</string>
     <string name="creation_collage_order">Photo order</string>
@@ -14,13 +14,13 @@
     <string name="creation_collage_horizontal">Horizontal position</string>
     <string name="creation_collage_vertical">Vertical position</string>
     <string name="creation_collage_reset">Reset crop</string>
-    <string name="creation_collage_error">The collage could not be prepared or saved. Check access to the original photos and retry.</string>
+    <string name="creation_collage_error">The collage couldn’t be saved. Check that your original photos are still available, then try again.</string>
     <string name="creation_collage_retry">Retry</string>
     <string name="creation_collage_cancelled">Export cancelled. Originals are unchanged.</string>
-    <string name="creation_collage_publishing">Saving and verifying your copy…</string>
+    <string name="creation_collage_publishing">Saving your copy…</string>
     <string name="creation_collage_cancel">Cancel</string>
     <string name="creation_collage_export">Save a copy</string>
-    <string name="creation_collage_saved">Copy saved and verified</string>
+    <string name="creation_collage_saved">Copy saved</string>
     <string name="creation_collage_open">Open</string>
     <string name="creation_collage_share">Share</string>
     <string name="creation_collage_leave">Leave this collage?</string>

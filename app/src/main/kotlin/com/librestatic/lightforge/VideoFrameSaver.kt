@@ -12,6 +12,7 @@ import com.librestatic.lightforge.core.mediastore.frameStillDisplayName
 import com.librestatic.lightforge.core.mediastore.parseIso6709Location
 import com.librestatic.lightforge.core.mediastore.writeFrameStillExif
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.feature.viewer.ownVideo
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,7 @@ class VideoFrameSaver(private val context: Context) {
         val temp = File(context.cacheDir, "video-frame-${System.nanoTime()}.jpg")
         try {
             val longEdge = maxOf(source.width, source.height).takeIf { it > 0 } ?: MaxLongEdge
-            val frame: Bitmap = VideoFrameReader(context, source.uri, maxLongEdge = longEdge).use { reader ->
+            val frame: Bitmap = VideoFrameReader(context, source.uri, maxLongEdge = longEdge, own = context.ownVideo(source.uri)).use { reader ->
                 reader.frameAt(positionMs.coerceAtLeast(0L))
             } ?: return@withContext VideoFrameSaveResult.Failed(null)
             try {
@@ -82,9 +83,14 @@ class VideoFrameSaver(private val context: Context) {
     }
 
     private fun readLocation(uri: Uri): Pair<Double, Double>? = runCatching {
-        MediaMetadataRetriever().use { retriever ->
-            retriever.setDataSource(context, uri)
-            parseIso6709Location(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION))
+        val own = context.ownVideo(uri)
+        try {
+            MediaMetadataRetriever().use { retriever ->
+                own?.let(retriever::setDataSource) ?: retriever.setDataSource(context, uri)
+                parseIso6709Location(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION))
+            }
+        } finally {
+            own?.close()
         }
     }.getOrNull()
 

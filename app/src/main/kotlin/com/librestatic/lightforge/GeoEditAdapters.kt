@@ -128,11 +128,15 @@ internal class RoomGeoEditStore(
         aggregatePlaces(cells, resolve).map { LibraryPlace(it.label, it.latitude, it.longitude, it.count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
     }
 
-    override fun recents(): List<RecentPlace> = recentPlaces.read()
+    /** Named again from their position: the stored name is in the language the app had when the place was picked. */
+    override fun recents(): List<RecentPlace> =
+        recentPlaces.read().map { it.copy(label = cityAt(it.lat, it.lon) ?: it.label) }
+
+    private fun cityAt(latitude: Double, longitude: Double): String? =
+        resolve(latitude, longitude)?.takeIf { it.distanceKm <= 25.0 }?.city
 
     override suspend fun rememberRecent(coordinate: GeoCoordinate) = withContext(Dispatchers.IO) {
-        val city = resolve(coordinate.latitude, coordinate.longitude)?.takeIf { it.distanceKm <= 25.0 }?.city
-        val label = city ?: String.format(Locale.ROOT, "%.3f, %.3f", coordinate.latitude, coordinate.longitude)
+        val label = cityAt(coordinate.latitude, coordinate.longitude) ?: String.format(Locale.ROOT, "%.3f, %.3f", coordinate.latitude, coordinate.longitude)
         recentPlaces.remember(RecentPlace(label, coordinate.latitude, coordinate.longitude))
     }
 

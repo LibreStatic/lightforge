@@ -5,11 +5,11 @@ import androidx.paging.flatMap
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import com.librestatic.lightforge.core.database.LibraryDao
+import com.librestatic.lightforge.core.database.OrderedRow
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.preferences.LibraryGrouping
 import com.librestatic.lightforge.core.preferences.LibrarySettings
-import com.librestatic.lightforge.core.preferences.LibrarySort
 import java.time.Instant
 import java.time.ZoneId
 
@@ -21,13 +21,8 @@ import java.time.ZoneId
  * repeated and an item lands in one gap only.
  */
 internal fun hiddenOrder(settings: LibrarySettings, zoneId: ZoneId = ZoneId.systemDefault()): Comparator<TimelineMedia> {
-    val field: Comparator<TimelineMedia> = when (settings.sort) {
-        LibrarySort.DateTaken -> compareBy { it.timelineSortMillis }
-        LibrarySort.DateModified -> compareBy { it.dateModifiedSeconds }
-        // SQLite LOWER folds ASCII only and compares bytes.
-        LibrarySort.Name -> compareBy { it.displayName.orEmpty().asciiLower() }
-        LibrarySort.Size -> compareBy { it.sizeBytes }
-    }
+    val rows = settings.sort.order.comparator(settings.shuffleSeed)
+    val field = Comparator<TimelineMedia> { a, b -> rows.compare(a.orderedRow(), b.orderedRow()) }
     val grouped = settings != LibrarySettings() && settings.grouping != LibraryGrouping.None
     val withGroup: Comparator<TimelineMedia> =
         if (grouped) compareBy<TimelineMedia> { it.groupEpochDay(zoneId, settings.grouping) }.thenComparing(field) else field
@@ -38,8 +33,9 @@ internal fun hiddenOrder(settings: LibrarySettings, zoneId: ZoneId = ZoneId.syst
     )
 }
 
-private fun String.asciiLower(): String =
-    String(CharArray(length) { i -> this[i].let { if (it in 'A'..'Z') it + 32 else it } })
+internal fun TimelineMedia.orderedRow() = OrderedRow(
+    key.volumeName, key.mediaStoreId, timelineSortMillis, dateModifiedSeconds, displayName, relativePath, sizeBytes,
+)
 
 private fun TimelineMedia.groupEpochDay(zoneId: ZoneId, grouping: LibraryGrouping): Long {
     val date = Instant.ofEpochMilli(timelineSortMillis).atZone(zoneId).toLocalDate()

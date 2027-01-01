@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_stack_main_photo">Photo principale</string>
+    <string name="photo_stack_options">Changer la photo principale ou modifier la pile</string>
+    <string name="photo_stack_position">Photo %1$d sur %2$d</string>
+    <string name="photo_stack_position_main">Photo principale, %1$d sur %2$d</string>
+    <string name="photo_stack_set_main">Définir comme principale</string>
+    <string name="photo_stack_keep_only">Garder celle-ci, supprimer le reste</string>
+    <string name="photo_stack_remove">Retirer de la pile</string>
+    <string name="photo_stack_ungroup">Ne plus empiler</string>
+    <string name="photo_stack_select_several">Sélectionner plusieurs</string>
+    <string name="photo_stack_manage">Gérer les piles</string>
+    <string name="photo_stack_keep_only_body">La photo que vous regardez reste à sa place. Vous pouvez récupérer les autres depuis la corbeille.</string>
+    <string name="photo_stack_keep_only_confirm">Mettre à la corbeille</string>
+    <string name="photo_stack_main_changed">Photo principale modifiée</string>
+    <string name="photo_stack_removed">Photo retirée de la pile</string>
+    <string name="photo_stack_ungrouped">Les photos ne sont plus empilées</string>
+    <string name="photo_stack_view">Voir</string>
+    <string name="photo_stack_undo">Annuler</string>
+    <string name="photo_stack_failed">Cela n’a pas fonctionné. La pile a peut-être changé. Réessayez.</string>
+    <string name="photo_stack_unavailable">Ces photos ne sont pas disponibles pour le moment.</string>
+    <string name="photo_stack_select_title">Photos de cette pile</string>
+    <plurals name="photo_stack_keep_only_title">
+        <item quantity="one">Mettre %1$d photo à la corbeille ?</item>
+        <item quantity="many">Mettre %1$d photos à la corbeille ?</item>
+        <item quantity="other">Mettre %1$d photos à la corbeille ?</item>
+    </plurals>
+    <plurals name="photo_stack_created">
+        <item quantity="one">%1$d photo empilée</item>
+        <item quantity="many">%1$d photos empilées</item>
+        <item quantity="other">%1$d photos empilées</item>
+    </plurals>
+</resources>

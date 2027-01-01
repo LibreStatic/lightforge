@@ -124,12 +124,10 @@ class AlbumOrderingDeviceTest {
     )
     private fun key(row: MediaItemEntity) = MediaKey(row.volumeName, row.mediaStoreId)
     private fun comparator(sort: AlbumSort): Comparator<MediaItemEntity> {
-        // SQLite LOWER folds ASCII only; non-ASCII stays unchanged (default SQLite build).
-        fun name(row: MediaItemEntity) = row.displayName.orEmpty().map { if (it in 'A'..'Z') it + 32 else it }.joinToString("")
-        val base = if (sort == AlbumSort.NameAscending || sort == AlbumSort.NameDescending)
-            compareBy<MediaItemEntity> { name(it) } else compareBy { it.sizeBytes }
-        val tied = base.thenBy { it.mediaStoreId }.thenBy { it.volumeName }
-        return if (sort == AlbumSort.NameDescending || sort == AlbumSort.SizeDescending) tied.reversed() else tied
+        val byField = sort.order.comparator(0)
+        val tied = Comparator<MediaItemEntity> { a, b -> byField.compare(a.orderedRow(), b.orderedRow()) }
+            .thenBy { it.mediaStoreId }.thenBy { it.volumeName }
+        return if (sort.ascending) tied else tied.reversed()
     }
     private fun fixture(): List<MediaItemEntity> = listOf(
         media("external_primary", 1, null, 0), media("external_primary", 2, "", 0),

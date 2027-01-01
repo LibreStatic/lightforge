@@ -230,6 +230,38 @@ class MlSchedulerPolicyDeviceTest {
         assertFalse(scheduler.controlState(engine.task).requested)
     }
 
+    @Test fun libraryChangeRequeuesFinishedConsentedTasksButNotPausedOrChainedOnes() = runBlocking {
+        val scheduler = MlScheduler(context)
+        val duplicates = FakeEngine(task = MlTaskType.ExactDuplicates)
+        scheduler.grantConsent(duplicates.task)
+        assertTrue(scheduler.enqueue(duplicates.task, MlRunMode.FullLibrary))
+        assertTrue(runner().run(duplicates, MlWorkPolicy.forMode(MlRunMode.FullLibrary)) is MlRunnerResult.Finished)
+        assertFalse(scheduler.controlState(duplicates.task).requested)
+        scheduler.grantConsent(MlTaskType.Ocr)
+        scheduler.pause(MlTaskType.Ocr)
+        MlTaskType.entries.filter { it != MlTaskType.ExactDuplicates && it != MlTaskType.Ocr }
+            .forEach(scheduler::grantConsent)
+
+        scheduler.onLibraryChanged()
+
+        // A finished task runs again for the new photos.
+        assertEquals(MlRunMode.Recent, scheduler.controlState(MlTaskType.ExactDuplicates).runMode)
+        // A task the person paused stays paused.
+        assertTrue(scheduler.controlState(MlTaskType.Ocr).paused)
+        assertFalse(scheduler.controlState(MlTaskType.Ocr).requested)
+        // Later people stages start from face detection, not on their own.
+        assertTrue(scheduler.controlState(MlTaskType.FaceDetection).requested)
+        assertFalse(scheduler.controlState(MlTaskType.FaceEmbeddings).requested)
+        assertFalse(scheduler.controlState(MlTaskType.PersonClustering).requested)
+        MlTaskType.entries.forEach { scheduler.setConsent(it, false) }
+    }
+
+    @Test fun libraryChangeLeavesTasksWithoutConsentOff() {
+        MlScheduler(context).onLibraryChanged()
+
+        MlTaskType.entries.forEach { assertNull(state.requestedMode(it)) }
+    }
+
     private fun runner() = MlChunkRunner(
         state,
         MlExecutionController(ThermalStatusProvider { PowerManager.THERMAL_STATUS_NONE }),

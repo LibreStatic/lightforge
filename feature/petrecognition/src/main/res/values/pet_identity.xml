@@ -1,21 +1,21 @@
 <resources>
     <string name="pet_title">Pets</string>
     <string name="pet_back">Back</string>
-    <string name="pet_explanation">Recognize individual cats and dogs locally. Similarity suggestions require your review. Photos stay on this device.</string>
-    <string name="pet_download">Download models (58 MB)</string>
-    <string name="pet_download_progress">Downloading models: %1$d of %2$d MB</string>
+    <string name="pet_explanation">Recognize your cats and dogs on this device. The app only suggests matches, and you decide. Photos never leave your phone.</string>
+    <string name="pet_download">Download files (58 MB)</string>
+    <string name="pet_download_progress">Downloading: %1$d of %2$d MB</string>
     <string name="pet_download_queued">Starting download…</string>
     <string name="pet_download_waiting_network">Paused: waiting for a connection</string>
     <string name="pet_download_waiting_wifi">Paused: waiting for Wi-Fi</string>
-    <string name="pet_download_waiting_battery">Paused: battery below the analysis minimum</string>
+    <string name="pet_download_waiting_battery">Paused: battery is too low</string>
     <string name="pet_download_cancel">Cancel download</string>
-    <string name="pet_import">Import verified model ZIP</string>
+    <string name="pet_import">Use a file I already have</string>
     <string name="pet_enable">Enable pet recognition</string>
     <string name="pet_remove">Remove pet recognition data</string>
-    <string name="pet_remove_detail">Remove all pet names, groups, embeddings and undo history. Original photos and people remain unchanged.</string>
+    <string name="pet_remove_detail">Remove all pet names, groups and undo history. Your photos and people are not changed.</string>
     <string name="pet_confirm">Confirm</string>
     <string name="pet_cancel">Cancel</string>
-    <string name="pet_analyze">Analyze local photos</string>
+    <string name="pet_analyze">Find pets in my photos</string>
     <string name="pet_cancel_analysis">Cancel analysis</string>
     <string name="pet_progress">%1$s · %2$s</string>
     <plurals name="pet_progress_photos">
@@ -26,12 +26,12 @@
         <item quantity="one">%d animal</item>
         <item quantity="other">%d animals</item>
     </plurals>
-    <string name="pet_error">The operation failed or the library changed. Refresh and try again.</string>
+    <string name="pet_error">Something went wrong, or your photos changed. Refresh and try again.</string>
     <string name="pet_groups">Groups</string>
-    <string name="pet_unassigned">Review unassigned</string>
+    <string name="pet_unassigned">Not in a group yet</string>
     <string name="pet_excluded">Excluded</string>
-    <string name="pet_all">All observations</string>
-    <string name="pet_refresh">Refresh / first page</string>
+    <string name="pet_all">All pet photos</string>
+    <string name="pet_refresh">Refresh</string>
     <string name="pet_name">Pet name</string>
     <string name="pet_create">Create group</string>
     <string name="pet_rename">Rename</string>
@@ -42,16 +42,16 @@
     <string name="pet_undo">Undo last edit</string>
     <string name="pet_cat">Cat</string>
     <string name="pet_dog">Dog</string>
-    <string name="pet_uncertain">Species needs review</string>
+    <string name="pet_uncertain">Cat or dog? Please check</string>
     <string name="pet_set_cat">Confirm selected as cats</string>
     <string name="pet_set_dog">Confirm selected as dogs</string>
     <string name="pet_suggest">Find similar groups</string>
     <string name="pet_accept">Assign to this group</string>
     <string name="pet_similarity">Similarity %1$.3f · review required</string>
-    <string name="pet_no_items">No items on this page</string>
+    <string name="pet_no_items">Nothing here yet</string>
     <string name="pet_open_group">Open group</string>
-    <string name="pet_model_ready">Verified local models installed</string>
-    <string name="pet_leave">Leaving cancels the current operation. Completed photo analysis is preserved.</string>
+    <string name="pet_model_ready">Pet recognition files are ready</string>
+    <string name="pet_leave">Leaving stops what’s running. Photos already analyzed are kept.</string>
     <plurals name="pet_skipped">
         <item quantity="one">%d photo could not be read and was skipped</item>
         <item quantity="other">%d photos could not be read and were skipped</item>
@@ -76,11 +76,20 @@
         <item quantity="one">Analyzing… %1$d of %2$d photo</item>
         <item quantity="other">Analyzing… %1$d of %2$d photos</item>
     </plurals>
-    <string name="pet_analysis_waiting">Analysis is waiting for power or for the device to cool down</string>
+    <string name="pet_analysis_waiting">Waiting for the phone to charge or cool down</string>
     <string name="pet_empty_none">No pets detected yet. Analysis continues in the background.</string>
     <plurals name="pet_empty_unassigned">
-        <item quantity="one">%d photo with a pet is not grouped yet</item>
-        <item quantity="other">%d photos with pets are not grouped yet</item>
+        <item quantity="one">%d pet is not grouped yet</item>
+        <item quantity="other">%d pets are not grouped yet</item>
     </plurals>
     <string name="pet_empty_review">Review</string>
+    <string name="pet_ok">OK</string>
+    <string name="pet_species_question">Is it a cat or a dog?</string>
+    <string name="pet_species_known_cat">One of the selected photos is already marked as a cat.</string>
+    <string name="pet_species_known_dog">One of the selected photos is already marked as a dog.</string>
+    <string name="pet_why_not_free">Some of these are already in a group or excluded. Choose only photos that are not in a group yet.</string>
+    <string name="pet_why_cats_and_dogs">You chose both cats and dogs. A group is for one animal, so choose only cats or only dogs.</string>
+    <string name="pet_why_same_photo">Two of these are in the same photo, so they are different animals. Choose only one of them.</string>
+    <string name="pet_why_pick_one">Choose just one animal to look for similar groups.</string>
+    <string name="pet_why_species_unknown">First say if it is a cat or a dog: open the ⋮ menu and choose one.</string>
 </resources>

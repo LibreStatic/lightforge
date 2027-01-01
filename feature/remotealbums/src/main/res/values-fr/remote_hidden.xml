@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hidden_show">Afficher les dossiers cachés</string>
+    <string name="remote_hidden_show_help">Affiche aussi les dossiers dont le nom commence par un point, ainsi que les dossiers et photos que le serveur marque comme cachés.</string>
+    <string name="remote_hidden_mark">Caché</string>
+    <string name="remote_hidden_only">Ce dossier ne contient que des dossiers cachés. Pour les voir, activez « Afficher les dossiers cachés ».</string>
+</resources>

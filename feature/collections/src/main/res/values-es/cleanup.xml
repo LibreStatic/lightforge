@@ -3,15 +3,17 @@
     <string name="cleanup_title">Liberar espacio</string>
     <string name="cleanup_collection_body">Duplicados exactos, videos grandes y fotos borrosas para revisar</string>
     <string name="cleanup_back">Colecciones</string>
-    <string name="cleanup_analysis_off">La detección de duplicados y fotos borrosas está desactivada. Actívala para analizar tu biblioteca en este dispositivo.</string>
+    <string name="cleanup_analysis_off">La búsqueda de duplicados y fotos borrosas está desactivada. Actívala para revisar tu biblioteca en este dispositivo.</string>
     <string name="cleanup_analysis_enable">Activar análisis</string>
-    <string name="cleanup_analysis_hint">El análisis se ejecuta en este dispositivo mientras carga, o con Lightforge Studio abierta y batería suficiente. Los resultados aparecen a medida que avanza.</string>
+    <string name="cleanup_analysis_hint">La revisión se hace en este dispositivo mientras se carga, o con Lightforge Studio abierto y batería suficiente. Los resultados aparecen a medida que avanza.</string>
     <string name="cleanup_duplicates_title">Duplicados exactos</string>
     <string name="cleanup_keep">Conservar</string>
     <string name="cleanup_large_videos_title">Videos grandes (100 MB o más)</string>
     <string name="cleanup_screenshots_title">Capturas de pantalla</string>
     <string name="cleanup_blurry_title">Fotos borrosas</string>
     <string name="cleanup_empty">Todavía no se encontró nada.</string>
+    <string name="cleanup_all_clear_title">Nada para limpiar por ahora</string>
+    <string name="cleanup_all_clear_body">Por ahora no hay duplicados, videos grandes, capturas de pantalla ni fotos borrosas. Los nuevos aparecen aquí a medida que se revisa.</string>
     <string name="cleanup_trash_body">Puedes restaurar los elementos desde la papelera hasta que se borren automáticamente.</string>
     <string name="cleanup_trash_confirm">Mover a la papelera</string>
     <string name="cleanup_cancel">Cancelar</string>
@@ -74,6 +76,8 @@
         <item quantity="one">%1$d elemento · %2$s</item>
         <item quantity="other">%1$d elementos · %2$s</item>
     </plurals>
+    <string name="collections_places">Lugares</string>
+    <string name="collections_places_body">Tus fotos en un mapa</string>
     <string name="collections_import_device">Importar desde un dispositivo</string>
     <string name="collections_import_device_body">Fotos y videos de una cámara, unidad USB o tarjeta SD</string>
 </resources>

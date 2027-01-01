@@ -4,7 +4,7 @@
     <string name="private_viewer_back">Back</string>
     <string name="private_viewer_locked">Private viewing is locked. Unlock the album to continue.</string>
     <string name="private_viewer_unlock">Unlock album</string>
-    <string name="private_viewer_error">This private item could not be read or verified.</string>
+    <string name="private_viewer_error">This private item could not be opened.</string>
     <string name="private_viewer_retry">Try again</string>
     <string name="private_viewer_export">Export a copy</string>
     <string name="private_viewer_photo">Private photo</string>

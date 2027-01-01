@@ -12,8 +12,8 @@
     <string name="creation_gif_remove">Rimuovi fotogramma</string>
     <string name="creation_gif_duration">Durata per fotogramma</string>
     <string name="creation_gif_seconds">%1$d s</string>
-    <string name="creation_gif_note">GIF locale: 512 × 512 pixel, 256 colori, senza audio e in ciclo. Seleziona 2–60 foto. Gli originali restano intatti.</string>
-    <string name="creation_gif_error">Una foto è cambiata o non è disponibile, oppure l’operazione non è riuscita. Controlla la selezione e riprova.</string>
+    <string name="creation_gif_note">La GIF è di 512 × 512 pixel, senza audio e si ripete. Scegli da 2 a 60 foto. Le tue foto originali non vengono mai modificate.</string>
+    <string name="creation_gif_error">Una foto è cambiata o non è più disponibile, oppure qualcosa è andato storto. Controlla la selezione e riprova.</string>
     <string name="creation_gif_cancelled">Esportazione annullata; nessuna copia incompleta conservata.</string>
     <string name="creation_gif_cancel">Annulla esportazione</string>
     <string name="creation_gif_export">Esporta GIF</string>
@@ -26,5 +26,5 @@
     <string name="creation_gif_no_selection">Seleziona 2–60 foto in Foto, quindi scegli Crea GIF.</string>
     <string name="creation_gif_frame_rate">Fotogrammi al secondo</string>
     <string name="creation_gif_fps">%1$d FPS</string>
-    <string name="creation_gif_fps_limit">Una GIF non riproduce %1$d FPS in modo affidabile: questa GIF verrà riprodotta a %2$d FPS, il limite pratico del formato.</string>
+    <string name="creation_gif_fps_limit">Le GIF non possono riprodurre %1$d FPS in modo fluido, quindi questa verrà riprodotta a %2$d FPS, il massimo che gestiscono bene.</string>
 </resources>

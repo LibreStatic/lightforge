@@ -1,9 +1,12 @@
 package com.librestatic.lightforge.core.data
 
+import com.librestatic.lightforge.core.database.MislabelledRow
 import com.librestatic.lightforge.core.database.PendingProbeRow
 import com.librestatic.lightforge.core.database.ProbeResultRow
 import com.librestatic.lightforge.core.mediastore.MediaFileProbe
 import com.librestatic.lightforge.core.mediastore.ProbedDetails
+import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.MislabelledMedia
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -42,6 +45,79 @@ class PendingMediaProberTest {
 
         assertEquals(ProbeResultRow("external_primary", 1, 1, 0, 0, 0, false), store.applied.single())
         assertTrue(store.pending.isEmpty())
+    }
+
+    @Test
+    fun aFileThatIsTheOtherKindThanItsNameSaysIsRetyped() = runTest {
+        val store = FakeProbeStore(row(1))
+        val probe = RecordingProbe {
+            ProbedDetails(0, 640, 480, false, actualKind = MediaKind.Video, actualMimeType = "video/mp4")
+        }
+
+        PendingMediaProber(store, probe).run()
+
+        val applied = store.applied.single()
+        assertEquals(3, applied.mediaType)
+        assertEquals("video/mp4", applied.mimeType)
+    }
+
+    /** The index still says what these files are, so a lost record of them is written again without reading them. */
+    @Test
+    fun aLostRecordOfMislabelledFilesIsWrittenAgainFromTheIndex() = runTest {
+        MislabelledMedia.install(java.io.File.createTempFile("mislabelled", "tsv").apply { delete(); deleteOnExit() })
+        val store = FakeProbeStore().apply {
+            mislabelled += MislabelledRow("external_primary", 41, 1, "image/jpeg", 640, 480, 0, 12, 34)
+        }
+
+        PendingMediaProber(store, RecordingProbe { error("no file is read") }).run()
+
+        assertEquals(
+            MislabelledMedia.Entry("external_primary", 41, MediaKind.Image, "image/jpeg", 640, 480, 0, 12, 34),
+            MislabelledMedia.find("external_primary", 41),
+        )
+        MislabelledMedia.remove(41)
+    }
+
+    @Test
+    fun aCaptureDateIsReportedOnlyForRowsWithoutOne() = runTest {
+        val store = FakeProbeStore(row(1), row(2).let { (pending, sort) -> pending.copy(dateTakenMillis = 77) to sort })
+        PendingMediaProber(store, RecordingProbe { ProbedDetails(0, 1, 1, false, dateTakenMillis = 5_000) }).run()
+        assertEquals(mapOf(1L to 5_000L, 2L to 0L), store.applied.associate { it.mediaStoreId to it.dateTakenMillis })
+    }
+
+    @Test
+    fun filesOfADriveTakenOutMidRunAreReadOnceItIsBack() = runTest {
+        val store = FakeProbeStore(row(1, sort = 4), row(2, sort = 3).onUsb(), row(3, sort = 2).onUsb(), row(4, sort = 1))
+        var usbConnected = true
+        val probe = RecordingProbe { key ->
+            if (key == 1L) usbConnected = false
+            when {
+                usbConnected || key == 1L || key == 4L -> ProbedDetails(5, 1, 1, false)
+                key == 2L -> ProbedDetails(0, 0, 0, false, unreadable = true)
+                else -> throw IllegalArgumentException("Volume usb not found")
+            }
+        }
+        val prober = PendingMediaProber(
+            store, probe, batchSize = 3, parallelism = 1, volumeConnected = { it != "usb" || usbConnected },
+        )
+        prober.run()
+        assertEquals(listOf(1L, 4L), store.applied.map { it.mediaStoreId })
+        assertEquals(listOf(2L, 3L), store.pending.map { it.mediaStoreId })
+
+        usbConnected = true
+        store.pending.removeAll { it.mediaStoreId == 1L }
+        prober.run()
+        assertTrue(store.pending.isEmpty())
+        assertEquals(5L, store.applied.last().durationMillis)
+    }
+
+    @Test
+    fun aMissingDateIsReportedOnlyWhenTheFileWasRead() = runTest {
+        val store = FakeProbeStore(row(1), row(2))
+        PendingMediaProber(store, RecordingProbe { key ->
+            ProbedDetails(0, 1, 1, false, unreadable = key == 2L, hasNoCaptureDate = key == 1L)
+        }).run()
+        assertEquals(mapOf(1L to true, 2L to false), store.applied.associate { it.mediaStoreId to it.hasNoCaptureDate })
     }
 
     @Test
@@ -95,6 +171,7 @@ class PendingMediaProberTest {
             key: com.librestatic.lightforge.core.model.MediaKey,
             kind: com.librestatic.lightforge.core.model.MediaKind,
             mimeType: String?, dateModifiedSeconds: Long, durationMillis: Long, width: Int, height: Int,
+            dateTakenMillis: Long?,
         ): ProbedDetails {
             order += key.mediaStoreId
             return body(key.mediaStoreId)
@@ -107,6 +184,9 @@ class PendingMediaProberTest {
         val applied = mutableListOf<ProbeResultRow>()
         var batches = 0
         var rewriteBeforeApply = false
+        val mislabelled = mutableListOf<MislabelledRow>()
+
+        override suspend fun mislabelledRows() = mislabelled.toList()
 
         override suspend fun pendingProbeRows(limit: Int) = pending.take(limit)
         override suspend fun pendingProbeCount() = pending.size
@@ -121,6 +201,8 @@ class PendingMediaProberTest {
     }
 
     private companion object {
+        fun Pair<PendingProbeRow, Long>.onUsb() = first.copy(volumeName = "usb") to second
+
         fun row(id: Long, sort: Long = id) = PendingProbeRow(
             "external_primary", id, 3, "video/x-flv", 1, 1, 0, 0, 0,
         ) to sort

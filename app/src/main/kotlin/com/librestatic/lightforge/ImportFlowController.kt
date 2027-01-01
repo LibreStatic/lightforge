@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.librestatic.lightforge.feature.importer.FileImportLedgerStore
 import com.librestatic.lightforge.feature.importer.ImportDeviceUi
@@ -17,13 +18,15 @@ import com.librestatic.lightforge.feature.importer.ImportPickerUiState
 import com.librestatic.lightforge.feature.importer.ImportSource
 import com.librestatic.lightforge.feature.importer.ImportSourceProblem
 import com.librestatic.lightforge.feature.importer.ImportSourceUiState
-import com.librestatic.lightforge.feature.importer.ImportTapOutcome
+import com.librestatic.lightforge.feature.importer.ImportDeviceKind
+import com.librestatic.lightforge.feature.importer.ImportOptions
 import com.librestatic.lightforge.feature.importer.SourceItem
 import com.librestatic.lightforge.feature.importer.buildTiles
-import com.librestatic.lightforge.feature.importer.importTapOutcome
 import com.librestatic.lightforge.feature.importer.preselectedKeys
 import com.librestatic.lightforge.feature.importer.sanitizeDestination
+import com.librestatic.lightforge.feature.importer.sanitizeDeviceLabel
 import com.librestatic.lightforge.feature.importer.selectedItems
+import com.librestatic.lightforge.feature.importer.toggleGroup
 import com.librestatic.lightforge.feature.importer.toggleSelection
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -38,31 +41,54 @@ internal enum class ImportStage { Source, Picker, Progress }
 
 /** Decodes source thumbnails off the main thread; one device read at a time (MTP is not thread safe). */
 internal class ImportThumbnails(private val source: ImportSource) {
-    private val cache = LruCache<String, ImageBitmap>(CacheSize)
+    private class Loaded(val bitmap: ImageBitmap, val target: Int)
+
+    // Bounded by memory, because with few columns each picture is several times larger.
+    private val cache = object : LruCache<String, Loaded>(importThumbnailCacheBytes(Runtime.getRuntime().maxMemory())) {
+        override fun sizeOf(key: String, value: Loaded) = value.bitmap.asAndroidBitmap().allocationByteCount
+    }
     private val gate = Mutex()
 
-    suspend fun load(item: SourceItem): ImageBitmap? {
-        cache.get(item.handle)?.let { return it }
-        val bytes = withContext(Dispatchers.IO) { gate.withLock { source.thumbnail(item) } } ?: return null
-        val bitmap = withContext(Dispatchers.Default) { decode(bytes) } ?: return null
-        cache.put(item.handle, bitmap)
+    /** The picture of [item] for a tile of [sizePx]; one read for larger tiles also serves smaller ones. */
+    suspend fun load(item: SourceItem, sizePx: Int): ImageBitmap? {
+        val target = importThumbnailTarget(sizePx)
+        cache.get(item.handle)?.takeIf { it.target >= target }?.let { return it.bitmap }
+        val bytes = withContext(Dispatchers.IO) { gate.withLock { source.thumbnail(item, target) } } ?: return null
+        val bitmap = withContext(Dispatchers.Default) { decode(bytes, target) } ?: return null
+        cache.put(item.handle, Loaded(bitmap, target))
         return bitmap
     }
 
-    private fun decode(bytes: ByteArray): ImageBitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= Target && bounds.outHeight / (sample * 2) >= Target) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-    }
-
-    private companion object {
-        const val CacheSize = 160
-        const val Target = 256
+    companion object {
+        fun decode(bytes: ByteArray, target: Int): ImageBitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+        }
     }
 }
+
+/**
+ * The folder offered for a device. Its name is in the language of the phone, except where an earlier import already
+ * made the English one.
+ */
+internal fun defaultDestination(context: Context, label: String): String {
+    val english = ImportOptions.default(label).destination
+    val pictures = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES)
+    if (java.io.File(pictures, english).isDirectory) return english
+    val root = context.getString(com.librestatic.lightforge.feature.importer.R.string.importer_folder_root)
+    return sanitizeDestination("$root/${sanitizeDeviceLabel(label)}", label)
+}
+
+/** Decode size for a tile of [sizePx], in steps so that a small change of width does not read the device again. */
+internal fun importThumbnailTarget(sizePx: Int): Int = ((sizePx + 127) / 128 * 128).coerceIn(256, 512)
+
+/** Memory for import pictures: an eighth of the heap, within limits that keep a screen of large tiles. */
+internal fun importThumbnailCacheBytes(maxHeapBytes: Long): Int =
+    (maxHeapBytes / 8).coerceIn(16L * 1024 * 1024, 64L * 1024 * 1024).toInt()
 
 /**
  * Holds the import flow while its screen is shown: source choice, the open source and picker state, and
@@ -83,8 +109,23 @@ internal class ImportFlowController(private val context: Context, private val sc
     private var job: Job? = null
 
     fun refreshDevices() {
-        val found = ImportSources.cameras(context).map(ImportSources::cameraSpec)
-        sourceState = sourceState.copy(devices = found.map { ImportDeviceUi(it.usbName, it.label) })
+        val usb = context.getSystemService(UsbManager::class.java)
+        val cameras = ImportSources.cameras(context).map {
+            ImportDeviceUi(it.deviceName, ImportSources.cameraLabel(it), allowed = usb?.hasPermission(it) == true)
+        }
+        sourceState = sourceState.copy(devices = cameras + ImportDrives.connected(context))
+    }
+
+    /** The camera that could not be opened, asked again. */
+    fun retryDevice() {
+        val label = sourceState.problemLabel
+        refreshDevices()
+        val device = sourceState.devices.firstOrNull { it.kind == ImportDeviceKind.Camera && it.label == label }
+        if (device == null) clearProblem() else selectDevice(device)
+    }
+
+    fun clearProblem() {
+        sourceState = sourceState.copy(problem = null)
     }
 
     fun selectDevice(device: ImportDeviceUi) {
@@ -94,7 +135,7 @@ internal class ImportFlowController(private val context: Context, private val sc
         job = scope.launch {
             sourceState = sourceState.copy(problem = null)
             if (!requestUsbPermission(context, usbDevice)) {
-                sourceState = sourceState.copy(problem = ImportSourceProblem.PermissionDenied)
+                sourceState = sourceState.copy(problem = ImportSourceProblem.PermissionDenied, problemLabel = device.label)
                 return@launch
             }
             // The permission result changes what the serial number reveals, so build the spec afterwards.
@@ -128,7 +169,7 @@ internal class ImportFlowController(private val context: Context, private val sc
     private fun failOpen(source: ImportSourceSpec, failure: ImportSourceProblem) {
         if (source is ImportSourceSpec.Camera) {
             stage = ImportStage.Source
-            sourceState = sourceState.copy(problem = failure)
+            sourceState = sourceState.copy(problem = failure, problemLabel = source.label)
         } else {
             picker = ImportPickerUiState.Disconnected(source.label)
         }
@@ -142,8 +183,10 @@ internal class ImportFlowController(private val context: Context, private val sc
             }
             val tiles = buildTiles(spec.id, items, ledger)
             when {
-                tiles.isEmpty() -> ImportPickerUiState.Empty(spec.label)
-                else -> ImportPickerUiState.Ready(spec.label, tiles, preselectedKeys(tiles))
+                tiles.isEmpty() -> ImportPickerUiState.Empty(spec.label, spec is ImportSourceSpec.Camera)
+                else -> ImportPickerUiState.Ready(
+                    spec.label, tiles, preselectedKeys(tiles), ImportOptions(defaultDestination(context, spec.label)),
+                )
             }
         } catch (_: IOException) {
             ImportPickerUiState.Disconnected(spec.label)
@@ -167,27 +210,15 @@ internal class ImportFlowController(private val context: Context, private val sc
 
     val pickerActions = ImportPickerActions(
         onToggle = { tile -> ready { it.copy(selectedKeys = toggleSelection(it.tiles, it.selectedKeys, tile.key)) } },
-        onSelectAll = { ready { it.copy(selectedKeys = preselectedKeys(it.tiles)) } },
+        onToggleAll = { group -> ready { it.copy(selectedKeys = toggleGroup(group, it.selectedKeys)) } },
         onSelectNone = { ready { it.copy(selectedKeys = emptySet()) } },
-        onImport = { requestImport() },
-        onRequestDeleteConfirm = { ready { it.copy(showDeleteConfirm = true) } },
-        onDismissDeleteConfirm = { ready { it.copy(showDeleteConfirm = false) } },
+        onImport = { (picker as? ImportPickerUiState.Ready)?.let(::startImport) },
         onOpenOptions = { ready { it.copy(showOptions = true) } },
         onDismissOptions = { ready { it.copy(showOptions = false) } },
-        onDestinationChange = { text -> ready { it.copy(options = it.options.copy(destination = text)) } },
-        onDeleteAfterChange = { on -> ready { it.copy(options = it.options.copy(deleteAfterImport = on)) } },
+        onApplyOptions = { options -> ready { it.copy(options = options, showOptions = false) } },
         onRetry = { retryListing() },
         onBack = { backToSource() },
     )
-
-    private fun requestImport() {
-        val state = picker as? ImportPickerUiState.Ready ?: return
-        when (importTapOutcome(state.selectedCount, state.options)) {
-            ImportTapOutcome.Nothing -> Unit
-            ImportTapOutcome.ConfirmDelete -> if (state.showDeleteConfirm) startImport(state) else ready { it.copy(showDeleteConfirm = true) }
-            ImportTapOutcome.Start -> startImport(state)
-        }
-    }
 
     private fun startImport(state: ImportPickerUiState.Ready) {
         val source = spec ?: return
@@ -201,9 +232,17 @@ internal class ImportFlowController(private val context: Context, private val sc
         )
         // The worker opens its own connection; a camera allows only one at a time.
         closeSource()
-        ready { it.copy(showDeleteConfirm = false) }
         GalleryImportWorker.enqueue(context, request)
         stage = ImportStage.Progress
+    }
+
+    /** Whether the device of an interrupted import can be read again. */
+    suspend fun canResume(): Boolean = withContext(Dispatchers.IO) {
+        when (val source = ImportFiles.readRequest(context)?.source) {
+            null -> true
+            is ImportSourceSpec.Camera -> ImportSources.attachedCamera(context, source) != null
+            is ImportSourceSpec.Folder -> runCatching { ImportSources.open(context, source).use { it.source.isConnected() } }.getOrDefault(false)
+        }
     }
 
     /** Progress screen Retry/Resume: the same request again; the ledger skips what already finished. */

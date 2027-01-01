@@ -3,15 +3,17 @@
     <string name="cleanup_title">Free up space</string>
     <string name="cleanup_collection_body">Exact duplicates, large videos and blurry photos to review</string>
     <string name="cleanup_back">Collections</string>
-    <string name="cleanup_analysis_off">Duplicate and blurry photo detection is off. Turn it on to analyze your library on this device.</string>
+    <string name="cleanup_analysis_off">Finding duplicates and blurry photos is off. Turn it on to check your library on this device.</string>
     <string name="cleanup_analysis_enable">Turn on analysis</string>
-    <string name="cleanup_analysis_hint">Analysis runs on this device while charging, or while Lightforge Studio is open with enough battery. Results appear as it progresses.</string>
+    <string name="cleanup_analysis_hint">Checking happens on this device while charging, or while Lightforge Studio is open with enough battery. Results appear as it goes.</string>
     <string name="cleanup_duplicates_title">Exact duplicates</string>
     <string name="cleanup_keep">Keep</string>
     <string name="cleanup_large_videos_title">Large videos (100 MB or more)</string>
     <string name="cleanup_screenshots_title">Screenshots</string>
     <string name="cleanup_blurry_title">Blurry photos</string>
     <string name="cleanup_empty">Nothing found yet.</string>
+    <string name="cleanup_all_clear_title">Nothing to clean up yet</string>
+    <string name="cleanup_all_clear_body">No duplicates, large videos, screenshots or blurry photos so far. New ones show up here as checking goes on.</string>
     <string name="cleanup_trash_body">You can restore items from the trash until they are deleted automatically.</string>
     <string name="cleanup_trash_confirm">Move to trash</string>
     <string name="cleanup_cancel">Cancel</string>
@@ -67,6 +69,8 @@
         <item quantity="one">%1$d item · %2$s</item>
         <item quantity="other">%1$d items · %2$s</item>
     </plurals>
+    <string name="collections_places">Places</string>
+    <string name="collections_places_body">Your photos on a map</string>
     <string name="collections_import_device">Import from device</string>
     <string name="collections_import_device_body">Photos and videos from a camera, USB drive or SD card</string>
 </resources>

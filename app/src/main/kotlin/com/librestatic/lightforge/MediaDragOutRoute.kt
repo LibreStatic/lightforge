@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.mediastore.libraryType
 import android.content.ContentResolver
 import android.content.Context
 import android.content.res.Resources
@@ -67,7 +68,7 @@ internal class MediaDragOutResolver(
     private val share = ShareCoordinator(resolver)
     private val preparer = MediaDragOutPreparer(
         originals = { candidates ->
-            share.originalAssets(candidates).map { it.copy(mimeType = resolver.getType(it.uri) ?: it.mimeType) }
+            share.originalAssets(candidates).map { it.copy(mimeType = resolver.libraryType(it.uri) ?: it.mimeType) }
         },
         prepareCopy = sanitizer::prepare,
     )

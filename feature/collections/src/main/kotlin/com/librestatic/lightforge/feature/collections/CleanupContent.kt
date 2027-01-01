@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.feature.collections
 
 import android.text.format.Formatter
+import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,10 @@ import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgress
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
+import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
+import com.librestatic.lightforge.core.designsystem.GalleryNoticePage
 import com.librestatic.lightforge.core.designsystem.GalleryProgressSlot
+import com.librestatic.lightforge.core.designsystem.GalleryShapes
 
 data class CleanupDuplicateGroupUi(
     val id: String,
@@ -67,6 +71,13 @@ data class CleanupDuplicateGroupUi(
 fun cleanupFolderLabel(relativePath: String?, bucketDisplayName: String?): String? =
     relativePath?.trim('/')?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         ?: bucketDisplayName?.takeIf { it.isNotBlank() }
+
+/**
+ * The folder that holds [relativePath], shown under the name so two folders called the same
+ * (Pictures/Lightforge and Movies/Lightforge) can be told apart; null for a top-level folder.
+ */
+fun cleanupFolderParent(relativePath: String?): String? =
+    relativePath?.trim('/')?.takeIf { '/' in it }?.substringBeforeLast('/')?.takeIf { it.isNotBlank() }
 
 data class CleanupUiState(
     val loading: Boolean = true,
@@ -158,6 +169,10 @@ fun CleanupContent(
     val blurryTitle = stringResource(R.string.cleanup_blurry_title)
     val blurrySummary = pluralStringResource(R.plurals.cleanup_blurry_summary, state.blurryCount.toInt(), state.blurryCount)
     val unknownFolder = stringResource(R.string.cleanup_folder_unknown)
+    // Four identical "nothing found" rows read as noise; once checking has run and every section is
+    // empty, one message says it for all of them.
+    val allClear = state.analysisEnabled && !state.loading && duplicateGroups.isEmpty() &&
+        state.largeVideos.isEmpty() && state.screenshots.isEmpty() && state.blurry.isEmpty()
     Column(modifier.fillMaxSize()) {
         GalleryTopAppBar(
             title = stringResource(R.string.cleanup_title),
@@ -167,7 +182,30 @@ fun CleanupContent(
             // inset again pushed the bar ~one status bar lower than every other screen.
             windowInsets = WindowInsets(0, 0, 0, 0),
         )
-        LazyColumn(
+        val hint: @Composable () -> Unit = {
+            Text(
+                stringResource(R.string.cleanup_analysis_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (allClear) GalleryNoticePage(
+            Modifier.fillMaxWidth().weight(1f).testTag("cleanup-screen"),
+            PaddingValues(16.dp),
+            spacing = 16.dp,
+            header = {
+                GalleryProgressSlot(false)
+                if (state.storage.segments.isNotEmpty()) StorageUsageCard(state.storage, ::size, onOpenFolder)
+                hint()
+            },
+        ) {
+            GalleryEmptyState(
+                title = stringResource(R.string.cleanup_all_clear_title),
+                body = stringResource(R.string.cleanup_all_clear_body),
+                modifier = Modifier.testTag("cleanup-all-clear"),
+                icon = GalleryIcons.CheckCircle,
+            )
+        } else LazyColumn(
             Modifier.fillMaxWidth().weight(1f).testTag("cleanup-screen"),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -190,16 +228,10 @@ fun CleanupContent(
                         }
                     }
                 }
-            } else item {
-                Text(
-                    stringResource(R.string.cleanup_analysis_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            } else item { hint() }
 
             sectionHeader("duplicates", duplicatesTitle, duplicatesSummary)
-            if (duplicateGroups.isEmpty()) item { GalleryInlineEmpty(stringResource(R.string.cleanup_empty)) }
+            if (duplicateGroups.isEmpty()) item { GalleryInlineEmpty(stringResource(R.string.cleanup_empty), icon = GalleryIcons.CheckCircle) }
             items(duplicateGroups, key = { "group:${it.id}" }) { group ->
                 Card(Modifier.fillMaxWidth().testTag("cleanup-group-${group.id}")) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,7 +357,7 @@ private fun LazyListScope.section(
 ) {
     sectionHeader(key, title, summary)
     item(key = "$key-items") {
-        if (items.isEmpty()) GalleryInlineEmpty(stringResource(R.string.cleanup_empty))
+        if (items.isEmpty()) GalleryInlineEmpty(stringResource(R.string.cleanup_empty), icon = GalleryIcons.CheckCircle)
         else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ThumbnailRow(items, loader, onOpen = onOpen)
             OutlinedButton(onClick = onTrash, enabled = count > 0, modifier = Modifier.testTag("cleanup-trash-$key")) {
@@ -349,10 +381,10 @@ private fun ThumbnailRow(
     onOpen: ((MediaKey) -> Unit)?,
 ) {
     val openLabel = stringResource(R.string.cleanup_open_item)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(GalleryGridMetrics.Gap)) {
         items(items, key = { "${it.volumeName}:${it.mediaStoreId}" }) { key ->
             Box(
-                Modifier.size(96.dp).clip(MaterialTheme.shapes.medium)
+                Modifier.size(96.dp).clip(GalleryShapes.Thumbnail)
                     .then(
                         if (onOpen == null) Modifier
                         else Modifier.semantics { contentDescription = openLabel }.clickable { onOpen(key) },
@@ -385,7 +417,7 @@ private fun DuplicateThumbnailRow(
             val openCopy = stringResource(R.string.cleanup_open_copy)
             Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(
-                    Modifier.size(96.dp).clip(MaterialTheme.shapes.medium)
+                    Modifier.size(96.dp).clip(GalleryShapes.Thumbnail)
                         .semantics(mergeDescendants = false) {
                             contentDescription = description
                             selected = kept

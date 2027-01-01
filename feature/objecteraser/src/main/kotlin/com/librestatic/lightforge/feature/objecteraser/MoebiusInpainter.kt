@@ -6,6 +6,7 @@ import com.google.ai.edge.litert.CompiledModel
 import com.google.ai.edge.litert.Environment
 import com.google.ai.edge.litert.TensorBuffer
 import com.google.ai.edge.litert.TensorType
+import com.librestatic.lightforge.core.ml.LiteRtEnvironments
 import java.io.Closeable
 import java.io.File
 
@@ -25,7 +26,6 @@ private class MoebiusModels(
 
     override fun close() {
         closeNetworks()
-        runCatching { environment.close() }
     }
 }
 
@@ -164,17 +164,12 @@ class MoebiusInpainter private constructor(
         ): MoebiusInpainter {
             require(files.size == 4)
             val conditions = readConditions(files[3])
-            val environment = Environment.create(context.applicationContext)
-            try {
-                if (accelerator == Accelerator.GPU) {
-                    check(Accelerator.GPU in environment.getAvailableAccelerators()) { "The generative eraser needs the GPU" }
-                    check(cacheDir.isDirectory || cacheDir.mkdirs())
-                }
-                return MoebiusInpainter(compile(environment, files.subList(0, 3), accelerator, cacheKey, cacheDir), conditions, sampler)
-            } catch (failure: Throwable) {
-                runCatching { environment.close() }
-                throw failure
+            val environment = LiteRtEnvironments.shared(context)
+            if (accelerator == Accelerator.GPU) {
+                check(Accelerator.GPU in environment.getAvailableAccelerators()) { "The generative eraser needs the GPU" }
+                check(cacheDir.isDirectory || cacheDir.mkdirs())
             }
+            return MoebiusInpainter(compile(environment, files.subList(0, 3), accelerator, cacheKey, cacheDir), conditions, sampler)
         }
 
         private fun readConditions(file: File): Pair<FloatArray, FloatArray> {

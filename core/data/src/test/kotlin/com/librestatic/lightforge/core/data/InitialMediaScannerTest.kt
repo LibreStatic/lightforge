@@ -72,12 +72,14 @@ class InitialMediaScannerTest {
         val pages = FakePages(listOf(
             record(1), record(2).copy(mimeType = "image/WebP"), video, completeVideo,
             record(5).copy(mimeType = "image/gif", isAnimated = true),
+            record(6).copy(dateTakenMillis = 1_000),
         ))
 
         scanner(pages, store, ::fullAccess).scan(volume())
 
         fun pending(id: Long) = store.items.getValue("external_primary" to id).needsProbe
-        assertEquals(listOf(false, true, true, false, false), (1L..5L).map(::pending))
+        // A photo MediaStore has no capture date for is opened too; one with a date (6) is not.
+        assertEquals(listOf(true, true, true, false, false, false), (1L..6L).map(::pending))
         assertEquals(emptyList<String>(), store.markedPending)
     }
 

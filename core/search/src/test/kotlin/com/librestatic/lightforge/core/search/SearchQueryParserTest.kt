@@ -24,7 +24,7 @@ class SearchQueryParserTest {
         assertEquals(LocalDate.of(2025, 8, 1).start(), parsed.fromMillisInclusive)
         assertEquals(LocalDate.of(2025, 9, 1).start(), parsed.toMillisExclusive)
         assertEquals(
-            "beach AND kind:image AND favoriteToken:favorite AND personIds:abc-1 AND " +
+            "(beach OR playa) AND kind:image AND favoriteToken:favorite AND personIds:abc-1 AND " +
                 "timelineSortMillis >= ${LocalDate.of(2025, 8, 1).start()} AND " +
                 "timelineSortMillis < ${LocalDate.of(2025, 9, 1).start()}",
             parsed.expression(),
@@ -295,5 +295,23 @@ class SearchQueryParserNaturalDateTest {
 
         val accented = parser.parse("Cumpleaños 5. Juni")
         assertEquals("Cumpleaños", removeDateExpression("Cumpleaños 5. Juni", accented.dateChip!!))
+    }
+
+    @Test fun `quoted words are searched as written`() {
+        val parsed = parser.parse("\"Reunión ayer\"")
+        assertEquals(listOf("reunion ayer"), parsed.normalizedTerms)
+        assertEquals(setOf("reunion ayer"), parsed.phrases)
+        assertEquals("reunion ayer", parsed.expression())
+        assertEquals(null, parsed.dateChip)
+        assertEquals(null, parsed.fromMillisInclusive)
+
+        val mixed = parser.parse("\"video ayer\" type:raw in:\"My Trip/A B\"")
+        assertEquals(listOf("video ayer"), mixed.normalizedTerms)
+        assertEquals(null, mixed.kind)
+        assertEquals(true, mixed.rawOnly)
+        assertEquals("My Trip/A B/", mixed.folderPath)
+
+        assertEquals(emptySet<String>(), parser.parse("\"factura\"").phrases)
+        assertEquals(setOf("agua tibia"), parser.parse("harina \"agua tibia\"").phrases)
     }
 }

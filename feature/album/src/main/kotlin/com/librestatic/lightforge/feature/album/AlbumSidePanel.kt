@@ -1,5 +1,12 @@
 package com.librestatic.lightforge.feature.album
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.FilledTonalIconButton
+import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
+import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
+import com.librestatic.lightforge.core.designsystem.mediaTileDate
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,15 +55,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GallerySidePanelMetrics
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
+import com.librestatic.lightforge.core.designsystem.rememberCoverPicture
 import com.librestatic.lightforge.core.designsystem.sidePanelSwipe
 import com.librestatic.lightforge.core.model.AlbumAvailability
 import com.librestatic.lightforge.core.model.AlbumKey
 import com.librestatic.lightforge.core.model.AlbumSummary
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
-import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 
 /**
  * Album grid with a swipeable start-edge panel listing the sibling albums: the user's albums when
@@ -78,6 +85,8 @@ fun AlbumWithSidePanel(
     onAlbumSelect: (AlbumSummary) -> Unit,
     modifier: Modifier = Modifier,
     swipeEnabled: Boolean = true,
+    /** What can be done with an album or folder of the list without opening it; null or empty shows no menu. */
+    actionsOf: ((AlbumSummary) -> List<SidePanelAction>)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val panelWidth = GallerySidePanelMetrics.width(windowClass)
@@ -101,6 +110,7 @@ fun AlbumWithSidePanel(
                     physicalAlbums = physicalAlbums,
                     thumbnails = thumbnails,
                     onAlbumSelect = onAlbumSelect,
+                    actionsOf = actionsOf,
                     modifier = Modifier.requiredWidth(panelWidth).fillMaxHeight().align(Alignment.CenterEnd),
                 )
             }
@@ -116,6 +126,7 @@ private fun AlbumSidePanel(
     physicalAlbums: LazyPagingItems<AlbumSummary>,
     thumbnails: ThumbnailLoader,
     onAlbumSelect: (AlbumSummary) -> Unit,
+    actionsOf: ((AlbumSummary) -> List<SidePanelAction>)?,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -138,7 +149,7 @@ private fun AlbumSidePanel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(siblings.itemCount, key = { "$group:${siblings.itemSnapshotList.getOrNull(it)?.key ?: it}" }) { index ->
-                siblings[index]?.let { SidePanelAlbum(it, it.key == selectedKey, thumbnails, onAlbumSelect) }
+                siblings[index]?.let { SidePanelAlbum(it, it.key == selectedKey, thumbnails, onAlbumSelect, actionsOf?.invoke(it).orEmpty()) }
             }
         }
     }
@@ -150,6 +161,7 @@ private fun SidePanelAlbum(
     selected: Boolean,
     loader: ThumbnailLoader,
     onSelect: (AlbumSummary) -> Unit,
+    actions: List<SidePanelAction>,
 ) {
     val name = album.name ?: stringResource(R.string.album_untitled)
     val count = if (album.availability == AlbumAvailability.VolumeUnavailable) {
@@ -157,49 +169,80 @@ private fun SidePanelAlbum(
     } else {
         pluralStringResource(R.plurals.album_item_count, album.itemCount.toInt(), album.itemCount)
     }
-    val request = album.cover?.let { ThumbnailRequest(it, 0, 256, 256) }
-    val bitmap by produceState(
-        initialValue = request?.let { loader.cached(it) ?: loader.bestCached(it.mediaKey, it.generationModified) },
-        request,
-    ) {
-        if (request != null) runCatching { loader.load(request) }.getOrNull()?.let { value = it }
-    }
+    val about = listOfNotNull(count, album.latestSortMillis?.takeIf { it > 0 && album.itemCount > 0 }?.let { mediaTileDate(it) }).joinToString(" · ")
+    val (bitmap, failed) = rememberCoverPicture(loader, album.cover)
     val shape = MaterialTheme.shapes.medium
     val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (selected) colors.secondaryContainer else colors.surfaceContainerLow)
-            .clickable { onSelect(album) }
-            .padding(4.dp)
-            .testTag("album-side-panel-item-${album.key}")
-            .clearAndSetSemantics {
-                contentDescription = "$name. $count"
-                this.selected = selected
-                onClick { onSelect(album); true }
-            },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Box(
+    // The menu is beside the album and not inside: what reads the screen aloud takes the album as one thing.
+    Box {
+        Column(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
                 .clip(shape)
-                .background(colors.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
+                .background(if (selected) colors.secondaryContainer else colors.surfaceContainerLow)
+                .clickable { onSelect(album) }
+                .padding(4.dp)
+                .testTag("album-side-panel-item-${album.key}")
+                .clearAndSetSemantics {
+                    contentDescription = listOfNotNull(name, album.parentPath, about).joinToString(". ")
+                    this.selected = selected
+                    onClick { onSelect(album); true }
+                },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            bitmap?.let {
-                Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize())
-            } ?: Icon(GalleryIcons.Album, contentDescription = null, tint = colors.onSurfaceVariant)
-            if (selected) Box(Modifier.matchParentSize().border(3.dp, colors.primary, shape))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(shape)
+                    .background(colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                bitmap?.let {
+                    Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize())
+                } ?: if (failed) BrokenMediaPlate(isVideo = false)
+                else Icon(GalleryIcons.Album, contentDescription = null, tint = colors.onSurfaceVariant)
+                if (selected) Box(Modifier.matchParentSize().border(3.dp, colors.primary, shape))
+            }
+            val textColor = if (selected) colors.onSecondaryContainer else colors.onSurface
+            Text(name, style = MaterialTheme.typography.labelLarge, color = textColor, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            album.parentPath?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = textColor,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(about, style = MaterialTheme.typography.labelSmall,
+                color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        val textColor = if (selected) colors.onSecondaryContainer else colors.onSurface
-        Text(name, style = MaterialTheme.typography.labelLarge, color = textColor, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
-        Text(count, style = MaterialTheme.typography.labelSmall,
-            color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (actions.isNotEmpty()) SidePanelMenu(name, actions, Modifier.align(Alignment.TopEnd).padding(8.dp))
+    }
+}
+
+/** One entry of the menu of an album in the panel. */
+class SidePanelAction(val label: String, val icon: ImageVector, val destructive: Boolean = false, val onClick: () -> Unit)
+
+@Composable
+private fun SidePanelMenu(name: String, actions: List<SidePanelAction>, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        // Over a photo, so it brings its own background.
+        FilledTonalIconButton(onClick = { open = true }, modifier = Modifier.testTag("album-side-panel-menu-$name")) {
+            Icon(GalleryIcons.More, contentDescription = stringResource(R.string.album_side_panel_more, name))
+        }
+        GalleryDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            actions.forEach { action ->
+                GalleryMenuItem(
+                    text = action.label,
+                    icon = action.icon,
+                    destructive = action.destructive,
+                    onClick = {
+                        open = false
+                        action.onClick()
+                    },
+                )
+            }
+        }
     }
 }

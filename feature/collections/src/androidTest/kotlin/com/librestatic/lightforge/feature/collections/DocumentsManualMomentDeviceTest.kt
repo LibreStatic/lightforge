@@ -61,10 +61,12 @@ class DocumentsManualMomentDeviceTest {
             compose.waitUntil(10_000) {
                 runCatching {
                     compose.onNodeWithTag("documents-list")
-                        .performScrollToNode(hasContentDescription(name))
+                        .performScrollToNode(hasContentDescription(name, substring = true))
                 }.isSuccess
             }
-            compose.onNodeWithContentDescription(name).assertIsOff().performClick().assertIsOn()
+            // Touching and holding a document starts the selection; a tap opens it.
+            compose.onNodeWithContentDescription(name, substring = true).assertIsNotSelected()
+                .performTouchInput { longClick() }.assertIsSelected()
             compose.runOnIdle { assertTrue(delivered.isEmpty()); assertEquals(0, otherCallbacks) }
             compose.onNodeWithTag("documents-create-memory").assertIsDisplayed().assertIsEnabled().performClick()
             compose.runOnIdle {
@@ -80,8 +82,8 @@ class DocumentsManualMomentDeviceTest {
                 assertEquals(annotation.updatedAtMillis, it.getLong(1))
             }
             assertEquals("Entry only opens review; no memory has been saved", 0L, memoryCount())
-            compose.onNodeWithTag("documents-list").performScrollToNode(hasContentDescription(name))
-            compose.onNodeWithContentDescription(name).performClick().assertIsOff()
+            compose.onNodeWithTag("documents-list").performScrollToNode(hasContentDescription(name, substring = true))
+            compose.onNodeWithContentDescription(name, substring = true).performClick().assertIsNotSelected()
             compose.onNodeWithTag("documents-create-memory").assertDoesNotExist()
             compose.runOnIdle { assertEquals(1, delivered.size); assertEquals(0, otherCallbacks) }
         } finally {

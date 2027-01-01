@@ -2,19 +2,10 @@ package com.librestatic.lightforge.core.database
 
 import androidx.room.*
 
-/** User decisions, separate from replaceable OCR/model output; originals are not moved. */
+/** User decisions, separate from replaceable OCR/model output; originals are not moved. [AnalysedPhotos] takes them away with their photo. */
 @Entity(
     tableName = "document_annotations",
     primaryKeys = ["volumeName", "mediaStoreId"],
-    foreignKeys =
-        [
-            ForeignKey(
-                entity = MediaItemEntity::class,
-                parentColumns = ["volumeName", "mediaStoreId"],
-                childColumns = ["volumeName", "mediaStoreId"],
-                onDelete = ForeignKey.CASCADE,
-            )
-        ],
 )
 data class DocumentAnnotationEntity(
     val volumeName: String,
@@ -47,10 +38,33 @@ AND NOT EXISTS (SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel='docum
 internal const val DocumentProjection =
     "SELECT m.*, c.category, substr(o.rawText,1,20000) AS ocrText, (a.mediaStoreId IS NOT NULL) AS archived "
 
+/** The same for the photos of servers that Photos shows. There is no text of them. */
+private const val ServerDocumentProjection =
+    "SELECT " + ServerItemAsMediaColumns + ",c.category AS category,NULL AS ocrText,(archivedAtMillis IS NOT NULL) AS archived "
+private const val ServerDocumentFrom =
+    " FROM server_items s LEFT JOIN document_annotations c ON c.volumeName='$ServerItemsVolume' AND c.mediaStoreId=s.itemId " +
+        "WHERE mediaType=1 AND missingSinceMillis IS NULL "
+
+/**
+ * From the few that have a label or a decision, not from all of them. On the device the text that was read makes a
+ * document. Here nothing is read, and the labels never say "document", so the ones for paper stand for it.
+ */
+private const val ServerDocumentCandidate =
+    " AND s.itemId IN (SELECT l.mediaStoreId FROM media_labels l WHERE l.volumeName='$ServerItemsVolume' " +
+        "AND l.canonicalLabel IN ('document','paper','receipt') AND l.confidence>=0.5 " +
+        "AND NOT EXISTS (SELECT 1 FROM label_suppressions x WHERE x.canonicalLabel IN ('document',l.canonicalLabel)) " +
+        "UNION SELECT d.mediaStoreId FROM document_annotations d WHERE d.volumeName='$ServerItemsVolume') "
+private const val ServerDocumentEligible = ServerDocumentCandidate + " AND (c.category IS NULL OR c.category!='Excluded') "
+
+/** By name, because a library that was updated has the columns of media_items in another order. */
+private const val DeviceDocumentProjection =
+    "SELECT " + MemoryColumns + ",c.category AS category,substr(o.rawText,1,20000) AS ocrText,(a.mediaStoreId IS NOT NULL) AS archived "
+
 @Dao
 interface DocumentDao {
+    /** The documents of the device and of the servers. */
     @Query(
-        DocumentProjection +
+        DeviceDocumentProjection +
             DocumentFrom +
             """ AND (
         (:category='Excluded' AND c.category='Excluded') OR
@@ -59,11 +73,22 @@ interface DocumentDao {
             """ AND
             (:category='All' OR (:category='Suggested' AND c.category IS NULL) OR c.category=:category)))
         AND (coalesce(m.displayName,'') LIKE :search ESCAPE '\' OR coalesce(o.rawText,'') LIKE :search ESCAPE '\')
-        ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC"""
+        UNION ALL """ +
+            ServerDocumentProjection +
+            ServerDocumentFrom +
+            ServerDocumentCandidate +
+            """ AND (
+        (:category='Excluded' AND c.category='Excluded') OR
+        (:category!='Excluded' AND (c.category IS NULL OR c.category!='Excluded') AND
+            (:category='All' OR (:category='Suggested' AND c.category IS NULL) OR c.category=:category)))
+        AND displayName LIKE :search ESCAPE '\'
+        ORDER BY timelineSortMillis DESC, mediaStoreId DESC, volumeName DESC"""
     )
     fun page(category: String, search: String): androidx.paging.PagingSource<Int, DocumentRow>
 
-    /** Bounded, non-paged list for surfaces that just need "the most recent eligible documents"
+    /** Only the ones of the device: a PDF is made from its files.
+     *
+     * Bounded, non-paged list for surfaces that just need "the most recent eligible documents"
      * without a scrolling PagingSource (PDF Studio's Media panel, Phase F item 3). */
     @Query(
         DocumentProjection +
@@ -73,7 +98,9 @@ interface DocumentDao {
     )
     suspend fun recent(limit: Int): List<DocumentRow>
 
-    @Query("SELECT COUNT(*) " + DocumentFrom + DocumentEligible)
+    @Query(
+        "SELECT (SELECT COUNT(*) " + DocumentFrom + DocumentEligible + ")+(SELECT COUNT(*) " + ServerDocumentFrom + ServerDocumentEligible + ")"
+    )
     fun count(): kotlinx.coroutines.flow.Flow<Long>
 
     @Query(DocumentProjection + DocumentFrom + " AND m.volumeName=:volume AND m.mediaStoreId=:id")
@@ -81,6 +108,13 @@ interface DocumentDao {
 
     @Query(DocumentProjection + DocumentFrom + " AND m.volumeName=:volume AND m.mediaStoreId=:id")
     suspend fun get(volume: String, id: Long): DocumentRow?
+
+    /** [observe] for a photo of a server. */
+    @Query(ServerDocumentProjection + ServerDocumentFrom + " AND s.itemId=:id")
+    fun observeServer(id: Long): kotlinx.coroutines.flow.Flow<DocumentRow?>
+
+    @Query(ServerDocumentProjection + ServerDocumentFrom + " AND s.itemId=:id")
+    suspend fun getServer(id: Long): DocumentRow?
 
     @Upsert suspend fun put(annotation: DocumentAnnotationEntity)
 

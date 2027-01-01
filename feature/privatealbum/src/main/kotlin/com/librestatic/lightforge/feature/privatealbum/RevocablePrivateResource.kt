@@ -83,6 +83,13 @@ internal class RevocablePrivateResource<T : AutoCloseable>(
         if (close) { resource?.close(); resource = null }
     }
 
+    /** Runs with the resource closed; a later open waits until [block] ends. */
+    suspend fun <R> whileClosed(block: () -> R): R = mutex.withLock {
+        synchronized(monitor) { check(mutableState.value != PrivateIndexAccessState.Ready) { "Private session is open" } }
+        resource?.close(); resource = null
+        block()
+    }
+
     fun dispose() {
         synchronized(monitor) { disposed = true }
         revoke()

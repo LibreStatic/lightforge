@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_tree_list">Liste der Ordner</string>
+    <string name="remote_tree_full">Vollständige Liste</string>
+    <string name="remote_tree_compact">Kompakte Liste</string>
+    <string name="remote_tree_hidden">Keine Liste</string>
+    <string name="remote_tree_expand">Ordner in %s anzeigen</string>
+    <string name="remote_tree_collapse">Ordner in %s ausblenden</string>
+    <string name="remote_tree_failed">%s konnte nicht geöffnet werden. Erneut versuchen</string>
+    <string name="remote_tree_inside">%1$s, in %2$s</string>
+</resources>

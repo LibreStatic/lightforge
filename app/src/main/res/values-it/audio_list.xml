@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_list_filter">Audio</string>
+    <string name="audio_list_access_title">Consenti l’accesso ai tuoi file audio</string>
+    <string name="audio_list_access_body">Lightforge ha bisogno del tuo permesso per mostrare la musica e le registrazioni di questo telefono.</string>
+    <string name="audio_list_access_action">Consenti</string>
+    <string name="audio_list_empty_title">Nessun audio qui</string>
+    <string name="audio_list_empty_body">Qui trovi musica, registrazioni e messaggi vocali. Nelle impostazioni scegli quali tipi di audio mostrare.</string>
+    <string name="audio_list_empty_folder">Nessun audio in questa cartella.</string>
+    <string name="audio_list_empty_action">Mostra tutto</string>
+    <string name="audio_list_only_servers">Sono mostrati solo i file audio dei tuoi server.</string>
+    <string name="audio_list_on_server">Su un server</string>
+    <string name="audio_list_share">Condividi</string>
+    <string name="audio_list_delete">Elimina</string>
+    <string name="audio_list_select_all">Seleziona tutto</string>
+    <string name="audio_list_cancel">Annulla</string>
+    <string name="audio_list_delete_failed">Impossibile eliminare questi file. Riprova.</string>
+    <plurals name="audio_list_delete_title">
+        <item quantity="one">Eliminare %d file audio?</item>
+        <item quantity="many">Eliminare %d file audio?</item>
+        <item quantity="other">Eliminare %d file audio?</item>
+    </plurals>
+    <string name="audio_list_delete_body">Vengono eliminati per sempre da questo telefono e non vanno nel cestino.</string>
+</resources>

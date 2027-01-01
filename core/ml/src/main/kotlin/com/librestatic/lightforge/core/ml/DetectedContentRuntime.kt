@@ -2,6 +2,7 @@ package com.librestatic.lightforge.core.ml
 
 import android.Manifest
 import android.content.Context
+import android.util.Log
 import android.content.pm.PackageManager
 import android.os.Build
 import com.librestatic.lightforge.core.database.GalleryDatabase
@@ -90,6 +91,12 @@ object DetectedContentRuntime {
                 activeDatabase,
                 AppSearchMediaIndex(context),
                 imagePermission,
+                animalDetector = {
+                    // Without it a photo keeps its surer species, as it did before the detector shipped.
+                    try { BundledAnimalDetector(context) } catch (failure: Exception) {
+                        Log.w("DetectedContentRuntime", "Animal detector unavailable", failure); null
+                    }
+                },
             ).also { labelEngine = it }
             MlTaskType.Ocr -> OcrMlEngine(
                 context.contentResolver,

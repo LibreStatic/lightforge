@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_album_title">Privates Album</string>
+    <string name="private_lost_title">Dieses Album lässt sich nicht mehr öffnen</string>
+    <string name="private_lost_body">Das passiert, wenn die Bildschirmsperre des Telefons entfernt wird. Die Fotos und Videos darin lassen sich nicht wiederherstellen, auch nicht mit derselben Sperre. Wenn du eine verschlüsselte Sicherung hast, kannst du sie in einem neuen Album wiederherstellen.</string>
+    <string name="private_start_over">Neu anfangen</string>
+    <string name="private_start_over_title">Mit einem leeren Album neu anfangen?</string>
+    <string name="private_start_over_body">Was vom alten Album übrig ist, wird endgültig gelöscht. Das lässt sich nicht rückgängig machen. Der Rest deiner Galerie bleibt unverändert.</string>
+    <string name="private_start_over_confirm">Löschen und neu anfangen</string>
+    <string name="private_start_over_failed">Das alte Album konnte nicht vollständig gelöscht werden. Versuche es erneut.</string>
+    <string name="private_key_protection_risk_new">Wenn du die Bildschirmsperre des Telefons entfernst, brauchst du einen Wiederherstellungscode, um dieses Album wieder zu öffnen. Du kannst ihn im nächsten Schritt speichern. PIN, Muster oder Passwort kannst du ändern, ohne etwas zu verlieren.</string>
+</resources>

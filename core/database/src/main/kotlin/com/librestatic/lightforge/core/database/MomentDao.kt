@@ -12,7 +12,14 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface MomentDao {
     @Query(MemoryVisibleCte + "SELECT m.* FROM memory_base m WHERE m.volumeName=:volumeName AND m.mediaStoreId=:mediaStoreId")
-    suspend fun manualSource(volumeName: String, mediaStoreId: Long): MediaItemEntity?
+    suspend fun deviceSource(volumeName: String, mediaStoreId: Long): MediaItemEntity?
+
+    @Query(MemoryVisibleCte + "SELECT m.* FROM memory_server_base m WHERE m.mediaStoreId=:itemId")
+    suspend fun serverSource(itemId: Long): MediaItemEntity?
+
+    /** The photo when a memory can show it now. */
+    suspend fun manualSource(volumeName: String, mediaStoreId: Long): MediaItemEntity? =
+        if (volumeName == ServerItemsVolume) serverSource(mediaStoreId) else deviceSource(volumeName, mediaStoreId)
 
     @Query("SELECT EXISTS(SELECT 1 FROM document_annotations WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId AND category IN " + MemoryConfirmedDocumentCategories + ")")
     suspend fun isConfirmedDocument(volumeName: String, mediaStoreId: Long): Boolean
@@ -35,6 +42,22 @@ interface MomentDao {
             "ORDER BY m.timelineSortMillis ASC,m.mediaStoreId ASC,m.volumeName ASC LIMIT :limit"
     )
     suspend fun candidatePage(
+        afterMillis: Long?,
+        afterId: Long?,
+        afterVolume: String?,
+        limit: Int,
+    ): List<MomentCandidateRow>
+
+    /** As [candidatePage], for photos of servers. Archived ones stay out here already: that is how the index has them. */
+    @Query(
+        "SELECT m.*,NULL AS latitude,NULL AS longitude,f.blurScore AS blurScore,f.pHash AS pHash,NULL AS similarityClusterId " +
+            "FROM (" + MemoryServerItems + ") m LEFT JOIN similarity_features f ON f.volumeName=m.volumeName " +
+            "AND f.mediaStoreId=m.mediaStoreId AND f.generationModified=m.generationModified WHERE " + MemoryNotConfirmedDocument +
+            " AND (:afterMillis IS NULL OR m.timelineSortMillis>:afterMillis OR (m.timelineSortMillis=:afterMillis AND " +
+            "(m.mediaStoreId>:afterId OR (m.mediaStoreId=:afterId AND m.volumeName>:afterVolume)))) " +
+            "ORDER BY m.timelineSortMillis ASC,m.mediaStoreId ASC LIMIT :limit"
+    )
+    suspend fun serverCandidatePage(
         afterMillis: Long?,
         afterId: Long?,
         afterVolume: String?,
@@ -188,8 +211,8 @@ interface MomentDao {
             "m.bucketId AS media_bucketId,m.bucketDisplayName AS media_bucketDisplayName," +
             "m.relativePath AS media_relativePath,m.isFavorite AS media_isFavorite,m.isTrashed AS media_isTrashed," +
             "m.isAccessible AS media_isAccessible,m.lastSeenScanId AS media_lastSeenScanId," +
-            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe FROM moment_members mm JOIN memory_visible m ON " +
-            "m.volumeName=mm.volumeName AND m.mediaStoreId=mm.mediaStoreId AND m.visibleMomentId=mm.momentId WHERE mm.momentId=:momentId " +
+            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe, m.nameSortKey AS media_nameSortKey, m.pathSortKey AS media_pathSortKey FROM moment_members mm JOIN memory_visible m ON " +
+            "m.volumeName=mm.volumeName AND m.mediaStoreId=mm.mediaStoreId AND m.visibleMomentId=:momentId WHERE mm.momentId=:momentId " +
             "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY mm.ordinal"
     )
     suspend fun members(momentId: String): List<MomentMemberRow>
@@ -206,8 +229,8 @@ interface MomentDao {
             "m.bucketId AS media_bucketId,m.bucketDisplayName AS media_bucketDisplayName," +
             "m.relativePath AS media_relativePath,m.isFavorite AS media_isFavorite,m.isTrashed AS media_isTrashed," +
             "m.isAccessible AS media_isAccessible,m.lastSeenScanId AS media_lastSeenScanId," +
-            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe FROM moment_members mm JOIN memory_visible m ON " +
-            "m.volumeName=mm.volumeName AND m.mediaStoreId=mm.mediaStoreId AND m.visibleMomentId=mm.momentId WHERE mm.momentId=:momentId " +
+            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe, m.nameSortKey AS media_nameSortKey, m.pathSortKey AS media_pathSortKey FROM moment_members mm JOIN memory_visible m ON " +
+            "m.volumeName=mm.volumeName AND m.mediaStoreId=mm.mediaStoreId AND m.visibleMomentId=:momentId WHERE mm.momentId=:momentId " +
             "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY mm.ordinal"
     )
     fun observeMembers(momentId: String): Flow<List<MomentMemberRow>>
@@ -233,7 +256,7 @@ interface MomentDao {
     @Query(
         MemoryVisibleCte +
             "SELECT EXISTS(SELECT 1 FROM moment_members mm JOIN memory_visible m ON m.volumeName=mm.volumeName " +
-            "AND m.mediaStoreId=mm.mediaStoreId AND m.visibleMomentId=mm.momentId WHERE mm.momentId=:momentId AND mm.volumeName=:volumeName " +
+            "AND m.mediaStoreId=mm.mediaStoreId AND m.visibleMomentId=:momentId WHERE mm.momentId=:momentId AND mm.volumeName=:volumeName " +
             "AND mm.mediaStoreId=:mediaStoreId AND m.isAccessible=1 AND m.isTrashed=0)"
     )
     suspend fun isVisibleMember(momentId: String, volumeName: String, mediaStoreId: Long): Boolean

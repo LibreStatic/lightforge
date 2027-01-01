@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -15,6 +16,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.librestatic.lightforge.core.database.DocumentRow
 import com.librestatic.lightforge.core.database.MediaItemEntity
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailSource
 import kotlinx.coroutines.flow.flowOf
@@ -24,6 +27,12 @@ import kotlinx.coroutines.flow.flowOf
 /** A page of documents with the compact-window controls as the grid's first item. */
 @Composable
 fun DocumentsGridPreview() = DocumentsGridFrame(List(14) { document(it) }, withHeader = true)
+
+/** The same documents with their names and kinds shown: every tile of a row is equally tall. */
+@Composable
+fun DocumentsGridDetailsPreview() = CompositionLocalProvider(
+    LocalThumbnailTileSettings provides ThumbnailTileSettings(showDetails = true),
+) { DocumentsGridFrame(List(14) { document(it) }, withHeader = true) }
 
 /** A handful of documents without the header, as in the wide two-pane layout. */
 @Composable
@@ -35,7 +44,7 @@ private fun DocumentsGridFrame(rows: List<DocumentRow>, withHeader: Boolean) {
         Surface(Modifier.fillMaxSize()) {
             val items = remember(rows) { flowOf(PagingData.from(rows)) }.collectAsLazyPagingItems()
             val loader = remember { ThumbnailLoader(FakeThumbnails, maxCacheBytes = 16L * 1024 * 1024, threadCount = 1) }
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxSize()) {
                 DocumentsGrid(
                     rows = items,
                     thumbnailLoader = loader,

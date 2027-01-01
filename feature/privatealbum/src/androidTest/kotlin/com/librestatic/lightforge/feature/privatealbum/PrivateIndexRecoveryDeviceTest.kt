@@ -19,6 +19,7 @@ class PrivateIndexRecoveryDeviceTest {
         File(context.getDatabasePath(name).path + ".encrypting").delete()
         val key = PrivateIndexKey(context, name)
         key.file.delete()
+        PrivateIndexConnectionKey.file(context, name).delete()
         KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(key.alias) }
         File(context.noBackupFilesDir, "$name.index-migration.lock").delete()
         File(context.noBackupFilesDir, "$name.index-creating").delete()
@@ -27,6 +28,7 @@ class PrivateIndexRecoveryDeviceTest {
         val db = Room.databaseBuilder(context, PrivateAlbumDatabase::class.java, name).build()
         try { db.metadataDao().upsert(PrivateAlbumMetadataEntity(isSetup = true, keyAlias = "preserved-alias", createdAtMillis = 8123)) }
         finally { db.close() }
+        downgradeToPlaintextVersionTwo(context.getDatabasePath(name))
     }
     private suspend fun verify(name: String) {
         val db = PrivateAlbumDatabase.open(context, name)

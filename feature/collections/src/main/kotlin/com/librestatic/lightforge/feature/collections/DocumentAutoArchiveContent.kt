@@ -223,7 +223,7 @@ fun DocumentAutoArchiveContent(
                         Text(stringResource(R.string.document_auto_future))
                         if (snapshot.hasMore) Text(stringResource(R.string.document_auto_more))
                         if (snapshot.items.isEmpty())
-                            GalleryInlineEmpty(stringResource(R.string.document_auto_empty))
+                            GalleryInlineEmpty(stringResource(R.string.document_auto_empty), icon = GalleryIcons.Description)
                     }
                     items(snapshot.items, key = { "${it.volumeName}:${it.mediaStoreId}" }) { row ->
                         val key = row.key()

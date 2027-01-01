@@ -18,8 +18,35 @@ abstract class MomentDiscoveryDao {
     @Query("SELECT COALESCE((SELECT revision FROM moment_discovery_revision WHERE id=1),0)")
     abstract fun observeRevision(): Flow<Long>
 
+    /**
+     * Counts what changed in the photos of servers. It is a number of its own because dates of these arrive one by one
+     * for as long as a collection is being read, and a changed [discoveryRevision] starts the search again.
+     */
+    @Query("SELECT COALESCE((SELECT revision FROM moment_discovery_revision WHERE id=2),0)")
+    abstract fun observeServerRevision(): Flow<Long>
+
+    @Query("UPDATE moment_discovery_revision SET revision=revision+1 WHERE id=1 AND " +
+        "(SELECT revision FROM moment_discovery_revision WHERE id=2) IS NOT (SELECT revision FROM moment_discovery_revision WHERE id=3)")
+    protected abstract suspend fun countServerChanges()
+
+    @Query("UPDATE moment_discovery_revision SET revision=(SELECT revision FROM moment_discovery_revision WHERE id=2) WHERE id=3")
+    protected abstract suspend fun serverChangesCounted()
+
+    /** The next search goes over the photos of servers that changed since the last one. */
+    @Transaction
+    open suspend fun takeServerChanges() {
+        countServerChanges()
+        serverChangesCounted()
+    }
+
     @Query("SELECT * FROM media_items WHERE volumeName=:volume AND mediaStoreId=:id")
-    abstract fun observeSource(volume: String, id: Long): Flow<MediaItemEntity?>
+    protected abstract fun observeDeviceSource(volume: String, id: Long): Flow<MediaItemEntity?>
+
+    @Query("SELECT * FROM (" + MemoryServerItems + ") WHERE mediaStoreId=:id")
+    protected abstract fun observeServerSource(id: Long): Flow<MediaItemEntity?>
+
+    fun observeSource(volume: String, id: Long): Flow<MediaItemEntity?> =
+        if (volume == ServerItemsVolume) observeServerSource(id) else observeDeviceSource(volume, id)
 
     @Query("SELECT * FROM moment_runs WHERE algorithmVersion=:version")
     protected abstract suspend fun run(version: String): MomentRunEntity?

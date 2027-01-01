@@ -1,13 +1,13 @@
 <resources>
     <string name="manual_recovery_committed">El recuerdo ya se guardó</string>
-    <string name="manual_recovery_missing">No se guardó el recuerdo</string>
-    <string name="manual_recovery_conflict">El borrador es distinto del recuerdo guardado</string>
+    <string name="manual_recovery_missing">No se pudo guardar el recuerdo</string>
+    <string name="manual_recovery_conflict">Ya hay otra versión guardada de este recuerdo</string>
     <string name="manual_recovery_unavailable">No pudimos comprobar si se guardó</string>
     <string name="manual_recovery_dismiss_info">Tus fotos no se borran</string>
     <string name="manual_recovery_open">Abrir recuerdo</string>
     <string name="manual_recovery_retry">Guardar ahora</string>
     <string name="manual_recovery_check">Reintentar</string>
-    <string name="manual_recovery_dismiss">Descartar borrador</string>
+    <string name="manual_recovery_dismiss">Descartar</string>
     <string name="manual_recovery_later">Más tarde</string>
     <string name="manual_recovery_untitled">Recuerdo sin título</string>
     <plurals name="manual_recovery_photo_count"><item quantity="one">%1$d foto</item><item quantity="many">%1$d fotos</item><item quantity="other">%1$d fotos</item></plurals>

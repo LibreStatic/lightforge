@@ -66,30 +66,58 @@ class OfflineGazetteer(private val cities: List<CityEntry>) {
     private val folded: List<Pair<String, String>> =
         cities.map { foldForSearch(it.name) to foldForSearch(it.country) }
 
+    /** Folded names in the last language asked for, so typing does not translate the whole list at every key. */
+    @Volatile private var translated: Pair<PlaceNames, List<Pair<String, String>>>? = null
+
+    private fun foldedIn(names: PlaceNames): List<Pair<String, String>> {
+        translated?.let { (language, list) -> if (language == names) return list }
+        return cities.map { foldForSearch(names.city(it)) to foldForSearch(names.country(it)) }
+            .also { translated = names to it }
+    }
+
+    /** Whether a city or country in the list is called exactly [text], in the language of [names] or in English. */
+    fun hasPlaceCalled(text: String, names: PlaceNames): Boolean {
+        val wanted = foldForSearch(text.trim())
+        return wanted.isNotEmpty() && (folded + foldedIn(names)).any { (city, country) -> city == wanted || country == wanted }
+    }
+
+    /** The cities called exactly [text] and the cities of the countries called so, in the language of [names] or in English. */
+    internal fun placesCalled(text: String, names: PlaceNames): Pair<List<CityEntry>, List<CityEntry>> {
+        val wanted = foldForSearch(text.trim())
+        if (wanted.isEmpty()) return emptyList<CityEntry>() to emptyList()
+        val shown = foldedIn(names)
+        return cities.filterIndexed { i, _ -> folded[i].first == wanted || shown[i].first == wanted } to
+            cities.filterIndexed { i, _ -> folded[i].second == wanted || shown[i].second == wanted }
+    }
+
     /**
-     * Case- and accent-insensitive search by city name, then country. Ranked by name prefix,
-     * name substring, country prefix, country substring, then population (largest first).
+     * Case- and accent-insensitive search by city name, then country, both in the language of [names] and in
+     * English. Ranked by name prefix, name substring, country prefix, country substring, then population
+     * (largest first).
      */
-    fun search(query: String, limit: Int = 8): List<CityEntry> {
+    fun search(query: String, limit: Int = 8, names: PlaceNames = PlaceNames.English): List<CityEntry> {
         val q = foldForSearch(query).trim()
         if (q.isEmpty() || limit <= 0) return emptyList()
+        val shown = foldedIn(names)
         return cities
             .indices
             .mapNotNull { i ->
-                val (name, country) = folded[i]
-                val rank =
-                    when {
-                        name.startsWith(q) -> 0
-                        name.contains(q) -> 1
-                        country.startsWith(q) -> 2
-                        country.contains(q) -> 3
-                        else -> return@mapNotNull null
-                    }
-                rank to cities[i]
+                listOfNotNull(rank(folded[i], q), rank(shown[i], q)).minOrNull()?.let { it to cities[i] }
             }
             .sortedWith(compareBy<Pair<Int, CityEntry>> { it.first }.thenByDescending { it.second.population })
             .take(limit)
             .map { it.second }
+    }
+
+    private fun rank(place: Pair<String, String>, query: String): Int? {
+        val (name, country) = place
+        return when {
+            name.startsWith(query) -> 0
+            name.contains(query) -> 1
+            country.startsWith(query) -> 2
+            country.contains(query) -> 3
+            else -> null
+        }
     }
 
     companion object {

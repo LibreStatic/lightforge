@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_sort_modified_newest">Date changed, newest first</string>
+    <string name="album_sort_modified_oldest">Date changed, oldest first</string>
+    <string name="album_sort_name_exact_asc">Name, A to Z (10 before 2)</string>
+    <string name="album_sort_name_exact_desc">Name, Z to A (2 before 10)</string>
+    <string name="album_sort_folder_asc">Folder, A to Z</string>
+    <string name="album_sort_folder_desc">Folder, Z to A</string>
+    <string name="album_sort_random">Random order</string>
+</resources>

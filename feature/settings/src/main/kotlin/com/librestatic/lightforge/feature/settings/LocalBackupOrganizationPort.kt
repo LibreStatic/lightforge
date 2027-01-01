@@ -103,6 +103,16 @@ interface LocalBackupDurableOrganizationPort : LocalBackupOrganizationPort {
         manifest: BackupManifest,
         options: LocalRestoreOrganizationOptions,
     ): LocalRestoreGallerySession
+
+    /**
+     * Starts or continues adding only the files of a backup that was saved without organization.
+     * The session accepts the entries as the manifest lists them.
+     */
+    suspend fun resumePhotosRestore(
+        operationId: String,
+        manifest: BackupManifest,
+    ): LocalRestoreGallerySession =
+        throw UnsupportedOperationException("Restoring without organization is not supported")
 }
 
 /** An interrupted partial was verified and removed; reopen this archive entry once. */

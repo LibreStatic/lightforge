@@ -29,6 +29,10 @@ data class MomentEntity(
     @ColumnInfo(defaultValue = "0") val includeSpecialMedia: Boolean = false,
 )
 
+/**
+ * A photo of a memory: one of the device in media_items, or one of a server in server_items. No foreign key can say
+ * that, so the triggers of [MomentDiscoverySchema] take the row away with its photo, here and in the next tables.
+ */
 @Entity(
     tableName = "moment_members",
     primaryKeys = ["momentId", "ordinal"],
@@ -36,12 +40,6 @@ data class MomentEntity(
         ForeignKey(
             entity = MomentEntity::class,
             parentColumns = ["momentId"], childColumns = ["momentId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-        ForeignKey(
-            entity = MediaItemEntity::class,
-            parentColumns = ["volumeName", "mediaStoreId"],
-            childColumns = ["volumeName", "mediaStoreId"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
@@ -66,12 +64,6 @@ data class MomentMemberEntity(
         ForeignKey(
             entity = MomentEntity::class,
             parentColumns = ["momentId"], childColumns = ["momentId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-        ForeignKey(
-            entity = MediaItemEntity::class,
-            parentColumns = ["volumeName", "mediaStoreId"],
-            childColumns = ["volumeName", "mediaStoreId"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
@@ -110,12 +102,6 @@ data class MomentRunEntity(
         ForeignKey(
             entity = MomentRunEntity::class,
             parentColumns = ["algorithmVersion"], childColumns = ["algorithmVersion"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-        ForeignKey(
-            entity = MediaItemEntity::class,
-            parentColumns = ["volumeName", "mediaStoreId"],
-            childColumns = ["volumeName", "mediaStoreId"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],

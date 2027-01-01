@@ -12,6 +12,7 @@ data class AlbumSummary(
     val latestSortMillis: Long?,
     val cover: MediaKey?,
     val availability: AlbumAvailability,
+    val parentPath: String? = null,
 )
 
 enum class AlbumAvailability { Available, VolumeUnavailable }

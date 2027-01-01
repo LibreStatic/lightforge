@@ -13,8 +13,14 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import java.util.concurrent.atomic.AtomicReference
 
-/** A timestamp-aware annotation effect shared by ExoPlayer preview and Transformer export. */
-class VideoAnnotationEffect(initialLayers: List<VideoAnnotationLayer>) : GlEffect {
+/**
+ * A timestamp-aware annotation effect shared by ExoPlayer preview and Transformer export. [startUs] is where in the whole
+ * video its input begins, for an export that is made in stretches.
+ */
+class VideoAnnotationEffect(
+    initialLayers: List<VideoAnnotationLayer>,
+    private val startUs: Long = 0L,
+) : GlEffect {
     private val layers = AtomicReference(initialLayers.toList())
 
     fun updateLayers(updated: List<VideoAnnotationLayer>) {
@@ -26,13 +32,14 @@ class VideoAnnotationEffect(initialLayers: List<VideoAnnotationLayer>) : GlEffec
     override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean = false
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): BaseGlShaderProgram =
-        VideoAnnotationShaderProgram(context, useHdr, layers)
+        VideoAnnotationShaderProgram(context, useHdr, layers, startUs)
 }
 
 private class VideoAnnotationShaderProgram(
     context: Context,
     useHdr: Boolean,
     private val layers: AtomicReference<List<VideoAnnotationLayer>>,
+    private val startUs: Long,
 ) : BaseGlShaderProgram(useHdr, 1) {
     private val program = try {
         GlProgram(context, R.raw.video_annotation_vertex, R.raw.video_annotation_fragment)
@@ -72,7 +79,7 @@ private class VideoAnnotationShaderProgram(
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         val ink = checkNotNull(inkBitmap)
         val mask = checkNotNull(maskBitmap)
-        VideoAnnotationRasterizer.draw(layers.get(), presentationTimeUs / 1_000L, ink, mask)
+        VideoAnnotationRasterizer.draw(layers.get(), (startUs + presentationTimeUs) / 1_000L, ink, mask)
         try {
             if (inkTexture == -1) inkTexture = GlUtil.createTexture(ink) else GlUtil.setTexture(inkTexture, ink)
             if (maskTexture == -1) maskTexture = GlUtil.createTexture(mask) else GlUtil.setTexture(maskTexture, mask)

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folders_file_sort_modified_newest">Änderungsdatum, neueste zuerst</string>
+    <string name="folders_file_sort_modified_oldest">Änderungsdatum, älteste zuerst</string>
+    <string name="folders_file_sort_name_exact_asc">Name, A bis Z (10 vor 2)</string>
+    <string name="folders_file_sort_name_exact_desc">Name, Z bis A (2 vor 10)</string>
+    <string name="folders_file_sort_folder_asc">Ordner, A bis Z</string>
+    <string name="folders_file_sort_folder_desc">Ordner, Z bis A</string>
+    <string name="folders_file_sort_random">Zufällige Reihenfolge</string>
+    <string name="folders_sort_name_exact">Name (10 vor 2)</string>
+    <string name="folders_sort_changed">Zuletzt geändertes Element</string>
+    <string name="folders_sort_random">Zufällige Reihenfolge</string>
+</resources>

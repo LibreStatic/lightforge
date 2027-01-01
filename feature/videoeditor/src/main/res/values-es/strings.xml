@@ -1,4 +1,4 @@
-<resources><string name="video_editor_title">Editar video</string><string name="video_editor_cancel">Cancelar</string><string name="video_editor_save_copy">Guardar copia</string><string name="video_editor_preview_description">Vista previa de edición de video</string><string name="video_editor_preview_unavailable">Vista previa no disponible</string><string name="video_editor_speed">Velocidad</string><string name="video_editor_audio">Audio</string><string name="video_editor_music">Música</string><string name="video_editor_speed_slow">0,5× Lenta</string><string name="video_editor_speed_normal">1× Normal</string><string name="video_editor_speed_fast">2× Rápida</string><string name="video_editor_original_audio">Audio original</string><string name="video_editor_choose_music">Elegir pista local</string><string name="video_editor_remove_music">Quitar música</string>    <string name="video_editor_trim_description">Recortar de %1$s a %2$s</string>
+<resources><string name="video_editor_title">Editar video</string><string name="video_editor_cancel">Cancelar</string><string name="video_editor_save_copy">Guardar copia</string><string name="video_editor_preview_description">Vista previa de edición de video</string><string name="video_editor_preview_unavailable">Vista previa no disponible</string><string name="video_editor_speed">Velocidad</string><string name="video_editor_audio">Audio</string><string name="video_editor_music">Música</string><string name="video_editor_speed_slow">0,5× Lenta</string><string name="video_editor_speed_normal">1× Normal</string><string name="video_editor_speed_fast">2× Rápida</string><string name="video_editor_original_audio">Audio original</string><string name="video_editor_choose_music">Elige una pista de este dispositivo</string><string name="video_editor_remove_music">Quitar música</string>    <string name="video_editor_trim_description">Recortar de %1$s a %2$s</string>
     <string name="video_editor_audio_description">Volumen del audio original</string>
 
     <string name="video_editor_color">Color</string>
@@ -22,15 +22,15 @@
     <string name="video_editor_hue">Cambio de tono</string>
     <string name="video_editor_luminance">Luminancia</string>
     <string name="video_editor_lut_intensity">Intensidad de LUT</string>
-    <string name="video_editor_import_lut">Importar LUT .cube</string>
+    <string name="video_editor_import_lut">Importar un estilo de color (LUT .cube)</string>
     <string name="video_editor_output_quality">Calidad de salida</string>
     <string name="video_editor_dynamic_range">Rango dinámico</string>
     <string name="video_editor_dynamic_range_sdr">SDR · Rec.709</string>
     <string name="video_editor_dynamic_range_hlg">HDR · HLG</string>
     <string name="video_editor_dynamic_range_hdr10">HDR10 · PQ</string>
-    <string name="video_editor_dynamic_range_sdr_description">Rango dinámico estándar para máxima compatibilidad. Las altas luces LOG se adaptan a Rec.709.</string>
-    <string name="video_editor_dynamic_range_hdr_description">Exporta BT.2020 de 10 bits con margen de hasta 1000 nits. La vista previa del editor se adapta a SDR; el archivo exportado conserva el resultado HDR.</string>
-    <string name="video_editor_hdr_unavailable">La exportación HDR requiere Android 10, OpenGL ES 3 y un codificador HEVC Main10 por hardware en este dispositivo.</string>
+    <string name="video_editor_dynamic_range_sdr_description">Rango dinámico estándar: se ve bien en cualquier pantalla. Las zonas muy brillantes se ajustan para encajar.</string>
+    <string name="video_editor_dynamic_range_hdr_description">Conserva los brillos intensos y los colores más ricos en pantallas HDR. La vista previa aquí está atenuada; el video guardado conserva todo el aspecto HDR.</string>
+    <string name="video_editor_hdr_unavailable">Este dispositivo no puede guardar videos HDR. Necesita Android 10 o posterior y compatibilidad con video HEVC de 10 bits.</string>
     <string name="video_editor_hevc_10bit">HEVC Main10 · 10 bits</string>
     <string name="video_editor_h264">H.264 · compatible de 8 bits</string>
 
@@ -54,9 +54,8 @@
     <string name="video_editor_lut_imported">LUT importado</string>
     <string name="video_editor_lut_import_failed">No se pudo importar el LUT</string>
 
-    <string name="video_editor_hevc_unavailable">Este dispositivo no tiene codificador HEVC Main10. Usa H.264 compatible.</string>
+    <string name="video_editor_hevc_unavailable">Este dispositivo no puede guardar video HEVC de 10 bits. Elige H.264, que se reproduce en todas partes.</string>
     <string name="video_editor_copy_saved">Copia guardada</string>
-    <string name="video_editor_encoder_fallback">Copia guardada con una alternativa compatible con el codificador</string>
     <string name="video_editor_save_failed">No se pudo guardar la copia</string>
     <string name="video_editor_bypass_grade">Ver original</string>
     <string name="video_editor_reset_grade">Restablecer corrección</string>
@@ -71,7 +70,7 @@
     <string name="video_editor_mark_out">Marcar salida</string>
     <string name="video_editor_mark_in_short">Entrada</string>
     <string name="video_editor_mark_out_short">Salida</string>
-    <string name="video_editor_interpolate_frames">Interpolar fotogramas</string>
+    <string name="video_editor_interpolate_frames">Añadir fotogramas intermedios</string>
     <string name="video_editor_interpolate_frames_description">Crea fotogramas intermedios al ralentizar para un movimiento fluido. La exportación tarda más.</string>
     <string name="video_editor_marked_in_at">Entrada marcada en %1$s</string>
     <string name="video_editor_slow_segments">Tramos en cámara lenta</string>
@@ -84,12 +83,12 @@
     <string name="video_editor_audio_muted">Silenciado</string>
     <string name="video_editor_audio_varispeed">Tono ralentizado</string>
     <string name="video_editor_delete_segment">Eliminar tramo</string>
-    <string name="video_editor_cancel_export">Cancelar exportación</string>
+    <string name="video_editor_cancel_export">Cancelar</string>
     <string name="video_editor_export_in_progress">Exportando video</string>
     <string name="video_editor_export_progress_percent">%1$d%%</string>
     <string name="video_editor_slow_overlap">Los tramos en cámara lenta no pueden superponerse</string>
     <string name="video_editor_slow_invalid_range">La salida debe estar después de la entrada</string>
-    <string name="video_editor_transform">Transformar</string>
+    <string name="video_editor_transform">Encuadre</string>
     <string name="video_editor_crop_horizontal">Recorte horizontal</string>
     <string name="video_editor_crop_vertical">Recorte vertical</string>
     <string name="video_editor_straighten">Enderezar</string>
@@ -127,7 +126,7 @@
     <string name="video_editor_delete_annotation">Eliminar capa</string>
     <string name="video_editor_cancel_tracking">Cancelar seguimiento</string>
     <string name="video_editor_tracking_needs_correction">El seguimiento perdió el objeto. Reposiciona la capa en el tiempo marcado y continúa.</string>
-    <string name="video_editor_tracking_failed">Falló el seguimiento del objeto</string>
+    <string name="video_editor_tracking_failed">No se pudo seguir el objeto</string>
     <string name="video_editor_annotation_eraser">Borrador</string>
     <string name="video_editor_annotation_horizontal_position">Posición horizontal</string>
     <string name="video_editor_annotation_vertical_position">Posición vertical</string>
@@ -139,8 +138,8 @@
 <string name="video_editor_export_generating_frames">Generando fotogramas de cámara lenta…</string>
 <string name="video_editor_export_rendering">Procesando el video…</string>
 <string name="video_editor_export_publishing">Guardando en tu galería…</string>
-<string name="video_editor_export_verifying">Verificando el video guardado…</string>
-<string name="video_editor_software_decoder_warning">La decodificación por hardware no está disponible; la vista previa usa software</string>
+<string name="video_editor_export_verifying">Comprobando el video guardado…</string>
+<string name="video_editor_software_decoder_warning">La vista previa puede ir entrecortada en este dispositivo</string>
     <string name="video_editor_profile_standard">Estándar Rec.709</string>
     <string name="video_editor_profile_apple_log">Apple Log</string>
     <string name="video_editor_profile_sony_slog2">Sony S-Log2</string>
@@ -166,9 +165,9 @@
     <string name="video_editor_annotation_color_purple">Morado</string>
     <string name="video_editor_annotation_color_white">Blanco</string>
     <string name="video_editor_annotation_color_black">Negro</string>
-    <string name="video_editor_log_curve_only_note">Este ajuste solo linealiza la curva LOG; la conversión del gamut de cámara no se aplica automáticamente.</string>
-    <string name="video_editor_log_gamut_converted_note">OpenCine Log 2 se convierte de BT.2020 a Rec.709 automáticamente, y sus altas luces se suavizan en vez de recortarse.</string>
-    <string name="video_editor_lut_unavailable">La LUT seleccionada falta o está dañada. Elígela o impórtala de nuevo.</string>
+    <string name="video_editor_log_curve_only_note">Esto solo corrige el aspecto plano LOG de la cámara. No cambia los colores de la cámara automáticamente.</string>
+    <string name="video_editor_log_gamut_converted_note">Los colores de OpenCine Log 2 se ajustan automáticamente para pantallas normales, y las zonas brillantes se atenúan suavemente en lugar de cortarse.</string>
+    <string name="video_editor_lut_unavailable">No se puede usar el archivo LUT seleccionado. Elígelo o impórtalo de nuevo.</string>
     <string name="video_editor_discard_title">¿Descartar los cambios?</string>
     <string name="video_editor_discard_message">Tus cambios no se han guardado como copia.</string>
     <string name="video_editor_discard_confirm">Descartar</string>
@@ -205,7 +204,7 @@
     <string name="video_editor_output_result">Resultado</string>
     <string name="video_editor_output_format">Formato</string>
     <string name="video_editor_output_auto">Auto</string>
-    <string name="video_editor_output_codec_auto_hint">Auto usa H.264, o HEVC para 10 bits y HDR, y conserva el códec original si no hace falta recodificar.</string>
+    <string name="video_editor_output_codec_auto_hint">Auto elige por ti: H.264 se reproduce en todas partes, mientras que HEVC crea archivos más pequeños y es necesario para HDR y video de 10 bits. Si no hace falta cambiar nada, se mantiene el formato original.</string>
     <string name="video_editor_output_codec_unsupported">No disponible en este dispositivo: %1$s</string>
     <string name="video_editor_output_quality_section">Calidad</string>
     <string name="video_editor_output_original">Original</string>
@@ -220,10 +219,10 @@
     <string name="video_editor_output_width">Ancho</string>
     <string name="video_editor_output_height">Alto</string>
     <string name="video_editor_output_size_invalid">Usa números enteros de 16 a 8192.</string>
-    <string name="video_editor_output_no_upscale">Los tamaños mayores están desactivados: nunca se amplía.</string>
+    <string name="video_editor_output_no_upscale">Los tamaños mayores están desactivados: los videos nunca se amplían.</string>
     <string name="video_editor_output_frame_rate">Fotogramas por segundo</string>
     <string name="video_editor_output_fps">%1$s fps</string>
-    <string name="video_editor_output_no_faster_rate">Las tasas mayores están desactivadas: nunca se inventan fotogramas.</string>
+    <string name="video_editor_output_no_faster_rate">Las velocidades de fotogramas más altas están desactivadas: la app no puede añadir fotogramas a un video.</string>
     <string name="video_editor_output_aspect">Relación de aspecto</string>
     <string name="video_editor_output_mode_stretch">Estirar</string>
     <string name="video_editor_output_mode_crop">Recortar</string>
@@ -238,16 +237,16 @@
     <string name="video_editor_output_kbps">%1$d kbps</string>
     <string name="video_editor_output_mbps">%1$s Mbps</string>
     <string name="video_editor_output_no_audio">Sin audio</string>
-    <string name="video_editor_output_lossless">Copia sin pérdida: no hace falta recodificar, se conserva la calidad original.</string>
+    <string name="video_editor_output_lossless">Copia sin pérdida: no hace falta volver a guardar nada, así que se conserva la calidad original.</string>
     <string name="video_editor_output_reset">Restablecer original</string>
-    <string name="video_editor_output_reason_fallback_hevc">Este dispositivo no puede codificar %1$s, así que se usa HEVC.</string>
-    <string name="video_editor_output_reason_fallback_h264">Este dispositivo no puede codificar %1$s, así que se usa H.264.</string>
-    <string name="video_editor_output_reason_hdr_hevc">El HDR se guarda en HEVC, no en %1$s.</string>
-    <string name="video_editor_output_reason_clamped">Se redujo el tamaño al máximo que este dispositivo puede codificar.</string>
+    <string name="video_editor_output_reason_fallback_hevc">Este dispositivo no puede guardar %1$s, así que se usa HEVC.</string>
+    <string name="video_editor_output_reason_fallback_h264">Este dispositivo no puede guardar %1$s, así que se usa H.264.</string>
+    <string name="video_editor_output_reason_hdr_hevc">El HDR necesita HEVC, así que se guarda como HEVC en lugar de %1$s.</string>
+    <string name="video_editor_output_reason_clamped">El tamaño se redujo al máximo que admite este dispositivo.</string>
     <string name="video_editor_output_reason_frame_rate">El límite de fotogramas es igual o mayor que el del video, así que no se descarta ninguno.</string>
     <string name="video_editor_output_reason_short_side">El video es más pequeño que el tamaño elegido y no se amplía.</string>
     <string name="video_editor_output_codec_slow">%1$s (lento)</string>
-    <string name="video_editor_output_codec_software">Este dispositivo codifica %1$s por software: guardar tarda mucho más.</string>
+    <string name="video_editor_output_codec_software">Este dispositivo guarda %1$s con lentitud: guardar tardará mucho más.</string>
     <string name="video_editor_output_music_only">Solo música</string>
     <string name="video_editor_output_audio_remove_music">Quita el sonido original; la música añadida se mantiene.</string>
     <string name="video_editor_hevc_8bit">HEVC · 8 bits</string>

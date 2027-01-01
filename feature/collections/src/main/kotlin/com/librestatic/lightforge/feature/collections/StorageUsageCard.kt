@@ -141,6 +141,7 @@ fun StorageUsageCard(
                 val openLabel = stringResource(R.string.cleanup_storage_open_folder)
                 storage.folders.forEachIndexed { index, folder ->
                     val name = cleanupFolderLabel(folder.relativePath, folder.name) ?: unknown
+                    val parent = cleanupFolderParent(folder.relativePath)
                     Column(
                         Modifier.fillMaxWidth().clickable(onClickLabel = openLabel, role = Role.Button) { onOpenFolder(folder) }
                             .padding(vertical = 4.dp)
@@ -148,13 +149,23 @@ fun StorageUsageCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         val nameContent: @Composable (Modifier) -> Unit = { m ->
-                            Text(
-                                name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = m,
-                            )
+                            Column(m) {
+                                Text(
+                                    name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (parent != null) {
+                                    Text(
+                                        parent,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                         val summaryContent: @Composable () -> Unit = {
                             Text(

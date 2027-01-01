@@ -1,10 +1,10 @@
-<resources><string name="viewer_favorite">Favorite</string><string name="viewer_unfavorite">Unfavorite</string><string name="viewer_share">Share</string><string name="viewer_share_private">Share without location</string><string name="viewer_details">Details</string><string name="viewer_edit">Edit</string><string name="viewer_trash">Move to trash</string><string name="viewer_pill_delete">Delete</string><string name="viewer_pill_restore">Restore</string><string name="viewer_unsupported">This format is corrupt or unsupported.</string><string name="viewer_play">Play</string><string name="viewer_pause">Pause</string><string name="viewer_unmute">Unmute</string><string name="viewer_mute">Mute</string><string name="viewer_enable_loop">Enable video loop</string><string name="viewer_disable_loop">Disable video loop</string><string name="viewer_photo_description">Photo viewer</string><string name="viewer_video_description">Video viewer</string><string name="viewer_back">Back</string><string name="viewer_more">More options</string><string name="viewer_thumbnail_photo">Photo, %1$s</string><string name="viewer_thumbnail_video">Video, %1$s</string><string name="viewer_video_timeline_position">Video timeline, %1$s of %2$s</string><string name="viewer_close_video_timeline">Close video timeline</string>    <string name="viewer_slow_motion_buffering">Preparing AI slow motion…</string>
+<resources><string name="viewer_favorite">Favorite</string><string name="viewer_unfavorite">Unfavorite</string><string name="viewer_share">Share</string><string name="viewer_share_private">Share without location</string><string name="viewer_details">Details</string><string name="viewer_edit">Edit</string><string name="viewer_trash">Move to trash</string><string name="viewer_pill_delete">Delete</string><string name="viewer_pill_restore">Restore</string><string name="viewer_unsupported">This format is corrupt or unsupported.</string><string name="viewer_play">Play</string><string name="viewer_pause">Pause</string><string name="viewer_unmute">Unmute</string><string name="viewer_mute">Mute</string><string name="viewer_enable_loop">Enable video loop</string><string name="viewer_disable_loop">Disable video loop</string><string name="viewer_photo_description">Photo viewer</string><string name="viewer_video_description">Video viewer</string><string name="viewer_back">Back</string><string name="viewer_more">More options</string><string name="viewer_thumbnail_photo">Photo, %1$s</string><string name="viewer_thumbnail_video">Video, %1$s</string><string name="viewer_video_timeline_position">Video timeline, %1$s of %2$s</string><string name="viewer_show_video_frames">Show video frames</string><string name="viewer_hide_video_frames">Hide video frames</string>    <string name="viewer_slow_motion_buffering">Preparing AI slow motion…</string>
     <string name="viewer_slow_motion_preview">AI slow-motion preview</string>
     <string name="viewer_save_slow_motion_clip">Save slow-mo clip</string>
     <string name="viewer_dismiss_slow_motion_clip">Dismiss slow-mo clip</string>
     <string name="viewer_slow_motion_saved">Slow-motion clip saved</string>
     <string name="viewer_slow_motion_save_failed">Could not save the slow-motion clip</string>
-<string name="viewer_rename">Rename</string><string name="viewer_copy_to">Copy to folder</string><string name="viewer_move_to">Move to folder</string><string name="viewer_move_to_private">Move to private album</string><string name="viewer_open_with">Open with</string><string name="viewer_set_as">Set as</string><string name="viewer_print">Print</string><string name="viewer_repair_date">Edit date and time</string><string name="viewer_file_name">File name</string><string name="viewer_choose_app">Choose an app</string><string name="viewer_copy_complete">Copy created</string><string name="viewer_move_copy_complete">Copy created; approve removal of the original to finish moving</string><string name="viewer_action_unavailable">This action is unavailable</string><string name="viewer_software_decoder_warning">Hardware decoding is unavailable; using a software decoder</string>
+<string name="viewer_rename">Rename</string><string name="viewer_copy_to">Copy to folder</string><string name="viewer_move_to">Move to folder</string><string name="viewer_move_to_private">Move to private album</string><string name="viewer_open_with">Open with</string><string name="viewer_set_as">Set as</string><string name="viewer_print">Print</string><string name="viewer_repair_date">Edit date and time</string><string name="viewer_file_name">File name</string><string name="viewer_choose_app">Choose an app</string><string name="viewer_copy_complete">Copy created</string><string name="viewer_move_copy_complete">Copy created; approve removal of the original to finish moving</string><string name="viewer_action_unavailable">This action is unavailable</string><string name="viewer_software_decoder_warning">This video may not play smoothly on this device</string>
     <string name="viewer_text_clip_label">Recognized text</string>
     <string name="viewer_text_copied">Text copied</string>
     <string name="viewer_text_no_app">No app can handle this</string>
@@ -21,10 +21,6 @@
     <string name="viewer_text_recognizing">Reading text…</string>
     <string name="viewer_close_details">Close details</string>
     <string name="viewer_shortcut_hint">%1$s (%2$s)</string>
-    <string name="viewer_show_more_thumbnails">Show more thumbnails</string>
-    <string name="viewer_show_fewer_thumbnails">Show fewer thumbnails</string>
-    <string name="viewer_thumbnails_more">More</string>
-    <string name="viewer_thumbnails_fewer">Less</string>
     <string name="viewer_trash_confirm_title">Move this item to the trash?</string>
     <string name="viewer_delete_confirm_title">Delete this item permanently?</string>
     <string name="viewer_cancel">Cancel</string>
@@ -51,6 +47,7 @@
     <string name="viewer_face_to_face_exit">Exit face to face</string>
     <string name="viewer_face_to_face_position">%1$d / %2$d</string>
     <string name="viewer_playback_speed">Playback speed</string>
+    <string name="viewer_playback_speed_value">Playback speed: %1$s</string>
     <string name="viewer_playback_speed_normal">Normal</string>
     <string name="viewer_playback_speed_description">Playback speed, %1$s</string>
     <string name="viewer_tracks">Audio and subtitles</string>
@@ -113,10 +110,10 @@
     <string name="viewer_qr_label_coordinates">Coordinates</string>
     <string name="viewer_qr_label_query">Search</string>
     <string name="viewer_qr_security_open">Open (no password)</string>
-    <string name="viewer_qr_warn_not_https">This link does not use HTTPS, so the connection is not encrypted.</string>
+    <string name="viewer_qr_warn_not_https">This link isn’t secure: the connection is not encrypted.</string>
     <string name="viewer_qr_warn_lookalike">The address uses unusual characters and may imitate another site. Check it carefully.</string>
     <string name="viewer_qr_warn_userinfo">The address has a username before the site name, a common trick to disguise links.</string>
-    <string name="viewer_qr_warn_unsafe">This text starts with a script or data scheme, so it can only be copied.</string>
+    <string name="viewer_qr_warn_unsafe">This text could run code, so it can only be copied.</string>
     <string name="viewer_qr_act_open">Open</string>
     <string name="viewer_qr_act_copy">Copy</string>
     <string name="viewer_qr_act_share">Share</string>
@@ -144,7 +141,11 @@
     <string name="viewer_ab_loop_b_later">Move B 0.1 s later</string>
     <string name="viewer_ab_loop_active_description">A–B loop active, opens playback options</string>
     <string name="background_audio_channel_name">Background audio</string>
-    <string name="background_audio_channel_description">Shown while a video keeps playing its audio after you leave the app</string>
+    <string name="background_audio_channel_description">Shown while audio plays, also after you leave the app</string>
     <string name="background_audio_close">Close</string>
     <string name="viewer_cast">Cast to TV</string>
+    <string name="viewer_unsupported_title">Can\'t show this file</string>
+    <string name="viewer_unsupported_hint">To try another app, use %1$s.</string>
+    <string name="viewer_unsupported_hint_action">More options › Open with</string>
+    <string name="viewer_server_gone">The server is not answering. Check your connection and that the server is on.</string>
 </resources>

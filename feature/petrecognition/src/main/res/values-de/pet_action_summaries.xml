@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pet_download_summary">Lädt die Erkennungsmodelle einmalig auf das Gerät</string>
-    <string name="pet_import_summary">Lädt ein bereits geprüftes Modellpaket, ohne Download</string>
-    <string name="pet_enable_summary">Aktiviert die Tiererkennung mit den installierten Modellen</string>
-    <string name="pet_analyze_summary">Sucht Katzen und Hunde in den Fotos auf diesem Gerät</string>
-    <string name="pet_reason_models_missing">Lade zuerst die Modelle herunter</string>
+    <string name="pet_download_summary">Lade die Dateien herunter, die die Tiererkennung braucht (einmalig)</string>
+    <string name="pet_import_summary">Verwende eine bereits vorhandene Datei, statt sie herunterzuladen</string>
+    <string name="pet_enable_summary">Erkenne deine Haustiere in Fotos</string>
+    <string name="pet_analyze_summary">Finde Katzen und Hunde in den Fotos auf diesem Gerät</string>
+    <string name="pet_reason_models_missing">Lade zuerst die Dateien herunter</string>
     <string name="pet_reason_analysis_running">Die Analyse läuft bereits</string>
     <string name="pet_reason_busy">Warte, bis die aktuelle Aufgabe abgeschlossen ist</string>
 </resources>

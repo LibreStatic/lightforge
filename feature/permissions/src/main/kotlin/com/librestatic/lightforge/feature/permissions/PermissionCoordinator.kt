@@ -21,6 +21,7 @@ enum class PermissionRequestPurpose {
     InitialMediaAccess,
     ReselectMedia,
     LocationMetadata,
+    AudioAccess,
 }
 
 data class PermissionRequestPlan(
@@ -53,11 +54,25 @@ class PermissionCoordinator internal constructor(
     private val mutableAccess = MutableStateFlow(evaluateCurrentAccess())
     val access: StateFlow<LibraryAccess> = mutableAccess.asStateFlow()
 
+    private val mutableAudioAccess = MutableStateFlow(evaluateCurrentAudioAccess())
+
+    /**
+     * Audio is granted on its own and only whole: Android has no "selected files" choice for it. It is kept
+     * apart from [access] so that photos and videos never depend on it, nor audio on them.
+     */
+    val audioAccess: StateFlow<GrantLevel> = mutableAudioAccess.asStateFlow()
+
     override fun onResume(owner: LifecycleOwner) {
         revalidate()
     }
 
-    fun revalidate(): LibraryAccess = evaluateCurrentAccess().also { mutableAccess.value = it }
+    fun revalidate(): LibraryAccess {
+        revalidateAudio()
+        return evaluateCurrentAccess().also { mutableAccess.value = it }
+    }
+
+    /** The audio grant as it is now, not as last observed: a read of the audio must not trust an old answer. */
+    fun revalidateAudio(): GrantLevel = evaluateCurrentAudioAccess().also { mutableAudioAccess.value = it }
 
     fun initialMediaRequest(
         includeImages: Boolean = true,
@@ -84,6 +99,19 @@ class PermissionCoordinator internal constructor(
         purpose = PermissionRequestPurpose.LocationMetadata,
         permissions = listOf(Manifest.permission.ACCESS_MEDIA_LOCATION),
     )
+
+    /** Asked when the person first opens audio, never together with the photos and videos of the first start. */
+    fun audioRequest(): PermissionRequestPlan = PermissionRequestPlan(
+        purpose = PermissionRequestPurpose.AudioAccess,
+        permissions = listOf(audioPermission),
+    )
+
+    /** Up to API 32 one permission covers every kind of media, audio included. */
+    private val audioPermission: String
+        get() = if (sdkInt <= 32) Manifest.permission.READ_EXTERNAL_STORAGE else Manifest.permission.READ_MEDIA_AUDIO
+
+    private fun evaluateCurrentAudioAccess(): GrantLevel =
+        if (grantReader.isGranted(audioPermission)) GrantLevel.Full else GrantLevel.None
 
     private fun evaluateCurrentAccess(): LibraryAccess {
         val location = grantReader.isGranted(Manifest.permission.ACCESS_MEDIA_LOCATION)

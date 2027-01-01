@@ -1,29 +1,16 @@
 package com.librestatic.lightforge.feature.photos
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.res.stringResource
@@ -31,15 +18,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
-import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
-import com.librestatic.lightforge.core.designsystem.MediaSelectionOverlay
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaGridTile
+import com.librestatic.lightforge.core.designsystem.MediaGridTilePlaceholder
+import com.librestatic.lightforge.core.designsystem.mediaTileDate
+import com.librestatic.lightforge.core.designsystem.mediaTileDescription
+import com.librestatic.lightforge.core.designsystem.mediaTileGridLayout
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.core.designsystem.videoDurationDescription
 import com.librestatic.lightforge.core.designsystem.RetainGridThumbnailViewport
-import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
-import com.librestatic.lightforge.core.designsystem.GalleryShapes
-import androidx.compose.ui.draw.clip
 import com.librestatic.lightforge.core.designsystem.LocalMediaDragOutProvider
 import com.librestatic.lightforge.core.designsystem.lazyGridDragSelection
 import com.librestatic.lightforge.core.designsystem.longPressTogglesSelection
@@ -66,14 +56,14 @@ fun MediaCollectionGrid(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val state = rememberLazyGridState()
         val dragOutAvailable = LocalMediaDragOutProvider.current != null
-        val layout = com.librestatic.lightforge.core.designsystem.mediaGridLayout(maxWidth)
+        val layout = mediaTileGridLayout(maxWidth, LocalThumbnailTileSettings.current)
         val columns = layout.columns
         val sizePx = layout.cellSizePx(LocalDensity.current.density)
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = state,
-            horizontalArrangement = Arrangement.spacedBy(GalleryGridMetrics.Gap),
-            verticalArrangement = Arrangement.spacedBy(GalleryGridMetrics.Gap),
+            horizontalArrangement = Arrangement.spacedBy(layout.gap),
+            verticalArrangement = Arrangement.spacedBy(layout.gap),
             contentPadding = layout.contentPadding(
                 bottom = com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding(96.dp),
             ),
@@ -93,84 +83,74 @@ fun MediaCollectionGrid(
                 items.itemSnapshotList.getOrNull(index)?.key?.let { "${it.volumeName}:${it.mediaStoreId}" } ?: "pending:$index"
             }) { index ->
                 items[index]?.let { media ->
-                    val request = media.request(sizePx)
-                    val bitmap by produceState(thumbnailLoader.cached(request), request, thumbnailLoader) {
-                        if (value == null) value = runCatching { thumbnailLoader.load(request) }.getOrNull()
-                    }
+                    val selected = isSelected(media)
+                    val (bitmap, failed) = rememberMediaTilePicture(thumbnailLoader, media.request(sizePx))
                     val isVideo = media.kind == MediaKind.Video
-                    val description = com.librestatic.lightforge.core.designsystem.mediaTileDescription(
-                        base = if (isVideo) {
-                            com.librestatic.lightforge.core.designsystem.videoDurationDescription(media.durationMillis, media.detailsPending)
-                        } else {
-                            stringResource(R.string.photo_thumbnail_description)
-                        },
+                    val kindText = if (isVideo) {
+                        videoDurationDescription(media.durationMillis, media.detailsPending)
+                    } else {
+                        stringResource(R.string.photo_thumbnail_description)
+                    }
+                    val date = mediaTileDate(media.timelineSortMillis)
+                    val description = mediaTileDescription(
+                        base = listOfNotNull(kindText, media.displayName, date).joinToString(", "),
                         isFavorite = media.isFavorite,
                         displayName = media.displayName,
                         isVideo = isVideo,
+                        failed = failed,
                     )
-                    Box(
-                        galleryGridItemAnimation().fillMaxWidth().aspectRatio(1f).clip(GalleryShapes.Thumbnail).clearAndSetSemantics {
-                            contentDescription = description
-                            selected = isSelected(media)
-                            onClick {
-                                if (selectionMode) onSelectionChange(media, !isSelected(media)) else onOpen(media)
-                                true
-                            }
-                            onLongClick {
-                                if (!selectionMode) onSelectionModeChange(true)
-                                onSelectionChange(media, !isSelected(media))
-                                true
-                            }
-                        }.combinedClickable(
-                            onClick = {
-                                if (selectionMode) onSelectionChange(media, !isSelected(media)) else onOpen(media)
-                            },
-                            onLongClick = {
-                                // A long press on a selected tile starts its drag out; it must not deselect it.
-                                if (longPressTogglesSelection(isSelected(media), dragOutAvailable)) {
+                    Box(galleryGridItemAnimation()) {
+                        val press = rememberMediaTilePress()
+                        MediaGridTile(
+                            press = press,
+                            mediaKey = media.key,
+                            kind = media.kind,
+                            title = media.displayName ?: kindText,
+                            displayName = media.displayName,
+                            isFavorite = media.isFavorite,
+                            durationMillis = media.durationMillis,
+                            bitmap = bitmap,
+                            failed = failed,
+                            sizePx = sizePx,
+                            modifier = Modifier.clearAndSetSemantics {
+                                contentDescription = description
+                                this.selected = selected
+                                onClick {
+                                    if (selectionMode) onSelectionChange(media, !isSelected(media)) else onOpen(media)
+                                    true
+                                }
+                                onLongClick {
                                     if (!selectionMode) onSelectionModeChange(true)
                                     onSelectionChange(media, !isSelected(media))
+                                    true
                                 }
-                            },
-                        ).mediaDragOut(
-                            key = media.key,
-                            kind = media.kind,
-                            selected = isSelected(media),
-                            thumbnail = bitmap,
-                            enabled = !media.isTrashed && !media.isHiddenOverlay,
-                        ),
-                    ) {
-                        bitmap?.let {
-                            Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        } ?: Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
-                        if (media.kind == MediaKind.Image) {
-                            com.librestatic.lightforge.core.designsystem.AnimatedMediaTile(
-                                uri = com.librestatic.lightforge.core.designsystem.mediaStoreImageUri(media.key.volumeName, media.key.mediaStoreId),
-                                displayName = media.displayName,
-                                sizePx = sizePx,
-                            )
-                        }
-                        com.librestatic.lightforge.core.designsystem.MediaTileBadges(
-                            isFavorite = media.isFavorite,
-                            displayName = media.displayName,
-                            isVideo = media.kind == MediaKind.Video,
-                            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                        )
-                        if (media.kind == MediaKind.Video) {
-                            VideoDurationBadge(
-                                media.durationMillis, Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                                pending = media.detailsPending,
-                            )
-                        }
-                        MediaSelectionOverlay(isSelected(media), shape = GalleryShapes.Thumbnail)
-                        com.librestatic.lightforge.core.designsystem.MediaSelectionAffordance(
-                            visible = selectionMode && !isSelected(media),
+                            }.combinedClickable(
+                                interactionSource = press.source,
+                                indication = press.indication,
+                                onClick = {
+                                    if (selectionMode) onSelectionChange(media, !isSelected(media)) else onOpen(media)
+                                },
+                                onLongClick = {
+                                    // A long press on a selected tile starts its drag out; it must not deselect it.
+                                    if (longPressTogglesSelection(isSelected(media), dragOutAvailable)) {
+                                        if (!selectionMode) onSelectionModeChange(true)
+                                        onSelectionChange(media, !isSelected(media))
+                                    }
+                                },
+                            ).mediaDragOut(
+                                key = media.key,
+                                kind = media.kind,
+                                selected = selected,
+                                thumbnail = bitmap,
+                                enabled = !media.isTrashed && !media.isHiddenOverlay,
+                            ),
+                            supportingText = date,
+                            detailsPending = media.detailsPending,
+                            selected = selected,
+                            selecting = selectionMode,
                         )
                     }
-                } ?: Box(
-                    Modifier.fillMaxWidth().aspectRatio(1f).clip(GalleryShapes.Thumbnail)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                )
+                } ?: MediaGridTilePlaceholder()
             }
         }
         RetainGridThumbnailViewport(

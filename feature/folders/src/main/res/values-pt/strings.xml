@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="folders_internal_storage">Armazenamento interno</string>
+    <string name="folders_on_servers">Nos seus servidores</string>
     <string name="folders_files_in_folder">Arquivos desta pasta</string>
     <string name="folders_empty_title">Nenhuma pasta no dispositivo</string>
     <string name="folders_empty_body">As pastas com fotos e vídeos aparecerão aqui.</string>
@@ -59,9 +60,9 @@
     <string name="folders_photo">Foto</string>
     <string name="folders_revoked_action">Mostrar pastas</string>
     <plurals name="folders_revoked_notice">
-        <item quantity="one">O acesso a todos os arquivos está desativado, mas %1$d pasta continua oculta pelo Lightforge. Mostre-a para ver as fotos novamente.</item>
-        <item quantity="many">O acesso a todos os arquivos está desativado, mas %1$d pastas continuam ocultas pelo Lightforge. Mostre-as para ver as fotos novamente.</item>
-        <item quantity="other">O acesso a todos os arquivos está desativado, mas %1$d pastas continuam ocultas pelo Lightforge. Mostre-as para ver as fotos novamente.</item>
+        <item quantity="one">A permissão para gerenciar todos os arquivos está desativada, mas %1$d pasta continua oculta pelo Lightforge. Exiba-a novamente para ver as fotos dela.</item>
+        <item quantity="many">A permissão para gerenciar todos os arquivos está desativada, mas %1$d pastas continuam ocultas pelo Lightforge. Exiba-as novamente para ver as fotos delas.</item>
+        <item quantity="other">A permissão para gerenciar todos os arquivos está desativada, mas %1$d pastas continuam ocultas pelo Lightforge. Exiba-as novamente para ver as fotos delas.</item>
     </plurals>
     <string name="folders_new_title">Nova pasta</string>
     <string name="folders_new_confirm">Criar</string>
@@ -142,9 +143,9 @@
         <item quantity="other">%1$d subpastas</item>
     </plurals>
     <plurals name="folders_delete_other">
-        <item quantity="one">%1$d arquivo não é foto nem vídeo (um documento, áudio ou dados de app)</item>
-        <item quantity="many">%1$d arquivos não são fotos nem vídeos (documentos, áudio ou dados de apps)</item>
-        <item quantity="other">%1$d arquivos não são fotos nem vídeos (documentos, áudio ou dados de apps)</item>
+        <item quantity="one">%1$d arquivo não é foto nem vídeo (por exemplo, um documento ou um arquivo de áudio)</item>
+        <item quantity="many">%1$d arquivos não são fotos nem vídeos (por exemplo, documentos ou arquivos de áudio)</item>
+        <item quantity="other">%1$d arquivos não são fotos nem vídeos (por exemplo, documentos ou arquivos de áudio)</item>
     </plurals>
     <plurals name="folders_delete_hidden">
         <item quantity="one">%1$d foto ou vídeo está oculto na galeria</item>
@@ -190,6 +191,7 @@
     <string name="folders_view_files_filter_header">Mostrar arquivos</string>
     <string name="folders_view_files_as_list">Mostrar arquivos como lista</string>
     <string name="folders_view_files_as_list_supporting">Um arquivo por linha, com nome, tamanho e data</string>
+    <string name="folders_view_details_supporting">Adiciona o nome, o tamanho e a data abaixo de cada arquivo. Vale para todas as telas com fotos, não só para esta pasta.</string>
     <string name="folders_file_sort_newest">Mais recentes primeiro</string>
     <string name="folders_file_sort_oldest">Mais antigos primeiro</string>
     <string name="folders_file_sort_name_asc">Nome, de A a Z</string>
@@ -199,19 +201,21 @@
     <string name="folders_file_filter_all">Fotos e vídeos</string>
     <string name="folders_file_filter_images">Somente fotos</string>
     <string name="folders_file_filter_videos">Somente vídeos</string>
+    <string name="folders_file_filter_audio">Somente áudio</string>
+    <string name="folders_audio_in_folder">Áudio</string>
     <string name="batch_rename_title">Renomear ficheiros</string>
     <string name="batch_rename_pattern_label">Padrão de nome</string>
-    <string name="batch_rename_hint">Variáveis: {date}, {time}, {n:3} sequência, {name} nome original, {album}. A extensão é mantida.</string>
+    <string name="batch_rename_hint">Use {date}, {time}, {n:3} para um número, {name} para o nome original e {album}. O final do arquivo (como .jpg) é mantido.</string>
     <string name="batch_rename_error_unclosedbrace">O padrão tem um { sem o } de fecho.</string>
     <string name="batch_rename_error_unmatchedclosingbrace">O padrão tem um } sem o { de abertura.</string>
-    <string name="batch_rename_error_unknowntoken">Variável desconhecida. Use date, time, n, name ou album.</string>
+    <string name="batch_rename_error_unknowntoken">Código desconhecido. Use date, time, n, name ou album.</string>
     <string name="batch_rename_error_baddateformat">Formato de data ou hora inválido.</string>
     <string name="batch_rename_error_badsequence">Sequência inválida. Use {n} ou {n:3}.</string>
     <string name="batch_rename_status_suffix">Número adicionado</string>
     <string name="batch_rename_status_invalid">Nome inválido</string>
     <string name="batch_rename_status_unchanged">Sem alterações</string>
-    <string name="batch_rename_sidecars_renamed">Os ficheiros auxiliares (como .xmp) são renomeados com as respetivas fotos.</string>
-    <string name="batch_rename_sidecars_untouched">Os ficheiros auxiliares (como .xmp) não são alterados.</string>
+    <string name="batch_rename_sidecars_renamed">Os arquivos complementares (como .xmp) são renomeados junto com as fotos.</string>
+    <string name="batch_rename_sidecars_untouched">Os arquivos complementares (como .xmp) são mantidos como estão.</string>
     <string name="batch_rename_progress">A renomear %1$d de %2$d</string>
     <string name="batch_rename_cancel">Cancelar</string>
     <string name="batch_rename_preview">Pré-visualização</string>
@@ -220,4 +224,6 @@
         <item quantity="many">Renomear %1$d ficheiros</item>
         <item quantity="other">Renomear %1$d ficheiros</item>
     </plurals>
+    <string name="folders_stop_showing_in_photos">Deixar de mostrar em Fotos</string>
+    <string name="folders_on_server">Em %1$s</string>
 </resources>

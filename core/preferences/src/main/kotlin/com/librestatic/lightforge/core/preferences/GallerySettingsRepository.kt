@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.core.preferences
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import java.time.LocalDate
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -12,6 +14,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.librestatic.lightforge.core.model.AudioKind
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
@@ -133,7 +136,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     .forEach { (field, value) ->
                         merged.getJSONObject(field.section).put(field.key, field.jsonValue(value))
                     }
-                encode(target, merged.toSettings().normalized())
+                encode(target, merged.toSettings().withDeviceState(current).normalized())
                 val revision = advance(target)
                 val added = Receipt(review.operationId, document.sha256, selected, revision)
                 target[receiptsKey] = (prior + added).map { it.encode() }.toSet()
@@ -147,6 +150,33 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         store.data
             .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
             .map(::decode)
+
+    /** See [HiddenMemoryCards]. A choice about this library, so it stays out of exports. */
+    val hiddenMemoryCards: Flow<Set<String>> =
+        store.data.map { it[Keys.HiddenMemoryCards].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setMemoryCardHidden(entry: String, hidden: Boolean, today: Long = LocalDate.now().toEpochDay()) {
+        store.edit { target ->
+            val current = target[Keys.HiddenMemoryCards].orEmpty()
+            target[Keys.HiddenMemoryCards] = HiddenMemoryCards.prune(if (hidden) current + entry else current - entry, today)
+        }
+    }
+
+    /** Every hidden card is shown again. Returns what was hidden, so that it can be put back. */
+    suspend fun clearHiddenMemoryCards(): Set<String> {
+        var cleared = emptySet<String>()
+        store.edit { target ->
+            cleared = target[Keys.HiddenMemoryCards].orEmpty()
+            target.remove(Keys.HiddenMemoryCards)
+        }
+        return cleared
+    }
+
+    suspend fun hideMemoryCards(entries: Set<String>, today: Long = LocalDate.now().toEpochDay()) {
+        store.edit { target ->
+            target[Keys.HiddenMemoryCards] = HiddenMemoryCards.prune(target[Keys.HiddenMemoryCards].orEmpty() + entries, today)
+        }
+    }
 
     suspend fun update(transform: (GallerySettings) -> GallerySettings) {
         store.edit { target ->
@@ -251,8 +281,20 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
             "Unsupported settings version"
         }
         store.edit { target ->
-            encode(target, parsed.normalized())
+            encode(target, parsed.withDeviceState(decode(target)).normalized())
             advance(target)
+        }
+    }
+
+    /** What an export leaves out because it only means something on this device. */
+    private fun GallerySettings.withDeviceState(current: GallerySettings) =
+        copy(thumbnails = thumbnails.withScreensOf(current.thumbnails))
+
+    /** Remembers a screen the app is shown on. Not a choice, so it does not count as a settings change. */
+    suspend fun rememberGridScreen(screen: GridScreen) {
+        store.edit { target ->
+            val thumbnails = decode(target).thumbnails
+            if (!thumbnails.knowsScreen(screen)) target[Keys.GridScreens] = GridScreensCodec.encode(thumbnails.withScreen(screen).gridScreens)
         }
     }
 
@@ -312,6 +354,10 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                 gridColumns = thumbnails.gridColumns.takeIf { it == AutoGridColumns }
                     ?: thumbnails.gridColumns.coerceIn(MinGridColumns, MaxGridColumns),
             ),
+            audio = audio.copy(kinds = audio.kinds.ifEmpty { AudioKind.Default }),
+            navigationPanel = navigationPanel.copy(
+                idleSeconds = navigationPanel.idleSeconds.takeIf { it in NavigationPanelSettings.IdleSeconds } ?: 5,
+            ),
             security =
                 security.copy(
                     relockTimeoutMinutes =
@@ -334,6 +380,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                             p[Keys.LibrarySort]?.enumOrDefault(LibrarySort.DateTaken)
                                 ?: LibrarySort.DateTaken,
                         ascending = p[Keys.LibraryAscending] ?: false,
+                        // Only the shuffled order has a seed, or the default settings would not compare as the default.
+                        shuffleSeed = p[Keys.LibraryShuffleSeed]?.takeIf { p[Keys.LibrarySort] == LibrarySort.Random.name } ?: 0,
                         albumSidePanelOpen = p[Keys.AlbumSidePanelOpen],
                         collectionOrder = runCatching { CollectionLayoutPolicy.decode(p[Keys.CollectionOrder].orEmpty()) }.getOrDefault(emptyList()),
                         hiddenCollections = runCatching { CollectionLayoutPolicy.decode(p[Keys.HiddenCollections].orEmpty()).toSet() }.getOrDefault(emptySet()),
@@ -373,8 +421,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         sphereGyro = p[Keys.SphereGyro] ?: false,
                         videoScrubbingMode =
                             p[Keys.VideoScrubbingMode]?.enumOrDefault(
-                                VideoScrubbingMode.LegacySeekBar
-                            ) ?: VideoScrubbingMode.LegacySeekBar,
+                                VideoScrubbingMode.Filmstrip
+                            ) ?: VideoScrubbingMode.Filmstrip,
                         videoPlaybackSpeed = p[Keys.VideoPlaybackSpeed] ?: 1f,
                         autoPictureInPicture = p[Keys.AutoPictureInPicture] ?: true,
                         backgroundAudio = p[Keys.BackgroundAudio] ?: false,
@@ -396,6 +444,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         videoVolume = p[Keys.VideoVolume] ?: true,
                         videoSeek = p[Keys.VideoSeek] ?: true,
                         rotatePhotos = p[Keys.RotatePhotos] ?: true,
+                        panoramasFillScreen = p[Keys.PanoramasFillScreen] ?: false,
+                        movePhotoPastEdges = p[Keys.MovePhotoPastEdges] ?: true,
                         photoMaxZoom = p[Keys.PhotoMaxZoom] ?: 8f,
                         videoMaxZoom = p[Keys.VideoMaxZoom] ?: 4f,
                         videoSkipSeconds = p[Keys.VideoSkipSeconds] ?: 10,
@@ -429,15 +479,27 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                                 ?: GestureSettings.legacyDoubleTap(
                                     true, (p[Keys.VideoSeek] ?: true), (p[Keys.DoubleTapZoom] ?: true), VideoDoubleTapAction.SeekForward),
                         videoTwoFingerPlayPause = p[Keys.VideoTwoFingerPlayPause] ?: true,
+                        tapSidesToChange = p[Keys.TapSides] ?: true,
+                        oneToOneZoom = p[Keys.OneToOneZoom] ?: false,
+                        oneFingerZoom = p[Keys.OneFingerZoom] ?: true,
+                        videoTapTimesToSkip = p[Keys.VideoTapTimes] ?: true,
+                        videoDragToSeek = p[Keys.VideoDragSeek] ?: false,
                     ),
                 thumbnails =
                     ThumbnailSettings(
                         cropToFill = p[Keys.CropThumbnails] ?: true,
+                        featurePhotos = p[Keys.FeaturePhotos] ?: true,
+                        showMemories = p[Keys.ShowMemories] ?: true,
                         animateMedia = p[Keys.AnimateMedia] ?: false,
                         showVideoDuration = p[Keys.ShowDuration] ?: true,
                         showFileType = p[Keys.ShowFileType] ?: true,
                         markFavorites = p[Keys.MarkFavorites] ?: true,
                         gridColumns = p[Keys.GridColumnsChoice] ?: AutoGridColumns,
+                        showTileDetails = p[Keys.TileDetails] ?: p[Keys.LegacySearchResultDetails] ?: false,
+                        gridColumnsPerScreen = p[Keys.GridColumnsPerScreen] ?: true,
+                        gridScreens = GridScreensCodec.decode(p[Keys.GridScreens]),
+                        spacing = p[Keys.GridSpacingChoice]?.enumOrDefault(GridSpacing.Small) ?: GridSpacing.Small,
+                        roundedCorners = p[Keys.RoundedCorners] ?: false,
                     ),
                 operations =
                     OperationSettings(
@@ -456,6 +518,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         folderCovers = decodeStringMap(p[Keys.FolderCovers]),
                         startScreen = StartScreen.fromKey(p[Keys.StartScreen]),
                         scannedFolders = p[Keys.ScannedFolders].orEmpty(),
+                        saveEditsInBackground = p[Keys.SaveEditsInBackground] ?: true,
                     ),
                 security =
                     SecuritySettings(
@@ -493,12 +556,29 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         mirrorToSharedView = p[Keys.SlideshowMirror] ?: false,
                         hdrPhotos = p[Keys.SlideshowHdrPhotos] ?: false,
                     ),
+                audio =
+                    AudioSettings(
+                        mixIntoLibrary = p[Keys.AudioMixIntoLibrary] ?: false,
+                        queueFolder = p[Keys.AudioQueueFolder] ?: true,
+                        kinds = AudioKind.fromKeys(p[Keys.AudioKinds].orEmpty()),
+                        includeInBackups = p[Keys.AudioIncludeInBackups] ?: false,
+                    ),
+                navigationPanel =
+                    NavigationPanelSettings(
+                        side = p[Keys.NavigationPanelSideKey].orEmpty().enumOrDefault(NavigationPanelSide.Right),
+                        namesAtStart = p[Keys.NavigationPanelNamesAtStart] ?: true,
+                        namesOnChange = p[Keys.NavigationPanelNamesOnChange] ?: true,
+                        onScroll = p[Keys.NavigationPanelOnScroll].orEmpty().enumOrDefault(NavigationPanelScroll.Hide),
+                        dimWhenIdle = p[Keys.NavigationPanelDimWhenIdle] ?: true,
+                        idleSeconds = p[Keys.NavigationPanelIdleSeconds] ?: 5,
+                    ),
             )
             .normalized()
 
     private fun encode(p: MutablePreferences, s: GallerySettings) {
         p[Keys.LibrarySort] = s.library.sort.name
         p[Keys.LibraryAscending] = s.library.ascending
+        p[Keys.LibraryShuffleSeed] = s.library.shuffleSeed
         s.library.albumSidePanelOpen?.let { p[Keys.AlbumSidePanelOpen] = it } ?: p.remove(Keys.AlbumSidePanelOpen)
         p[Keys.LibraryFilter] = s.library.filter.name
         p[Keys.LibraryExtraFilters] = s.library.extraFilters.mapTo(linkedSetOf()) { it.name }
@@ -535,6 +615,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.VideoVolume] = s.gestures.videoVolume
         p[Keys.VideoSeek] = s.gestures.videoSeek
         p[Keys.RotatePhotos] = s.gestures.rotatePhotos
+        p[Keys.PanoramasFillScreen] = s.gestures.panoramasFillScreen
+        p[Keys.MovePhotoPastEdges] = s.gestures.movePhotoPastEdges
         p[Keys.PhotoMaxZoom] = s.gestures.photoMaxZoom
         p[Keys.VideoMaxZoom] = s.gestures.videoMaxZoom
         p[Keys.VideoSkipSeconds] = s.gestures.videoSkipSeconds
@@ -550,12 +632,25 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.VideoDoubleTapCenter] = s.gestures.videoDoubleTapCenter.name
         p[Keys.VideoDoubleTapRight] = s.gestures.videoDoubleTapRight.name
         p[Keys.VideoTwoFingerPlayPause] = s.gestures.videoTwoFingerPlayPause
+        p[Keys.TapSides] = s.gestures.tapSidesToChange
+        p[Keys.OneToOneZoom] = s.gestures.oneToOneZoom
+        p[Keys.OneFingerZoom] = s.gestures.oneFingerZoom
+        p[Keys.VideoTapTimes] = s.gestures.videoTapTimesToSkip
+        p[Keys.VideoDragSeek] = s.gestures.videoDragToSeek
         p[Keys.CropThumbnails] = s.thumbnails.cropToFill
+        p[Keys.FeaturePhotos] = s.thumbnails.featurePhotos
+        p[Keys.ShowMemories] = s.thumbnails.showMemories
         p[Keys.AnimateMedia] = s.thumbnails.animateMedia
         p[Keys.ShowDuration] = s.thumbnails.showVideoDuration
         p[Keys.ShowFileType] = s.thumbnails.showFileType
         p[Keys.MarkFavorites] = s.thumbnails.markFavorites
         p[Keys.GridColumnsChoice] = s.thumbnails.gridColumns
+        p[Keys.TileDetails] = s.thumbnails.showTileDetails
+        p[Keys.GridSpacingChoice] = s.thumbnails.spacing.name
+        p[Keys.RoundedCorners] = s.thumbnails.roundedCorners
+        p[Keys.GridColumnsPerScreen] = s.thumbnails.gridColumnsPerScreen
+        p[Keys.GridScreens] = GridScreensCodec.encode(s.thumbnails.gridScreens)
+        p.remove(Keys.LegacySearchResultDetails)
         p[Keys.ShareSanitized] = s.operations.shareWithoutLocationByDefault
         p[Keys.KeepModified] = s.operations.keepLastModifiedWhenPossible
         p[Keys.SkipDeleteConfirmation] = s.operations.skipAppDeleteConfirmation
@@ -571,6 +666,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.FolderCovers] = encodeStringMap(s.operations.folderCovers)
         p[Keys.StartScreen] = s.operations.startScreen.key
         p[Keys.ScannedFolders] = s.operations.scannedFolders
+        p[Keys.SaveEditsInBackground] = s.operations.saveEditsInBackground
         p[Keys.AppLock] = s.security.appLockEnabled
         p[Keys.DestructiveLock] = s.security.destructiveActionLockEnabled
         p[Keys.RelockTimeout] = s.security.relockTimeoutMinutes
@@ -591,6 +687,16 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.SlideshowRepeat] = s.slideshow.repeat
         p[Keys.SlideshowMirror] = s.slideshow.mirrorToSharedView
         p[Keys.SlideshowHdrPhotos] = s.slideshow.hdrPhotos
+        p[Keys.AudioMixIntoLibrary] = s.audio.mixIntoLibrary
+        p[Keys.AudioQueueFolder] = s.audio.queueFolder
+        p[Keys.AudioKinds] = s.audio.kinds.mapTo(linkedSetOf()) { it.key }
+        p[Keys.AudioIncludeInBackups] = s.audio.includeInBackups
+        p[Keys.NavigationPanelSideKey] = s.navigationPanel.side.name
+        p[Keys.NavigationPanelNamesAtStart] = s.navigationPanel.namesAtStart
+        p[Keys.NavigationPanelNamesOnChange] = s.navigationPanel.namesOnChange
+        p[Keys.NavigationPanelOnScroll] = s.navigationPanel.onScroll.name
+        p[Keys.NavigationPanelDimWhenIdle] = s.navigationPanel.dimWhenIdle
+        p[Keys.NavigationPanelIdleSeconds] = s.navigationPanel.idleSeconds
     }
 
     private fun GallerySettings.toJson() =
@@ -651,6 +757,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("videoVolume", gestures.videoVolume)
                     put("videoSeek", gestures.videoSeek)
                     put("rotatePhotos", gestures.rotatePhotos)
+                    put("panoramasFillScreen", gestures.panoramasFillScreen)
+                    put("movePhotoPastEdges", gestures.movePhotoPastEdges)
                     put("photoMaxZoom", gestures.photoMaxZoom)
                     put("videoMaxZoom", gestures.videoMaxZoom)
                     put("videoSkipSeconds", gestures.videoSkipSeconds)
@@ -666,17 +774,28 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("videoDoubleTapCenter", gestures.videoDoubleTapCenter.name)
                     put("videoDoubleTapRight", gestures.videoDoubleTapRight.name)
                     put("videoTwoFingerPlayPause", gestures.videoTwoFingerPlayPause)
+                    put("tapSidesToChange", gestures.tapSidesToChange)
+                    put("oneToOneZoom", gestures.oneToOneZoom)
+                    put("oneFingerZoom", gestures.oneFingerZoom)
+                    put("videoTapTimesToSkip", gestures.videoTapTimesToSkip)
+                    put("videoDragToSeek", gestures.videoDragToSeek)
                 },
             )
             put(
                 "thumbnails",
                 JSONObject().apply {
                     put("cropToFill", thumbnails.cropToFill)
+                    put("featurePhotos", thumbnails.featurePhotos)
+                    put("showMemories", thumbnails.showMemories)
                     put("animateMedia", thumbnails.animateMedia)
                     put("showVideoDuration", thumbnails.showVideoDuration)
                     put("showFileType", thumbnails.showFileType)
                     put("markFavorites", thumbnails.markFavorites)
                     put("gridColumns", thumbnails.gridColumns)
+                    put("showTileDetails", thumbnails.showTileDetails)
+                    put("spacing", thumbnails.spacing.name)
+                    put("roundedCorners", thumbnails.roundedCorners)
+                    put("gridColumnsPerScreen", thumbnails.gridColumnsPerScreen)
                 },
             )
             put(
@@ -697,6 +816,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("folderCovers", encodeStringMap(operations.folderCovers))
                     put("startScreen", operations.startScreen.key)
                     put("scannedFolders", JSONArray(operations.scannedFolders.sorted()))
+                    put("saveEditsInBackground", operations.saveEditsInBackground)
                 },
             )
             put(
@@ -742,6 +862,26 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("hdrPhotos", slideshow.hdrPhotos)
                 },
             )
+            put(
+                "audio",
+                JSONObject().apply {
+                    put("mixIntoLibrary", audio.mixIntoLibrary)
+                    put("queueFolder", audio.queueFolder)
+                    put("kinds", AudioKindsCodec.encode(audio.kinds))
+                    put("includeInBackups", audio.includeInBackups)
+                },
+            )
+            put(
+                "navigationPanel",
+                JSONObject().apply {
+                    put("side", navigationPanel.side.name)
+                    put("namesAtStart", navigationPanel.namesAtStart)
+                    put("namesOnChange", navigationPanel.namesOnChange)
+                    put("onScroll", navigationPanel.onScroll.name)
+                    put("dimWhenIdle", navigationPanel.dimWhenIdle)
+                    put("idleSeconds", navigationPanel.idleSeconds)
+                },
+            )
         }
 
     private fun JSONObject.toSettings(): GallerySettings {
@@ -758,6 +898,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val a = optJSONObject("analysis") ?: JSONObject()
         val ap = optJSONObject("appearance") ?: JSONObject()
         val sl = optJSONObject("slideshow") ?: JSONObject()
+        val au = optJSONObject("audio") ?: JSONObject()
+        val np = optJSONObject("navigationPanel") ?: JSONObject()
         return GallerySettings(
             schemaVersion = optInt("schemaVersion", 1),
             library =
@@ -801,7 +943,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     sphereGyro = p.bool("sphereGyro", false),
                     videoScrubbingMode =
                         p.optString("videoScrubbingMode")
-                            .enumOrDefault(VideoScrubbingMode.LegacySeekBar),
+                            .enumOrDefault(VideoScrubbingMode.Filmstrip),
                     videoPlaybackSpeed = p.optDouble("videoPlaybackSpeed", 1.0).toFloat(),
                     autoPictureInPicture = p.optBoolean("autoPictureInPicture", true),
                     backgroundAudio = p.optBoolean("backgroundAudio", false),
@@ -822,6 +964,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     videoVolume = g.bool("videoVolume", true),
                     videoSeek = legacySeek,
                     rotatePhotos = g.bool("rotatePhotos", true),
+                    panoramasFillScreen = g.bool("panoramasFillScreen", false),
+                    movePhotoPastEdges = g.bool("movePhotoPastEdges", true),
                     photoMaxZoom = g.optDouble("photoMaxZoom", 8.0).toFloat(),
                     videoMaxZoom = g.optDouble("videoMaxZoom", 4.0).toFloat(),
                     videoSkipSeconds = g.optInt("videoSkipSeconds", 10),
@@ -857,15 +1001,26 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         else GestureSettings.legacyDoubleTap(
                             true, legacySeek, legacyZoom, VideoDoubleTapAction.SeekForward),
                     videoTwoFingerPlayPause = g.bool("videoTwoFingerPlayPause", true),
+                    tapSidesToChange = g.bool("tapSidesToChange", true),
+                    oneToOneZoom = g.bool("oneToOneZoom", false),
+                    oneFingerZoom = g.bool("oneFingerZoom", true),
+                    videoTapTimesToSkip = g.bool("videoTapTimesToSkip", true),
+                    videoDragToSeek = g.bool("videoDragToSeek", false),
                 ),
             thumbnails =
                 ThumbnailSettings(
                     t.bool("cropToFill", true),
+                    t.bool("featurePhotos", true),
                     t.bool("animateMedia", false),
                     t.bool("showVideoDuration", true),
                     t.bool("showFileType", true),
                     t.bool("markFavorites", true),
                     t.optInt("gridColumns", AutoGridColumns),
+                    t.bool("showTileDetails", t.bool("searchResultDetails", false)),
+                    t.bool("gridColumnsPerScreen", true),
+                    spacing = t.optString("spacing").enumOrDefault(GridSpacing.Small),
+                    roundedCorners = t.bool("roundedCorners", false),
+                    showMemories = t.bool("showMemories", true),
                 ),
             operations =
                 OperationSettings(
@@ -885,6 +1040,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     decodeStringMap(o.optString("folderCovers", "")),
                     StartScreen.fromKey(o.optString("startScreen", "")),
                     o.stringSet("scannedFolders"),
+                    o.optBoolean("saveEditsInBackground", true),
                 ),
             security =
                 SecuritySettings(
@@ -918,12 +1074,29 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     mirrorToSharedView = sl.bool("mirrorToSharedView", false),
                     hdrPhotos = sl.bool("hdrPhotos", false),
                 ),
+            audio =
+                AudioSettings(
+                    mixIntoLibrary = au.bool("mixIntoLibrary", false),
+                    queueFolder = au.bool("queueFolder", true),
+                    kinds = AudioKindsCodec.decode(au.optString("kinds")),
+                    includeInBackups = au.bool("includeInBackups", false),
+                ),
+            navigationPanel =
+                NavigationPanelSettings(
+                    side = np.optString("side").enumOrDefault(NavigationPanelSide.Right),
+                    namesAtStart = np.bool("namesAtStart", true),
+                    namesOnChange = np.bool("namesOnChange", true),
+                    onScroll = np.optString("onScroll").enumOrDefault(NavigationPanelScroll.Hide),
+                    dimWhenIdle = np.bool("dimWhenIdle", true),
+                    idleSeconds = np.optInt("idleSeconds", 5),
+                ),
         )
     }
 
     private object Keys {
         val LibrarySort = stringPreferencesKey("library.sort")
         val LibraryAscending = booleanPreferencesKey("library.ascending")
+        val LibraryShuffleSeed = longPreferencesKey("library.shuffle_seed")
         val AlbumSidePanelOpen = booleanPreferencesKey("library.album_side_panel_open")
         val LibraryFilter = stringPreferencesKey("library.filter")
         val LibraryExtraFilters = stringSetPreferencesKey("library.extra_filters")
@@ -959,6 +1132,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val VideoVolume = booleanPreferencesKey("gestures.video_volume")
         val VideoSeek = booleanPreferencesKey("gestures.video_seek")
         val RotatePhotos = booleanPreferencesKey("gestures.rotate_photos")
+        val PanoramasFillScreen = booleanPreferencesKey("gestures.panoramas_fill_screen")
+        val MovePhotoPastEdges = booleanPreferencesKey("gestures.move_photo_past_edges")
         val PhotoMaxZoom = floatPreferencesKey("gestures.photo_max_zoom")
         val VideoMaxZoom = floatPreferencesKey("gestures.video_max_zoom")
         val VideoSkipSeconds = intPreferencesKey("gestures.video_skip_seconds")
@@ -973,8 +1148,16 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val VideoDoubleTapCenter = stringPreferencesKey("gestures.video_double_tap_center")
         val VideoDoubleTapRight = stringPreferencesKey("gestures.video_double_tap_right")
         val VideoTwoFingerPlayPause = booleanPreferencesKey("gestures.video_two_finger_play_pause")
+        val TapSides = booleanPreferencesKey("gestures.tap_sides_to_change")
+        val OneToOneZoom = booleanPreferencesKey("gestures.one_to_one_zoom")
+        val OneFingerZoom = booleanPreferencesKey("gestures.one_finger_zoom")
+        val VideoTapTimes = booleanPreferencesKey("gestures.video_tap_times")
+        val VideoDragSeek = booleanPreferencesKey("gestures.video_drag_seek")
         val SwipeUpDetails = booleanPreferencesKey("gestures.swipe_up_details")
         val CropThumbnails = booleanPreferencesKey("thumbnails.crop")
+        val FeaturePhotos = booleanPreferencesKey("thumbnails.feature_photos")
+        val ShowMemories = booleanPreferencesKey("thumbnails.show_memories")
+        val HiddenMemoryCards = stringSetPreferencesKey("memories.hidden_cards")
         val AnimateMedia = booleanPreferencesKey("thumbnails.animate")
         val ShowDuration = booleanPreferencesKey("thumbnails.duration")
         val ShowFileType = booleanPreferencesKey("thumbnails.file_type")
@@ -982,6 +1165,13 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         // The legacy "thumbnails.columns" key was written on every launch, so it cannot tell an
         // explicit choice from the old default; only deliberate choices land in this key.
         val GridColumnsChoice = intPreferencesKey("thumbnails.columns.choice")
+        val TileDetails = booleanPreferencesKey("thumbnails.tile_details")
+        val GridSpacingChoice = stringPreferencesKey("thumbnails.spacing")
+        val RoundedCorners = booleanPreferencesKey("thumbnails.rounded_corners")
+        val GridColumnsPerScreen = booleanPreferencesKey("thumbnails.columns.per_screen")
+        val GridScreens = stringPreferencesKey("thumbnails.columns.screens")
+        // The choice when it only covered search results; read until the settings are next written.
+        val LegacySearchResultDetails = booleanPreferencesKey("thumbnails.search_result_details")
         val ShareSanitized = booleanPreferencesKey("operations.share_sanitized")
         val KeepModified = booleanPreferencesKey("operations.keep_modified")
         val SkipDeleteConfirmation = booleanPreferencesKey("operations.skip_delete_confirmation")
@@ -997,6 +1187,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val FolderCovers = stringPreferencesKey("folders.covers")
         val StartScreen = stringPreferencesKey("operations.start_screen")
         val ScannedFolders = stringSetPreferencesKey("operations.scanned_folders")
+        val SaveEditsInBackground = booleanPreferencesKey("operations.save_edits_in_background")
         val ProtectHiddenItems = booleanPreferencesKey("security.protect_hidden_items")
         val SaveSearchHistory = booleanPreferencesKey("security.save_search_history")
         val PrivateAlbumShortcut = booleanPreferencesKey("security.private_album_shortcut")
@@ -1017,6 +1208,16 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val SlideshowRepeat = booleanPreferencesKey("slideshow.repeat")
         val SlideshowMirror = booleanPreferencesKey("slideshow.mirror_to_shared_view")
         val SlideshowHdrPhotos = booleanPreferencesKey("slideshow.hdr_photos")
+        val AudioMixIntoLibrary = booleanPreferencesKey("audio.mix_into_library")
+        val AudioQueueFolder = booleanPreferencesKey("audio.queue_folder")
+        val AudioKinds = stringSetPreferencesKey("audio.kinds")
+        val AudioIncludeInBackups = booleanPreferencesKey("audio.include_in_backups")
+        val NavigationPanelSideKey = stringPreferencesKey("navigation_panel.side")
+        val NavigationPanelNamesAtStart = booleanPreferencesKey("navigation_panel.names_at_start")
+        val NavigationPanelNamesOnChange = booleanPreferencesKey("navigation_panel.names_on_change")
+        val NavigationPanelOnScroll = stringPreferencesKey("navigation_panel.on_scroll")
+        val NavigationPanelDimWhenIdle = booleanPreferencesKey("navigation_panel.dim_when_idle")
+        val NavigationPanelIdleSeconds = intPreferencesKey("navigation_panel.idle_seconds")
     }
 
     private inline fun <reified T : Enum<T>> String.enumOrDefault(default: T): T =

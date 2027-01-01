@@ -31,6 +31,10 @@ class SftpProtocolDeviceTest {
     }
     private fun password(value: String = "lightforge-fixture-password") = RemoteCredentials.Password(value.toCharArray())
     private fun open(cancellation: RemoteCancellation = RemoteCancellation()) = factory.connect(profile, password(), cancellation)
+    /** Ours only comes after them, for the keys they refuse. */
+    private fun systemProviders() =
+        Security.getProviders().map { it.name to it.javaClass.name }.filter { it.first != SshKeyProvider.name }
+
     private fun own(suffix: String) = "sftp-device-${UUID.randomUUID()}-$suffix"
     private fun failure(expected: RemoteFailure, block: () -> Unit) {
         val error = assertThrows(RemoteStorageException::class.java, block)
@@ -55,7 +59,7 @@ class SftpProtocolDeviceTest {
     }
 
     @Test fun exclusiveUploadOffsetReadListAndAtomicPublicationPreserveCollisionsAndProviders() {
-        val providers = Security.getProviders().map { it.name to it.javaClass.name }
+        val providers = systemProviders()
         open().use { connection ->
             assertTrue(connection.capabilities.atomicPublish)
             assertTrue(connection.capabilities.encrypted)
@@ -72,13 +76,16 @@ class SftpProtocolDeviceTest {
             assertArrayEquals(data.copyOfRange(91_337, data.size), connection.openRead(source, 91_337).use { it.readBytes() })
             connection.publishNoReplace(source, destination, digest(data))
             assertArrayEquals(data, connection.openRead(destination).use { it.readBytes() })
-            assertArrayEquals(data, connection.openRead(source).use { it.readBytes() })
-            failure(RemoteFailure.ALREADY_EXISTS) { connection.publishNoReplace(source, collision, digest(data)) }
+            assertNull("The staging name must not stay beside the published file", connection.stat(source))
+            val second = own("second.bin")
+            connection.createExclusive(second).use { it.write(data) }
+            failure(RemoteFailure.ALREADY_EXISTS) { connection.publishNoReplace(second, collision, digest(data)) }
+            assertArrayEquals(data, connection.openRead(second).use { it.readBytes() })
             assertArrayEquals(sentinel, connection.openRead(collision).use { it.readBytes() })
             assertTrue(connection.list(1000).any { it.name == destination && it.size == data.size.toLong() && it.regularFile })
             assertEquals(data.size.toLong(), connection.stat(destination)!!.size)
         }
-        assertEquals(providers, Security.getProviders().map { it.name to it.javaClass.name })
+        assertEquals(providers, systemProviders())
     }
 
     @Test fun changedStagingDigestRejectsPublicationBeforeCreatingDestination() {
@@ -134,7 +141,7 @@ class SftpProtocolDeviceTest {
     }
 
     @Test fun encryptedOpenSshRsaPrivateKeyAuthenticatesWithoutProviderMutation() {
-        val providers = Security.getProviders().map { it.name to it.javaClass.name }
+        val providers = systemProviders()
         val key = Base64.getDecoder().decode(requireNotNull(args.getString("sftpEncryptedKey")))
         val credential = RemoteCredentials.PrivateKey(key, "fixture-key-passphrase".toCharArray())
         factory.connect(profile.copy(authKind = RemoteAuthKind.PRIVATE_KEY), credential, RemoteCancellation()).use {
@@ -143,7 +150,7 @@ class SftpProtocolDeviceTest {
         }
         assertTrue(key.all { it == 0.toByte() })
         assertTrue(credential.passphrase.all { it == '\u0000' })
-        assertEquals(providers, Security.getProviders().map { it.name to it.javaClass.name })
+        assertEquals(providers, systemProviders())
     }
 
     @Test fun serverWithoutHardlinkNeverAdvertisesAtomicPublication() {

@@ -203,7 +203,8 @@ class StackTimelineRepositoryDeviceTest {
                 assertEquals(2, result.size)
                 val expected =
                     when (sort) {
-                        LibrarySort.Name -> listOf(4L, 1L)
+                        LibrarySort.Name, LibrarySort.NameExact, LibrarySort.Path -> listOf(4L, 1L)
+                        LibrarySort.Random -> listOf(1L, 4L).sortedBy { ShuffleOrder.rank(it, 0) }
                         LibrarySort.Size -> listOf(4L, 1L)
                         else -> listOf(1L, 4L)
                     }.let { if (ascending) it else it.reversed() }

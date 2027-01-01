@@ -39,7 +39,7 @@ class SFaceLiteRtEmbeddingInference(
     context: Context,
     accelerator: Accelerator = Accelerator.CPU,
 ) : FaceEmbeddingInference, Closeable {
-    private val environment = Environment.create(context.applicationContext)
+    private val environment = LiteRtEnvironments.shared(context)
     private val model = CompiledModel.create(
         context.assets,
         ModelAsset,
@@ -70,7 +70,6 @@ class SFaceLiteRtEmbeddingInference(
         output.close()
         input.close()
         model.close()
-        environment.close()
     }
 
     companion object {
@@ -203,17 +202,7 @@ class FaceEmbeddingMlEngine(
                     if (existing?.detectionModelVersion == face.modelVersion && existing.embeddingModelVersion == modelVersion) {
                         null
                     } else {
-                        val aligned = SFaceAligner.align(bitmap, face)
-                        val vector = try { CompactFaceEmbedding.quantize(inference.embed(aligned)) } finally { aligned.recycle() }
-                        FaceEmbeddingEntity(
-                            face.volumeName,
-                            face.mediaStoreId,
-                            face.faceOrdinal,
-                            face.modelVersion,
-                            modelVersion,
-                            vector,
-                            nowMillis(),
-                        )
+                        inference.embedding(bitmap, face, modelVersion, nowMillis())
                     }
                 }
                 if (embeddings.isNotEmpty()) dao.upsertFaceEmbeddings(embeddings)
@@ -235,6 +224,19 @@ class FaceEmbeddingMlEngine(
     private companion object { const val DetectionThumbnail = 1_024 }
 }
 
+internal suspend fun FaceEmbeddingInference.embedding(
+    bitmap: Bitmap,
+    face: DetectedFaceEntity,
+    modelVersion: String,
+    nowMillis: Long,
+): FaceEmbeddingEntity {
+    val aligned = SFaceAligner.align(bitmap, face)
+    val vector = try { CompactFaceEmbedding.quantize(embed(aligned)) } finally { aligned.recycle() }
+    return FaceEmbeddingEntity(
+        face.volumeName, face.mediaStoreId, face.faceOrdinal, face.modelVersion, modelVersion, vector, nowMillis,
+    )
+}
+
 private fun DetectedFaceEntity.cropRect(width: Int, height: Int) = Rect(
     cropLeftPermille * width / 1000,
     cropTopPermille * height / 1000,
@@ -244,7 +246,8 @@ private fun DetectedFaceEntity.cropRect(width: Int, height: Int) = Rect(
 
 private fun MediaItemEntity.key() = MediaKey(volumeName, mediaStoreId)
 private fun MediaItemEntity.uri() = ContentUris.withAppendedId(
-    MediaStore.Images.Media.getContentUri(volumeName), mediaStoreId,
+    (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(volumeName, mediaStoreId, false)) MediaStore.Video.Media.getContentUri(volumeName)
+            else MediaStore.Images.Media.getContentUri(volumeName)), mediaStoreId,
 )
 
 internal suspend fun purgeAllPersonIdentityData(database: GalleryDatabase) = database.withTransaction {

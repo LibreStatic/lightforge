@@ -1,10 +1,14 @@
 package com.librestatic.lightforge.feature.collections
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.graphics.Bitmap
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,11 +22,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -34,7 +40,23 @@ import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorRow
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
+import com.librestatic.lightforge.core.designsystem.GallerySelectionAction
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaGridTile
+import com.librestatic.lightforge.core.designsystem.MediaGridTilePlaceholder
+import com.librestatic.lightforge.core.designsystem.MediaTileContextMenu
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItem
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
+import com.librestatic.lightforge.core.designsystem.headerInset
+import com.librestatic.lightforge.core.designsystem.mediaTileDate
+import com.librestatic.lightforge.core.designsystem.mediaTileDescription
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
+import com.librestatic.lightforge.core.designsystem.rememberMediaTileMenuState
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.core.designsystem.videoDurationDescription
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.thumbnail.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +66,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryProgressSlot
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
 import com.librestatic.lightforge.core.designsystem.GalleryMenuDivider
+import com.librestatic.lightforge.core.designsystem.GalleryNoticePage
 
 private enum class SmartPage {
     Home,
@@ -263,6 +286,7 @@ fun SmartAlbumsContent(
                                         enabled = !busy,
                                         testTag = "smart-manage-exclusions",
                                     )
+                                    MediaTileDetailsMenuItem(onDone = { menuOpen = false })
                                     GalleryMenuDivider()
                                     GalleryMenuItem(
                                         text = stringResource(R.string.smart_delete),
@@ -389,9 +413,9 @@ fun SmartAlbumsContent(
                                 retry = retry,
                                 modifier = content,
                                 onError = { error = it },
-                                header = {
+                                header = { inset ->
                                     item(span = { GridItemSpan(maxLineSpan) }) {
-                                        Column {
+                                        Column(inset) {
                                             Text(stringResource(R.string.smart_preview_hint))
                                             if (draft.albumId != null)
                                                 Text(
@@ -458,9 +482,9 @@ fun SmartAlbumsContent(
                                 retry = retry,
                                 modifier = content,
                                 onError = { error = it },
-                                header = {
+                                header = { inset ->
                                     item(span = { GridItemSpan(maxLineSpan) }) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(inset, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             SmartSummary(row, repository, retry) { error = it }
                                             undo?.let { receipt ->
                                                 Surface(
@@ -574,10 +598,7 @@ private fun SmartHome(
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(row.name, style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            stringResource(R.string.smart_live),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        SmartSummary(row, repository, 0) {}
                     }
                 }
             }
@@ -604,7 +625,6 @@ private fun SmartEmptyHome(
                 }
         }
     val templates = remember(topPerson) { smartAlbumTemplates(topPerson) }
-    val context = androidx.compose.ui.platform.LocalContext.current
     Column(
         modifier.verticalScroll(rememberScrollState()).testTag("smart-empty"),
         verticalArrangement = Arrangement.Center,
@@ -624,8 +644,8 @@ private fun SmartEmptyHome(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 templates.forEach { template ->
                     val name =
-                        template.nameArg?.let { context.getString(template.nameRes, it) }
-                            ?: context.getString(template.nameRes)
+                        template.nameArg?.let { stringResource(template.nameRes, it) }
+                            ?: stringResource(template.nameRes)
                     OutlinedCard(
                         onClick = { onTemplate(template, name) },
                         enabled = !busy,
@@ -794,10 +814,6 @@ private fun SmartEditor(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("smart-year"),
             )
-            Text(
-                stringResource(R.string.smart_timezone, draft.zoneId),
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
         item {
             val monthLabel = stringResource(R.string.smart_this_month)
@@ -871,7 +887,7 @@ private fun SmartTopics(
                 onSelect(null)
             }
         }
-        item { SmartPagingStatus(topics, R.string.smart_empty_topics) }
+        item { SmartPagingStatus(topics, R.string.smart_empty_topics, GalleryIcons.Collections) }
         items(topics.itemCount, key = topics.itemKey { it }) { index ->
             topics[index]?.let { topic ->
                 SmartOption(smartTopic(topic), selected == topic, "smart-topic-$topic") {
@@ -902,7 +918,7 @@ private fun SmartPeople(
                 onSelect(null)
             }
         }
-        item { SmartPagingStatus(people, R.string.smart_empty_people) }
+        item { SmartPagingStatus(people, R.string.smart_empty_people, GalleryIcons.User) }
         items(
             people.itemCount,
             key = people.itemKey { it.clusterId + ":" + it.algorithmVersion },
@@ -999,51 +1015,19 @@ private fun SmartSummary(
     retry: Int,
     onError: (Int) -> Unit,
 ) {
-    val person =
-        smartPerson(repository, row.personClusterId, row.personAlgorithmVersion, retry, onError)
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(stringResource(R.string.smart_live), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.smart_topic_value, smartTopic(row.topic)))
-            Text(
-                stringResource(
-                    R.string.smart_person_value,
-                    if (row.personClusterId == null) stringResource(R.string.smart_any_person)
-                    else
-                        person?.displayName
-                            ?: stringResource(
-                                if (person == null) R.string.smart_unavailable_person
-                                else R.string.smart_unnamed_person
-                            ),
-                )
-            )
-            Text(
-                stringResource(
-                    R.string.smart_year_value,
-                    row.year?.toString() ?: stringResource(R.string.smart_any_year),
-                )
-            )
-            if (row.thisMonth) Text(stringResource(R.string.smart_this_month))
-            if (row.year != null || row.thisMonth)
-                Text(
-                    stringResource(R.string.smart_timezone, row.zoneId),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            if (row.favoritesOnly) Text(stringResource(R.string.smart_favorites))
-            val rule = row.rule()
-            Text(stringResource(R.string.smart_media_kind_value, smartKindLabel(rule.mediaKind)))
-            rule.minDurationMillis?.let {
-                Text(stringResource(R.string.smart_min_duration_value, (it / 60_000L).toInt()))
-            }
-        }
-    }
+    val rule = row.rule()
+    val person = smartPerson(repository, row.personClusterId, row.personAlgorithmVersion, retry, onError)
+    SmartRuleLine(
+        kind = smartKindLabel(rule.mediaKind),
+        minMinutes = rule.minDurationMillis?.let { (it / 60_000L).toInt() },
+        topic = row.topic?.let { smartTopic(it) },
+        person = if (row.personClusterId == null) null
+            else person?.let { it.displayName ?: stringResource(R.string.smart_unnamed_person) }
+                ?: stringResource(R.string.smart_unavailable_person),
+        year = row.year,
+        thisMonth = row.thisMonth,
+        favoritesOnly = row.favoritesOnly,
+    )
 }
 
 @Composable
@@ -1070,7 +1054,8 @@ private fun SmartResults(
     retry: Int,
     modifier: Modifier,
     onError: (Int) -> Unit,
-    header: LazyGridScope.() -> Unit,
+    /** Gets the padding its items need to line up with the page. */
+    header: LazyGridScope.(Modifier) -> Unit,
     onExclude: (MediaKey) -> Unit,
 ) {
     val flow =
@@ -1087,16 +1072,18 @@ private fun SmartResults(
             retry,
             onError,
         )
-    LazyVerticalGrid(
-        GridCells.Adaptive(156.dp),
-        modifier.testTag("smart-grid"),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        header()
+    val density = LocalDensity.current.density
+    AdaptiveMediaGrid(
+        modifier = modifier,
+        gridModifier = Modifier.testTag("smart-grid"),
+        topPadding = 16.dp,
+        bottomPadding = 16.dp,
+        details = LocalThumbnailTileSettings.current.showDetails,
+    ) { layout ->
+        val inset = Modifier.padding(horizontal = layout.headerInset).padding(bottom = 12.dp)
+        header(inset)
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column {
+            Column(inset) {
                 if (count != null)
                     Text(
                         stringResource(R.string.smart_matches, count),
@@ -1106,39 +1093,93 @@ private fun SmartResults(
                                 liveRegion = LiveRegionMode.Polite
                             },
                     )
-                SmartPagingStatus(photos, R.string.smart_empty_results)
+                if (photos.itemCount > 0)
+                    Text(
+                        stringResource(R.string.smart_exclude_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                SmartPagingStatus(photos, R.string.smart_empty_results, GalleryIcons.Search)
             }
         }
         items(photos.itemCount, key = photos.itemKey { it.smartKey().tag() }) { index ->
-            photos[index]?.let { photo ->
-                OutlinedCard(
-                    Modifier.fillMaxWidth().testTag("smart-photo-${photo.smartKey().tag()}")
-                ) {
-                    SmartImage(photo, loader, Modifier.fillMaxWidth().aspectRatio(1f))
-                    Text(
-                        photo.displayName ?: stringResource(R.string.smart_photo),
-                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val description =
-                        stringResource(
-                            R.string.smart_exclude_photo,
-                            photo.displayName ?: stringResource(R.string.smart_photo),
-                        )
-                    TextButton(
-                        onClick = { onExclude(photo.smartKey()) },
-                        enabled = !busy,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .testTag("smart-exclude-${photo.smartKey().tag()}")
-                                .semantics { contentDescription = description },
-                    ) {
-                        Text(stringResource(R.string.smart_exclude))
-                    }
+            val photo = photos[index]
+            if (photo == null) MediaGridTilePlaceholder()
+            else SmartPhotoTile(photo, loader, layout.cellSizePx(density), enabled = !busy) { onExclude(photo.smartKey()) }
+        }
+    }
+}
+
+/** A photo of the album. It has one action, leaving it out, which a tap or a long press offers in a menu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SmartPhotoTile(
+    photo: MediaItemEntity,
+    loader: ThumbnailLoader?,
+    sizePx: Int,
+    enabled: Boolean,
+    onExclude: () -> Unit,
+) {
+    val key = photo.smartKey()
+    val (bitmap, failed) = rememberMediaTilePicture(loader, ThumbnailRequest(key, photo.generationModified, sizePx, sizePx))
+    val isVideo = photo.mediaType == 3
+    val name = photo.displayName ?: stringResource(R.string.smart_photo)
+    val date = mediaTileDate(photo.timelineSortMillis)
+    val description = mediaTileDescription(
+        base = listOfNotNull(
+            name,
+            if (isVideo) videoDurationDescription(photo.durationMillis, photo.needsProbe) else null,
+            date,
+        ).joinToString(", "),
+        isFavorite = photo.isFavorite,
+        displayName = photo.displayName,
+        isVideo = isVideo,
+        failed = failed,
+    )
+    val excludePhoto = stringResource(R.string.smart_exclude_photo, name)
+    val menu = rememberMediaTileMenuState()
+    val openMenu = { menu.open(DpOffset.Zero) }
+    val press = rememberMediaTilePress()
+    MediaGridTile(
+        press = press,
+        mediaKey = key,
+        kind = if (isVideo) MediaKind.Video else MediaKind.Image,
+        title = name,
+        displayName = photo.displayName,
+        isFavorite = photo.isFavorite,
+        durationMillis = photo.durationMillis,
+        bitmap = bitmap,
+        failed = failed,
+        sizePx = sizePx,
+        modifier = Modifier
+            .testTag("smart-photo-${key.tag()}")
+            .clearAndSetSemantics {
+                contentDescription = description
+                if (enabled) {
+                    onClick { openMenu(); true }
+                    customActions = listOf(CustomAccessibilityAction(excludePhoto) { onExclude(); true })
+                } else {
+                    disabled()
                 }
             }
-        }
+            .combinedClickable(press.source, press.indication, enabled = enabled, onClick = openMenu, onLongClick = openMenu),
+        supportingText = date,
+        detailsPending = photo.needsProbe,
+        placeholderIcon = GalleryIcons.Image,
+    ) {
+        MediaTileContextMenu(
+            expanded = menu.expanded,
+            onDismiss = menu::dismiss,
+            actions = listOf(
+                GallerySelectionAction(
+                    label = stringResource(R.string.smart_exclude),
+                    icon = GalleryIcons.Block,
+                    onClick = onExclude,
+                    enabled = enabled,
+                    testTag = "smart-exclude-${key.tag()}",
+                ),
+            ),
+        )
     }
 }
 
@@ -1150,15 +1191,18 @@ private fun SmartPending(
     modifier: Modifier,
     onInclude: (MediaKey) -> Unit,
 ) {
-    LazyColumn(
+    if (keys.isEmpty()) GalleryNoticePage(
+        modifier.testTag("smart-list"),
+        PaddingValues(16.dp),
+        header = { Text(stringResource(R.string.smart_pending_hint)) },
+    ) {
+        GalleryInlineEmpty(stringResource(R.string.smart_empty_exclusions), Modifier.width(IntrinsicSize.Max), GalleryIcons.Block)
+    } else LazyColumn(
         modifier.testTag("smart-list"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text(stringResource(R.string.smart_pending_hint))
-            if (keys.isEmpty()) GalleryInlineEmpty(stringResource(R.string.smart_empty_exclusions))
-        }
+        item { Text(stringResource(R.string.smart_pending_hint)) }
         items(keys, key = { it.tag() }) { key ->
             SmartExcludedRow(repository, loader, key, false, onInclude)
         }
@@ -1177,14 +1221,20 @@ private fun SmartExclusions(
     val exclusions =
         remember(repository, row.albumId) { repository.exclusions(row.albumId) }
             .collectAsLazyPagingItems()
-    LazyColumn(
+    if (exclusions.itemCount == 0) GalleryNoticePage(
+        modifier.testTag("smart-list"),
+        PaddingValues(16.dp),
+        header = { Text(stringResource(R.string.smart_restore_hint)) },
+    ) {
+        SmartPagingStatus(exclusions, R.string.smart_empty_exclusions, GalleryIcons.Block, Modifier.width(IntrinsicSize.Max))
+    } else LazyColumn(
         modifier.testTag("smart-list"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Text(stringResource(R.string.smart_restore_hint))
-            SmartPagingStatus(exclusions, R.string.smart_empty_exclusions)
+            SmartPagingStatus(exclusions, R.string.smart_empty_exclusions, GalleryIcons.Block)
         }
         items(
             exclusions.itemCount,
@@ -1230,10 +1280,15 @@ private fun SmartExcludedRow(
 }
 
 @Composable
-private fun <T : Any> SmartPagingStatus(items: LazyPagingItems<T>, empty: Int) {
+private fun <T : Any> SmartPagingStatus(
+    items: LazyPagingItems<T>,
+    empty: Int,
+    icon: ImageVector = GalleryIcons.AutoAwesome,
+    emptyModifier: Modifier = Modifier,
+) {
     if (items.loadState.refresh is LoadState.Loading && items.itemCount == 0) GalleryIndeterminateProgressIndicator()
     else if (items.loadState.refresh is LoadState.NotLoading && items.itemCount == 0)
-        Text(stringResource(empty))
+        GalleryInlineEmpty(stringResource(empty), emptyModifier, icon)
     if (items.loadState.refresh is LoadState.Error || items.loadState.append is LoadState.Error)
         GalleryLoadErrorRow({ items.retry() })
     if (items.loadState.append is LoadState.Loading)
@@ -1247,13 +1302,15 @@ private fun SmartImage(photo: MediaItemEntity?, loader: ThumbnailLoader?, modifi
             photo?.let { ThumbnailRequest(it.smartKey(), it.generationModified, 384, 384) }
         }
     key(request, loader) {
-        val bitmap by
-            produceState<Bitmap?>(null, request, loader) {
+        val picture by
+            produceState(MediaTilePicture(null), request, loader) {
                 try {
-                    value = request?.let { loader?.load(it) }
+                    value = MediaTilePicture(request?.let { loader?.load(it) })
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                    value = MediaTilePicture(null, failed = true)
+                }
             }
         Surface(
             modifier,
@@ -1261,7 +1318,7 @@ private fun SmartImage(photo: MediaItemEntity?, loader: ThumbnailLoader?, modifi
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                bitmap?.let {
+                picture.bitmap?.let {
                     Image(
                         it.asImageBitmap(),
                         photo?.displayName,
@@ -1270,7 +1327,7 @@ private fun SmartImage(photo: MediaItemEntity?, loader: ThumbnailLoader?, modifi
                         contentScale = ContentScale.Crop,
                     )
                 }
-                    ?: Icon(
+                    ?: if (picture.failed) BrokenMediaPlate(isVideo = photo?.mimeType?.startsWith("video/") == true) else Icon(
                         GalleryIcons.Image,
                         stringResource(R.string.smart_photo),
                         Modifier.size(24.dp),

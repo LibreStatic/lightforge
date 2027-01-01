@@ -6,6 +6,7 @@ import com.google.ai.edge.litert.CompiledModel
 import com.google.ai.edge.litert.Environment
 import com.google.ai.edge.litert.TensorBuffer
 import com.google.ai.edge.litert.TensorType
+import com.librestatic.lightforge.core.ml.LiteRtEnvironments
 import java.io.File
 
 /**
@@ -55,7 +56,6 @@ class MiganInpainter private constructor(
         runCatching { output.close() }
         runCatching { input.close() }
         runCatching { model.close() }
-        runCatching { environment.close() }
     }
 
     companion object {
@@ -68,8 +68,8 @@ class MiganInpainter private constructor(
          * fast, and falls back to the CPU when no GPU is available or compilation fails.
          */
         fun open(context: Context, model: File, cacheKey: String, cacheDir: File, preferGpu: Boolean = true): MiganInpainter {
-            val environment = Environment.create(context.applicationContext)
-            try {
+            val environment = LiteRtEnvironments.shared(context)
+            run {
                 if (preferGpu && Accelerator.GPU in environment.getAvailableAccelerators()) {
                     val gpu = runCatching {
                         check(cacheDir.isDirectory || cacheDir.mkdirs())
@@ -86,9 +86,6 @@ class MiganInpainter private constructor(
                 }
                 val cpu = CompiledModel.create(model.absolutePath, CompiledModel.Options(Accelerator.CPU), environment)
                 return MiganInpainter(environment, cpu, Accelerator.CPU)
-            } catch (failure: Throwable) {
-                runCatching { environment.close() }
-                throw failure
             }
         }
     }

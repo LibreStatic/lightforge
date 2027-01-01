@@ -82,7 +82,8 @@ fun ViewerColorModeEffect(
  */
 private fun displayHdrHeadroom(activity: android.app.Activity): Float? {
     if (Build.VERSION.SDK_INT < 36) return null
-    val display = activity.display ?: return null
+    // An activity without an attached display (headless hosts) throws here instead of returning null.
+    val display = runCatching { activity.display }.getOrNull() ?: return null
     if (!display.isHdrSdrRatioAvailable) return null
     return display.highestHdrSdrRatio
 }

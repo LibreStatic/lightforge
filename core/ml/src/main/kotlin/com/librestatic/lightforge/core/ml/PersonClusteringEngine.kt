@@ -9,6 +9,7 @@ import com.librestatic.lightforge.core.database.PersonConstraintEntity
 import com.librestatic.lightforge.core.database.PersonFaceOverrideEntity
 import com.librestatic.lightforge.core.database.PersonMembershipEntity
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.ServerVolume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
@@ -23,6 +24,8 @@ class PersonClusteringMlEngine(
     private val database: GalleryDatabase,
     private val permission: () -> Boolean,
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    /** Groups the faces of photos of servers instead, which wait for a charger and so are never part of a normal pass. */
+    private val servers: Boolean = false,
 ) : MlTaskEngine {
     private val dao = database.personDao()
     override val task = MlTaskType.PersonClustering
@@ -31,11 +34,12 @@ class PersonClusteringMlEngine(
 
     override suspend fun process(afterExclusive: MediaKey?, limit: Int): MlChunkOutcome = withContext(Dispatchers.IO) {
         require(limit in 1..250)
-        val media = dao.pendingPersonClusterMedia(
-            SFaceLiteRtEmbeddingInference.ModelVersion,
-            AlgorithmVersion,
-            limit,
-        )
+        val media = if (servers) {
+            dao.pendingServerFaces(SFaceLiteRtEmbeddingInference.ModelVersion, AlgorithmVersion, limit).map { MediaKey(ServerVolume, it) }
+        } else {
+            dao.pendingPersonClusterMedia(SFaceLiteRtEmbeddingInference.ModelVersion, AlgorithmVersion, limit)
+                .map { MediaKey(it.volumeName, it.mediaStoreId) }
+        }
         if (media.isEmpty()) return@withContext MlChunkOutcome.Complete(0)
         var processed = 0
         for (item in media) {
@@ -45,7 +49,7 @@ class PersonClusteringMlEngine(
             }
             processed += 1
         }
-        if (media.size == limit) MlChunkOutcome.More(MediaKey(media.last().volumeName, media.last().mediaStoreId), processed)
+        if (media.size == limit) MlChunkOutcome.More(media.last(), processed)
         else MlChunkOutcome.Complete(processed)
     }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hidden_show">Show hidden folders</string>
+    <string name="remote_hidden_show_help">Also shows folders whose name starts with a dot, and folders and photos that the server marks as hidden.</string>
+    <string name="remote_hidden_mark">Hidden</string>
+    <string name="remote_hidden_only">There are only hidden folders inside this one. To see them, turn on “Show hidden folders”.</string>
+</resources>

@@ -6,11 +6,11 @@
     <string name="date_edit_undo">Undo</string>
     <string name="date_edit_result_changed">Changed: %d</string>
     <string name="date_edit_result_restored">Restored: %d</string>
-    <string name="date_edit_result_index_only">Only in Lightforge: %d</string>
-    <string name="date_edit_result_unsupported">Skipped, unsupported format: %d</string>
-    <string name="date_edit_result_read_only">Skipped, read-only: %d</string>
-    <string name="date_edit_result_io_error">Skipped, could not be written: %d</string>
-    <string name="date_edit_result_location_access">Skipped, location access is needed to keep their location intact: %d</string>
+    <string name="date_edit_result_index_only">Changed in Lightforge only: %d</string>
+    <string name="date_edit_result_unsupported">Skipped, file type can’t store a date: %d</string>
+    <string name="date_edit_result_read_only">Skipped, file can’t be edited: %d</string>
+    <string name="date_edit_result_io_error">Skipped, couldn’t be saved: %d</string>
+    <string name="date_edit_result_location_access">Skipped, location permission is needed to keep their location: %d</string>
     <string name="date_edit_result_not_changed">Not changed: %d</string>
     <string name="date_edit_result_none">No dates were changed</string>
 </resources>

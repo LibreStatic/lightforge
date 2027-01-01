@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pending_work_photo_title">La tua foto non è stata salvata</string>
+    <string name="pending_work_video_title">Il tuo video non è stato salvato</string>
+    <string name="pending_work_gif_title">La tua GIF non è stata creata</string>
+    <string name="pending_work_collage_title">Il tuo collage non è stato creato</string>
+    <string name="pending_work_memory_title">Il tuo video dei ricordi non è stato creato</string>
+    <string name="pending_work_no_space">Non c’è abbastanza spazio libero. Libera circa %1$s e riprova.</string>
+    <string name="pending_work_no_space_unknown">Non c’è abbastanza spazio libero. Elimina qualcosa che non ti serve e riprova.</string>
+    <string name="pending_work_no_memory">Il telefono ha esaurito la memoria. Chiudi altre app e riprova.</string>
+    <string name="pending_work_original_missing">L’originale non si trova. Se è nel cestino o su una scheda di memoria che hai tolto, recuperalo e riprova.</string>
+    <string name="pending_work_photo_missing">Una delle foto non si trova. Se è nel cestino o su una scheda di memoria che hai tolto, recuperala e riprova.</string>
+    <string name="pending_work_photo_changed">Una delle foto è cambiata da quando l’hai scelta. Riprova per usarla com’è adesso.</string>
+    <string name="pending_work_music_missing">La musica che hai scelto non si trova. Recupera il brano e riprova.</string>
+    <string name="pending_work_original_damaged">L’originale non si può leggere. Controlla che si apra e riprova.</string>
+    <string name="pending_work_no_access">Lightforge non ha il permesso di aprire l’originale. Consenti l’accesso a foto e video nelle impostazioni del telefono e riprova.</string>
+    <string name="pending_work_keeps_crashing">Lightforge si è chiusa da sola due volte nello stesso punto. Riavvia il telefono e riprova.</string>
+    <string name="pending_work_unsupported">Il telefono non può salvarlo in questo modo. Riprova o modificalo con altre impostazioni.</string>
+    <string name="pending_work_unknown">Qualcosa è andato storto. Riprova.</string>
+    <string name="pending_work_retry">Riprova</string>
+    <string name="pending_work_discard">Scarta</string>
+    <string name="pending_work_discard_title">Scartare?</string>
+    <string name="pending_work_discard_text">Quello che stavi creando andrà perso. Le foto e i video originali restano come sono.</string>
+    <string name="pending_work_keep">Conserva</string>
+</resources>

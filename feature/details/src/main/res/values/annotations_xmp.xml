@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="annotations_write_xmp">Write to file (XMP)</string>
+    <string name="annotations_write_xmp">Save inside the file</string>
 </resources>

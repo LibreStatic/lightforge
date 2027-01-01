@@ -16,6 +16,7 @@ class SystemDestinationTest {
         assertEquals(SystemDestination.Trash, parse("trash"))
         assertEquals(SystemDestination.PrivateAlbum, parse("private_album"))
         assertEquals(SystemDestination.Import, parse("import"))
+        assertEquals(SystemDestination.People, parse("people"))
     }
 
     @Test fun onThisDayNeedsAValidIsoDate() {

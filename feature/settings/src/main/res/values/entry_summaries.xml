@@ -3,9 +3,9 @@
     <string name="backup_summary_local_sharing">Send photos and videos straight to a nearby Android phone</string>
     <string name="backup_summary_own_sync">Keep chosen folders in step with your own server</string>
     <string name="backup_summary_offline_places">Look up place names without a connection</string>
-    <string name="backup_summary_remote_backup">Back up selected originals to your SFTP or SMB server</string>
+    <string name="backup_summary_remote_backup">Copies new photos and videos to your own server and brings them back when you need them</string>
     <string name="backup_summary_local_backup">Save selected originals to this device or a USB drive, and restore them</string>
-    <string name="backup_summary_export">Save your settings and favorites to a file</string>
+    <string name="backup_summary_export">Save your settings and favorites to a file. If you added servers, the file holds your albums and their addresses and user names, never passwords or keys.</string>
     <string name="backup_summary_import">Load settings and favorites from a file you exported</string>
     <string name="backup_summary_reset">Return every setting to its original value</string>
     <string name="pet_hide_dog_summary">Remove dog labels from search and collections</string>

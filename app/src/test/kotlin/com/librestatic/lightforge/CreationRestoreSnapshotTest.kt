@@ -1,8 +1,12 @@
 package com.librestatic.lightforge
 
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertEquals
+import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.mediastore.MediaActionTarget
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.ServerVolume
 import com.librestatic.lightforge.core.preferences.FolderSelectionTarget
 import com.librestatic.lightforge.core.selection.MediaQuery
 import com.librestatic.lightforge.core.selection.SelectionSpec
@@ -106,6 +110,12 @@ class CreationRestoreSnapshotTest {
         assertEquals(selection, read.selection)
         assertEquals(query, (read.selection as SelectionSpec.QueryAll).querySnapshot)
         assertTrue(bytes(snapshot).size < 8192)
+    }
+
+    @Test fun everythingWithServersComesBackWithWhatWasLeftOut() {
+        val selection = SelectionSpec.everywhere(SelectionSpec.queryAll(MediaQuery(), listOf(key(9))), listOf(MediaKey(ServerVolume, 4)))
+        val snapshot = requireNotNull(CreationRestoreSnapshot.capture(selection, count = 50))
+        assertEquals(selection, requireNotNull(restored(snapshot)).selection!!.selection)
     }
 
     @Test fun detachedCollectionsDoNotTrackLaterCallerMutation() {
@@ -385,4 +395,21 @@ class CreationRestoreSnapshotTest {
         assertNull(restored(envelope.copy(videoEditor = editor.copy(recipe = recipe + "x".repeat(65536)))))
     }
 
+    @Test fun aPickedServerPhotoIsKeptWithoutEverBeingATargetOfTheDevice() {
+        val server = MediaKey(ServerVolume, 1)
+        val picked = SelectionSpec.explicit(listOf(server, key(1)))
+        val captured = requireNotNull(CreationRestoreSnapshot.capture(picked, listOf(target(1)), 2))
+        val selection = requireNotNull(restored(captured)).selection!!
+        assertEquals(picked, selection.selection)
+        assertEquals(listOf(key(1)), selection.targets.map { it.key })
+        assertNull(CreationRestoreSnapshot.capture(picked, listOf(target(1), MediaActionTarget(server, MediaKind.Image)), 2))
+    }
+
+    @Test fun thePlaceOfAServerPhotoOutlivesABetterPictureButNotANewFile() {
+        val query = MediaQuery()
+        val photo = TimelineMedia(MediaKey(ServerVolume, 5), MediaKind.Image, 1_600_000_000_002, 1_600_000_000_000, 10, 10, 0)
+        val place = photo.restoreSnapshot(query)
+        assertEquals(place, photo.copy(generationModified = 1_600_000_000_005).restoreSnapshot(query))
+        assertNotEquals(place, photo.copy(generationModified = 1_600_000_009_002).restoreSnapshot(query))
+    }
 }

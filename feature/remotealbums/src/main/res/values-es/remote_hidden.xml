@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hidden_show">Mostrar carpetas ocultas</string>
+    <string name="remote_hidden_show_help">Muestra también las carpetas cuyo nombre empieza con un punto, y las carpetas y fotos que el servidor marca como ocultas.</string>
+    <string name="remote_hidden_mark">Oculta</string>
+    <string name="remote_hidden_only">Dentro de esta solo hay carpetas ocultas. Para verlas, activa «Mostrar carpetas ocultas».</string>
+</resources>

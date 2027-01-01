@@ -1,6 +1,13 @@
 package com.librestatic.lightforge.feature.cast
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -74,6 +81,35 @@ fun CastDevicesFoundPreview() = SheetHost(CastUiState.Searching(devices), slides
 @Preview
 @Composable
 fun CastNoneFoundPreview() = SheetHost(CastUiState.Searching(timedOut = true), slideshowOff)
+@Preview
+@Composable
+fun CastSearchJourneyPreview() {
+    // Walks through a search as it happens, to watch the sheet move from one state to the next.
+    val steps = listOf(
+        CastUiState.Searching(),
+        CastUiState.Searching(timedOut = true),
+        CastUiState.Searching(),
+        CastUiState.Searching(devices.take(1)),
+        casting(preparing = true, playing = false),
+    )
+    var step by remember { mutableIntStateOf(0) }
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceDim) {
+            Box(contentAlignment = Alignment.BottomCenter) {
+                Surface(
+                    Modifier.fillMaxWidth().clickable { step = (step + 1) % steps.size }.testTag("cast-journey"),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    CastSheetContent(
+                        steps[step], onSelectDevice = {}, onRetry = {}, onGrantPermission = {}, onOpenWifiSettings = {},
+                        controls = CastControls.None, slideshow = slideshowOff, modifier = Modifier.padding(top = 24.dp),
+                    )
+                }
+            }
+        }
+    }
+}
 @Preview
 @Composable
 fun CastWifiOffPreview() = SheetHost(CastUiState.WifiOff)

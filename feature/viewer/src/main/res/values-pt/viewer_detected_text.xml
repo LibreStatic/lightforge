@@ -7,4 +7,28 @@
     <string name="viewer_detected_text_share">Compartilhar</string>
     <string name="viewer_detected_text_clip_label">Texto da foto</string>
     <string name="viewer_detected_text_copied">Texto copiado</string>
+    <string name="viewer_detected_text_show">Mostrar texto</string>
+    <string name="viewer_detected_text_hide">Ocultar texto</string>
+    <string name="viewer_detected_text_hint">Toque no texto da foto para escolhê-lo.</string>
+    <string name="viewer_detected_text_tab_text">Texto</string>
+    <string name="viewer_detected_text_tab_values">Valores</string>
+    <plurals name="viewer_detected_text_selected_count">
+        <item quantity="one">%1$d bloco selecionado</item>
+        <item quantity="many">%1$d de blocos selecionados</item>
+        <item quantity="other">%1$d blocos selecionados</item>
+    </plurals>
+    <string name="viewer_detected_text_clear_selection">Limpar seleção</string>
+    <string name="viewer_detected_text_more">Mais opções</string>
+    <string name="viewer_detected_text_select_all">Selecionar todo o texto</string>
+    <string name="viewer_detected_text_copy_one_line">Copiar em uma única linha</string>
+    <string name="viewer_detected_text_copy_value">Copiar %1$s</string>
+    <string name="viewer_detected_text_close">Fechar</string>
+    <string name="viewer_detected_text_photo">Foto com o texto destacado</string>
+    <string name="viewer_detected_text_values_label">Toque em um valor para copiá-lo</string>
+    <string name="viewer_detected_text_value_copied">Copiado</string>
+    <string name="viewer_detected_text_copy_link">Copiar link %1$s</string>
+    <string name="viewer_detected_text_copy_email">Copiar e-mail %1$s</string>
+    <string name="viewer_detected_text_copy_phone">Copiar telefone %1$s</string>
+    <string name="viewer_detected_text_copy_amount">Copiar valor %1$s</string>
+    <string name="viewer_detected_text_copy_date">Copiar data %1$s</string>
 </resources>

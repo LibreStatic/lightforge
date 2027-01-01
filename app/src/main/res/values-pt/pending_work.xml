@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pending_work_photo_title">Sua foto não foi salva</string>
+    <string name="pending_work_video_title">Seu vídeo não foi salvo</string>
+    <string name="pending_work_gif_title">Seu GIF não foi criado</string>
+    <string name="pending_work_collage_title">Sua colagem não foi criada</string>
+    <string name="pending_work_memory_title">Seu vídeo de lembranças não foi criado</string>
+    <string name="pending_work_no_space">Não há espaço livre suficiente. Libere cerca de %1$s e tente de novo.</string>
+    <string name="pending_work_no_space_unknown">Não há espaço livre suficiente. Apague algo de que não precisa e tente de novo.</string>
+    <string name="pending_work_no_memory">Seu celular ficou sem memória. Feche outros aplicativos e tente de novo.</string>
+    <string name="pending_work_original_missing">O original não foi encontrado. Se ele estiver na lixeira ou em um cartão de memória que você retirou, traga-o de volta e tente de novo.</string>
+    <string name="pending_work_photo_missing">Uma das fotos não foi encontrada. Se ela estiver na lixeira ou em um cartão de memória que você retirou, traga-a de volta e tente de novo.</string>
+    <string name="pending_work_photo_changed">Uma das fotos mudou desde que você a escolheu. Tente de novo para usá-la como está agora.</string>
+    <string name="pending_work_music_missing">A música que você escolheu não foi encontrada. Traga a música de volta e tente de novo.</string>
+    <string name="pending_work_original_damaged">Não é possível ler o original. Verifique se ele abre e tente de novo.</string>
+    <string name="pending_work_no_access">O Lightforge não tem permissão para abrir o original. Permita o acesso às suas fotos e vídeos nas configurações do celular e tente de novo.</string>
+    <string name="pending_work_keeps_crashing">O Lightforge fechou sozinho duas vezes no mesmo ponto. Reinicie o celular e tente de novo.</string>
+    <string name="pending_work_unsupported">Seu celular não consegue salvar desse jeito. Tente de novo ou edite com outros ajustes.</string>
+    <string name="pending_work_unknown">Algo deu errado. Tente de novo.</string>
+    <string name="pending_work_retry">Tentar de novo</string>
+    <string name="pending_work_discard">Descartar</string>
+    <string name="pending_work_discard_title">Descartar?</string>
+    <string name="pending_work_discard_text">O que você estava criando será perdido. Suas fotos e vídeos originais continuam como estão.</string>
+    <string name="pending_work_keep">Manter</string>
+</resources>

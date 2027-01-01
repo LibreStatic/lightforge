@@ -29,7 +29,7 @@ fun mediaTileSectionLayout(
         mediaTileGridLayout(width, settings, details = true, detailsGutter = 0.dp)
     } else {
         val columns = mediaTileGridLayout(pageWidth, settings, details = false).columns
-        mediaGridLayout(width, edgePadding = 0.dp, minColumns = columns, maxColumns = columns)
+        mediaGridLayout(width, gap = settings.gap, edgePadding = 0.dp, minColumns = columns, maxColumns = columns)
     }
 
 /**

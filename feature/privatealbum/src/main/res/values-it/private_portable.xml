@@ -6,17 +6,17 @@
     <string name="private_portable_password_note">Usa almeno 12 caratteri. La password non viene salvata.</string>
     <string name="private_portable_password">Password</string>
     <string name="private_portable_confirm_password">Conferma password</string>
-    <string name="private_portable_prepare">Prepara e verifica</string>
-    <string name="private_portable_progress">Verifica di %1$d su %2$d…</string>
-    <plurals name="private_portable_review"><item quantity="one">%1$d elemento verificato è pronto. Gli originali restano intatti. Verranno aggiunte copie cifrate a questo album privato.</item><item quantity="many">%1$d elementi verificati sono pronti. Gli originali restano intatti. Verranno aggiunte copie cifrate a questo album privato.</item><item quantity="other">%1$d elementi verificati sono pronti. Gli originali restano intatti. Verranno aggiunte copie cifrate a questo album privato.</item></plurals>
+    <string name="private_portable_prepare">Prepara e controlla</string>
+    <string name="private_portable_progress">Controllo di %1$d su %2$d…</string>
+    <plurals name="private_portable_review"><item quantity="one">%1$d elemento controllato e pronto. Gli originali non cambiano. Il ripristino aggiunge copie a questo album privato.</item><item quantity="many">%1$d elementi controllati e pronti. Gli originali non cambiano. Il ripristino aggiunge copie a questo album privato.</item><item quantity="other">%1$d elementi controllati e pronti. Gli originali non cambiano. Il ripristino aggiunge copie a questo album privato.</item></plurals>
     <string name="private_portable_commit">Ripristina copie private</string>
     <plurals name="private_portable_restored"><item quantity="one">%1$d copia privata ripristinata.</item><item quantity="many">%1$d copie private ripristinate.</item><item quantity="other">%1$d copie private ripristinate.</item></plurals>
-    <plurals name="private_portable_previous"><item quantity="one">Questo backup è già stato ripristinato (%1$d elemento). Questa è una ricevuta storica; gli elementi eliminati non vengono ripristinati di nuovo.</item><item quantity="many">Questo backup è già stato ripristinato (%1$d elementi). Questa è una ricevuta storica; gli elementi eliminati non vengono ripristinati di nuovo.</item><item quantity="other">Questo backup è già stato ripristinato (%1$d elementi). Questa è una ricevuta storica; gli elementi eliminati non vengono ripristinati di nuovo.</item></plurals>
-    <string name="private_portable_saved">Backup cifrato salvato e verificato tramite rilettura.</string>
+    <plurals name="private_portable_previous"><item quantity="one">Questo backup è già stato ripristinato in passato (%1$d elemento). Gli elementi eliminati da allora non verranno ripristinati di nuovo.</item><item quantity="many">Questo backup è già stato ripristinato in passato (%1$d elementi). Gli elementi eliminati da allora non verranno ripristinati di nuovo.</item><item quantity="other">Questo backup è già stato ripristinato in passato (%1$d elementi). Gli elementi eliminati da allora non verranno ripristinati di nuovo.</item></plurals>
+    <string name="private_portable_saved">Backup cifrato salvato e controllato.</string>
     <string name="private_portable_share">Condividi backup cifrato</string>
-    <string name="private_portable_error">Non è stato possibile verificare il backup. Controlla password, accesso al documento e spazio libero. Nessun elemento non verificato è stato aggiunto.</string>
+    <string name="private_portable_error">Non è stato possibile controllare il backup. Verifica che la password sia corretta e di avere spazio libero, poi riprova. Non è stato aggiunto nulla.</string>
     <string name="private_portable_cancel_title">Annullare questa operazione?</string>
-    <string name="private_portable_cancel_body">I file cifrati temporanei non confermati verranno rimossi. Gli originali e gli elementi già ripristinati restano intatti.</string>
+    <string name="private_portable_cancel_body">I file ancora in preparazione verranno rimossi. Gli originali e gli elementi ripristinati prima restano invariati.</string>
     <string name="private_portable_continue">Continua</string>
     <string name="private_portable_crop_title">Foto con ritaglio virtuale</string>
     <string name="private_portable_crop_body">Il backup conserva i file RAW originali completi. Chi lo apre con la password può scoprire l’immagine completa del sensore dietro il ritaglio virtuale. Per evitarlo, esporta la foto come JPEG o PNG finale dall’editor e aggiungila all’album al suo posto, oppure lasciala fuori dal backup.</string>

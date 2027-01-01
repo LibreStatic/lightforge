@@ -51,10 +51,14 @@ fun MemoryVideoContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current.applicationContext
+    val host = LocalMemoryVideoExportHost.current
     MemoryVideoScreen(
         title, sources, onBack, modifier,
         loadImage = { source, width, height -> decodeMemoryPhoto(context, source, width, height) },
-        export = { request, onProgress -> MemoryVideoExporter(context).export(request) { onProgress(it) } },
+        export = { request, onProgress ->
+            host?.export(request, onProgress) ?: MemoryVideoExporter(context).export(request) { onProgress(it) }
+        },
+        leaveInBackground = host?.let { it::leave },
     )
 }
 
@@ -78,6 +82,8 @@ internal fun MemoryVideoScreen(
     modifier: Modifier = Modifier,
     loadImage: MemoryVideoImageLoader,
     export: MemoryVideoExport,
+    /** Lets the video go on without this screen; false when it has already ended. */
+    leaveInBackground: (() -> Boolean)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -128,6 +134,10 @@ internal fun MemoryVideoScreen(
     fun back() {
         if (busy) confirmExit = true else onBack()
     }
+    fun continueInBackground() {
+        // Without a video left to wait for, staying shows how it went.
+        if (leaveInBackground?.invoke() == true) onBack()
+    }
     BackHandler { back() }
     val audioPicker =
         rememberLauncherForActivityResult(MemoryVideoLocalAudioContract()) { uri ->
@@ -165,9 +175,12 @@ internal fun MemoryVideoScreen(
             }
     }
     DisposableEffect(playing, music) {
-        val player = if (playing && music != null) MediaPlayer() else null
+        val focus = PreviewMusicFocus(context) { playing = false }
+        // During a call the photos go on without the music.
+        val player = if (playing && music != null && focus.take()) MediaPlayer() else null
         if (player != null) {
             try {
+                player.setAudioAttributes(focus.attributes)
                 player.setDataSource(context, Uri.parse(music))
                 player.isLooping = true
                 player.setOnPreparedListener {
@@ -189,6 +202,7 @@ internal fun MemoryVideoScreen(
         onDispose {
             previewPlayer[0] = null
             player?.release()
+            focus.leave()
         }
     }
     fun create() {
@@ -237,7 +251,8 @@ internal fun MemoryVideoScreen(
                 )
                 val state = progress
                 when {
-                    state != null -> MemoryVideoCreating(title, selected, summary, state, loadImage, Modifier.weight(1f), onCancel = { job?.cancel() })
+                    state != null -> MemoryVideoCreating(title, selected, summary, state, loadImage, Modifier.weight(1f), onCancel = { job?.cancel() },
+                        onContinueInBackground = leaveInBackground?.let { { continueInBackground() } })
                     finished != null -> MemoryVideoReady(
                         title, order.firstOrNull()?.let(sources::getOrNull), summary, openFailure, loadImage, Modifier.weight(1f),
                         onOpen = { openFailure = !context.openMemoryVideo(finished) },
@@ -284,8 +299,8 @@ internal fun MemoryVideoScreen(
     if (confirmExit && busy)
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text(stringResource(R.string.memory_video_cancel_title)) },
-            text = { Text(stringResource(R.string.memory_video_cancel_hint)) },
+            title = { Text(stringResource(if (leaveInBackground != null) R.string.memory_video_leave_title else R.string.memory_video_cancel_title)) },
+            text = { Text(stringResource(if (leaveInBackground != null) R.string.memory_video_leaving_background else R.string.memory_video_cancel_hint)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -297,7 +312,9 @@ internal fun MemoryVideoScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmExit = false }) {
+                if (leaveInBackground != null) TextButton(onClick = { confirmExit = false; continueInBackground() }) {
+                    Text(stringResource(R.string.memory_video_background))
+                } else TextButton(onClick = { confirmExit = false }) {
                     Text(stringResource(R.string.memory_video_continue))
                 }
             },

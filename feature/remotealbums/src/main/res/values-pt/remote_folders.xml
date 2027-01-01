@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_folders_manage">Pastas em Coleções</string>
+    <string name="remote_folders_change">Adicionar ou alterar pastas</string>
+    <string name="remote_folders_change_help">Escolha o que este servidor mostra em Coleções</string>
+    <string name="remote_folders_none">Ainda não há pastas deste servidor em Coleções.</string>
+    <string name="remote_folders_remove">Remover %1$s de Coleções</string>
+    <plurals name="remote_folders_left_out_count">
+        <item quantity="one">%d pasta fica de fora</item>
+        <item quantity="many">%d pastas ficam de fora</item>
+        <item quantity="other">%d pastas ficam de fora</item>
+    </plurals>
+    <string name="remote_folders_save">Salvar alterações</string>
+    <plurals name="remote_folders_remove_count">
+        <item quantity="one">Remover álbum</item>
+        <item quantity="many">Remover %d álbuns</item>
+        <item quantity="other">Remover %d álbuns</item>
+    </plurals>
+    <string name="remote_folders_removing">Será removida de Coleções</string>
+    <string name="remote_folders_left_out">Fora de %1$s</string>
+    <string name="remote_folders_some_left_out">Algumas pastas dentro dela ficam de fora</string>
+    <string name="remote_folders_some_chosen">Há pastas escolhidas dentro dela</string>
+    <string name="remote_folders_nothing_deleted">Nada é apagado no servidor.</string>
+</resources>

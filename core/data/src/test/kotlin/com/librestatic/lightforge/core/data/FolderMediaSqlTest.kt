@@ -1,14 +1,14 @@
 package com.librestatic.lightforge.core.data
 
-import com.librestatic.lightforge.core.database.AlbumKeyset
 import com.librestatic.lightforge.core.database.AlbumMediaFilter
 import com.librestatic.lightforge.core.database.AlbumSort
+import com.librestatic.lightforge.core.database.OrderedRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FolderMediaSqlTest {
-    private fun page(subfolders: Boolean, sort: AlbumSort = AlbumSort.NewestFirst, key: AlbumKeyset? = null) =
+    private fun page(subfolders: Boolean, sort: AlbumSort = AlbumSort.NewestFirst, key: OrderedRow? = null) =
         FolderMediaSql.page("external_primary", "DCIM/", subfolders, AlbumMediaFilter.All, sort, key, 51)
 
     @Test fun exactFolderMatchesThePathAndSkipsHiddenTrashedAndArchivedRows() {
@@ -25,15 +25,16 @@ class FolderMediaSqlTest {
     }
 
     @Test fun datePagingUsesTheAlbumOrderAndAKeysetOnTheTriple() {
-        val sql = page(subfolders = false, key = AlbumKeyset(5, 7, "external_primary", null, 0)).sql
+        val sql = page(subfolders = false, key = OrderedRow("external_primary", 7, 5, 0, null, null, 0)).sql
         assertTrue(sql, sql.endsWith("ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT ?"))
         assertTrue(sql, "m.timelineSortMillis < ?" in sql)
         // volume, path, three key columns twice plus the id/volume tie breakers, and the limit
-        assertEquals(2 + 6 + 1, page(false, key = AlbumKeyset(5, 7, "v", null, 0)).argCount)
+        assertEquals(2 + 6 + 1, page(false, key = OrderedRow("v", 7, 5, 0, null, null, 0)).argCount)
     }
 
     @Test fun nameAndSizeSortsMirrorTheAlbumQueries() {
-        assertTrue(page(false, AlbumSort.NameAscending).sql.contains("ORDER BY LOWER(COALESCE(m.displayName,'')) ASC"))
+        assertTrue(page(false, AlbumSort.NameAscending).sql.contains("ORDER BY m.nameSortKey ASC"))
+        assertTrue(page(false, AlbumSort.NameExactAscending).sql.contains("ORDER BY LOWER(COALESCE(m.displayName,'')) ASC"))
         assertTrue(page(false, AlbumSort.SizeDescending).sql.contains("ORDER BY m.sizeBytes DESC"))
     }
 

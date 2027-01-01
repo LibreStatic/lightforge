@@ -28,8 +28,10 @@ data class VerifiedMoveProof(
         val source = contentUri(sourceUri)
         val destination = contentUri(destinationUri)
         val tree = contentUri(treeUri)
-        val kindPath = if (targetKind == "Image") "images" else "video"
-        require(sourceUri == "content://media/$targetVolume/$kindPath/media/$targetId")
+        // A mislabelled file is filed by Android in the other kind's collection, and what said so may be gone by
+        // now. Ids are unique across both, so either collection names the same item.
+        require(sourceUri == "content://media/$targetVolume/images/media/$targetId" ||
+            sourceUri == "content://media/$targetVolume/video/media/$targetId")
         require(source != destination)
         require(tree.rawAuthority == destination.rawAuthority)
         val treeParts = tree.rawPath.split('/')

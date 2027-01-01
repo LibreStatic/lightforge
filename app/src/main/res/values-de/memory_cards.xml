@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_card_hidden">Karte ausgeblendet</string>
+    <string name="memory_cards_off">Erinnerungen ausgeblendet. Du kannst sie in den Einstellungen wieder einschalten.</string>
+    <string name="memory_cards_undo">Rückgängig</string>
+    <string name="memory_cards_shown_again">Die ausgeblendeten Karten werden wieder gezeigt</string>
+</resources>

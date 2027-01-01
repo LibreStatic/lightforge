@@ -3,20 +3,29 @@ package com.librestatic.lightforge.feature.photos
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -25,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,24 +42,39 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryProgressSlot
 import com.librestatic.lightforge.core.designsystem.LocalGallerySuccessColors
-import com.librestatic.lightforge.core.model.AnalysisProgress
+import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
 import com.librestatic.lightforge.core.model.AnalysisEta
+import com.librestatic.lightforge.core.model.AnalysisProgress
 import java.text.NumberFormat
 import kotlinx.coroutines.delay
 
@@ -73,8 +98,27 @@ private const val BackgroundHintDelayMillis = 1_500L
 /** A cold start over an already-indexed library, or a tiny rescan, ends before this and stays silent. */
 internal const val LibraryPreparingGraceMillis = 700L
 
+/** Checking for new photos on each launch takes seconds; over photos already on screen only a longer wait is worth a word. */
+internal const val KnownLibraryGraceMillis = 10_000L
+
 /** Every state of the card is at least this tall, so crossfading between them never moves the content below. */
 private val CardMinHeight = 72.dp
+
+/** Height of the status slot when it sits in the wide toolbar row; the row never grows past it. */
+internal val CompactStatusHeight = 56.dp
+
+/** Lingers this long after background work stops, so the gap between two tasks does not blink the card. */
+private const val BackgroundHintHideMillis = 2_000L
+
+private val LocalCompactStatus = staticCompositionLocalOf { false }
+
+/** Fills the fixed toolbar slot when compact; otherwise at least [CardMinHeight] tall. */
+@Composable
+private fun Modifier.statusCardHeight(): Modifier =
+    if (LocalCompactStatus.current) fillMaxHeight() else heightIn(min = CardMinHeight)
+
+@Composable
+private fun statusCardVerticalPadding() = if (LocalCompactStatus.current) 6.dp else 12.dp
 
 /** What the one status slot shows; the slot crossfades between them without animating its size. */
 private enum class StatusSlot { None, Preparing, Alert, Ready, SoftBusy, SoftIdle }
@@ -138,9 +182,29 @@ internal fun LibraryIndexStatus(
     state: LibraryUiState,
     modifier: Modifier = Modifier,
     background: LibraryBackgroundStatus? = null,
+    /** In a fixed-height toolbar slot ([CompactStatusHeight]): cards fill it instead of growing it. */
+    compact: Boolean = false,
+    /** In a narrow toolbar row: a one-line pill that opens the full card, so the row never grows. */
+    inline: Boolean = false,
+    /** How long preparing goes unmentioned. */
+    graceMillis: Long = LibraryPreparingGraceMillis,
+) = CompositionLocalProvider(LocalCompactStatus provides compact) {
+    LibraryIndexStatusSlot(state, modifier, background, inline, graceMillis)
+}
+
+@Composable
+private fun LibraryIndexStatusSlot(
+    state: LibraryUiState,
+    modifier: Modifier,
+    background: LibraryBackgroundStatus?,
+    inline: Boolean,
+    graceMillis: Long,
 ) {
     val hint by produceState<LibraryBackgroundStatus?>(null, background) {
+        // Late in, late out: a short task never flashes the card, and the gap between two tasks
+        // (moments, then faces) keeps the card up instead of hiding and showing it again.
         if (background != null && value == null) delay(BackgroundHintDelayMillis)
+        if (background == null && value != null) delay(BackgroundHintHideMillis)
         value = background
     }
     val preparing = state == LibraryUiState.Starting || state == LibraryUiState.Indexing
@@ -161,7 +225,7 @@ internal fun LibraryIndexStatus(
         when (state) {
             LibraryUiState.Starting, LibraryUiState.Indexing -> {
                 // Within the grace period the previous card (or the empty slot) stays as it was.
-                if (phase == StatusPhase.None || phase == StatusPhase.Soft) delay(LibraryPreparingGraceMillis)
+                if (phase == StatusPhase.None || phase == StatusPhase.Soft) delay(graceMillis)
                 phase = StatusPhase.Preparing
                 awaitingReady = true
             }
@@ -195,34 +259,180 @@ internal fun LibraryIndexStatus(
         when (target) {
             // Idle is silent and reserves no height; the caller's padding only wraps a visible card.
             StatusSlot.None, StatusSlot.SoftIdle -> Unit
-            StatusSlot.Preparing, StatusSlot.Alert -> Box(modifier) {
-                PreparingCard(
-                    title = when (state) {
-                        LibraryUiState.Error -> R.string.library_error_title
-                        LibraryUiState.PermissionRequired -> R.string.permission_title
-                        else -> R.string.library_loading_title
+            StatusSlot.Preparing, StatusSlot.Alert -> {
+                val title = when (state) {
+                    LibraryUiState.Error -> R.string.library_error_title
+                    LibraryUiState.PermissionRequired -> R.string.permission_title
+                    else -> R.string.library_loading_title
+                }
+                CardOrPill(
+                    inline = inline,
+                    modifier = modifier,
+                    label = stringResource(title),
+                    container = MaterialTheme.colorScheme.surfaceContainer,
+                    content = MaterialTheme.colorScheme.onSurface,
+                    icon = {
+                        if (preparing) {
+                            GalleryLoadingIndicator(Modifier.size(PillIconSize), color = LocalContentColor.current)
+                        } else {
+                            Icon(GalleryIcons.Warning, contentDescription = null, Modifier.size(PillIconSize))
+                        }
                     },
-                    showProgress = preparing,
-                )
+                ) { PreparingCard(title = title, showProgress = preparing) }
             }
-            StatusSlot.Ready -> Box(modifier) {
-                ReadyCard(
-                    busy = lastHint.takeIf { hint != null },
-                    onDismiss = {
-                        awaitingReady = false
-                        phase = StatusPhase.Soft
+            StatusSlot.Ready -> {
+                val success = LocalGallerySuccessColors.current
+                CardOrPill(
+                    inline = inline,
+                    modifier = modifier,
+                    label = stringResource(R.string.library_ready_status),
+                    container = success.container,
+                    content = success.onContainer,
+                    icon = { Icon(GalleryIcons.Check, contentDescription = null, Modifier.size(PillIconSize)) },
+                ) {
+                    ReadyCard(
+                        busy = lastHint.takeIf { hint != null },
+                        onDismiss = {
+                            awaitingReady = false
+                            phase = StatusPhase.Soft
+                        },
+                    )
+                }
+            }
+            StatusSlot.SoftBusy -> lastHint?.let { status ->
+                val taskRes = taskNameRes(status.work)
+                CardOrPill(
+                    inline = inline,
+                    modifier = modifier,
+                    label = if (taskRes != null) stringResource(taskRes) else backgroundHint(status),
+                    container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    content = MaterialTheme.colorScheme.onSurfaceVariant,
+                    icon = {
+                        if (status.isRunning()) {
+                            GalleryLoadingIndicator(Modifier.size(PillIconSize), color = LocalContentColor.current)
+                        } else {
+                            Icon(GalleryIcons.Pause, contentDescription = null, Modifier.size(PillIconSize))
+                        }
                     },
-                )
+                ) { SoftBusyCard(status) }
             }
-            StatusSlot.SoftBusy -> lastHint?.let { Box(modifier) { SoftBusyCard(it) } }
         }
+    }
+}
+
+/** Height of the inline pill: the same as the chip beside it, so the toolbar row keeps its height. */
+private val PillHeight = 32.dp
+
+private val PillIconSize = 16.dp
+
+/** Pause before a long pill label starts scrolling, and between passes, so it can be read at rest. */
+private const val PillMarqueeDelayMillis = 1_500
+
+/** Wide enough for the two-line cards, narrow enough for a phone's outer screen. */
+private val PillDetailsWidth = 320.dp
+
+/**
+ * The full card in the caller's slot or, when [inline], a one-line pill with the same colours whose tap
+ * shows that card in a menu. The pill keeps the narrow toolbar row at one height, so the timeline below
+ * never moves when the status comes, changes or goes.
+ */
+@Composable
+private fun CardOrPill(
+    inline: Boolean,
+    modifier: Modifier,
+    label: String,
+    container: Color,
+    content: Color,
+    icon: @Composable () -> Unit,
+    card: @Composable () -> Unit,
+) {
+    if (!inline) {
+        Box(modifier) { card() }
+        return
+    }
+    // The details float as the card itself: no menu container around it, so its own rounded shape and
+    // colours are all the person sees. MutableTransitionState lets the card fade out before the popup goes.
+    val details = remember { MutableTransitionState(false) }
+    Box(modifier) {
+        CompositionLocalProvider(LocalContentColor provides content) {
+            Row(
+                Modifier
+                    .height(PillHeight)
+                    .clip(CircleShape)
+                    .background(container)
+                    .clickable(
+                        onClickLabel = stringResource(R.string.library_status_details),
+                        role = Role.Button,
+                    ) { details.targetState = true }
+                    .padding(horizontal = 10.dp)
+                    .testTag("library-status-pill"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                icon()
+                Spacer(Modifier.width(6.dp))
+                // A label longer than the pill scrolls slowly instead of hiding its end; with reduced
+                // motion it stays still and ends in an ellipsis, and the tap shows the full card either way.
+                val reducedMotion = rememberGalleryReducedMotion()
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = if (reducedMotion) TextOverflow.Ellipsis else TextOverflow.Clip,
+                    modifier = if (reducedMotion) {
+                        Modifier
+                    } else {
+                        Modifier.basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            initialDelayMillis = PillMarqueeDelayMillis,
+                            repeatDelayMillis = PillMarqueeDelayMillis,
+                        )
+                    },
+                )
+            }
+        }
+        if (details.currentState || details.targetState) {
+            val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
+            Popup(
+                popupPositionProvider = remember(margin) { BelowAnchorPositionProvider(margin) },
+                onDismissRequest = { details.targetState = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                AnimatedVisibility(
+                    visibleState = details,
+                    enter = fadeIn(tween(150)) + scaleIn(tween(200), initialScale = 0.92f, transformOrigin = TransformOrigin(0f, 0f)),
+                    exit = fadeOut(tween(120)) + scaleOut(tween(150), targetScale = 0.96f, transformOrigin = TransformOrigin(0f, 0f)),
+                ) {
+                    Box(
+                        Modifier
+                            .width(PillDetailsWidth)
+                            .shadow(6.dp, MaterialTheme.shapes.medium, clip = true)
+                            .testTag("library-status-details"),
+                    ) { card() }
+                }
+            }
+        }
+    }
+}
+
+/** Below the pill, aligned to its start, kept inside the window with [margin] to spare. */
+private class BelowAnchorPositionProvider(private val margin: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
+        val x = (if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width)
+            .coerceIn(margin, maxX)
+        return IntOffset(x, anchorBounds.bottom + margin)
     }
 }
 
 @Composable
 private fun PreparingCard(title: Int, showProgress: Boolean) {
     Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = CardMinHeight),
+        modifier = Modifier.fillMaxWidth().statusCardHeight(),
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = MaterialTheme.shapes.medium,
@@ -259,13 +469,13 @@ private fun PreparingCard(title: Int, showProgress: Boolean) {
 private fun ReadyCard(busy: LibraryBackgroundStatus?, onDismiss: () -> Unit) {
     val success = LocalGallerySuccessColors.current
     Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = CardMinHeight),
+        modifier = Modifier.fillMaxWidth().statusCardHeight(),
         color = success.container,
         contentColor = success.onContainer,
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(start = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            Column(Modifier.weight(1f).padding(start = 12.dp, top = statusCardVerticalPadding(), bottom = statusCardVerticalPadding())) {
                 Text(
                     text = stringResource(R.string.library_ready_status),
                     style = MaterialTheme.typography.bodyMedium,
@@ -315,13 +525,13 @@ private fun ReadyCard(busy: LibraryBackgroundStatus?, onDismiss: () -> Unit) {
 @Composable
 private fun SoftCard(content: @Composable () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = CardMinHeight),
+        modifier = Modifier.fillMaxWidth().statusCardHeight(),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = statusCardVerticalPadding()),
             verticalAlignment = Alignment.CenterVertically,
         ) { content() }
     }

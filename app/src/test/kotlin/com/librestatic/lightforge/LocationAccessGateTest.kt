@@ -35,6 +35,25 @@ class LocationAccessGateTest {
         assertFalse(gate.request.value)
     }
 
+    @Test fun aRefusalIsToldOnlyOnce() {
+        val gate = LocationAccessGate { false }
+        assertFalse("nothing was asked yet", gate.takeRefusalNotice())
+        gate.run { }
+        gate.onAnswered()
+        assertTrue(gate.takeRefusalNotice())
+        gate.run { }
+        assertFalse(gate.takeRefusalNotice())
+    }
+
+    @Test fun aGrantedPermissionHasNoRefusalToTell() {
+        var granted = false
+        val gate = LocationAccessGate { granted }
+        gate.run { }
+        granted = true // the system can grant it without a dialog
+        gate.onAnswered()
+        assertFalse(gate.takeRefusalNotice())
+    }
+
     @Test fun aSecondActionWhileTheDialogIsUpIsIgnored() {
         val gate = LocationAccessGate { false }
         val order = mutableListOf<Int>()

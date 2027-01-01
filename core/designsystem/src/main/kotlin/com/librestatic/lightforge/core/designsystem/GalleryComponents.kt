@@ -22,8 +22,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -266,7 +266,14 @@ fun GalleryTopAppBar(
     windowInsets: androidx.compose.foundation.layout.WindowInsets =
         LocalGalleryTopBarWindowInsets.current ?: TopAppBarDefaults.windowInsets,
 ) {
+    // With very large letters two lines do not fit in the usual bar, and the second one would be cut.
+    val twoLines =
+        if (subtitle == null) 0.dp
+        else with(LocalDensity.current) {
+            MaterialTheme.typography.titleLarge.lineHeight.toDp() + MaterialTheme.typography.labelMedium.lineHeight.toDp() + 4.dp
+        }
     TopAppBar(
+        expandedHeight = maxOf(TopAppBarDefaults.TopAppBarExpandedHeight, twoLines),
         windowInsets = windowInsets,
         title = {
             val titleContent: @Composable () -> Unit = {
@@ -546,7 +553,7 @@ fun GalleryExpressiveChoiceGroup(
             ) { chips() }
         else
             Row(
-                modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = modifier.fillMaxWidth().fadingHorizontalScroll(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) { chips() }
         return
@@ -683,6 +690,9 @@ fun GalleryProgressSlot(
 
 private val GalleryProgressSlotHeight = 16.dp
 
+/** Below this height a [GalleryStateContent] drops its picture and keeps the words and the action. */
+private val GalleryStateShortHeight = 300.dp
+
 @Composable
 fun GalleryStateContent(
     title: String,
@@ -700,25 +710,37 @@ fun GalleryStateContent(
     /** When set, replaces the icon plate with the decorative shape illustration (full-screen states). */
     heroIcon: ImageVector? = null,
 ) {
-    BoxWithConstraints(modifier = modifier.padding(GallerySpacing.Xxl), contentAlignment = Alignment.Center) {
-        val heroSize = if (maxHeight < 480.dp) 112.dp else 168.dp
+    // An illustration described exactly like the title would make screen readers say it twice.
+    val illustrationSemantics = if (illustrationDescription == title) Modifier else Modifier.semantics { contentDescription = illustrationDescription }
+    BoxWithConstraints(modifier = modifier.padding(horizontal = GallerySpacing.Xxl), contentAlignment = Alignment.Center) {
+        // Under a header on a phone held sideways there is no room for the picture: the words and the action
+        // come first, and they scroll if even those do not fit.
+        val short = maxHeight < GalleryStateShortHeight
+        // Without the picture the words are the first to arrive.
+        val pictureDelay = if (short) 100 else 0
+        val heroSize = if (maxHeight < 544.dp) 112.dp else 168.dp
         Column(
-            modifier = Modifier.widthIn(max = 480.dp),
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .then(if (constraints.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(vertical = if (short) GallerySpacing.Sm else GallerySpacing.Xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (heroIcon != null) {
+            if (short) {
+                // No picture.
+            } else if (heroIcon != null) {
                 GalleryShapeIllustration(
                     heroIcon,
                     size = heroSize,
                     animateEntrance = true,
-                    modifier = Modifier.semantics { contentDescription = illustrationDescription },
+                    modifier = illustrationSemantics,
                 )
             } else Surface(
                 modifier = Modifier
                     .size(72.dp)
                     .galleryFadeRise()
-                    .semantics { contentDescription = illustrationDescription },
+                    .then(illustrationSemantics),
                 shape = MaterialTheme.shapes.extraExtraLarge,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -728,23 +750,23 @@ fun GalleryStateContent(
                     contentAlignment = Alignment.Center,
                 ) { illustration() }
             }
-            Spacer(Modifier.height(GallerySpacing.Xl))
+            if (!short) Spacer(Modifier.height(GallerySpacing.Xl))
             Text(
                 title,
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.galleryFadeRise(delayMillis = 100).semantics { heading() },
+                modifier = Modifier.galleryFadeRise(delayMillis = 100 - pictureDelay).semantics { heading() },
             )
             Spacer(Modifier.height(GallerySpacing.Sm))
             Text(
                 body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.galleryFadeRise(delayMillis = 180),
+                modifier = Modifier.galleryFadeRise(delayMillis = 180 - pictureDelay),
             )
             action?.let {
                 Spacer(Modifier.height(GallerySpacing.Xl))
-                Box(Modifier.galleryFadeRise(delayMillis = 260)) { it() }
+                Box(Modifier.galleryFadeRise(delayMillis = 260 - pictureDelay)) { it() }
             }
         }
     }

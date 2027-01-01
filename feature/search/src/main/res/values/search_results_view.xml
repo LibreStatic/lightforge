@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_results_title">Results</string>
+    <string name="search_no_dogs">No dogs found</string>
+    <string name="search_no_cats">No cats found</string>
+    <string name="search_no_dogs_yet">No dogs found yet</string>
+    <string name="search_no_cats_yet">No cats found yet</string>
+    <string name="search_pets_off_body">Your photos have not been checked for dogs and cats. Turn this on to find them; it all stays on this device.</string>
+    <string name="search_pets_turn_on">Turn on</string>
+    <string name="search_pets_starting_body">Your photos are being checked for dogs and cats. Try again in a while.</string>
+    <string name="search_pets_checking_body">%1$d of %2$d photos checked so far. Any that are found will show up here.</string>
+    <string name="search_pets_partial_body">%1$d of %2$d photos have been checked for dogs and cats.</string>
+    <string name="search_pets_check_all">Check all photos</string>
+    <string name="search_pets_done_body">All your photos were checked. If one is missing, add a tag to it and you will find it here by that word.</string>
+</resources>

@@ -5,7 +5,7 @@
     <string name="cast_searching_hint">Your phone and the TV must be on the same Wi-Fi network.</string>
     <string name="cast_devices_found">Available devices</string>
     <string name="cast_none_found">No devices found</string>
-    <string name="cast_none_found_hint">Check that the TV is on, connected to this Wi-Fi network, and that DLNA or media sharing is enabled.</string>
+    <string name="cast_none_found_hint">Check that the TV is on, connected to this Wi-Fi network, and that media sharing (DLNA) is enabled in its settings.</string>
     <string name="cast_retry">Search again</string>
     <string name="cast_wifi_off">Wi-Fi is not connected</string>
     <string name="cast_wifi_off_hint">Casting only works over Wi-Fi. Connect to the same network as your TV.</string>
@@ -16,11 +16,10 @@
     <string name="cast_error_title">Casting stopped</string>
     <string name="cast_error_unsupported">This device cannot play this format.</string>
     <string name="cast_error_unreachable">The device could not be reached. Check that it is on and on the same Wi-Fi network.</string>
-    <string name="cast_error_transcode">This file could not be converted into a format the device can play.</string>
-    <string name="cast_error_renderer">The device reported a problem and stopped the cast.</string>
-    <string name="cast_error_protocol">The device answered in an unexpected way.</string>
+    <string name="cast_error_transcode">This file couldn’t be prepared in a format the device can play.</string>
+    <string name="cast_error_renderer">The device had a problem and stopped the cast.</string>
+    <string name="cast_error_protocol">The device didn’t respond as expected.</string>
     <string name="cast_error_unknown">Something went wrong while casting.</string>
-    <string name="cast_error_details">Details: %1$s</string>
     <string name="cast_slideshow">Cast as a slideshow</string>
     <string name="cast_slideshow_photos_only">Photos only</string>
     <string name="cast_slideshow_interval">Change photo every</string>
@@ -39,7 +38,7 @@
     <string name="cast_notification_channel_name">Cast to TV</string>
     <string name="cast_notification_channel_description">Shows what is playing on your TV and lets you control it.</string>
     <string name="cast_notification_text">Casting to %1$s</string>
-    <string name="cast_device_unknown_model">DLNA device</string>
+    <string name="cast_device_unknown_model">TV or speaker</string>
     <!-- Title sent to the TV: generic on purpose, never the file name. -->
     <string name="cast_tv_title_photo">Photo</string>
     <string name="cast_tv_title_video">Video</string>

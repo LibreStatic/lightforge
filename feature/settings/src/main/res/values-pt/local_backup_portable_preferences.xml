@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="local_backup_automatic_rules_review_only">As regras automáticas são exibidas apenas para revisão; não são aplicadas.</string>
+    <string name="local_backup_automatic_rules_review_only">As regras de arquivamento automático são mostradas apenas para revisão e não são aplicadas.</string>
 </resources>

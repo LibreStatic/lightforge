@@ -1,10 +1,10 @@
 package com.librestatic.lightforge.feature.videoeditor
 
+import com.librestatic.lightforge.core.designsystem.fadingHorizontalScroll
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -115,7 +115,7 @@ private fun BasicColorControls(
             verticalArrangement = Arrangement.spacedBy(GallerySpacing.Md),
         ) {
             Text(stringResource(R.string.video_editor_looks), style = MaterialTheme.typography.titleSmall)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+            Row(Modifier.fadingHorizontalScroll(), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
                 BuiltInLook.entries.forEach { look ->
                     LookTile(
                         label = stringResource(look.labelResource()),
@@ -460,7 +460,7 @@ private fun AdvancedColorControls(
                     }
                 }
                 else -> {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fadingHorizontalScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         HueBand.entries.forEachIndexed { index, band ->
                             FilterChip(
                                 colors = editorFilterChipColors(),

@@ -2,12 +2,30 @@ package com.librestatic.lightforge.feature.remotebackup
 
 import com.librestatic.lightforge.core.remotestorage.RemoteEntry
 import com.librestatic.lightforge.core.remotestorage.RemoteProfile
+import com.librestatic.lightforge.core.remotestorage.takingIdentity
 import com.librestatic.lightforge.feature.settings.LocalRestoreOrganizationOptions
 
 /** Neither secrets nor exception messages are persisted or exposed by these models. */
 enum class RemoteBackupDirection {
     Upload,
     Download,
+}
+
+/**
+ * This task after the person accepted [shown] for [server]: null when it stays as it is, because it is over or its copy
+ * of the server has another address or identity. One that was waiting for this is queued again.
+ */
+internal fun RemoteBackupTask.takingIdentity(server: RemoteProfile, shown: String): RemoteBackupTask? {
+    if (terminal || failure == "corrupt") return null
+    val accepted = profile.takingIdentity(server, shown) ?: return null
+    return if (status != RemoteBackupStatus.WaitingIdentity) copy(profile = accepted)
+    else
+        copy(
+            profile = accepted,
+            status = if (pauseRequested) RemoteBackupStatus.Paused else RemoteBackupStatus.Queued,
+            failure = null,
+            observedHostKey = null,
+        )
 }
 
 enum class RemoteBackupStatus {

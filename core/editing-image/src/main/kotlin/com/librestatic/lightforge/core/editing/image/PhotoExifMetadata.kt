@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.core.editing.image
 
 import android.content.ContentResolver
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.librestatic.lightforge.core.model.EditOperation
@@ -120,6 +121,24 @@ internal object PhotoExifMetadata {
             target.saveAttributes()
             true
         }.getOrDefault(false)
+
+    /**
+     * The metadata [copy] would add to a PNG, as chunks to put at the head of one that is still being written, so a
+     * picture of hundreds of megabytes is not rewritten just to add it. Empty when the source has none.
+     */
+    fun pngChunks(resolver: ContentResolver, source: Uri, scratch: File, width: Int, height: Int): ByteArray {
+        val dot = File(scratch, "metadata-${System.nanoTime()}.png")
+        return try {
+            val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            dot.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+            if (copy(resolver, source, dot, width, height)) pngChunks(dot.readBytes(), setOf("eXIf", "iTXt")) else ByteArray(0)
+        } catch (_: java.io.IOException) {
+            ByteArray(0)
+        } finally {
+            dot.delete()
+        }
+    }
 }
 
 /**

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="gif_publication_checking">Comprobando el GIF guardado…</string>
-    <string name="gif_publication_not_started">El GIF no se publicó. Comprueba otra vez o vuelve explícitamente a editar. No se creará una copia automáticamente.</string>
-    <string name="gif_publication_incomplete">La publicación está incompleta. Se conserva su registro de recuperación. Comprueba otra vez o vuelve; crear otra copia está bloqueado.</string>
-    <string name="gif_publication_conflict">El GIF guardado falta o cambió. Abrir, compartir y exportar otra copia están bloqueados. Se conserva su recuperación.</string>
-    <string name="gif_publication_unreadable">No se pudo verificar el GIF guardado. Comprueba otra vez o vuelve; se conserva su recuperación.</string>
-    <string name="gif_publication_unverified">El GIF se guardó, pero la verificación no terminó a tiempo. Comprueba otra vez para confirmarlo antes de abrirlo o compartirlo.</string>
+    <string name="gif_publication_not_started">El GIF no se guardó. Comprueba de nuevo o vuelve a editar. No se creará ninguna copia automáticamente.</string>
+    <string name="gif_publication_incomplete">El guardado no terminó. No se ha perdido nada. Comprueba de nuevo o vuelve atrás; no se puede crear otra copia hasta resolverlo.</string>
+    <string name="gif_publication_conflict">El GIF guardado falta o ha cambiado, así que no se puede abrir, compartir ni exportar de nuevo. No se ha perdido nada.</string>
+    <string name="gif_publication_unreadable">No se pudo comprobar el GIF guardado. Comprueba de nuevo o vuelve atrás. No se ha perdido nada.</string>
+    <string name="gif_publication_unverified">El GIF se guardó, pero la comprobación tardó demasiado. Comprueba de nuevo antes de abrirlo o compartirlo.</string>
     <string name="gif_publication_new_draft">Este GIF está guardado. Cierra este borrador e inicia uno nuevo para crear otra copia.</string>
-    <string name="gif_publication_sources_unavailable">Las fotos originales no están disponibles. Un GIF guardado verificado se puede abrir o compartir; editar y exportar están bloqueados.</string>
+    <string name="gif_publication_sources_unavailable">Las fotos originales no están disponibles. Un GIF guardado aún se puede abrir o compartir; editar y exportar están desactivados.</string>
     <string name="gif_publication_check">Comprobar GIF guardado</string>
     <string name="gif_publication_keep_editing">Volver a editar</string>
     <string name="gif_publication_discard">Descartar y empezar de nuevo</string>

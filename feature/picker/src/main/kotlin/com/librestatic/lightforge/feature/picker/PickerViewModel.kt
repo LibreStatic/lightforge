@@ -50,7 +50,9 @@ class PickerViewModel(
     private val store = PickerMediaStore(application.contentResolver)
     private val permissions = PermissionCoordinator(application)
 
-    val settings: StateFlow<GallerySettings?> = GallerySettingsRepository(application).settings
+    private val settingsRepository = GallerySettingsRepository(application)
+
+    val settings: StateFlow<GallerySettings?> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val access: StateFlow<LibraryAccess> = permissions.access
@@ -128,6 +130,17 @@ class PickerViewModel(
     }
 
     fun clearSelection() { mutableSelection.value = emptyMap() }
+
+    /** The app-wide "Show details" choice, the same one every grid of the gallery follows. */
+    fun setWholePictures(whole: Boolean) {
+        viewModelScope.launch { settingsRepository.update { it.copy(thumbnails = it.thumbnails.copy(cropToFill = !whole)) } }
+    }
+
+    fun setTileDetails(shown: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.update { it.copy(thumbnails = it.thumbnails.copy(showTileDetails = shown)) }
+        }
+    }
 
     override fun onCleared() {
         thumbnails.close()

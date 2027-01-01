@@ -1,3 +1,4 @@
 <resources>
-  <string name="memory_discovery_failed">New memories could not be prepared. Your saved stories remain available. Refresh the library to retry.</string>
+  <string name="memory_discovery_failed">We couldn’t create new memories. Your saved memories are still here. Refresh your library to try again.</string>
+  <string name="memory_saved">Memory saved</string>
 </resources>

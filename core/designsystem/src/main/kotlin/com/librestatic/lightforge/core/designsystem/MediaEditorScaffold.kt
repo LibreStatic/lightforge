@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.designsystem
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -121,6 +122,9 @@ object MediaEditorLayoutTokens {
     const val StackedMediaFractionMin = 0.2f
     const val StackedMediaFractionMax = 0.7f
 
+    /** A hugged panorama may go under [StackedMediaFractionMin], but never under what the buttons over the preview need. */
+    val StackedFitMinHeight = 112.dp
+
     /** Media at least this wide (width/height) may stack in a square window to show it larger. */
     const val WideMediaAspect = 1.5f
 
@@ -150,7 +154,7 @@ object MediaEditorLayoutTokens {
     /** A portrait body must be at least this wide to offer [MediaEditorArrangement.Beside]. */
     val BesideMinBodyWidth = 360.dp
 
-    /** Media at most this wide (width/height) is ultra tall (9:19.5 and taller): it defaults to beside. */
+    /** Media at most this wide (width/height) is ultra tall (9:19.5 and taller); it has its own choice bucket. */
     const val UltraTallMediaAspect = 0.5f
 
     /** Media up to this wide (width/height) is "wide"; beyond it, "ultra wide". */
@@ -328,10 +332,12 @@ fun defaultMediaEditorSplitFraction(
     return preset.coerceIn(range)
 }
 
-/** The arrangement to start on for media of [mediaAspect] (width/height); null is [MediaEditorArrangement.Stacked]. */
+/**
+ * The arrangement to start on for media of [mediaAspect] (width/height); null is [MediaEditorArrangement.Stacked].
+ * Never [MediaEditorArrangement.Beside]: on a phone both panes end up narrow, so it is only used when chosen.
+ */
 fun preferredMediaEditorArrangement(mediaAspect: Float?): MediaEditorArrangement = when {
     mediaAspect == null -> MediaEditorArrangement.Stacked
-    mediaAspect <= MediaEditorLayoutTokens.UltraTallMediaAspect -> MediaEditorArrangement.Beside
     mediaAspect < MediaEditorLayoutTokens.PortraitAspect -> MediaEditorArrangement.StackedTall
     else -> MediaEditorArrangement.Stacked
 }
@@ -387,6 +393,20 @@ internal fun initialStackedMediaFraction(bodyWidth: Dp, resizableHeight: Dp, med
         .coerceIn(tokens.StackedMediaFractionMin, tokens.WideMediaInitialFractionMax)
 }
 
+/**
+ * The preview's share of a portrait [MediaEditorArrangement.Stacked] split that leaves no empty bands above and below
+ * clearly horizontal media: the controls get what the photo does not use. Null, to keep the [preset] share, when the
+ * media is not that wide or would not get smaller than the preset.
+ */
+internal fun stackedFitFraction(bodyWidth: Dp, bodyHeight: Dp, mediaAspect: Float?, preset: Float): Float? {
+    val tokens = MediaEditorLayoutTokens
+    val resizable = bodyHeight - tokens.ResizeHandleThickness
+    if (mediaAspect == null || mediaAspect <= tokens.LandscapeAspect || resizable <= 0.dp) return null
+    return (bodyWidth.value / mediaAspect / resizable.value)
+        .coerceAtLeast(minOf(tokens.StackedMediaFractionMin, tokens.StackedFitMinHeight / resizable))
+        .takeIf { it < preset }
+}
+
 /** Moves a window-coordinate [fold] into a body placed at [origin] (dp) and sized [width] × [height]. */
 fun GalleryFoldInfo.toLocal(originX: Dp, originY: Dp, width: Dp, height: Dp): GalleryFoldInfo {
     val localLeft = (left - originX).coerceIn(0.dp, width)
@@ -419,6 +439,9 @@ fun GalleryFoldInfo.toLocal(originX: Dp, originY: Dp, width: Dp, height: Dp): Ga
  * @param arrangementMediaFraction / [onArrangementMediaFractionChange] a controlled split between the
  *   preview and the controls for the portrait arrangements; the caller owns the value. The handle
  *   needs [resizeDescription] too, and the value is clamped by [mediaEditorSplitRange].
+ *   NaN means that the split went back to where nobody had moved it: forget the value.
+ * @param stackedFitAspect width/height of what the preview shows; when it is clearly horizontal, the portrait
+ *   [MediaEditorArrangement.Stacked] split hugs it until people drag the split (see [stackedFitFraction]).
  * @param inspectorHiddenExtent how much of the controls does not fit under the portrait split (they
  *   scroll). A tap on the handle then gives the controls that much more room and the next tap goes
  *   back, and a change of [splitHintKey] while something is hidden bounces the handle once to show
@@ -446,6 +469,7 @@ fun MediaEditorScaffold(
     arrangementMediaFraction: Float? = null,
     /** Called while people drag (or step) the portrait split handle. Null hides the handle. */
     onArrangementMediaFractionChange: ((Float) -> Unit)? = null,
+    stackedFitAspect: Float? = null,
     inspectorHiddenExtent: () -> Dp = { 0.dp },
     splitHintKey: Any? = null,
 ) {
@@ -630,17 +654,23 @@ fun MediaEditorScaffold(
                                 if (splitHandle) {
                                     val tokens = MediaEditorLayoutTokens
                                     val arrangementInUse = layout.arrangement ?: MediaEditorArrangement.Stacked
-                                    val range = mediaEditorSplitRange(arrangementInUse, bodyWidth, bodyHeight)
                                     val resizable = (bodyHeight - tokens.ResizeHandleThickness).coerceAtLeast(1.dp)
-                                    val span = range.endInclusive - range.start
-                                    // Until people drag, the weights keep the preset; its measured height is
+                                    // Until people drag, horizontal media is hugged and the weights keep the preset for the rest; its measured height is
                                     // where the first drag or step starts from.
                                     var measuredMediaPx by remember { mutableFloatStateOf(0f) }
-                                    val stored = arrangementMediaFraction?.coerceIn(range)
+                                    val preset = defaultMediaEditorSplitFraction(
+                                        arrangementInUse, bodyWidth, bodyHeight, mediaWeight, inspectorWeight ?: 1f,
+                                    )
+                                    val fit = if (tall) null else stackedFitFraction(bodyWidth, bodyHeight, stackedFitAspect, preset)
+                                    // A panorama's own height is within reach of the handle, so touching it never jumps.
+                                    val range = mediaEditorSplitRange(arrangementInUse, bodyWidth, bodyHeight)
+                                        .let { minOf(it.start, fit ?: it.start)..it.endInclusive }
+                                    val span = range.endInclusive - range.start
+                                    val stored = arrangementMediaFraction?.coerceIn(range) ?: fit
                                     val current = stored ?: if (measuredMediaPx > 0f) {
                                         (with(density) { measuredMediaPx.toDp() } / resizable).coerceIn(range)
                                     } else {
-                                        defaultMediaEditorSplitFraction(arrangementInUse, bodyWidth, bodyHeight, mediaWeight, inspectorWeight ?: 1f)
+                                        preset
                                     }
                                     val mediaSize = Modifier.onSizeChanged { measuredMediaPx = it.height.toFloat() }
                                     val scope = rememberCoroutineScope()
@@ -671,7 +701,9 @@ fun MediaEditorScaffold(
                                     // back; dragging or stepping the split forgets it.
                                     var tapRestore by remember(arrangementInUse) { mutableStateOf<Float?>(null) }
                                     var tapMove by remember { mutableStateOf<Job?>(null) }
-                                    fun moveSplitTo(target: Float) {
+                                    // Going back to a split nobody moved must not turn it into a chosen one.
+                                    var restoreAutomatic by remember { mutableStateOf(false) }
+                                    fun moveSplitTo(target: Float, automatic: Boolean = false) {
                                         tapMove?.cancel()
                                         tapMove = scope.launch {
                                             animate(
@@ -679,6 +711,7 @@ fun MediaEditorScaffold(
                                                 target,
                                                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                                             ) { value, _ -> onArrangementMediaFractionChange!!(value) }
+                                            if (automatic) onArrangementMediaFractionChange!!(Float.NaN)
                                         }
                                     }
                                     // One call site, so the preview keeps its state when the split stops
@@ -725,11 +758,12 @@ fun MediaEditorScaffold(
                                             val restore = tapRestore
                                             if (restore != null) {
                                                 tapRestore = null
-                                                moveSplitTo(restore.coerceIn(range))
+                                                moveSplitTo(restore.coerceIn(range), automatic = restoreAutomatic)
                                             } else {
                                                 // Just enough for what is hidden; with nothing hidden a tap is a no-op.
                                                 val target = (current - inspectorHiddenExtent() / resizable).coerceIn(range)
                                                 if (target < current) {
+                                                    restoreAutomatic = arrangementMediaFraction == null
                                                     tapRestore = current
                                                     moveSplitTo(target)
                                                 }
@@ -855,34 +889,42 @@ fun MediaEditorTopBar(
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(windowInsets)
-                .heightIn(min = 64.dp)
-                .padding(horizontal = GallerySpacing.Xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
-        ) {
-            GalleryExpressiveIconButton(onClick = onCancel, modifier = Modifier.testTag("media-editor-cancel")) {
-                Icon(GalleryIcons.Close, contentDescription = cancelLabel)
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            history?.let { MediaEditorHistoryButtons(it) }
-            Button(
-                onClick = onAction,
-                enabled = actionEnabled,
-                modifier = Modifier
-                    .padding(start = GallerySpacing.Xs, end = GallerySpacing.Sm)
-                    .then(actionTestTag?.let { Modifier.testTag(it) } ?: Modifier),
+        BoxWithConstraints {
+            // Close, undo, redo and a "Save copy" button leave no room for a readable title on a phone.
+            val showTitle = history == null || maxWidth >= 480.dp
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(windowInsets)
+                    .heightIn(min = 64.dp)
+                    .padding(horizontal = GallerySpacing.Xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
             ) {
-                Text(actionLabel, maxLines = 1)
+                GalleryExpressiveIconButton(onClick = onCancel, modifier = Modifier.testTag("media-editor-cancel")) {
+                    Icon(GalleryIcons.Close, contentDescription = cancelLabel)
+                }
+                if (showTitle) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                history?.let { MediaEditorHistoryButtons(it) }
+                Button(
+                    onClick = onAction,
+                    enabled = actionEnabled,
+                    modifier = Modifier
+                        .padding(start = GallerySpacing.Xs, end = GallerySpacing.Sm)
+                        .then(actionTestTag?.let { Modifier.testTag(it) } ?: Modifier),
+                ) {
+                    Text(actionLabel, maxLines = 1)
+                }
             }
         }
     }
@@ -954,8 +996,10 @@ fun MediaEditorToolChips(
             verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xs),
         ) { tools.forEach { chip(it) } }
     } else {
+        val rowState = rememberLazyListState()
         LazyRow(
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().sidewaysFade(rowState),
+            state = rowState,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
         ) { items(tools, key = { it.key }) { chip(it) } }

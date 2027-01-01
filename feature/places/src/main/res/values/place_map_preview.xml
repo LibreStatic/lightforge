@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="places_map_preview">Map of the place where this was taken</string>
+    <string name="places_map_preview_attribution">© OpenStreetMap</string>
+</resources>

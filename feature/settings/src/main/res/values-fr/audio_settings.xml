@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_audio_mixed">Afficher l\'audio avec les photos et les vidéos</string>
+    <string name="portable_audio_kinds">Audio affiché</string>
+    <string name="portable_audio_in_backups">Copier aussi l\'audio</string>
+    <string name="portable_audio_queue_folder">Lire le reste du dossier</string>
+    <string name="audio_kind_music">Musique</string>
+    <string name="audio_kind_recordings">Enregistrements</string>
+    <string name="audio_kind_voice_notes">Messages vocaux</string>
+    <string name="audio_kind_spoken">Podcasts et livres audio</string>
+    <string name="audio_kind_ringtones">Sonneries</string>
+    <string name="audio_kind_system_sounds">Sons de notification et d\'alarme</string>
+    <string name="settings_card_audio">Audio</string>
+    <string name="settings_audio_mixed_summary">L’audio apparaît aussi dans Photos et dans les albums. Désactivé, il reste dans son propre filtre Audio.</string>
+    <string name="settings_audio_queue_folder_summary">Quand vous touchez un fichier audio, les suivants du dossier sont lus ensuite. Désactivé, seul ce fichier est lu.</string>
+    <string name="settings_audio_kinds_done">Terminé</string>
+</resources>

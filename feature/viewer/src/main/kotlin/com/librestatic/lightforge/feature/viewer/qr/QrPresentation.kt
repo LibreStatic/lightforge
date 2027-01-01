@@ -33,9 +33,9 @@ interface ViewerQrSource {
     suspend fun scan(bitmap: Bitmap): List<QrViewerCode>
 }
 
-/** Stored rows win once the index scanned the photo, even with no codes; only an unscanned photo is scanned here. */
+/** Stored rows win when there are any. An empty or missing result is not trusted (the index scans a downscaled thumbnail), so the decoded photo is scanned. */
 internal suspend fun resolveQrCodes(stored: List<QrViewerCode>?, scan: suspend () -> List<QrViewerCode>): List<QrViewerCode> =
-    stored ?: scan()
+    if (stored.isNullOrEmpty()) scan() else stored
 
 internal enum class QrKind { Link, Wifi, Contact, Phone, Email, Event, Place, Text }
 

@@ -1,3 +1,4 @@
 <resources>
-  <string name="memory_discovery_failed">Não foi possível preparar novas memórias. Suas histórias salvas continuam disponíveis. Atualize a biblioteca para tentar novamente.</string>
+  <string name="memory_discovery_failed">Não foi possível criar novas lembranças. Suas lembranças salvas continuam aqui. Atualize a biblioteca para tentar de novo.</string>
+  <string name="memory_saved">Lembrança salva</string>
 </resources>

@@ -4,7 +4,7 @@
     <string name="private_viewer_back">Retour</string>
     <string name="private_viewer_locked">La visionneuse privée est verrouillée. Déverrouillez l’album pour continuer.</string>
     <string name="private_viewer_unlock">Déverrouiller l’album</string>
-    <string name="private_viewer_error">Cet élément privé n’a pas pu être lu ou vérifié.</string>
+    <string name="private_viewer_error">Cet élément privé n’a pas pu être ouvert.</string>
     <string name="private_viewer_retry">Réessayer</string>
     <string name="private_viewer_export">Exporter une copie</string>
     <string name="private_viewer_photo">Photo privée</string>

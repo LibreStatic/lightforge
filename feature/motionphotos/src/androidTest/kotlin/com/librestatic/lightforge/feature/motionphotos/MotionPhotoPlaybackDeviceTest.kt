@@ -65,7 +65,7 @@ class MotionPhotoPlaybackDeviceTest {
             val manualUs = (durationUs - 1) * 2 / 5
             click("motion-frame-2")
             compose.onNodeWithTag("motion-frame-2").assertIsSelected()
-            compose.onNodeWithTag("motion-time").assertTextEquals(context.getString(R.string.motion_time, manualUs / 1000, durationUs / 1000))
+            compose.onNodeWithTag("motion-time").assertTextEquals(context.getString(R.string.motion_time, manualUs / 1_000_000.0, durationUs / 1_000_000.0))
             assertHolds(250, "Selected frame must stay selected") {
                 runCatching { compose.onNodeWithTag("motion-frame-2").assertIsSelected() }.isSuccess
             }
@@ -88,7 +88,7 @@ class MotionPhotoPlaybackDeviceTest {
     }
 
     private fun assertEndFrame(durationUs: Long) {
-        val expected = context.getString(R.string.motion_time, (durationUs - 1) / 1000, durationUs / 1000)
+        val expected = context.getString(R.string.motion_time, (durationUs - 1) / 1_000_000.0, durationUs / 1_000_000.0)
         var observed = text("motion-time")
         try {
             compose.waitUntil(2_000) {

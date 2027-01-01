@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.viewer
 
+import androidx.compose.ui.geometry.Size
 import com.librestatic.lightforge.core.designsystem.ZoomPanState
 import kotlin.math.abs
 import kotlin.math.max
@@ -9,9 +10,9 @@ import kotlin.math.min
  * How very wide photos (panoramas) behave in the viewer's zoom layer. Scales are relative to fit-to-screen
  * (1 = whole photo visible), the unit [ZoomPanState] uses.
  *
- * A panorama at least [MinAspect]:1 opens filled to the screen height at its left edge, so it reads as a
- * strip to pan along rather than a thin band in the middle of the screen; double-tap toggles between that
- * fill and fit. While the photo sits at or below the fill the pager is not locked, and a one-finger drag
+ * A panorama at least [MinAspect]:1 can be filled to the screen height, so it reads as a strip to pan along
+ * rather than a thin band in the middle of the screen: double-tap toggles between that fill and fit, and it
+ * opens filled at its left edge when the person turned that on in Settings (whole by default). While the photo sits at or below the fill the pager is not locked, and a one-finger drag
  * that cannot move the photo any further (an edge, or vertically when the height is already filled) is
  * left to the pager and the vertical viewer gestures instead.
  */
@@ -42,6 +43,12 @@ internal object WidePanoramaPolicy {
         val fill = (containerHeight / contentHeight) / fit
         if (fill < MinFillScale) return 1f
         return min(fill, max(maxScale, 1f))
+    }
+
+    /** Horizontal offset that puts the left edge of the content at the container's left edge at [scale]. */
+    fun leadingEdgeOffset(contentWidth: Float, contentHeight: Float, container: Size, scale: Float): Float {
+        val fit = min(container.width / contentWidth, container.height / contentHeight)
+        return max((contentWidth * fit * scale - container.width) / 2f, 0f)
     }
 
     /** Scale a double-tap goes to from [currentScale]: back to fit when zoomed or filled, else the fill (or [defaultZoom]). */

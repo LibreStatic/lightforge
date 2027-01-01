@@ -64,7 +64,8 @@ internal object DescriptorGuard {
         checkXml(xml)
         val factory = DocumentBuilderFactory.newInstance()
         factory.isNamespaceAware = true
-        factory.isXIncludeAware = false
+        // Android's factory throws UnsupportedOperationException for any XInclude setting, even turning it off.
+        runCatching { factory.isXIncludeAware = false }
         factory.isExpandEntityReferences = false
         // Best effort: not every platform XML implementation (Android) supports each feature.
         for ((name, value) in listOf(

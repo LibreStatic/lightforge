@@ -327,6 +327,7 @@ internal fun MemoryVideoCreating(
     loadImage: MemoryVideoImageLoader,
     modifier: Modifier,
     onCancel: () -> Unit,
+    onContinueInBackground: (() -> Unit)? = null,
 ) = MemoryVideoStep(modifier, content = {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     MemoryVideoFrame(source, loadImage)
@@ -349,10 +350,17 @@ internal fun MemoryVideoCreating(
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.memory_video_originals), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.memory_video_leaving), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (onContinueInBackground != null) R.string.memory_video_leaving_background else R.string.memory_video_leaving), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }) {
-    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).testTag("memory-video-cancel")) {
+    if (onContinueInBackground != null) {
+        ExportActions(
+            onCancel = onCancel,
+            onContinueInBackground = onContinueInBackground,
+            cancelTag = "memory-video-cancel",
+            backgroundTag = "memory-video-background",
+        )
+    } else OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).testTag("memory-video-cancel")) {
         Text(stringResource(R.string.memory_video_cancel), style = MaterialTheme.typography.titleSmall)
     }
 }

@@ -11,6 +11,12 @@ class VideoBarVisibilityTest {
     }
 
     @Test
+    fun playingVideoKeepsTheStripWhenItIsTheOnlyWayToSeek() {
+        val v = VideoBarVisibility.of(isVideo = true, isPlaying = true, hasSaveFrame = true, videoReady = true, stripSeeks = true)
+        assertEquals(VideoBarVisibility(showFilmstrip = true, showSaveFrame = false), v)
+    }
+
+    @Test
     fun pausedVideoShowsStripAndSaveFrame() {
         val v = VideoBarVisibility.of(isVideo = true, isPlaying = false, hasSaveFrame = true, videoReady = true)
         assertEquals(VideoBarVisibility(showFilmstrip = true, showSaveFrame = true), v)

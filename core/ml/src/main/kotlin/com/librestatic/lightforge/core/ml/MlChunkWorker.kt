@@ -39,7 +39,7 @@ class MlChunkWorker(
                 WorkManager.getInstance(applicationContext).enqueueUniqueWork(
                     uniqueName(task),
                     ExistingWorkPolicy.APPEND_OR_REPLACE,
-                    request(task, mode, delay = result.rest),
+                    request(task, mode, LocalAnalysisForegroundState.waitForNewWork(), delay = result.rest),
                 )
                 Result.success()
             }

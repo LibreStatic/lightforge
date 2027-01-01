@@ -57,6 +57,14 @@ class BurstStackIndexerTest {
         assertEquals(stack.revision, db.stacks().single().revision)
     }
 
+    @Test fun openCineCamBurstIsStacked() = run { db, repo ->
+        val name = "OCC_0f8fad5b-d9cb-469f-a165-70867728950e"
+        val folder = "DCIM/OpenCineCam/$name/"
+        db.seed(media(1, "${name}_01.jpg", folder), media(2, "${name}_02.jpg", folder), media(3, "OCC_other.jpg", folder))
+        repo.syncBursts(true)
+        assertEquals(listOf(1L, 2L), db.members(db.stacks().single().stackId))
+    }
+
     @Test fun lonePhotoIsNotABurst() = run { db, repo ->
         db.seed(samsung(1, 1), media(2, "IMG_plain.jpg"))
         repo.syncBursts(true)

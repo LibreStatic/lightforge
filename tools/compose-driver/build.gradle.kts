@@ -3,6 +3,7 @@
 // Nothing depends on this module; it is only configured when its tasks are requested.
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -48,12 +49,19 @@ dependencies {
     testImplementation(project(":feature:petrecognition"))
     testImplementation(project(":feature:remotebackup"))
     testImplementation(project(":feature:scheduledbackup"))
+    testImplementation(project(":feature:remotealbums"))
     testImplementation(project(":feature:cast"))
+    testImplementation(project(":feature:audioplayer"))
+    testImplementation(project(":feature:widget"))
 
     testImplementation(libs.compose.driver)
+    testCompileOnly(libs.ktor.server.core)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext)
     testImplementation(platform(libs.compose.bom))
+    // For the tests that need a real layout, such as a grid that changes size.
+    testImplementation("androidx.compose.foundation:foundation")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation(platform(libs.compose.bom))
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

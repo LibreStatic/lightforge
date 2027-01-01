@@ -26,6 +26,8 @@ class AlbumFolderSection(
     val page: (@Composable () -> Unit)? = null,
     /** Dialogs (picker, name, delete) drawn over the list. */
     val dialogs: @Composable () -> Unit = {},
+    /** Set while the library loads: the home shows the counts and memories it had last, like the lists above. */
+    val saved: SavedCollections? = null,
 )
 
 /** Selection state and tap handling shared by every grid that shows folder and album tiles. */

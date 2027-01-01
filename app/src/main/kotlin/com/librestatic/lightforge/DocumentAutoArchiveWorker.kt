@@ -53,7 +53,8 @@ class DocumentAutoArchiveWorker(context: Context, parameters: WorkerParameters) 
                 try {
                     val uri =
                         ContentUris.withAppendedId(
-                            MediaStore.Images.Media.getContentUri(candidate.volumeName),
+                            (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(candidate.volumeName, candidate.mediaStoreId, false)) MediaStore.Video.Media.getContentUri(candidate.volumeName)
+            else MediaStore.Images.Media.getContentUri(candidate.volumeName)),
                             candidate.mediaStoreId,
                         )
                     context.contentResolver

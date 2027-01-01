@@ -13,6 +13,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.LibraryDao
+import com.librestatic.lightforge.core.database.LabelRecheckSuffix
 import com.librestatic.lightforge.core.database.LabelSuppressionEntity
 import com.librestatic.lightforge.core.database.MediaItemEntity
 import com.librestatic.lightforge.core.database.MediaLabelEntity
@@ -39,7 +40,7 @@ fun interface OcrInference { suspend fun infer(bitmap: android.graphics.Bitmap):
 
 class BundledMlKitImageLabelInference : ImageLabelInference, Closeable {
     private val labeler = ImageLabeling.getClient(
-        ImageLabelerOptions.Builder().setConfidenceThreshold(ImageLabelMlEngine.MinConfidence).build(),
+        ImageLabelerOptions.Builder().setConfidenceThreshold(PetLabels.HintConfidence).build(),
     )
     override suspend fun infer(bitmap: android.graphics.Bitmap): List<RawImageLabel> = withContext(Dispatchers.IO) {
         Tasks.await(labeler.process(InputImage.fromBitmap(bitmap, 0))).map { RawImageLabel(it.text, it.confidence) }
@@ -66,12 +67,16 @@ class BundledMlKitOcrInference : OcrInference, Closeable {
 
 class ImageLabelMlEngine(
     private val resolver: ContentResolver,
-    database: GalleryDatabase,
+    private val database: GalleryDatabase,
     private val searchIndex: AppSearchMediaIndex,
     private val permission: () -> Boolean,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val inference: ImageLabelInference = BundledMlKitImageLabelInference(),
+    animalDetector: () -> AnimalDetection? = { null },
 ) : MlTaskEngine, Closeable {
+    /** Made for the first photo that seems to show a dog or a cat; most batches never need it. */
+    private val animalsHolder = lazy(animalDetector)
+    private val animals by animalsHolder
     private val dao = database.libraryDao()
     override val task = MlTaskType.ImageLabels
     override val modelVersion = ModelVersion
@@ -87,10 +92,17 @@ class ImageLabelMlEngine(
             val detected = try {
                 detect(candidate)
             } catch (_: FileNotFoundException) {
-                // MediaStore can notify only its collection URI for deletions. If the
-                // corresponding row is still cached locally, drop it instead of retrying
-                // the entire ML chunk forever on an item that no longer exists.
-                dao.deleteMedia(candidate.volumeName, candidate.mediaStoreId)
+                // The provider answers this both for a missing file and for one it cannot make a
+                // thumbnail of, so it never proves a deletion. Dropping the row made damaged photos
+                // vanish until the next sync added them again, and lost their favourite and albums.
+                // Record an empty result; library reconciliation hides the row if the file is gone.
+                dao.replaceLabelResult(
+                    MediaLabelRunEntity(
+                        candidate.volumeName, candidate.mediaStoreId, candidate.generationModified,
+                        modelVersion, nowMillis(),
+                    ),
+                    emptyList(),
+                )
                 continue
             } catch (_: android.graphics.ImageDecoder.DecodeException) {
                 // The file exists but the platform decoder cannot produce a bitmap from it
@@ -111,18 +123,7 @@ class ImageLabelMlEngine(
             } catch (_: SecurityException) {
                 return@withContext MlChunkOutcome.PermissionLost
             }
-            val labels = detected
-                .filter { it.confidence >= MinConfidence }
-                .groupBy(DetectedLabel::canonical)
-                .mapNotNull { (_, values) -> values.maxByOrNull(DetectedLabel::confidence) }
-                .map { label ->
-                    MediaLabelEntity(
-                        candidate.volumeName, candidate.mediaStoreId, label.canonical,
-                        label.raw, label.confidence, modelVersion,
-                    )
-                }
-                .keepStrongestPetLabel()
-                .filterNot { it.canonicalLabel in suppressed }
+            val labels = labelsOf(detected, candidate.key(), suppressed)
             searchIndex.put(listOf(candidate.searchDocument(labels, dao.ocr(candidate.volumeName, candidate.mediaStoreId))))
             dao.replaceLabelResult(
                 MediaLabelRunEntity(
@@ -141,36 +142,54 @@ class ImageLabelMlEngine(
         dao.purgeLabels(); dao.purgeLabelRuns(); rewriteSearchDocuments(dao, searchIndex)
     }
 
-    override fun close() { (inference as? Closeable)?.close(); searchIndex.close() }
+    override fun close() {
+        (inference as? Closeable)?.close()
+        if (animalsHolder.isInitialized()) (animals as? Closeable)?.close()
+        searchIndex.close()
+    }
 
     private suspend fun detect(candidate: MediaItemEntity): List<DetectedLabel> {
         val bitmap = resolver.loadThumbnail(candidate.uri(), Size(LabelThumbnail, LabelThumbnail), CancellationSignal())
-        if (bitmap.width < MinimumInputPixels || bitmap.height < MinimumInputPixels) return emptyList()
-        return inference.infer(bitmap).map { label ->
-            DetectedLabel(LabelCanonicalizer.canonical(label.text), label.text, label.confidence)
-        }
+        return detect(bitmap, inference) { animals }
     }
 
-    private data class DetectedLabel(val canonical: String, val raw: String, val confidence: Float)
-
     companion object {
+        /** Changing it deletes every stored label; [LabelRecheckSuffix] has some photos looked at again instead. */
         const val ModelVersion = "mlkit-image-labeling-17.0.9-default-pet-exclusive"
         const val SearchModelVersion = 17_009L
         const val MinConfidence = 0.60f
         const val LabelThumbnail = 640
         const val MinimumInputPixels = 32
-    }
-}
 
-/** Dog and cat are mutually exclusive automatic collections for a single media item. */
-internal fun List<MediaLabelEntity>.keepStrongestPetLabel(): List<MediaLabelEntity> {
-    val petLabels = filter { it.canonicalLabel == "dog" || it.canonicalLabel == "cat" }
-    if (petLabels.size < 2) return this
-    val winner = petLabels.maxWithOrNull(
-        compareBy<MediaLabelEntity> { it.confidence }
-            .thenBy { if (it.canonicalLabel == "dog") 1 else 0 },
-    ) ?: return this
-    return filter { it.canonicalLabel != "dog" && it.canonicalLabel != "cat" || it === winner }
+        internal suspend fun detect(
+            bitmap: android.graphics.Bitmap,
+            inference: ImageLabelInference,
+            animals: () -> AnimalDetection?,
+        ): List<DetectedLabel> {
+            if (bitmap.width < MinimumInputPixels || bitmap.height < MinimumInputPixels) return emptyList()
+            suspend fun infer(part: android.graphics.Bitmap) = inference.infer(part).map { label ->
+                DetectedLabel(LabelCanonicalizer.canonical(label.text), label.text, label.confidence)
+            }
+            return PetLabels.resolve(infer(bitmap)) {
+                animals()?.find(bitmap).orEmpty().mapNotNull { box ->
+                    val crop = PetLabels.crop(bitmap, box.region, MinimumInputPixels)
+                    val seen = try { crop?.let { infer(it) } } finally { if (crop !== bitmap) crop?.recycle() }
+                    PetLabels.animal(box, seen.orEmpty())
+                }
+            }
+        }
+
+        /** What is kept of [detected]: the sure ones, each once, without those the person turned off. */
+        internal fun labelsOf(detected: List<DetectedLabel>, key: MediaKey, suppressed: Set<String>): List<MediaLabelEntity> =
+            detected
+                .filter { it.confidence >= MinConfidence }
+                .groupBy(DetectedLabel::canonical)
+                .mapNotNull { (_, values) -> values.maxByOrNull(DetectedLabel::confidence) }
+                .map { label ->
+                    MediaLabelEntity(key.volumeName, key.mediaStoreId, label.canonical, label.raw, label.confidence, ModelVersion)
+                }
+                .filterNot { it.canonicalLabel in suppressed }
+    }
 }
 
 class OcrMlEngine(
@@ -196,8 +215,8 @@ class OcrMlEngine(
             val detected = try {
                 recognize(candidate)
             } catch (_: FileNotFoundException) {
-                dao.deleteMedia(candidate.volumeName, candidate.mediaStoreId)
-                continue
+                // Missing or impossible to preview: never a reason to drop the row (see ImageLabelMlEngine).
+                OcrDetected("", "[]")
             } catch (_: android.graphics.ImageDecoder.DecodeException) {
                 // Undecodable bytes, not a transient failure: no amount of retrying turns a
                 // truncated or codec-unsupported file into a bitmap, and retrying blocks the whole
@@ -321,5 +340,6 @@ internal suspend fun rewriteSearchDocuments(dao: LibraryDao, index: MediaSearchI
 
 private fun MediaItemEntity.key() = MediaKey(volumeName, mediaStoreId)
 private fun MediaItemEntity.uri() = ContentUris.withAppendedId(
-    MediaStore.Images.Media.getContentUri(volumeName), mediaStoreId,
+    (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(volumeName, mediaStoreId, false)) MediaStore.Video.Media.getContentUri(volumeName)
+            else MediaStore.Images.Media.getContentUri(volumeName)), mediaStoreId,
 )

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_view_separate">Cartelle separate dalle foto</string>
+    <string name="remote_view_folder">Cartella %1$s</string>
+    <!-- The parameter is a time in the past as Android writes it, such as "3 min. ago". -->
+    <string name="remote_view_updated">Aggiornato %1$s</string>
+    <string name="remote_view_updated_now">Aggiornato adesso</string>
+    <string name="remote_view_updating">Aggiornamento…</string>
+    <string name="remote_view_reading">Lettura della cartella</string>
+    <string name="remote_view_opening">Apertura della cartella</string>
+    <string name="remote_view_nothing_new">Nessuna novità</string>
+    <plurals name="remote_view_new_items">
+        <item quantity="one">%,d nuovo elemento</item>
+        <item quantity="many">%,d nuovi elementi</item>
+        <item quantity="other">%,d nuovi elementi</item>
+    </plurals>
+    <plurals name="remote_view_folders">
+        <item quantity="one">%,d cartella</item>
+        <item quantity="many">%,d cartelle</item>
+        <item quantity="other">%,d cartelle</item>
+    </plurals>
+    <string name="remote_mode_all_files_here">Tutti i file di questa cartella</string>
+    <string name="remote_other_files">Tieni gli altri file nelle cartelle</string>
+    <string name="remote_other_files_help">Un file con un nome poco chiaro tiene il suo posto mentre l’app controlla cos’è. Se non è una foto o un video, viene tolto dallo schermo. Con questa opzione resta, con l’icona di un documento.</string>
+    <string name="remote_other_file">File che non è una foto né un video: %1$s</string>
+    <string name="remote_checking_file">Verifica di questo file: %1$s</string>
+    <string name="remote_sort_taken_newest">Data di scatto, più recenti prima</string>
+    <string name="remote_sort_taken_oldest">Data di scatto, più vecchi prima</string>
+    <string name="remote_folder_actions">Azioni per %1$s</string>
+    <plurals name="remote_folder_arriving">
+        <item quantity="one">Lettura di una cartella grande: %1$d file finora.</item>
+        <item quantity="many">Lettura di una cartella grande: %1$d di file finora.</item>
+        <item quantity="other">Lettura di una cartella grande: %1$d file finora.</item>
+    </plurals>
+    <plurals name="remote_folder_arriving_unsorted">
+        <item quantity="one">Lettura di una cartella grande: %1$d file finora. Appaiono come li invia il server e vengono ordinati alla fine.</item>
+        <item quantity="many">Lettura di una cartella grande: %1$d di file finora. Appaiono come li invia il server e vengono ordinati alla fine.</item>
+        <item quantity="other">Lettura di una cartella grande: %1$d file finora. Appaiono come li invia il server e vengono ordinati alla fine.</item>
+    </plurals>
+    <string name="remote_together_open">Vedi tutti gli album insieme</string>
+    <string name="remote_together_title">Tutti i tuoi server</string>
+    <string name="remote_together_settings">Impostazioni dei tuoi server</string>
+    <plurals name="remote_together_albums">
+        <item quantity="one">%1$d album sul tuo server</item>
+        <item quantity="many">%1$d album sui tuoi server</item>
+        <item quantity="other">%1$d album sui tuoi server</item>
+    </plurals>
+    <string name="remote_audio_only_title">Qui c’è solo audio</string>
+    <string name="remote_audio_only_body">Questa cartella non ha foto né video.</string>
+    <string name="remote_audio_only_action">Mostra l’audio</string>
+    <string name="remote_together_full">Questi album hanno più foto e video di quanti se ne possano mostrare insieme. Ne stai vedendo %1$,d.</string>
+    <string name="remote_sort_short_taken">Data di scatto</string>
+    <string name="remote_sort_short_changed">Data di modifica</string>
+    <string name="remote_sort_short_size">Dimensione</string>
+    <string name="remote_sort_short_folder">Cartella</string>
+    <string name="remote_sort_short_random">Casuale</string>
+</resources>

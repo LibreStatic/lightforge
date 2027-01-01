@@ -13,7 +13,7 @@ import com.librestatic.lightforge.feature.places.*
 
 @Composable
 internal fun OfflinePlacesScreen(controller: OfflinePlacesController,source: GalleryPlacesSource,onBack: () -> Unit,
-    onPhotoClick: (MediaKey) -> Unit,thumbnail: suspend (MediaKey) -> Bitmap?,focus: OfflineMapCamera? = null) {
+    onPhotoClick: (MediaKey) -> Unit,thumbnail: suspend (MediaKey, Int) -> Bitmap?,focus: OfflineMapCamera? = null) {
     val context=androidx.compose.ui.platform.LocalContext.current
     val locationRead by remember(context) { GalleryPlacesLocationWorker.observe(context) }.collectAsState(PlacesLocationReadState())
     var allowed by remember { mutableStateOf(source.hasLocationAccess()) }

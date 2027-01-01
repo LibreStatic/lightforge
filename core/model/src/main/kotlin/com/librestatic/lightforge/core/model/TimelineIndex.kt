@@ -8,8 +8,12 @@ data class TimelineDayBucket(val epochDay: Long, val count: Int, val cover: Time
 /** What the date picker needs to draw a day's thumbnail. */
 data class TimelineDayCover(val key: MediaKey, val generationModified: Long)
 
-/** A jump target: the timeline restarts at the first row of this local day. */
-data class TimelineAnchor(val epochDay: Long)
+/**
+ * Where the timeline restarts: at the first row of this local day, or at the rows taken at [fromMillis]
+ * when it is set. [rowsAbove] is how many loaded rows separate that start from the row on screen, so the
+ * first page can be made long enough to hold it.
+ */
+data class TimelineAnchor(val epochDay: Long, val rowsAbove: Int = 0, val fromMillis: Long? = null)
 
 data class TimelineYearTick(val year: Int, val fraction: Float)
 

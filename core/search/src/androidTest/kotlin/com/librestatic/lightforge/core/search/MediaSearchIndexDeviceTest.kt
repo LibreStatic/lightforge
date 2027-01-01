@@ -78,6 +78,50 @@ class MediaSearchIndexDeviceTest {
         }
     }
 
+    @Test fun quotedWordsAreFoundOnlyTogetherAndInOrder() = runBlocking {
+        val database = uniqueDatabase()
+        AppSearchMediaIndex(context, database).use { index ->
+            index.ensureSchema(forceOverride = true)
+            index.put(
+                listOf(
+                    document("external_primary", 21, ocr = "Receta\nmezclar harina con\nagua tibia"),
+                    document("external_primary", 22, ocr = "agua, harina\nmezclar tibia la leche"),
+                ),
+            )
+        }
+        val repository = AppSearchMediaSearchRepository(context, database)
+        suspend fun found(query: String) = repository.search(query).use { cursor ->
+            cursor.nextPage().hits.map { it.key.mediaStoreId }.sorted()
+        }
+        assertEquals(listOf(21L), found("\"harina con agua tibia\""))
+        assertEquals(listOf(22L), found("\"agua harina\""))
+        assertEquals(emptyList<Long>(), found("\"tibia agua harina\""))
+        assertEquals(listOf(21L, 22L), found("tibia agua harina"))
+    }
+
+    @Test fun aCategoryWordTypedAloneAlsoFindsThatWordInAPhotosText() = runBlocking {
+        val database = uniqueDatabase()
+        AppSearchMediaIndex(context, database).use { index ->
+            index.ensureSchema(forceOverride = true)
+            index.put(
+                listOf(
+                    document("external_primary", 31, ocr = "Playa", bucket = "Pictures"),
+                    document("external_primary", 32, ocr = "", labels = listOf("beach"), bucket = "Pictures"),
+                    document("external_primary", 33, ocr = "Cámara", bucket = "Pictures"),
+                    document("external_primary", 34, ocr = "", bucket = "Camera"),
+                    document("external_primary", 35, ocr = "Receta para llevar a la playa", bucket = "Pictures"),
+                ),
+            )
+        }
+        val repository = AppSearchMediaSearchRepository(context, database)
+        suspend fun found(query: String) = repository.search(query).use { cursor ->
+            cursor.nextPage().hits.map { it.key.mediaStoreId }.sorted()
+        }
+        assertEquals(listOf(31L, 32L, 35L), found("playa"))
+        assertEquals(listOf(35L), found("receta playa"))
+        assertEquals(listOf(33L, 34L), found("cámara"))
+    }
+
     @Test fun dimensionsRoundTripForThumbnailPrefetch() = runBlocking {
         val database = uniqueDatabase()
         AppSearchMediaIndex(context, database).use { index ->
@@ -120,9 +164,10 @@ class MediaSearchIndexDeviceTest {
             index.ensureSchema(forceOverride = true)
             index.put(
                 listOf(
-                    document("external_primary", 10, ocr = "Cámara en la playa", labels = listOf("beach"), timeline = august, favorite = true, people = listOf("p1")),
-                    document("external_primary", 11, ocr = "Playa", labels = listOf("beach"), timeline = august + 1),
-                    document("external_primary", 12, ocr = "Playa", labels = listOf("beach"), timeline = august + 2),
+                    // Not in a "Camera" folder: "camara" also asks for that folder, and only item 10's text may match.
+                    document("external_primary", 10, ocr = "Cámara en la playa", labels = listOf("beach"), timeline = august, favorite = true, people = listOf("p1"), bucket = "Pictures"),
+                    document("external_primary", 11, ocr = "Playa", labels = listOf("beach"), timeline = august + 1, bucket = "Pictures"),
+                    document("external_primary", 12, ocr = "Playa", labels = listOf("beach"), timeline = august + 2, bucket = "Pictures"),
                 ),
             )
         }
@@ -206,10 +251,11 @@ class MediaSearchIndexDeviceTest {
         durationMillis: Long = 0L,
         width: Int = 4_000,
         height: Int = 3_000,
+        bucket: String = "Camera",
     ) = MediaSearchDocument(
         key = MediaKey(volume, id), kind = kind,
         mimeType = if (kind == MediaKind.Video) "video/mp4" else "image/jpeg",
-        displayName = "$id.jpg", bucketName = "Camera", timelineSortMillis = timeline,
+        displayName = "$id.jpg", bucketName = bucket, timelineSortMillis = timeline,
         generationModified = 1, favorite = favorite, ocrText = ocr,
         canonicalLabels = labels, personIds = people, ocrModelVersion = 1, labelModelVersion = 1,
         durationMillis = durationMillis,

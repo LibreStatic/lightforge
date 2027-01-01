@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_restore_title">Restore servers and albums</string>
+    <string name="remote_restore_no_secrets">The file holds no passwords or keys. You enter them afterwards.</string>
+    <string name="remote_restore_allow_everywhere">Allow changes on every server</string>
+    <string name="remote_restore_allow">Allow changes on this server</string>
+    <string name="remote_restore_allow_what">The app will be able to rename, move and delete there.</string>
+    <string name="remote_restore_address">%1$s, user %2$s</string>
+    <string name="remote_restore_albums">Albums: %1$s</string>
+    <string name="remote_restore_joined">You already have this server. Its albums are joined with yours.</string>
+    <string name="remote_restore_unprotected">Not protected: the password and the files travel unprotected.</string>
+    <string name="remote_restore_confirm">Restore</string>
+    <string name="remote_restore_done">Restore finished</string>
+    <string name="remote_restore_added">Servers added: %1$d. Albums added: %2$d.</string>
+    <string name="remote_restore_close">Close</string>
+    <string name="remote_restore_check">Things to check</string>
+    <string name="remote_restore_a_server">A server without a name</string>
+    <string name="remote_restore_an_album">An album without a name</string>
+    <string name="remote_restore_general">General settings</string>
+    <string name="remote_restore_note_damaged">Part of the servers in the file could not be read.</string>
+    <string name="remote_restore_note_damaged_server">%1$s: the file holds this server damaged or incomplete. Add it again from Collections.</string>
+    <string name="remote_restore_note_damaged_album">%1$s: the file holds this album damaged or incomplete. Add its folder again.</string>
+    <string name="remote_restore_note_unknown_server">%1$s: this version of the app does not know this kind of server. Update the app and restore again.</string>
+    <string name="remote_restore_note_unknown_option">%1$s: one option in the file is not known here. The usual one is used.</string>
+    <string name="remote_restore_note_no_server">%1$s: its server was not restored, so the album was left out.</string>
+    <string name="remote_restore_note_outside">%1$s: its folder is outside the folder of the server as it is set up here. Add it again from that server.</string>
+    <string name="remote_restore_note_server_here">%1$s: you already have this server, so it was not added again.</string>
+    <string name="remote_restore_note_album_here">%1$s: this folder is already an album here.</string>
+    <string name="remote_restore_note_identity">%1$s: the file holds another identity for this server. The one on this phone is kept.</string>
+    <string name="remote_restore_note_not_added">%1$s: the server could not be added. Remove one you do not use and restore again.</string>
+    <string name="remote_restore_note_password">%1$s: enter the password. Open the server to do it.</string>
+    <string name="remote_restore_note_key">%1$s: choose its key file. Open the server to do it.</string>
+    <string name="remote_restore_check_missing">The folder is no longer on the server</string>
+    <string name="remote_restore_check_denied">No access to the folder</string>
+    <string name="remote_restore_check_no_answer">The server does not answer</string>
+    <string name="remote_restore_check_password">Enter the password</string>
+    <string name="remote_restore_secret_for">%1$s, user %2$s</string>
+    <string name="remote_restore_choose_key">Choose the key file</string>
+    <string name="remote_restore_password">Password</string>
+    <string name="remote_restore_passphrase">Key passphrase (if it has one)</string>
+    <string name="remote_restore_save">Save</string>
+    <string name="remote_restore_later">Later</string>
+    <plurals name="remote_restore_note_many_servers">
+        <item quantity="one">%d more server than the app holds was left out.</item>
+        <item quantity="other">%d more servers than the app holds were left out.</item>
+    </plurals>
+    <plurals name="remote_restore_note_many_albums">
+        <item quantity="one">%d album over the limit was left out.</item>
+        <item quantity="other">%d albums over the limit were left out.</item>
+    </plurals>
+    <plurals name="remote_restore_note_not_saved">
+        <item quantity="one">%d server or album did not fit in the backup when it was made.</item>
+        <item quantity="other">%d servers or albums did not fit in the backup when it was made.</item>
+    </plurals>
+</resources>

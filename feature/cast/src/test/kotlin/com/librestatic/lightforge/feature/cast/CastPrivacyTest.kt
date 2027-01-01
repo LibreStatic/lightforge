@@ -1,9 +1,13 @@
 package com.librestatic.lightforge.feature.cast
 
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.io.InputStream
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,6 +38,42 @@ class CastPrivacyTest {
         assertEquals(listOf("a", "c"), plan.items.map { it.id })
         assertEquals(1, plan.skippedPrivate)
         CastPrivacy.forgetAllForTests()
+    }
+
+    private val server = "content://app.remotemedia/0123/video.mp4"
+
+    private fun permit(uri: String = server, authority: String = "app.remotemedia") =
+        CastPrivacy.permitServerItem(uri, "content", authority, "app.remotemedia")
+
+    @Test fun onlyTheChosenItemOfAServerCanBeCastAndOnlyUntilTheCastEnds() {
+        CastPrivacy.forgetAllForTests()
+        fun isPrivate(uri: String, permit: ServerCastPermit?) = CastPrivacy.isPrivate(uri, "content", "app.remotemedia", permit)
+        val chosen = permit()!!
+
+        assertTrue(isPrivate(server, null))
+        assertFalse(isPrivate(server, chosen))
+        // The one next to it, or a photo of the private album, does not get through with it.
+        assertTrue(isPrivate("content://app.remotemedia/4567/other.mp4", chosen))
+        assertTrue(CastPrivacy.isPrivate("content://x.private/1", "content", "x.private", chosen))
+
+        chosen.end()
+        assertTrue(isPrivate(server, chosen))
+    }
+
+    @Test fun nothingButAServerItemGetsAPermit() {
+        assertNull(permit("content://x.private/1", "x.private"))
+        assertNull(CastPrivacy.permitServerItem("file:///data/user/0/app/files/private/1", "file", null, "app.remotemedia"))
+    }
+
+    @Test fun theTvGetsNothingFromAServerOnceTheCastEnded() {
+        val permit = permit()!!
+        val source = PermittedCastSource(EmptySource, permit)
+        source.openStream(0, null).close()
+
+        permit.end()
+
+        assertThrows(IOException::class.java) { source.openStream(0, null) }
+        assertThrows(IOException::class.java) { runBlocking { source.prepare() } }
     }
 
     private object EmptySource : CastSource {

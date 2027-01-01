@@ -13,18 +13,25 @@ sealed interface AlbumTarget {
 
 enum class AlbumMediaFilter(val mediaStoreType: Int) { All(0), Images(1), Videos(3) }
 enum class AlbumSort {
-    NewestFirst, OldestFirst, NameAscending, NameDescending, SizeAscending, SizeDescending;
-    val ascending: Boolean get() = this == OldestFirst || this == NameAscending || this == SizeAscending
+    NewestFirst, OldestFirst, ModifiedNewest, ModifiedOldest,
+    NameAscending, NameDescending, NameExactAscending, NameExactDescending, PathAscending, PathDescending,
+    SizeAscending, SizeDescending, Random;
+    val ascending: Boolean
+        get() = when (this) {
+            OldestFirst, ModifiedOldest, NameAscending, NameExactAscending, PathAscending, SizeAscending, Random -> true
+            NewestFirst, ModifiedNewest, NameDescending, NameExactDescending, PathDescending, SizeDescending -> false
+        }
+    val order: MediaOrder
+        get() = when (this) {
+            NewestFirst, OldestFirst -> MediaOrder.DateTaken
+            ModifiedNewest, ModifiedOldest -> MediaOrder.DateModified
+            NameAscending, NameDescending -> MediaOrder.Name
+            NameExactAscending, NameExactDescending -> MediaOrder.NameExact
+            PathAscending, PathDescending -> MediaOrder.Path
+            SizeAscending, SizeDescending -> MediaOrder.Size
+            Random -> MediaOrder.Random
+        }
 }
-
-/** Carries the exact stored field; SQLite normalizes names on both sides of the cursor. */
-data class AlbumKeyset(
-    val timelineSortMillis: Long,
-    val mediaStoreId: Long,
-    val volumeName: String,
-    val displayName: String?,
-    val sizeBytes: Long,
-)
 
 class AlbumPagingSource(
     private val database: GalleryDatabase,
@@ -32,7 +39,9 @@ class AlbumPagingSource(
     private val filter: AlbumMediaFilter,
     private val sort: AlbumSort,
     private val dao: LibraryDao = database.libraryDao(),
-) : PagingSource<AlbumKeyset, MediaItemEntity>() {
+    /** Which shuffle [AlbumSort.Random] shows. */
+    private val seed: Long = 0,
+) : PagingSource<OrderedRow, MediaItemEntity>() {
     private val observer = object : InvalidationTracker.Observer("media_items", "virtual_album_media") {
         override fun onInvalidated(tables: Set<String>) = invalidate()
     }
@@ -42,9 +51,9 @@ class AlbumPagingSource(
         registerInvalidatedCallback { database.invalidationTracker.removeObserver(observer) }
     }
 
-    override fun getRefreshKey(state: PagingState<AlbumKeyset, MediaItemEntity>): AlbumKeyset? = null
+    override fun getRefreshKey(state: PagingState<OrderedRow, MediaItemEntity>): OrderedRow? = null
 
-    override suspend fun load(params: LoadParams<AlbumKeyset>): LoadResult<AlbumKeyset, MediaItemEntity> =
+    override suspend fun load(params: LoadParams<OrderedRow>): LoadResult<OrderedRow, MediaItemEntity> =
         try {
             val limit = params.loadSize.coerceIn(1, 500)
             val queriedRows = loadRows(params.key, limit + 1)
@@ -53,9 +62,7 @@ class AlbumPagingSource(
             LoadResult.Page(
                 data = rows,
                 prevKey = null,
-                nextKey = rows.lastOrNull()?.takeIf { hasMore }?.let {
-                    AlbumKeyset(it.timelineSortMillis, it.mediaStoreId, it.volumeName, it.displayName, it.sizeBytes)
-                },
+                nextKey = rows.lastOrNull()?.takeIf { hasMore }?.orderedRow(),
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -63,7 +70,7 @@ class AlbumPagingSource(
             LoadResult.Error(failure)
         }
 
-    private suspend fun loadRows(key: AlbumKeyset?, limit: Int): List<MediaItemEntity> =
+    private suspend fun loadRows(key: OrderedRow?, limit: Int): List<MediaItemEntity> =
         if (sort == AlbumSort.NewestFirst || sort == AlbumSort.OldestFirst) {
             when (val album = target) {
                 is AlbumTarget.Physical -> loadPhysical(album, key, limit)
@@ -71,43 +78,47 @@ class AlbumPagingSource(
             }
         } else dao.rawSelectionPage(orderedQuery(key, limit))
 
-    private fun orderedQuery(key: AlbumKeyset?, limit: Int): SimpleSQLiteQuery {
-        val args = mutableListOf<Any>()
-        val where = mutableListOf("m.isAccessible=1", "m.isTrashed=0")
-        val from = when (val album = target) {
-            is AlbumTarget.Physical -> {
-                where += "m.volumeName=?"; args += album.volumeName
-                where += "m.bucketId=?"; args += album.bucketId
-                "media_items m"
+    private fun orderedQuery(key: OrderedRow?, limit: Int) = query(target, filter, sort, seed, key, limit)
+
+    companion object {
+        /** The photos of [target] in order: all of them, or [limit] after [key]. */
+        fun query(
+            target: AlbumTarget,
+            filter: AlbumMediaFilter,
+            sort: AlbumSort,
+            seed: Long = 0,
+            key: OrderedRow? = null,
+            limit: Int? = null,
+        ): SimpleSQLiteQuery {
+            val args = mutableListOf<Any>()
+            val where = mutableListOf("m.isAccessible=1", "m.isTrashed=0")
+            val from = when (val album = target) {
+                is AlbumTarget.Physical -> {
+                    where += "m.volumeName=?"; args += album.volumeName
+                    where += "m.bucketId=?"; args += album.bucketId
+                    "media_items m"
+                }
+                is AlbumTarget.Virtual -> {
+                    where += "vm.albumId=?"; args += album.albumId
+                    "virtual_album_media vm JOIN media_items m ON m.volumeName=vm.volumeName AND m.mediaStoreId=vm.mediaStoreId"
+                }
             }
-            is AlbumTarget.Virtual -> {
-                where += "vm.albumId=?"; args += album.albumId
-                "virtual_album_media vm JOIN media_items m ON m.volumeName=vm.volumeName AND m.mediaStoreId=vm.mediaStoreId"
+            if (filter != AlbumMediaFilter.All) {
+                where += "m.mediaType=?"; args += filter.mediaStoreType
             }
+            val field = sort.order.expression("m.", seed)
+            val direction = if (sort.ascending) "ASC" else "DESC"
+            if (key != null) where += keysetAfter(sort.order, sort.ascending, key, seed, args)
+            if (limit != null) args += limit
+            return SimpleSQLiteQuery("SELECT m.* FROM $from WHERE ${where.joinToString(" AND ")} " +
+                "ORDER BY $field $direction, m.mediaStoreId $direction, m.volumeName $direction" +
+                if (limit != null) " LIMIT ?" else "", args.toTypedArray())
         }
-        if (filter != AlbumMediaFilter.All) {
-            where += "m.mediaType=?"; args += filter.mediaStoreType
-        }
-        val byName = sort == AlbumSort.NameAscending || sort == AlbumSort.NameDescending
-        val field = if (byName) "LOWER(COALESCE(m.displayName,''))" else "m.sizeBytes"
-        val placeholder = if (byName) "LOWER(?)" else "?"
-        val direction = if (sort.ascending) "ASC" else "DESC"
-        val comparison = if (sort.ascending) ">" else "<"
-        if (key != null) {
-            val value: Any = if (byName) key.displayName.orEmpty() else key.sizeBytes
-            where += "($field $comparison $placeholder OR " +
-                "($field=$placeholder AND m.mediaStoreId $comparison ?) OR " +
-                "($field=$placeholder AND m.mediaStoreId=? AND m.volumeName $comparison ?))"
-            args.addAll(listOf(value, value, key.mediaStoreId, value, key.mediaStoreId, key.volumeName))
-        }
-        args += limit
-        return SimpleSQLiteQuery("SELECT m.* FROM $from WHERE ${where.joinToString(" AND ")} " +
-            "ORDER BY $field $direction, m.mediaStoreId $direction, m.volumeName $direction LIMIT ?", args.toTypedArray())
     }
 
     private suspend fun loadPhysical(
         album: AlbumTarget.Physical,
-        key: AlbumKeyset?,
+        key: OrderedRow?,
         limit: Int,
     ) = when (sort) {
         AlbumSort.NewestFirst -> key?.let {
@@ -127,7 +138,7 @@ class AlbumPagingSource(
 
     private suspend fun loadVirtual(
         album: AlbumTarget.Virtual,
-        key: AlbumKeyset?,
+        key: OrderedRow?,
         limit: Int,
     ) = when (sort) {
         AlbumSort.NewestFirst -> key?.let {

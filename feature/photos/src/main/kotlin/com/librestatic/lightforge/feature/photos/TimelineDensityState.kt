@@ -1,5 +1,10 @@
 package com.librestatic.lightforge.feature.photos
 
+import androidx.compose.runtime.remember
+import com.librestatic.lightforge.core.designsystem.LocalGridScreen
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.animation.core.Spring
@@ -7,7 +12,6 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
 import androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -75,6 +79,8 @@ class TimelineDensityState internal constructor(
     private var anchorStableKey: String? = null
     private var lastColumns = -1
     private var seededFromPreferredColumns = false
+    private var seededScreen: Any? = null
+    private var seededWidthDp = -1
     var densityIndex by mutableIntStateOf(densityIndex)
         private set
     var anchorIndex by mutableIntStateOf(anchorIndex)
@@ -87,6 +93,13 @@ class TimelineDensityState internal constructor(
      * under the fingers stays under them; null restores to [anchorOffset] at the top.
      */
     private var anchorTopPx: Float? = null
+
+    /**
+     * The tile the last column change was made around. It ends up somewhere in the first row, so taking the first
+     * tile in sight at every change would move the list back a little each time a screen is folded or turned.
+     */
+    private var heldIndex = -1
+    private var heldStableKey: String? = null
 
     /** Live visual scale of the grid while pinching; springs back to 1 on release. */
     var pinchScale by mutableFloatStateOf(1f)
@@ -114,30 +127,71 @@ class TimelineDensityState internal constructor(
      * once; a null count (automatic) follows the width until the user pinches or
      * cycles, so the default grid adapts to folds and rotation. After any user
      * change the density state owns the value for the rest of the session.
+     *
+     * Moving to another [screen] (folding or unfolding) starts over from that screen's
+     * [columns]. On the same screen a chosen count survives rotating and resizing.
      */
-    fun seedFromPreferredColumns(columns: Int?, widthDp: Int) {
+    fun seedFromPreferredColumns(columns: Int?, widthDp: Int, screen: Any? = null) {
+        if (screen != seededScreen) {
+            seededScreen = screen
+            seededFromPreferredColumns = false
+            userAdjusted = false
+            explicitColumns = null
+        }
+        if (userAdjusted && seededWidthDp > 0 && widthDp != seededWidthDp) {
+            // The levels mean other counts at the new width: hold the count and move to its nearest level.
+            val held = columns(seededWidthDp)
+            explicitColumns = held
+            densityIndex = nearestLevel(held, widthDp)
+        }
+        seededWidthDp = widthDp
         if (seededFromPreferredColumns || userAdjusted) return
         if (columns != null) {
             seededFromPreferredColumns = true
             explicitColumns = columns.coerceIn(MinGridColumns, MaxGridColumns)
         }
         val target = columns ?: mediaGridLayout(widthDp.coerceAtLeast(1).dp).columns
+        val nearest = nearestLevel(target, widthDp)
+        if (densityIndex != nearest) densityIndex = nearest
+    }
+
+    /** A list that comes back takes the count chosen meanwhile in another one, and stays at the same place. */
+    fun follow(columns: Int?, widthDp: Int) {
+        if (columns == null || !userAdjusted || columns(widthDp) == columns) return
+        explicitColumns = columns.coerceIn(MinGridColumns, MaxGridColumns)
+        densityIndex = nearestLevel(columns, widthDp)
+    }
+
+    private fun nearestLevel(columns: Int, widthDp: Int): Int {
         val options = adaptiveDensityColumns(widthDp)
-        var bestIndex = 0
-        var bestDistance = Int.MAX_VALUE
-        options.forEachIndexed { index, candidate ->
-            val distance = abs(candidate - target)
-            if (distance < bestDistance) {
-                bestDistance = distance
-                bestIndex = index
-            }
-        }
-        if (densityIndex != bestIndex) densityIndex = bestIndex
+        return options.indices.minBy { abs(options[it] - columns) }
     }
 
     /** True once the user changed the density by pinch or button in this session. */
     var userAdjusted = false
         private set
+
+    /** The same tile size for another list, which starts at its first row. */
+    fun forNewList(): TimelineDensityState {
+        val next = TimelineDensityState(densityIndex, 0, 0)
+        next.explicitColumns = explicitColumns
+        next.seededFromPreferredColumns = seededFromPreferredColumns
+        next.userAdjusted = userAdjusted
+        next.seededScreen = seededScreen
+        next.seededWidthDp = seededWidthDp
+        return next
+    }
+
+    /**
+     * The next time that there are items on screen, the list begins with the item [stableKey] at [topPx]. [index] is where
+     * that item is, or where it should be when it is not found.
+     */
+    fun beginAt(index: Int, topPx: Int, stableKey: String? = null) {
+        anchorIndex = index
+        anchorStableKey = stableKey
+        anchorTopPx = topPx.toFloat()
+        anchorRestorePending = true
+    }
 
     /** Cycles through density options while preserving the current media anchor. */
     fun cycleDensity(anchorIndex: Int, anchorOffset: Int = 0, anchorStableKey: String? = null): Boolean {
@@ -178,7 +232,14 @@ class TimelineDensityState internal constructor(
         anchorOffset = offset.coerceAtLeast(0)
     }
 
-    internal fun prepareColumnChange(columns: Int, index: Int, stableKey: String?) {
+    /** The person moved the list: the next column change starts from what is in sight then. */
+    internal fun releaseHeldAnchor() {
+        heldIndex = -1
+        heldStableKey = null
+    }
+
+    /** [index] and [lastIndex] are the first and the last tile in sight, with the columns there were. */
+    internal fun prepareColumnChange(columns: Int, index: Int, stableKey: String?, lastIndex: Int = index) {
         if (lastColumns < 0) {
             lastColumns = columns
             return
@@ -186,15 +247,22 @@ class TimelineDensityState internal constructor(
         if (columns == lastColumns) return
         lastColumns = columns
         if (!anchorRestorePending) {
-            anchorIndex = index.coerceAtLeast(0)
+            val held = heldIndex >= 0 && heldIndex in index..lastIndex
+            anchorIndex = if (held) heldIndex else index.coerceAtLeast(0)
             anchorOffset = 0
-            anchorStableKey = stableKey
+            anchorStableKey = if (held) heldStableKey else stableKey
             anchorTopPx = null
             anchorRestorePending = true
         }
     }
 
     internal fun completeAnchorRestore(index: Int, offset: Int) {
+        if (anchorRestorePending && anchorTopPx == null) {
+            heldIndex = index
+            heldStableKey = anchorStableKey
+        } else {
+            releaseHeldAnchor()
+        }
         anchorRestorePending = false
         anchorStableKey = null
         anchorTopPx = null
@@ -202,6 +270,8 @@ class TimelineDensityState internal constructor(
     }
 
     internal fun consumeAnchorTop(): Float? = anchorTopPx
+
+    internal val anchorHasKey: Boolean get() = anchorStableKey != null
 
     internal fun resolveRestoreIndex(resolveStableKey: (String) -> Int?): Int =
         anchorStableKey?.let(resolveStableKey) ?: anchorIndex
@@ -213,6 +283,50 @@ class TimelineDensityState internal constructor(
         )
     }
 }
+
+/** What another grid of tiles needs to change its columns with two fingers as the timeline does. */
+class PinchGrid internal constructor(val columns: Int, val modifier: Modifier)
+
+/**
+ * The columns of a grid [widthDp] wide and the gesture that changes them: the same steps and movement as in Photos.
+ * [onColumns] is only for what the person chose, to remember it. [onOpen] is for going on past the largest size.
+ */
+@Composable
+fun rememberPinchGrid(
+    widthDp: Int,
+    gridState: LazyGridState,
+    densityState: TimelineDensityState,
+    preferredColumns: Int?,
+    itemCount: Int,
+    onColumns: ((Int) -> Unit)? = null,
+    onOpen: ((index: Int) -> Boolean)? = null,
+    /** For a grid with titles among its tiles, which are not in the same place with other columns. */
+    places: FolderGridPlaces? = null,
+): PinchGrid {
+    densityState.seedFromPreferredColumns(preferredColumns, widthDp, LocalGridScreen.current)
+    remember(densityState) { densityState.follow(preferredColumns, widthDp) }
+    val columns = densityState.columns(widthDp)
+    val chosen by rememberUpdatedState(onColumns)
+    val open by rememberUpdatedState(onOpen)
+    LaunchedEffect(columns) {
+        if (densityState.userAdjusted && columns in MinGridColumns..MaxGridColumns) chosen?.invoke(columns)
+    }
+    densityState.prepareColumnChange(
+        columns = columns,
+        index = Snapshot.withoutReadObservation { gridState.firstVisibleItemIndex },
+        stableKey = Snapshot.withoutReadObservation { places?.anchorAt(gridState.firstVisibleItemIndex) },
+        lastIndex = gridState.lastIndexInSight(),
+    )
+    PreserveTimelineAnchor(densityState, gridState, columns, itemCount) { places?.itemOfAnchor(it, columns) }
+    val haptics = LocalHapticFeedback.current
+    return PinchGrid(
+        columns,
+        Modifier.timelinePinchDensity(densityState, gridState, { places?.anchorAt(it) }, haptics = haptics, onPinchOpen = { open?.invoke(it) == true }),
+    )
+}
+
+/** For lists that outlive their screen: whoever keeps the [LazyGridState] keeps this one with it. */
+fun newTimelineDensityState() = TimelineDensityState(densityIndex = 0, anchorIndex = 0, anchorOffset = 0)
 
 @Composable
 fun rememberTimelineDensityState(): TimelineDensityState = rememberSaveable(saver = TimelineDensityState.Saver) {
@@ -233,28 +347,29 @@ internal fun PreserveTimelineAnchor(
     LaunchedEffect(columns, hasItems) {
         if (hasItems) {
             val resolvedIndex = densityState.resolveRestoreIndex(resolveStableKey)
-            val targetIndex = resolvedIndex.coerceIn(0, itemCount - 1)
+            // With other columns there can be more items than the ones that were counted for the ones before.
+            val targetIndex = resolvedIndex.coerceIn(0, maxOf(itemCount - 1, resolvedIndex.takeIf { densityState.anchorHasKey } ?: 0))
             val anchorTop = densityState.consumeAnchorTop()
-            if (anchorTop == null) {
-                gridState.scrollToItem(targetIndex, restoreOffset)
-            } else if (anchorTop < 0f) {
-                gridState.scrollToItem(targetIndex, (-anchorTop).roundToInt())
-            } else {
-                // Keep the pinched tile under the fingers; the list start clamps naturally.
-                gridState.scrollToItem(targetIndex, 0)
-                gridState.scrollBy(-anchorTop)
-            }
-            densityState.completeAnchorRestore(
-                gridState.firstVisibleItemIndex,
-                gridState.firstVisibleItemScrollOffset,
-            )
+            // The pinched tile stays under the fingers; the list start clamps naturally.
+            val offset = if (anchorTop == null) restoreOffset else -anchorTop.roundToInt()
+            // Never scrollToItem: it measures the grid at once, and this can run while the grid's parent is being
+            // measured at its new size, which throws. This is for the next measure pass.
+            gridState.requestScrollToItem(targetIndex, offset)
+            densityState.completeAnchorRestore(targetIndex, offset)
         }
+    }
+    LaunchedEffect(gridState, densityState) {
+        snapshotFlow { gridState.isScrollInProgress }.collect { if (it) densityState.releaseHeldAnchor() }
     }
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
             .collectLatest { (index, offset) -> densityState.observeAnchor(index, offset) }
     }
 }
+
+/** Read without observing: only a column change needs it. */
+internal fun LazyGridState.lastIndexInSight(): Int =
+    Snapshot.withoutReadObservation { layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: firstVisibleItemIndex }
 
 /**
  * Google Photos-style pinch: the grid scales live under the fingers, commits to the next
@@ -303,7 +418,8 @@ internal fun Modifier.timelinePinchDensity(
                     }
                     if (step != 0) {
                         val next = if (step < 0) fewer!! else more!!
-                        val pivotY = densityState.pinchPivot.y
+                        // In item coordinates, like it.offset.y below and the restore's scrollBy.
+                        val pivotY = densityState.pinchPivot.y + gridState.layoutInfo.viewportStartOffset
                         val hit = gridState.layoutInfo.itemAt(densityState.pinchPivot)
                             ?: gridState.layoutInfo.visibleItemsInfo.firstOrNull()
                         val anchorIndex = hit?.index ?: gridState.firstVisibleItemIndex
@@ -375,8 +491,12 @@ private fun rubberBand(zoom: Float, min: Float, max: Float): Float = when {
     else -> zoom
 }
 
-private fun LazyGridLayoutInfo.itemAt(position: Offset): LazyGridItemInfo? =
-    visibleItemsInfo.firstOrNull { item ->
+// Item offsets start after the top content padding; viewportStartOffset (minus that padding) maps
+// the pointer, which is in the grid's own coordinates, onto them.
+private fun LazyGridLayoutInfo.itemAt(position: Offset): LazyGridItemInfo? {
+    val y = position.y + viewportStartOffset
+    return visibleItemsInfo.firstOrNull { item ->
         position.x >= item.offset.x && position.x < item.offset.x + item.size.width &&
-            position.y >= item.offset.y && position.y < item.offset.y + item.size.height
+            y >= item.offset.y && y < item.offset.y + item.size.height
     }
+}

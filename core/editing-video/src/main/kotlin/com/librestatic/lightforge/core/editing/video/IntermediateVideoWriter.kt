@@ -39,13 +39,12 @@ internal class IntermediateVideoWriter(
     private val pixels = IntArray(width * height)
     private val row = ByteArray(width)
 
-    /** Length of the written video; valid after [finish]. */
-    val durationMillis: Long get() = (outputFrames * 1_000.0 / frameRate).toLong()
+    /** How many frames were written; valid after [finish]. */
+    val frames: Int get() = outputFrames
 
     init {
         require(width % 2 == 0 && height % 2 == 0) { "Even frame size required" }
-        val bitrate = (BitsPerPixelPerFrame * width * height * frameRate).toLong()
-            .coerceIn(MinBitrate, MaxBitrate).toInt()
+        val bitrate = bitrate(width, height, frameRate)
         codec = createEncoder(MediaFormat.MIMETYPE_VIDEO_HEVC, bitrate)
             ?: createEncoder(MediaFormat.MIMETYPE_VIDEO_AVC, bitrate)
             ?: run { muxer.release(); error("No encoder for the interpolated frames") }
@@ -198,13 +197,16 @@ internal class IntermediateVideoWriter(
         runCatching { muxer.release() }
     }
 
-    private companion object {
-        const val Tag = "IntermediateVideoWriter"
-        const val BitsPerPixelPerFrame = 0.25
-        const val MinBitrate = 8_000_000L
-        const val MaxBitrate = 60_000_000L
-        const val DequeueTimeoutUs = 10_000L
-        const val MaxDrainSpins = 1_000
+    companion object {
+        private const val Tag = "IntermediateVideoWriter"
+        private const val BitsPerPixelPerFrame = 0.25
+        private const val MinBitrate = 8_000_000L
+        private const val MaxBitrate = 60_000_000L
+        private const val DequeueTimeoutUs = 10_000L
+        private const val MaxDrainSpins = 1_000
+
+        fun bitrate(width: Int, height: Int, frameRate: Float): Int =
+            (BitsPerPixelPerFrame * width * height * frameRate).toLong().coerceIn(MinBitrate, MaxBitrate).toInt()
     }
 }
 

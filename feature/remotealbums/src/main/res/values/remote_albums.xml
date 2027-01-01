@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_albums_back">Back</string>
+    <string name="remote_albums_more">More options</string>
+    <string name="remote_albums_retry">Try again</string>
+    <string name="remote_albums_cancel">Cancel</string>
+    <string name="remote_albums_close">Close</string>
+    <string name="remote_albums_save">Save</string>
+    <string name="remote_albums_create">Create</string>
+    <string name="remote_albums_connecting">Connecting to %1$s</string>
+    <string name="remote_albums_connecting_body">This can take a few seconds.</string>
+    <string name="remote_albums_open_failed">This folder could not be opened</string>
+    <string name="remote_albums_saved_only">You are seeing the thumbnails saved on this device.</string>
+    <string name="remote_albums_problem_password">The server did not accept the user name or password. Check them in the connection.</string>
+    <string name="remote_albums_problem_no_password">The password or key file for this server is missing. Enter it to open the server.</string>
+    <string name="remote_albums_problem_unconfirmed">You have not confirmed yet that this server is yours. Check its identity to go on.</string>
+    <string name="remote_albums_problem_changed">This server does not look like the one you confirmed. It may have been reinstalled, or someone may be pretending to be it. Check its identity before you go on.</string>
+    <string name="remote_albums_problem_permission">Your user is not allowed to do this on the server.</string>
+    <string name="remote_albums_problem_not_found">It is no longer on the server. It may have been moved or deleted.</string>
+    <string name="remote_albums_problem_exists">There is already something with that name.</string>
+    <string name="remote_albums_problem_connection">The server is not answering. Check your connection and that the server is on.</string>
+    <string name="remote_albums_problem_space">There is not enough free space on this device.</string>
+    <string name="remote_albums_problem_network">Your settings do not open full files with mobile data.</string>
+    <string name="remote_albums_problem_unsupported">This server cannot do that.</string>
+    <string name="remote_albums_problem_no_secure">We found the server but could not open a secure connection to it. Try another connection type or update the server.</string>
+    <string name="remote_albums_problem_other">Something went wrong. Try again.</string>
+    <string name="remote_albums_upload">Upload photos and videos</string>
+    <string name="remote_albums_refresh">Refresh</string>
+    <string name="remote_albums_select_all">Select all</string>
+    <string name="remote_albums_new_folder">New folder</string>
+    <string name="remote_albums_rename_folder">Rename folder</string>
+    <string name="remote_albums_delete_folder">Delete folder</string>
+    <string name="remote_albums_add_as_album">Add this folder as an album</string>
+    <string name="remote_albums_rename_album">Change album name</string>
+    <string name="remote_albums_remove_album">Remove from Collections</string>
+    <string name="remote_albums_server_settings">Server settings</string>
+    <string name="remote_albums_subfolders">Folders</string>
+    <string name="remote_albums_fewer_folders">Show fewer folders</string>
+    <plurals name="remote_albums_all_folders">
+        <item quantity="one">See %d folder</item>
+        <item quantity="other">See all %d folders</item>
+    </plurals>
+    <string name="remote_albums_truncated">This folder is very large. Only its first 20,000 items are shown.</string>
+    <string name="remote_albums_empty_title">No photos or videos here</string>
+    <string name="remote_albums_empty_body">What you upload to this folder will appear here.</string>
+    <string name="remote_albums_ahead_progress">Saving thumbnails · %1$,d of %2$,d</string>
+    <string name="remote_albums_ahead_full">The space for thumbnails is full. The rest are loaded as you look at them.</string>
+    <plurals name="remote_albums_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%,d items</item>
+    </plurals>
+    <string name="remote_albums_filter_all">All</string>
+    <string name="remote_albums_filter_photos">Photos</string>
+    <string name="remote_albums_filter_videos">Videos</string>
+    <string name="remote_albums_sort_newest">Date changed, newest first</string>
+    <string name="remote_albums_sort_oldest">Date changed, oldest first</string>
+    <string name="remote_albums_sort_name">Name</string>
+    <string name="remote_albums_photo">Photo</string>
+    <string name="remote_albums_video">Video</string>
+    <string name="remote_albums_no_thumbnail">no thumbnail</string>
+    <string name="remote_albums_download">Download</string>
+    <string name="remote_albums_share">Share</string>
+    <string name="remote_albums_move">Move</string>
+    <string name="remote_albums_rename">Rename</string>
+    <string name="remote_albums_delete">Delete</string>
+    <string name="remote_albums_add_title">Add albums</string>
+    <string name="remote_albums_step">STEP %1$d OF %2$d</string>
+    <string name="remote_albums_choose_server">Choose a server</string>
+    <string name="remote_albums_connected">Already connected</string>
+    <string name="remote_albums_connect_new">Connect another server</string>
+    <string name="remote_albums_also_backup">%1$s · Also used for backups</string>
+    <string name="remote_albums_choose_folders">Choose the folders</string>
+    <string name="remote_albums_stay_on_server">The photos stay on the server.</string>
+    <plurals name="remote_albums_chosen">
+        <item quantity="one">%d chosen. The photos stay on the server.</item>
+        <item quantity="other">%d chosen. The photos stay on the server.</item>
+    </plurals>
+    <plurals name="remote_albums_add_count">
+        <item quantity="one">Add album</item>
+        <item quantity="other">Add %d albums</item>
+    </plurals>
+    <string name="remote_albums_album_name">Album name</string>
+    <string name="remote_albums_this_folder">This whole folder</string>
+    <string name="remote_albums_already_added">Already in Collections</string>
+    <string name="remote_albums_change_name">Change the name of %1$s</string>
+    <plurals name="remote_albums_move_title">
+        <item quantity="one">Move %d item</item>
+        <item quantity="other">Move %d items</item>
+    </plurals>
+    <string name="remote_albums_move_here">Move here</string>
+    <string name="remote_albums_folder_up">Folder above</string>
+    <string name="remote_albums_no_subfolders">There are no folders inside this one.</string>
+    <string name="remote_albums_settings">Albums on your servers</string>
+    <string name="remote_albums_settings_thumbnails">Thumbnails</string>
+    <string name="remote_albums_settings_network">Wi-Fi and mobile data</string>
+    <string name="remote_albums_settings_changes">Changes on the server</string>
+    <string name="remote_albums_settings_servers">Settings for each server</string>
+    <string name="remote_albums_own_settings">Has its own settings</string>
+    <string name="remote_albums_general_settings">Uses the general settings</string>
+    <string name="remote_albums_only_here">Only for this server</string>
+    <string name="remote_albums_like_general">Same as general</string>
+    <string name="remote_albums_use_general">Use the general settings</string>
+    <string name="remote_albums_use_general_help">Forgets what you changed for this server.</string>
+    <string name="remote_albums_open_photos">Open full photos</string>
+    <string name="remote_albums_play_videos">Play videos</string>
+    <string name="remote_albums_load_ahead">Get thumbnails ahead of time</string>
+    <string name="remote_albums_load_ahead_help">Without waiting for you to scroll or enter each folder</string>
+    <string name="remote_albums_wifi">Wi-Fi</string>
+    <string name="remote_albums_mobile">Mobile data</string>
+    <string name="remote_albums_levels">Folder levels to save</string>
+    <string name="remote_albums_levels_open_only">Only the open folder</string>
+    <plurals name="remote_albums_levels_below">
+        <item quantity="one">The open folder and %d level below</item>
+        <item quantity="other">The open folder and %d levels below</item>
+    </plurals>
+    <string name="remote_albums_levels_less">One level less</string>
+    <string name="remote_albums_levels_more">One level more</string>
+    <string name="remote_albums_space">Space for saved photos and videos</string>
+    <string name="remote_albums_space_limit">Up to %1$s</string>
+    <string name="remote_albums_space_used">%1$s of %2$s used</string>
+    <string name="remote_albums_clear">Free up space</string>
+    <string name="remote_albums_clear_help">Deletes what is saved here from your servers. Nothing changes on the servers.</string>
+    <string name="remote_albums_clear_title">Delete everything saved here?</string>
+    <string name="remote_albums_clear_body">Your photos on the servers are not touched. Without a connection you will not see them until they are saved again.</string>
+    <string name="remote_albums_clear_confirm">Delete</string>
+    <string name="remote_albums_allow_changes">Allow changes on the server</string>
+    <string name="remote_albums_allow_changes_help">Rename, move and delete files and folders. Uploading is always possible and never replaces anything.</string>
+    <string name="remote_albums_allow_title">Allow changes on the server?</string>
+    <string name="remote_albums_allow_body">You will be able to rename, move and delete the real files. Servers have no trash: what you delete cannot be recovered from the app, and everyone who uses the server will stop seeing it.</string>
+    <string name="remote_albums_allow_confirm">Allow changes</string>
+    <string name="remote_albums_delete_title_one">Delete %1$s?</string>
+    <plurals name="remote_albums_delete_title">
+        <item quantity="one">Delete %d item?</item>
+        <item quantity="other">Delete %d items?</item>
+    </plurals>
+    <string name="remote_albums_delete_body">The server has no trash. This cannot be undone, and everyone who uses the server will stop seeing it.</string>
+    <string name="remote_albums_delete_from_server">Delete from the server</string>
+    <string name="remote_albums_delete_folder_title">Delete the folder %1$s?</string>
+    <string name="remote_albums_delete_folder_body">Only an empty folder can be deleted. If there is something inside, it stays as it is.</string>
+    <string name="remote_albums_rename_title">Rename</string>
+    <string name="remote_albums_name_refused">A name cannot have / \\ : * ? \" &lt; &gt; | and cannot start or end with a dot.</string>
+    <string name="remote_albums_remove_title">Remove %1$s from Collections?</string>
+    <string name="remote_albums_remove_body">The folder and its photos stay on the server. You can add it again whenever you want.</string>
+    <string name="remote_albums_remove_confirm">Remove</string>
+    <string name="remote_albums_detail_server">Server</string>
+    <string name="remote_albums_detail_folder">Folder</string>
+    <string name="remote_albums_detail_size">Size</string>
+    <string name="remote_albums_detail_dimensions">Dimensions</string>
+    <string name="remote_albums_detail_date">Date</string>
+    <string name="remote_albums_transfer_item">%1$d of %2$d · %3$s</string>
+    <string name="remote_albums_renamed">%1$s already existed. It was saved as %2$s.</string>
+    <plurals name="remote_albums_and_more">
+        <item quantity="one">And %d more</item>
+        <item quantity="other">And %d more</item>
+    </plurals>
+    <plurals name="remote_albums_uploading">
+        <item quantity="one">Uploading %d file</item>
+        <item quantity="other">Uploading %d files</item>
+    </plurals>
+    <plurals name="remote_albums_downloading">
+        <item quantity="one">Downloading %d file</item>
+        <item quantity="other">Downloading %d files</item>
+    </plurals>
+    <plurals name="remote_albums_preparing">
+        <item quantity="one">Getting %d file ready</item>
+        <item quantity="other">Getting %d files ready</item>
+    </plurals>
+    <plurals name="remote_albums_moving">
+        <item quantity="one">Moving %d file</item>
+        <item quantity="other">Moving %d files</item>
+    </plurals>
+    <plurals name="remote_albums_deleting">
+        <item quantity="one">Deleting %d file</item>
+        <item quantity="other">Deleting %d files</item>
+    </plurals>
+    <plurals name="remote_albums_uploaded">
+        <item quantity="one">%d file uploaded</item>
+        <item quantity="other">%d files uploaded</item>
+    </plurals>
+    <plurals name="remote_albums_downloaded">
+        <item quantity="one">%d file saved on this device</item>
+        <item quantity="other">%d files saved on this device</item>
+    </plurals>
+    <plurals name="remote_albums_moved">
+        <item quantity="one">%d file moved</item>
+        <item quantity="other">%d files moved</item>
+    </plurals>
+    <plurals name="remote_albums_deleted">
+        <item quantity="one">%d file deleted</item>
+        <item quantity="other">%d files deleted</item>
+    </plurals>
+    <string name="remote_albums_cancelled">Cancelled</string>
+    <string name="remote_albums_none_done">It could not be done</string>
+    <string name="remote_albums_open_anyway">Open anyway</string>
+    <string name="remote_albums_busy">Wait for what is already running to finish.</string>
+    <string name="remote_albums_folders">Folders</string>
+    <string name="remote_albums_all_files">All files</string>
+    <string name="remote_albums_all_looking">Looking through the album</string>
+    <string name="remote_albums_all_until_here">You are seeing what was found until now.</string>
+    <string name="remote_albums_all_failed">The album could not be searched</string>
+    <string name="remote_albums_all_full">This album has more photos and videos than can be shown at once. You are seeing the first %1$,d.</string>
+    <string name="remote_albums_all_system">The folders of the server’s own system are not searched.</string>
+    <string name="remote_albums_all_which">See which</string>
+    <string name="remote_albums_all_left_out_title">What is missing</string>
+    <string name="remote_albums_all_too_many">It is very large. Only its first 20,000 items are shown.</string>
+    <string name="remote_albums_all_not_allowed">Your user is not allowed to open it.</string>
+    <string name="remote_albums_all_not_read">It could not be opened. Search again to try once more.</string>
+    <string name="remote_albums_all_system_folder">It belongs to the server’s own system.</string>
+    <string name="remote_albums_all_link">It is a link to another place. Only what is inside the album is shown here.</string>
+    <string name="remote_albums_link">Link: %1$s</string>
+    <string name="remote_albums_link_blocked_title">This link can’t be opened</string>
+    <string name="remote_albums_link_blocked_body">“%1$s” leads out of this album, or there is no way to tell where it leads. Only what is inside the folder you chose is shown. If you want to see what it leads to, add that folder as another album.</string>
+    <string name="remote_albums_all_empty_title">No photos or videos in this album</string>
+    <string name="remote_albums_all_empty_body">When there are some in any of its folders, they will appear here.</string>
+    <string name="remote_albums_settings_files">Photos and videos</string>
+    <string name="remote_albums_read_types">Recognize files by their content</string>
+    <string name="remote_albums_read_types_help">Looks at the beginning of each file, so photos and videos appear even when the end of their name (like .jpg or .mp4) is wrong or missing. Uses a little more data.</string>
+    <plurals name="remote_albums_all_so_far">
+        <item quantity="one">%d folder so far</item>
+        <item quantity="other">%,d folders so far</item>
+    </plurals>
+    <plurals name="remote_albums_all_checking">
+        <item quantity="one">Making sure what each file is · %d left</item>
+        <item quantity="other">Making sure what each file is · %,d left</item>
+    </plurals>
+    <plurals name="remote_albums_all_left_out">
+        <item quantity="one">%d folder could not be shown in full</item>
+        <item quantity="other">%d folders could not be shown in full</item>
+    </plurals>
+    <plurals name="remote_albums_share_limit">
+        <item quantity="one">You can share up to %d file at a time.</item>
+        <item quantity="other">You can share up to %d files at a time.</item>
+    </plurals>
+    <string name="remote_albums_filter_audio">Audio</string>
+    <string name="remote_connections">Connections for thumbnails</string>
+    <string name="remote_connections_automatic">Automatic</string>
+    <string name="remote_connections_help">Mostly speeds up FTP servers. Some servers refuse or block too many.</string>
+    <string name="remote_connections_less">Fewer connections</string>
+    <string name="remote_connections_more">More connections</string>
+    <string name="remote_slow_when_hot">Slow down when the phone is hot</string>
+    <string name="remote_slow_when_hot_help">If off, thumbnails are made faster, but the phone can get hotter.</string>
+    <string name="remote_slow_when_saving">Slow down in battery saver</string>
+    <string name="remote_slow_when_saving_help">If off, thumbnails are made faster, but use more battery.</string>
+    <string name="remote_identity_check">Check identity</string>
+    <string name="remote_identity_title">Check the server</string>
+    <string name="remote_identity_looking">Asking the server who it is…</string>
+    <string name="remote_identity_changed_body">The identity of this server changed. This happens when it was reinstalled, but it can also mean that someone is pretending to be it. If you did not expect this, refuse.</string>
+    <string name="remote_identity_new_body">You have not confirmed this server yet. Compare the code with the one your server shows. If it does not match, or you are not sure, refuse.</string>
+    <string name="remote_identity_before">Code you accepted before</string>
+    <string name="remote_identity_now">Code the server shows now</string>
+    <string name="remote_identity_nothing_sent">Your password or key has not been sent.</string>
+    <string name="remote_identity_copies">Your backups to this server will accept the new code too.</string>
+    <string name="remote_identity_accept">Accept the new code</string>
+    <string name="remote_identity_refuse">Refuse</string>
+    <string name="remote_identity_same">The server shows the code you accepted before. You can try again.</string>
+    <string name="remote_albums_problem_server_full">The server has no space left. Free some space on it, and try again.</string>
+</resources>

@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":core:mediastore"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:thumbnail"))
+    implementation(project(":feature:photos"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.paging.compose)
     implementation(platform(libs.compose.bom))

@@ -3,23 +3,19 @@ package com.librestatic.lightforge.core.data
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.search.PersonSuggestion
-import com.librestatic.lightforge.core.search.PlaceCell
-import com.librestatic.lightforge.core.search.ResolvedPlace
+import com.librestatic.lightforge.core.search.PlaceSuggestion
 import com.librestatic.lightforge.core.search.SearchSuggestions
 import com.librestatic.lightforge.core.search.TypeCounts
-import com.librestatic.lightforge.core.search.aggregatePlaces
 import com.librestatic.lightforge.core.search.typeSuggestions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 
-private const val MaxPlaceCells = 400
 private const val RebuildDebounceMillis = 750L
 
 /**
@@ -34,14 +30,14 @@ class SearchSuggestionsRepository(database: GalleryDatabase) {
 
     /**
      * [people] is already filtered and ordered ([com.librestatic.lightforge.core.search.namedPeople]).
-     * [resolvePlace] is the offline gazetteer; places are left out when [includePlaces] is false
+     * [loadPlaces] supplies the Places screen rows; places are left out when [includePlaces] is false
      * (media location access revoked) so a revoked permission never leaks through suggestions.
      */
     @OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun suggestions(
         people: Flow<List<PersonSuggestion>>,
         includePlaces: Flow<Boolean>,
-        resolvePlace: (latitude: Double, longitude: Double) -> ResolvedPlace?,
+        loadPlaces: suspend () -> List<PlaceSuggestion>,
     ): Flow<SearchSuggestions> =
         combine(
             library.observeHighlightInvalidation(),
@@ -50,17 +46,15 @@ class SearchSuggestionsRepository(database: GalleryDatabase) {
             people,
             includePlaces,
         ) { _, _, _, namedPeople, withPlaces -> namedPeople to withPlaces }
-            .distinctUntilChanged()
             .debounce(RebuildDebounceMillis)
             .mapLatest { (namedPeople, withPlaces) ->
-                // Geocoding scans the gazetteer per cell: keep it, and the counts, off the main thread.
-                withContext(Dispatchers.Default) { load(namedPeople, withPlaces, resolvePlace) }
+                withContext(Dispatchers.Default) { load(namedPeople, withPlaces, loadPlaces) }
             }
 
     private suspend fun load(
         people: List<PersonSuggestion>,
         withPlaces: Boolean,
-        resolvePlace: (Double, Double) -> ResolvedPlace?,
+        loadPlaces: suspend () -> List<PlaceSuggestion>,
     ): SearchSuggestions {
         val counts = library.searchTypeCounts()
         val selfieFolders = library.selfieFolders()
@@ -71,10 +65,9 @@ class SearchSuggestionsRepository(database: GalleryDatabase) {
                     "WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)",
             ),
         )
-        val cells = if (withPlaces) places.placeCells(MaxPlaceCells) else emptyList()
         return SearchSuggestions(
             people = people,
-            places = aggregatePlaces(cells.map { PlaceCell(it.latitude, it.longitude, it.itemCount) }, resolvePlace),
+            places = if (withPlaces) loadPlaces() else emptyList(),
             types = typeSuggestions(
                 TypeCounts(
                     screenshots = counts.screenshots,

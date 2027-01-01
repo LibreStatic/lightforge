@@ -57,6 +57,20 @@ class PortableOrganizationCodecTest {
 
     private fun invalid(s: PortableOrganizationSnapshot) = assertTrue(runCatching { s.validate() }.isFailure)
 
+    @Test fun serverMarksV7RoundTripAndNeedTheirVersion() {
+        val mark = PortableServerMark("address:ab12", "/photos/año", "a b.jpg", true, 7)
+        val marked = fixture().copy(schemaVersion = 7, serverMarks = listOf(mark, mark.copy(folder = "/", isFavorite = true, archivedAtMillis = null)))
+        assertEquals(marked, PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(marked)))
+        fun refused(value: PortableOrganizationSnapshot) = assertTrue(runCatching { value.validate() }.isFailure)
+        refused(marked.copy(schemaVersion = 6))
+        refused(marked.copy(serverMarks = listOf(mark, mark)))
+        for (bad in listOf(
+            mark.copy(server = "nas"), mark.copy(server = "address:"), mark.copy(folder = "photos"), mark.copy(folder = "/a/"),
+            mark.copy(folder = "/a/../b"), mark.copy(name = "x/y"), mark.copy(name = ".."), mark.copy(name = ""),
+            mark.copy(isFavorite = false, archivedAtMillis = null), mark.copy(folder = "/" + "a".repeat(5_000)),
+        )) refused(marked.copy(serverMarks = listOf(bad)))
+    }
+
     @Test fun albumFoldersV6RoundTripAndOlderVersionsDecodeWithoutThem() {
         val base = fixture()
         val album = base.albums.single().entityId

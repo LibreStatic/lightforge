@@ -1,16 +1,32 @@
 package com.librestatic.lightforge.feature.folders
 
-/** What the folder cards of a level are ordered by. Names compare naturally ("IMG 2" before "IMG 10"). */
-enum class FolderSortKey { Name, Items, Size, Date }
+import com.librestatic.lightforge.feature.photos.PhotosGrouping
+import com.librestatic.lightforge.core.model.NaturalOrder
+import com.librestatic.lightforge.core.model.ShuffleOrder
+
+/**
+ * What the folder cards of a level are ordered by. [Name] reads numbers by value ("Trip 2" before "Trip 10"), [NameExact]
+ * goes character by character. [Date] is the newest item, [Changed] the last changed one.
+ */
+enum class FolderSortKey { Name, NameExact, Items, Size, Date, Changed, Random }
 
 /** Whether folder cards are shown as a grid of covers or as a one-row-per-folder list. */
 enum class FolderViewMode { Grid, List }
 
 /** What the files of a folder are ordered by; the same set the album screen offers. */
-enum class FolderFileSort { NewestFirst, OldestFirst, NameAscending, NameDescending, SizeAscending, SizeDescending }
+enum class FolderFileSort {
+    NewestFirst, OldestFirst, ModifiedNewest, ModifiedOldest,
+    NameAscending, NameDescending, NameExactAscending, NameExactDescending, PathAscending, PathDescending,
+    SizeAscending, SizeDescending, Random,
+}
+
+/** The files are one day after another. */
+val FolderFileSort.byDate: Boolean
+    get() = this == FolderFileSort.NewestFirst || this == FolderFileSort.OldestFirst ||
+        this == FolderFileSort.ModifiedNewest || this == FolderFileSort.ModifiedOldest
 
 /** Which kinds of file a folder lists. */
-enum class FolderFileFilter { All, Images, Videos }
+enum class FolderFileFilter { All, Images, Videos, Audio }
 
 /**
  * How one level of the explorer is presented. Pinned folders always come first, then the sort applies.
@@ -24,16 +40,25 @@ data class FolderViewOptions(
     val fileSort: FolderFileSort = FolderFileSort.NewestFirst,
     val fileFilter: FolderFileFilter = FolderFileFilter.All,
     val fileView: FolderViewMode = FolderViewMode.Grid,
+    /** Which shuffle a random order shows; a new one is taken each time random is chosen. */
+    val shuffleSeed: Long = 0,
+    /** What the files are divided by when they are in order of a date. */
+    val grouping: PhotosGrouping = PhotosGrouping.Day,
 ) {
     /** Compact text form kept in preferences. */
     fun encode(): String =
-        "${sort.name}|${if (descending) 1 else 0}|${view.name}|${fileSort.name}|${fileFilter.name}|${fileView.name}"
+        "${sort.name}|${if (descending) 1 else 0}|${view.name}|${fileSort.name}|${fileFilter.name}|${fileView.name}" +
+            when {
+                grouping != PhotosGrouping.Day -> "|$shuffleSeed|${grouping.name}"
+                shuffleSeed != 0L -> "|$shuffleSeed"
+                else -> ""
+            }
 
     companion object {
-        /** Reads both the current form and the older three-field one, which had no file options. */
+        /** Reads the current form, with or without a shuffle and a grouping, and the older three-field one, which had no file options. */
         fun decode(text: String?): FolderViewOptions? {
             val parts = text?.split('|') ?: return null
-            if (parts.size != 3 && parts.size != 6) return null
+            if (parts.size != 3 && parts.size !in 6..8) return null
             val base = FolderViewOptions(
                 sort = FolderSortKey.entries.firstOrNull { it.name == parts[0] } ?: return null,
                 descending = parts[1] == "1",
@@ -44,6 +69,8 @@ data class FolderViewOptions(
                 fileSort = FolderFileSort.entries.firstOrNull { it.name == parts[3] } ?: return null,
                 fileFilter = FolderFileFilter.entries.firstOrNull { it.name == parts[4] } ?: return null,
                 fileView = FolderViewMode.entries.firstOrNull { it.name == parts[5] } ?: return null,
+                shuffleSeed = parts.getOrNull(6)?.toLongOrNull() ?: 0,
+                grouping = PhotosGrouping.entries.firstOrNull { it.name == parts.getOrNull(7) } ?: PhotosGrouping.Day,
             )
         }
 
@@ -64,43 +91,20 @@ fun pinKeyOf(location: FolderLocation): String? {
 fun sortFolderCards(cards: List<FolderCardUi>, options: FolderViewOptions): List<FolderCardUi> {
     val byKey: Comparator<FolderCardUi> = when (options.sort) {
         FolderSortKey.Name -> Comparator { a, b -> naturalCompare(a.name, b.name) }
+        FolderSortKey.NameExact -> compareBy { it.name.lowercase() }
         FolderSortKey.Items -> compareBy { it.itemCount }
         FolderSortKey.Size -> compareBy { it.sizeBytes }
         FolderSortKey.Date -> compareBy { it.maxSortMillis ?: Long.MIN_VALUE }
+        FolderSortKey.Changed -> compareBy { it.maxModifiedMillis ?: Long.MIN_VALUE }
+        FolderSortKey.Random -> compareBy { ShuffleOrder.rank(it.key.hashCode().toLong() and 0xffffffffL, options.shuffleSeed) }
     }
     val directed = if (options.descending) byKey.reversed() else byKey
     val tieBreak = Comparator<FolderCardUi> { a, b -> naturalCompare(a.name, b.name) }
     return cards.sortedWith(compareByDescending<FolderCardUi> { it.isPinned }.then(directed).then(tieBreak))
 }
 
-/** Case-insensitive comparison where runs of digits compare by value. */
-fun naturalCompare(a: String, b: String): Int {
-    var i = 0
-    var j = 0
-    while (i < a.length && j < b.length) {
-        val ca = a[i]
-        val cb = b[j]
-        if (ca.isDigit() && cb.isDigit()) {
-            var ie = i
-            while (ie < a.length && a[ie].isDigit()) ie++
-            var je = j
-            while (je < b.length && b[je].isDigit()) je++
-            val na = a.substring(i, ie).trimStart('0')
-            val nb = b.substring(j, je).trimStart('0')
-            if (na.length != nb.length) return na.length.compareTo(nb.length)
-            val cmp = na.compareTo(nb)
-            if (cmp != 0) return cmp
-            i = ie
-            j = je
-        } else {
-            val cmp = ca.lowercaseChar().compareTo(cb.lowercaseChar())
-            if (cmp != 0) return cmp
-            i++
-            j++
-        }
-    }
-    return (a.length - i).compareTo(b.length - j)
-}
+/** The app-wide order of names: runs of digits compare by value, capital letters and accents do not count. */
+fun naturalCompare(a: String, b: String): Int = NaturalOrder.compare(a, b)
 
 /**
  * Where a typed or pasted path leads: the folder inside [volumeName], or null when [text] is blank.

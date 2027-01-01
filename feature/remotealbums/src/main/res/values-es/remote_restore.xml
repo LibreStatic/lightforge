@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_restore_title">Restaurar servidores y álbumes</string>
+    <string name="remote_restore_no_secrets">El archivo no tiene contraseñas ni claves. Las ingresás después.</string>
+    <string name="remote_restore_allow_everywhere">Permitir cambios en todos los servidores</string>
+    <string name="remote_restore_allow">Permitir cambios en este servidor</string>
+    <string name="remote_restore_allow_what">La app va a poder renombrar, mover y borrar ahí.</string>
+    <string name="remote_restore_address">%1$s, usuario %2$s</string>
+    <string name="remote_restore_albums">Álbumes: %1$s</string>
+    <string name="remote_restore_joined">Ya tienes este servidor. Sus álbumes se juntan con los tuyos.</string>
+    <string name="remote_restore_unprotected">Sin protección: la contraseña y los archivos viajan sin proteger.</string>
+    <string name="remote_restore_confirm">Restaurar</string>
+    <string name="remote_restore_done">Restauración terminada</string>
+    <string name="remote_restore_added">Servidores agregados: %1$d. Álbumes agregados: %2$d.</string>
+    <string name="remote_restore_close">Cerrar</string>
+    <string name="remote_restore_check">Para revisar</string>
+    <string name="remote_restore_a_server">Un servidor sin nombre</string>
+    <string name="remote_restore_an_album">Un álbum sin nombre</string>
+    <string name="remote_restore_general">Ajustes generales</string>
+    <string name="remote_restore_note_damaged">No se pudo leer parte de los servidores del archivo.</string>
+    <string name="remote_restore_note_damaged_server">%1$s: en el archivo este servidor está dañado o incompleto. Vuelve a agregarlo desde Colecciones.</string>
+    <string name="remote_restore_note_damaged_album">%1$s: en el archivo este álbum está dañado o incompleto. Vuelve a agregar su carpeta.</string>
+    <string name="remote_restore_note_unknown_server">%1$s: esta versión de la app no conoce este tipo de servidor. Actualiza la app y vuelve a restaurar.</string>
+    <string name="remote_restore_note_unknown_option">%1$s: esta versión no conoce una opción del archivo. Se usa la habitual.</string>
+    <string name="remote_restore_note_no_server">%1$s: no se restauró su servidor, así que el álbum quedó afuera.</string>
+    <string name="remote_restore_note_outside">%1$s: su carpeta está fuera de la carpeta del servidor tal como está aquí. Vuelve a agregarla desde ese servidor.</string>
+    <string name="remote_restore_note_server_here">%1$s: ya tienes este servidor, así que no se agregó de nuevo.</string>
+    <string name="remote_restore_note_album_here">%1$s: esta carpeta ya es un álbum acá.</string>
+    <string name="remote_restore_note_identity">%1$s: el archivo trae otra identidad para este servidor. Se conserva la de este teléfono.</string>
+    <string name="remote_restore_note_not_added">%1$s: no se pudo agregar el servidor. Quita uno que no uses y vuelve a restaurar.</string>
+    <string name="remote_restore_note_password">%1$s: ingresa la contraseña. Abre el servidor para hacerlo.</string>
+    <string name="remote_restore_note_key">%1$s: elige su archivo de clave. Abre el servidor para hacerlo.</string>
+    <string name="remote_restore_check_missing">La carpeta ya no está en el servidor</string>
+    <string name="remote_restore_check_denied">Sin acceso a la carpeta</string>
+    <string name="remote_restore_check_no_answer">El servidor no responde</string>
+    <string name="remote_restore_check_password">Ingresá la contraseña</string>
+    <string name="remote_restore_secret_for">%1$s, usuario %2$s</string>
+    <string name="remote_restore_choose_key">Elegir el archivo de clave</string>
+    <string name="remote_restore_password">Contraseña</string>
+    <string name="remote_restore_passphrase">Frase de la clave (si tiene)</string>
+    <string name="remote_restore_save">Guardar</string>
+    <string name="remote_restore_later">Más tarde</string>
+    <plurals name="remote_restore_note_many_servers">
+        <item quantity="one">Quedó afuera %d servidor que la app ya no puede guardar.</item>
+        <item quantity="many">Quedaron afuera %d servidores que la app ya no puede guardar.</item>
+        <item quantity="other">Quedaron afuera %d servidores que la app ya no puede guardar.</item>
+    </plurals>
+    <plurals name="remote_restore_note_many_albums">
+        <item quantity="one">Quedó afuera %d álbum que pasaba el límite.</item>
+        <item quantity="many">Quedaron afuera %d álbumes que pasaban el límite.</item>
+        <item quantity="other">Quedaron afuera %d álbumes que pasaban el límite.</item>
+    </plurals>
+    <plurals name="remote_restore_note_not_saved">
+        <item quantity="one">%d servidor o álbum no entró en la copia cuando se hizo.</item>
+        <item quantity="many">%d servidores o álbumes no entraron en la copia cuando se hizo.</item>
+        <item quantity="other">%d servidores o álbumes no entraron en la copia cuando se hizo.</item>
+    </plurals>
+</resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="document_auto_title">Automatische Archivierung</string>
-    <string name="document_auto_explanation">Passende Dokumente verlassen Fotos, bleiben aber in Dokumente und Alben. Originale bleiben auf diesem Gerät. Favoriten und ausgeschlossene Fotos werden übersprungen. Behalten und Rückgängig gelten für die aktuelle Fotoversion.</string>
+    <string name="document_auto_explanation">Passende Dokumente verschwinden aus Fotos, bleiben aber in Dokumente und in Alben. Originale bleiben auf diesem Gerät. Favoriten und ausgeschlossene Fotos werden übersprungen.</string>
     <string name="document_auto_enabled">Automatische Archivierung aktiv</string>
     <string name="document_auto_paused">Automatische Archivierung pausiert</string>
     <string name="document_auto_age">Alter des Fotos</string>
@@ -10,8 +10,8 @@
     <string name="document_auto_pause">Automatische Archivierung pausieren</string>
     <string name="document_auto_undo">Letzten Stapel rückgängig machen und pausieren</string>
     <string name="document_auto_preview">Zu archivierende Fotos: %1$d</string>
-    <string name="document_auto_future">Diesen Stapel und zukünftige Treffer bestätigen. Lokale Prüfungen laufen etwa alle 15 Minuten, abhängig von Android und Akku. Keine Cloud oder neue Analyse.</string>
-    <string name="document_auto_more">Diese Vorschau zeigt die ersten 100 Treffer. Weitere Treffer werden in späteren Stapeln verarbeitet.</string>
+    <string name="document_auto_future">Bestätige diesen Stapel und künftige Treffer. Dein Telefon sucht von Zeit zu Zeit nach neuen, wenn der Akku es erlaubt. Es geht nichts ins Internet.</string>
+    <string name="document_auto_more">Diese Vorschau zeigt die ersten 100 Treffer. Der Rest wird in späteren Durchgängen verarbeitet.</string>
     <string name="document_auto_empty">Aktuell keine Treffer. Die Regel kann für zukünftige Fotos aktiviert werden.</string>
     <string name="document_auto_keep">In Fotos behalten</string>
     <string name="document_auto_confirm">Archivieren und Regel aktivieren</string>

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Trace
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Matrix
 import android.net.Uri
@@ -17,6 +18,11 @@ import com.librestatic.lightforge.core.editing.image.grade.PhotoLutBaker
 import com.librestatic.lightforge.core.model.DrawLayer
 import com.librestatic.lightforge.core.model.EditOperation
 import com.librestatic.lightforge.core.model.EditRecipe
+import com.librestatic.lightforge.core.model.PartialPictureProbeDimension
+import com.librestatic.lightforge.core.model.pictureShowsNothing
+import com.librestatic.lightforge.core.model.work.PartialWork
+import com.librestatic.lightforge.core.model.work.WorkFailedException
+import com.librestatic.lightforge.core.model.work.WorkFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +62,7 @@ sealed interface PhotoExportOutcome {
         val reason: String,
         val recoverable: Boolean = true,
         val kind: PhotoExportFailureKind = PhotoExportFailureKind.Failed,
+        val cause: Throwable? = null,
     ) : PhotoExportOutcome
 }
 
@@ -87,6 +94,7 @@ class PhotoImageRenderer(
         withContext(ioDispatcher) {
             require(maxDimension in 256..8_192)
             val sourceBounds = decodeBounds(uri)
+            requireSomethingToShow(uri, sourceBounds)
             val sample = sampleForDimension(sourceBounds.width, sourceBounds.height, maxDimension)
             val decoded = decode(uri, sample)
                 ?: throw IOException("Unable to decode image preview")
@@ -153,6 +161,16 @@ class PhotoImageRenderer(
         destination: File,
         onProgress: suspend (Long) -> Unit = {},
         preserveMetadata: Boolean = false,
+        /**
+         * Exact progress (0..1), reported only on the paths that know their length: a plain copy of the source and
+         * the tiled export. The single-bitmap path reports nothing, since it has no honest fraction to give.
+         */
+        onFraction: suspend (Float) -> Unit = {},
+        /**
+         * Where the finished bands of a tiled export are kept. With it, an export that is cut short, by a cancellation
+         * or by the end of the process, goes on from them the next time. Its files belong to the caller.
+         */
+        partial: PartialWork? = null,
     ): PhotoExportOutcome = withContext(ioDispatcher) {
         // Async slice: the export suspends and may resume on another IO thread.
         val traceCookie = System.identityHashCode(destination)
@@ -161,7 +179,7 @@ class PhotoImageRenderer(
             coroutineContext.ensureActive()
             val sourceBounds = decodeBounds(uri)
             if (recipe.isIdentity) {
-                copyIdentity(uri, destination, onProgress)
+                copyIdentity(uri, destination, onProgress, onFraction)
                 return@withContext PhotoExportOutcome.Completed(
                     destination,
                     sourceBounds.width,
@@ -170,6 +188,7 @@ class PhotoImageRenderer(
                     mimeType = sourceBounds.mimeType,
                 )
             }
+            requireSomethingToShow(uri, sourceBounds)
             val orientation = orientationFor(uri)
             val uprightRecipe = if (orientation.isEmpty()) recipe else recipe.copy(operations = orientation + recipe.operations)
             val gradeParams = PhotoGradeParams.from(uprightRecipe.operations, lookResolver)
@@ -177,21 +196,10 @@ class PhotoImageRenderer(
             if (sourcePixels > maxExportPixels) {
                 // The tiled plan maps output tiles back through the leading orientation ops, so
                 // region-decoded tiles are rotated/flipped like the single-bitmap path.
-                val tiled = TiledPngPhotoExporter(resolver).export(
-                    uri = uri,
-                    sourceWidth = sourceBounds.width,
-                    sourceHeight = sourceBounds.height,
-                    recipe = uprightRecipe,
-                    destination = destination,
-                    onProgress = onProgress,
-                    grader = grader,
-                    gradeParams = gradeParams,
-                    orientationOperations = orientation.size,
-                    drawImageLoader = drawImageLoader,
+                val tiled = exportTiled(
+                    uri, sourceBounds, uprightRecipe, orientation.size, gradeParams, destination, partial, preserveMetadata,
+                    onProgress, onFraction,
                 )
-                if (preserveMetadata) {
-                    PhotoExifMetadata.copy(resolver, uri, tiled.file, tiled.width, tiled.height)
-                }
                 return@withContext PhotoExportOutcome.Completed(
                     file = tiled.file,
                     width = tiled.width,
@@ -223,9 +231,7 @@ class PhotoImageRenderer(
                 throw cancelled
             } catch (failure: Throwable) {
                 if (!decoded.isRecycled) decoded.recycle()
-                return@withContext PhotoExportOutcome.Failure(
-                    failure.message ?: "Image render failed",
-                )
+                return@withContext PhotoExportOutcome.Failure(failure.message ?: "Image render failed", cause = failure)
             }
             coroutineContext.ensureActive()
             destination.parentFile?.mkdirs()
@@ -261,9 +267,51 @@ class PhotoImageRenderer(
             throw cancelled
         } catch (failure: Throwable) {
             destination.delete()
-            PhotoExportOutcome.Failure(failure.message ?: "Image export failed")
+            PhotoExportOutcome.Failure(failure.message ?: "Image export failed", cause = failure)
         } finally {
             Trace.endAsyncSection("PhotoExport", traceCookie)
+        }
+    }
+
+    /** The result is a file of [partial], or [destination] when nobody keeps the bands. */
+    private suspend fun exportTiled(
+        uri: Uri,
+        sourceBounds: ImageBounds,
+        recipe: EditRecipe,
+        orientationOperations: Int,
+        gradeParams: PhotoGradeParams,
+        destination: File,
+        partial: PartialWork?,
+        preserveMetadata: Boolean,
+        onProgress: suspend (Long) -> Unit,
+        onFraction: suspend (Float) -> Unit,
+    ): TiledPngExportResult {
+        val bands = partial ?: PartialWork.open(File(destination.path + ".bands"), "single run")
+        try {
+            val result = TiledPngPhotoExporter(resolver).export(
+                uri = uri,
+                sourceWidth = sourceBounds.width,
+                sourceHeight = sourceBounds.height,
+                recipe = recipe,
+                onProgress = onProgress,
+                onFraction = onFraction,
+                grader = grader,
+                gradeParams = gradeParams,
+                orientationOperations = orientationOperations,
+                drawImageLoader = drawImageLoader,
+                partial = bands,
+                partName = TiledPartName,
+                metadataChunks = { width, height ->
+                    if (preserveMetadata) PhotoExifMetadata.pngChunks(resolver, uri, bands.directory, width, height)
+                    else ByteArray(0)
+                },
+            )
+            if (partial != null) return result
+            destination.delete()
+            check(result.file.renameTo(destination)) { "Tiled PNG export could not be kept" }
+            return result.copy(file = destination)
+        } finally {
+            if (partial == null) bands.clear()
         }
     }
 
@@ -274,7 +322,9 @@ class PhotoImageRenderer(
     private fun decodeBounds(uri: Uri): ImageBounds {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        if (options.outWidth <= 0 || options.outHeight <= 0) throw IOException("Invalid image bounds")
+        if (options.outWidth <= 0 || options.outHeight <= 0) {
+            throw WorkFailedException(WorkFailure.SourceDamaged, "Invalid image bounds")
+        }
         return ImageBounds(options.outWidth, options.outHeight, options.outMimeType)
     }
 
@@ -287,11 +337,52 @@ class PhotoImageRenderer(
         return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     }
 
+    /**
+     * BitmapFactory answers a damaged file with whatever it could read and no error, which for a file that stops
+     * near its start is a blank picture. The rule: a photo is refused only when the decoder says part of it is
+     * missing (or cannot read it at all) and what it did read shows nothing. A complete file is never refused,
+     * whatever follows its end, and a photo that shows stays editable as far as it shows.
+     */
+    private fun requireSomethingToShow(uri: Uri, bounds: ImageBounds) {
+        var partial = false
+        val read = try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, _, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.setTargetSampleSize(sampleForDimension(bounds.width, bounds.height, PartialPictureProbeDimension))
+                decoder.setOnPartialImageListener {
+                    partial = true
+                    true
+                }
+            }
+        } catch (failure: ImageDecoder.DecodeException) {
+            throw WorkFailedException(WorkFailure.SourceDamaged, "Image cannot be decoded: ${failure.message}")
+        }
+        try {
+            if (partial && showsNothing(read)) {
+                throw WorkFailedException(WorkFailure.SourceDamaged, "Image is cut short before anything shows")
+            }
+        } finally {
+            read.recycle()
+        }
+    }
+
+    private fun showsNothing(picture: Bitmap): Boolean {
+        val pixels = IntArray(picture.width * picture.height)
+        picture.getPixels(pixels, 0, picture.width, 0, 0, picture.width, picture.height)
+        return pictureShowsNothing(pixels)
+    }
+
     private fun sampleForDimension(width: Int, height: Int, maxDimension: Int): Int =
         ceil(max(width, height).toDouble() / maxDimension.toDouble()).roundToInt().coerceAtLeast(1)
 
-    private suspend fun copyIdentity(uri: Uri, destination: File, onProgress: suspend (Long) -> Unit) {
+    private suspend fun copyIdentity(
+        uri: Uri,
+        destination: File,
+        onProgress: suspend (Long) -> Unit,
+        onFraction: suspend (Float) -> Unit,
+    ) {
         destination.parentFile?.mkdirs()
+        val length = runCatching { resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
         var total = 0L
         resolver.openInputStream(uri)?.use { input ->
             destination.outputStream().use { output ->
@@ -304,6 +395,7 @@ class PhotoImageRenderer(
                     output.write(buffer, 0, read)
                     total += read
                     onProgress(total)
+                    if (length > 0) onFraction((total.toDouble() / length).toFloat().coerceIn(0f, 1f))
                 }
             }
         } ?: throw IOException("Unable to open source image")
@@ -424,5 +516,9 @@ class PhotoImageRenderer(
         "image/png" -> "image/png"
         "image/webp", "image/webp-lossless" -> "image/webp"
         else -> "image/jpeg"
+    }
+
+    private companion object {
+        const val TiledPartName = "tiled.png"
     }
 }

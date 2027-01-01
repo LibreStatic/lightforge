@@ -48,6 +48,10 @@ interface PrivateKeyProtectionDao {
     suspend fun preparedCount(id: String): Int
     @Query("UPDATE private_media SET encryptedDataKey=(SELECT targetKey FROM private_key_rewrap WHERE mediaId=private_media.id AND migrationId=:id), dataKeyIv=(SELECT targetIv FROM private_key_rewrap WHERE mediaId=private_media.id AND migrationId=:id)")
     suspend fun publish(id: String): Int
+    @Query("SELECT COUNT(*) FROM private_media m JOIN private_key_rewrap r ON r.mediaId=m.id AND r.migrationId=:id AND r.targetKey=m.encryptedDataKey AND r.targetIv=m.dataKeyIv")
+    suspend fun publishedCount(id: String): Int
+    @Query("UPDATE private_media SET encryptedDataKey=(SELECT sourceKey FROM private_key_rewrap WHERE mediaId=private_media.id AND migrationId=:id), dataKeyIv=(SELECT sourceIv FROM private_key_rewrap WHERE mediaId=private_media.id AND migrationId=:id)")
+    suspend fun unpublish(id: String): Int
 }
 
 internal object PrivateKeyProtectionSchema {

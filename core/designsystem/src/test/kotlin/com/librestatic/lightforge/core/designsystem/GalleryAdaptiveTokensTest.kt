@@ -98,12 +98,9 @@ class GalleryAdaptiveTokensTest {
     }
 
     @Test
-    fun contentWidthExcludesTheRail() {
+    fun contentUsesTheWholeWidthUnderTheFloatingPanel() {
         assertEquals(393.dp, galleryAdaptiveLayoutInfo(393.dp, height = 852.dp).contentWidth)
-        assertEquals(
-            1_280.dp - GalleryNavigationRailWidth,
-            galleryAdaptiveLayoutInfo(1_280.dp, height = 800.dp).contentWidth,
-        )
+        assertEquals(1_280.dp, galleryAdaptiveLayoutInfo(1_280.dp, height = 800.dp).contentWidth)
     }
 
     @Test

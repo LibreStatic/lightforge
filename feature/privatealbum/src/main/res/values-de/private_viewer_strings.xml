@@ -4,7 +4,7 @@
     <string name="private_viewer_back">Zurück</string>
     <string name="private_viewer_locked">Der private Betrachter ist gesperrt. Entsperre das Album, um fortzufahren.</string>
     <string name="private_viewer_unlock">Album entsperren</string>
-    <string name="private_viewer_error">Dieses private Element konnte nicht gelesen oder überprüft werden.</string>
+    <string name="private_viewer_error">Dieses private Element konnte nicht geöffnet werden.</string>
     <string name="private_viewer_retry">Erneut versuchen</string>
     <string name="private_viewer_export">Kopie exportieren</string>
     <string name="private_viewer_photo">Privates Foto</string>

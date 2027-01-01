@@ -221,26 +221,38 @@ internal fun VideoPlaybackSpeedControl(
     PlaybackSpeedChip(speed = ready.playbackSpeed, onClick = { onInteraction(); open = true })
     if (ready.abLoop.isActive) AbLoopChip(onClick = { onInteraction(); open = true })
     if (open) {
-        PlaybackSpeedSheet(
-            current = ready.playbackSpeed,
-            onSelect = { speed ->
-                controller.setChosenSpeed(speed)
-                onPlaybackSpeedChange(speed)
-            },
-            onDismiss = { open = false; onInteraction() },
-            onEnterPip = onEnterPip,
-            abLoop = ready.abLoop,
-            abLoopActions = remember(controller) {
-                AbLoopActions(
-                    onSetA = controller::setLoopA,
-                    onSetB = controller::setLoopB,
-                    onNudgeA = controller::nudgeLoopA,
-                    onNudgeB = controller::nudgeLoopB,
-                    onClear = controller::clearAbLoop,
-                )
-            },
-        )
+        VideoPlaybackSpeedSheet(controller, ready, onPlaybackSpeedChange, onDismiss = { open = false; onInteraction() }, onEnterPip = onEnterPip)
     }
+}
+
+/** The speed sheet working on [controller]. */
+@Composable
+internal fun VideoPlaybackSpeedSheet(
+    controller: VideoViewerController,
+    ready: VideoViewerState.Ready,
+    onPlaybackSpeedChange: (Float) -> Unit,
+    onDismiss: () -> Unit,
+    onEnterPip: (() -> Unit)? = null,
+) {
+    PlaybackSpeedSheet(
+        current = ready.playbackSpeed,
+        onSelect = { speed ->
+            controller.setChosenSpeed(speed)
+            onPlaybackSpeedChange(speed)
+        },
+        onDismiss = onDismiss,
+        onEnterPip = onEnterPip,
+        abLoop = ready.abLoop,
+        abLoopActions = remember(controller) {
+            AbLoopActions(
+                onSetA = controller::setLoopA,
+                onSetB = controller::setLoopB,
+                onNudgeA = controller::nudgeLoopA,
+                onNudgeB = controller::nudgeLoopB,
+                onClear = controller::clearAbLoop,
+            )
+        },
+    )
 }
 
 @Composable

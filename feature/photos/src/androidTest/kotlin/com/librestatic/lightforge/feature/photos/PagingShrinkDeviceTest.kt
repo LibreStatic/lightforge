@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.paging.PagingData
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -51,6 +54,8 @@ class PagingShrinkDeviceTest {
                 }
             }
             compose.waitUntil(10_000) { lazy.itemCount == 40 && calls.get() > 0 }
+            // The list stays at the newest item until a person moves it, so a scroll by code alone would be undone.
+            compose.onRoot().performTouchInput { swipeUp() }
             compose.runOnIdle { scope.launch { grid.scrollToItem(38) } }
             compose.waitUntil(10_000) { grid.firstVisibleItemIndex >= 20 }
             for (size in listOf(6, 2, 0, 9, 1, 0)) {

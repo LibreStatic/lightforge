@@ -1,4 +1,4 @@
-<resources><string name="destructive_auth_title">Autentica azione</string><string name="destructive_auth_body">Usa la biometria o le credenziali del dispositivo per continuare.</string><string name="app_lock_title">Lightforge Studio è bloccato</string><string name="app_lock_body">Autenticati con biometria o con le credenziali del dispositivo per continuare.</string><string name="app_lock_unlock">Sblocca</string><string name="app_name">Lightforge</string><string name="nav_photos">Foto</string><string name="nav_collections">Raccolte</string><string name="nav_back">Indietro</string><string name="selection_clear">Cancella selezione</string><string name="action_retry">Riprova</string><string name="details_close">Chiudi</string><string name="album_create_title">Crea album</string><string name="album_name">Nome album</string><string name="album_create">Crea</string><string name="album_cancel">Annulla</string><string name="external_save_copy">Salva una copia</string><string name="external_unavailable">Questo contenuto non è disponibile.</string><string name="external_play">Riproduci</string><string name="external_pause">Pausa</string><string name="selection_count">%1$d selezionati</string><string name="selection_select_all">Seleziona tutto</string><string name="selection_favorite">Aggiungi ai preferiti</string><string name="selection_trash">Sposta nel cestino</string><string name="selection_delete">Elimina definitivamente</string><string name="selection_add_album">Aggiungi all’album</string><string name="selection_share_limit">La condivisione è limitata a 500 elementi alla volta.</string><string name="library_index_banner">Preparazione della libreria. I risultati della ricerca potrebbero essere incompleti.</string><string name="selection_share">Condividi</string><string name="selection_choose_album">Scegli un album</string><string name="selection_no_albums">Crea prima un album</string><string name="trash_empty_confirm_title">Svuotare il cestino?</string><plurals name="trash_empty_confirm_body"><item quantity="one">Eliminare definitivamente %1$d elemento? Questa azione è irreversibile.</item><item quantity="many">Eliminare definitivamente %1$d elementi? Questa azione è irreversibile.</item><item quantity="other">Eliminare definitivamente %1$d elementi? Questa azione è irreversibile.</item></plurals><string name="trash_empty_confirm">Elimina definitivamente</string><string name="nav_search">Cerca</string><string name="m6_collage_description">I collage vengono creati localmente. Seleziona le foto nella cronologia, quindi scegli un modello.</string><string name="m6_private_album">Album privato</string><string name="m6_private_album_locked">L’album privato è bloccato</string><string name="m6_private_album_unlock">Sblocca con la biometria</string><string name="m6_private_album_empty">Non ci sono ancora elementi privati. Sposta qui i contenuti dal visualizzatore.</string><string name="m6_collage">Collage</string><string name="m6_collage_select_template">Scegli un modello di collage</string><string name="m6_collage_render">Crea collage</string><string name="m6_collage_select_photos">Seleziona %1$d foto per il collage</string><string name="m6_gif">Crea GIF</string><string name="m6_slideshow">Presentazione</string><string name="m6_motion_photo">Foto in movimento</string><string name="m6_motion_play_video">Riproduci video in movimento</string><string name="m6_places">Luoghi</string><string name="m6_places_nearby">Nelle vicinanze: %1$s</string><string name="m6_subject_clip">Ritaglia soggetto</string><string name="m6_object_eraser">Cancella oggetti</string><string name="m6_semantic_search">Ricerca semantica</string><string name="m6_semantic_unavailable">La ricerca semantica non è disponibile. Viene usata la ricerca per parole chiave.</string><string name="m6_pet_recognition">Riconoscimento animali</string><string name="m6_pet_unavailable">Il riconoscimento degli animali non è disponibile. Vengono mostrate solo le etichette.</string><string name="m6_collage_saved">Collage salvato nella galleria.</string><string name="m6_collage_failed">Impossibile creare il collage.</string><string name="viewer_rename">Rinomina</string><string name="viewer_file_name">Nome file</string><string name="viewer_choose_app">Scegli un’app</string><string name="viewer_copy_complete">Copia creata</string><string name="viewer_move_copy_complete">Copia creata; autorizza la rimozione dell’originale per terminare</string><string name="viewer_action_unavailable">Questa azione non è disponibile</string><string name="editor_discard_title">Eliminare le modifiche?</string>
+<resources><string name="destructive_auth_title">Conferma la tua identità</string><string name="destructive_auth_body">Usa l’impronta, il volto o il blocco schermo per continuare.</string><string name="app_lock_title">Lightforge Studio è bloccato</string><string name="app_lock_body">Usa l’impronta, il volto o il blocco schermo per continuare.</string><string name="app_lock_unlock">Sblocca</string><string name="app_name">Lightforge</string><string name="nav_photos">Foto</string><string name="nav_collections">Raccolte</string><string name="nav_back">Indietro</string><string name="selection_clear">Cancella selezione</string><string name="action_retry">Riprova</string><string name="details_close">Chiudi</string><string name="album_create_title">Crea album</string><string name="album_name">Nome album</string><string name="album_create">Crea</string><string name="album_cancel">Annulla</string><string name="external_save_copy">Salva una copia</string><string name="external_unavailable">Questo contenuto non è disponibile.</string><string name="external_play">Riproduci</string><string name="external_pause">Pausa</string><string name="selection_count">%1$d selezionati</string><string name="selection_select_all">Seleziona tutto</string><string name="selection_favorite">Aggiungi ai preferiti</string><string name="selection_trash">Sposta nel cestino</string><string name="selection_delete">Elimina definitivamente</string><string name="selection_add_album">Aggiungi all’album</string><string name="selection_share_limit">La condivisione è limitata a 500 elementi alla volta.</string><string name="library_index_banner">Preparazione della libreria. I risultati della ricerca potrebbero essere incompleti.</string><string name="selection_share">Condividi</string><string name="selection_choose_album">Scegli un album</string><string name="selection_no_albums">Crea prima un album</string><string name="trash_empty_confirm_title">Svuotare il cestino?</string><plurals name="trash_empty_confirm_body"><item quantity="one">Eliminare definitivamente %1$d elemento? Questa azione è irreversibile.</item><item quantity="many">Eliminare definitivamente %1$d elementi? Questa azione è irreversibile.</item><item quantity="other">Eliminare definitivamente %1$d elementi? Questa azione è irreversibile.</item></plurals><string name="trash_empty_confirm">Elimina definitivamente</string><string name="nav_search">Cerca</string><string name="m6_collage_description">I collage vengono creati sul dispositivo. Seleziona le foto nella cronologia, poi scegli un layout.</string><string name="m6_private_album">Album privato</string><string name="m6_private_album_locked">L’album privato è bloccato</string><string name="m6_private_album_unlock">Sblocca con impronta o volto</string><string name="m6_private_album_empty">Non ci sono ancora elementi privati. Sposta qui i contenuti dal visualizzatore.</string><string name="m6_collage">Collage</string><string name="m6_collage_select_template">Scegli un modello di collage</string><string name="m6_collage_render">Crea collage</string><string name="m6_collage_select_photos">Seleziona %1$d foto per il collage</string><string name="m6_gif">Crea GIF</string><string name="m6_slideshow">Presentazione</string><string name="m6_motion_photo">Foto in movimento</string><string name="m6_motion_play_video">Riproduci video in movimento</string><string name="m6_places">Luoghi</string><string name="m6_places_nearby">Nelle vicinanze: %1$s</string><string name="m6_subject_clip">Ritaglia soggetto</string><string name="m6_object_eraser">Cancella oggetti</string><string name="m6_semantic_search">Ricerca intelligente</string><string name="m6_semantic_unavailable">La ricerca intelligente non è disponibile. Cerco in base alle parole.</string><string name="m6_pet_recognition">Riconoscimento animali</string><string name="m6_pet_unavailable">Il riconoscimento degli animali non è disponibile. Vengono mostrate solo le etichette.</string><string name="m6_collage_saved">Collage salvato nella galleria.</string><string name="m6_collage_failed">Impossibile creare il collage.</string><string name="viewer_rename">Rinomina</string><string name="viewer_file_name">Nome file</string><string name="viewer_choose_app">Scegli un’app</string><string name="viewer_copy_complete">Copia creata</string><string name="viewer_move_copy_complete">Copia creata; autorizza la rimozione dell’originale per terminare</string><string name="viewer_action_unavailable">Questa azione non è disponibile</string><string name="editor_discard_title">Eliminare le modifiche?</string>
 <string name="editor_discard_message">Le modifiche non salvate verranno rimosse.</string>
 <string name="editor_discard_confirm">Elimina</string>
 <string name="editor_keep_editing">Continua a modificare</string>
@@ -10,15 +10,15 @@
 <string name="about_source_code">Codice sorgente</string>
 <string name="about_source_code_summary">Visualizza Lightforge Studio su GitHub</string>
 <string name="about_app_license">Licenza di Lightforge Studio</string>
-<string name="about_app_license_summary">Leggi la copia integrale dell’Apache License 2.0</string>
+<string name="about_app_license_summary">Leggi la licenza Apache 2.0 per intero</string>
 <string name="about_app_license_title">Licenza di Lightforge Studio</string>
 <string name="about_licenses">Licenze di terze parti</string>
 <string name="about_licenses_summary">Software open source utilizzato da Lightforge Studio</string>
 <string name="about_licenses_title">Licenze di terze parti</string>
 <string name="about_back">Indietro</string>
 <string name="about_app_icon">Icona dell’app Lightforge Studio</string>
-    <string name="about_license_load_error">Impossibile caricare le informazioni sulle licenze incluse.</string>
-    <string name="about_license_template_note">I campi tra parentesi quadre nell’appendice fanno parte del modello di esempio di Apache e vengono intenzionalmente lasciati invariati. L’avviso di copyright compilato di Lightforge Studio appare sopra.</string>
+    <string name="about_license_load_error">Impossibile caricare il testo della licenza.</string>
+    <string name="about_license_template_note">I campi tra parentesi quadre in fondo fanno parte del testo standard della licenza e sono lasciati così di proposito. L’avviso di copyright di Lightforge Studio compare sopra.</string>
     <string name="nav_settings">Impostazioni</string><string name="nav_create">Crea</string><string name="nav_ask">Chiedi</string><string name="nav_updates">Aggiornamenti</string><string name="nav_on_device">Sul dispositivo</string><string name="nav_archive">Archivio</string><string name="nav_trash">Cestino</string>
     <string name="device_folders_title">Sul dispositivo</string><string name="device_folders_empty">Nessuna cartella del dispositivo</string>
     <string name="archive_title">Archivio</string><string name="archive_empty">L’Archivio è vuoto</string><string name="archive_empty_body">Gli elementi archiviati spariscono da Foto ma restano negli album e nella ricerca.</string><string name="archive_unarchive">Rimuovi dall’archivio</string><string name="archive_move">Sposta nell’archivio</string>
@@ -28,14 +28,14 @@
 <string name="video_export_channel">Esportazioni video</string>
 <string name="video_export_title">Esportazione del video</string>
 <string name="video_export_preparing">Preparazione dell’esportazione…</string>
-<string name="video_export_generating_frames">Generazione dei fotogrammi al rallentatore…</string>
-<string name="video_export_rendering">Elaborazione del video…</string>
+<string name="video_export_generating_frames">Creazione dello slow motion…</string>
+<string name="video_export_rendering">Creazione del video…</string>
 <string name="video_export_publishing">Salvataggio nella galleria…</string>
-<string name="video_export_verifying">Verifica del video salvato…</string>
+<string name="video_export_verifying">Controllo del video salvato…</string>
 <string name="video_export_complete">Esportazione video completata</string>
-<string name="video_export_complete_software">Video salvato usando un codec software alternativo</string>
+<string name="video_export_complete_software">Video salvato. Su questo dispositivo ci è voluto un po’ di più.</string>
 <string name="video_export_failed">Esportazione del video non riuscita</string>
-<string name="video_export_hdr_unsupported">Questo dispositivo non può codificare HDR con una superficie di ingresso hardware a 10 bit compatibile. Scegli SDR Rec.709.</string>
+<string name="video_export_hdr_unsupported">Questo dispositivo non può esportare il video in HDR. Scegli lo standard (SDR).</string>
 <string name="video_export_cancel">Annulla</string>
 <string name="video_export_view">Visualizza</string>
 <string name="video_export_queued">Esportazione in coda. Puoi continuare a usare Lightforge Studio.</string>
@@ -52,32 +52,32 @@
     <item quantity="other">%d esportazioni attive</item>
 </plurals>
 
-    <string name="move_verified_pending">Spostamento in attesa</string>
+    <string name="move_verified_pending">Spostamento non completato</string>
     <string name="move_verified_complete">Spostamento completato</string>
-    <string name="move_verified_body">La copia viene conservata. Ogni tentativo verifica entrambi i file prima di richiedere l’eliminazione dell’originale.</string>
-    <string name="move_verified_failed">Controlla entrambi i file o ripristina l’accesso alla stessa cartella.</string>
+    <string name="move_verified_body">La copia viene conservata. A ogni nuovo tentativo i due file vengono controllati prima di chiedere di eliminare l’originale.</string>
+    <string name="move_verified_failed">Lo spostamento richiede la tua attenzione. Controlla i due file o consenti di nuovo l’accesso alla cartella.</string>
     <string name="move_verified_working">Verifica dello spostamento…</string>
-    <string name="move_verified_access">Ripristina accesso</string>
+    <string name="move_verified_access">Consenti di nuovo l’accesso alla cartella</string>
     <string name="move_verified_forget">Termina monitoraggio</string>
-    <string name="move_verified_review">Esamina registro illeggibile</string>
-    <string name="move_verified_preserve">Conserva registro e termina monitoraggio</string>
-    <string name="move_verified_review_body">Il registro illeggibile dello spostamento verrà conservato localmente per la diagnosi. Il monitoraggio terminerà per consentire un altro spostamento. Le foto originali e le copie non verranno modificate né eliminate.</string>
-    <string name="move_verified_review_identity">Registro: %1$d byte\nSHA-256: %2$s</string>
-    <string name="move_copy_title">Copia dello spostamento interrotta</string>
-    <string name="move_copy_body">Il file originale è conservato. Esamina la copia registrata per riprovare o eliminare solo quella copia.</string>
-    <string name="move_copy_unknown">La richiesta alla cartella si è interrotta prima di registrare il risultato. Una copia può rimanere nella cartella scelta. Terminare il monitoraggio conserva tutti i file.</string>
+    <string name="move_verified_review">Controlla la voce illeggibile</string>
+    <string name="move_verified_preserve">Conserva la voce e smetti di seguirla</string>
+    <string name="move_verified_review_body">Conserveremo la voce illeggibile su questo dispositivo per poterla controllare in seguito e smetteremo di seguire questo spostamento, così potrai avviarne un altro. Le foto originali e le copie non verranno modificate né eliminate.</string>
+    <string name="move_verified_review_identity">Dimensione: %1$s</string>
+    <string name="move_copy_title">Spostamento interrotto</string>
+    <string name="move_copy_body">L’originale è al sicuro. Controlla la copia per riprovare o per eliminare solo la copia.</string>
+    <string name="move_copy_unknown">Lo spostamento è stato interrotto prima di finire. Nella cartella scelta potrebbe restare una copia. Smettere di seguirlo non modifica alcun file.</string>
     <string name="move_copy_review">Esamina copia interrotta</string>
     <string name="move_copy_retry">Riprova copia</string>
     <string name="move_copy_discard">Elimina copia registrata</string>
-    <string name="move_copy_review_body">Riprova sostituisce la copia esaminata dal file originale invariato. Elimina rimuove solo la copia esaminata. Entrambe le azioni ricontrollano i file e conservano il file originale.</string>
-    <string name="move_copy_forget_body">Terminare il monitoraggio senza eliminare file? Una copia incompleta o non registrata può rimanere nella cartella scelta.</string>
-<string name="creation_collage_needs_two_images">Hai selezionato solo %1$d foto. Scegline da 2 a 4.</string><string name="creation_collage_too_many">Hai selezionato %1$d foto. Non sceglierne più di 4.</string><string name="creation_collage_images_only">I collage usano solo foto. Togli i video dalla selezione.</string><string name="creation_collage_draft_pending">È ancora in ripristino una bozza di collage. Aprila o eliminala prima.</string><string name="creation_collage_sources_missing">Le foto selezionate non sono più disponibili. Scegline altre e riprova.</string><string name="album_delete">Elimina album</string><string name="album_delete_title">Eliminare «%1$s»?</string><string name="album_delete_body">Questa operazione elimina solo l’album. Le tue foto non vengono eliminate: restano su questo dispositivo e rimangono in Foto e nelle loro cartelle.</string><string name="album_delete_confirm">Elimina album</string><string name="album_delete_cancel">Annulla</string><string name="album_delete_failed">Impossibile eliminare l’album. Riprova.</string><string name="album_delete_deleting">Eliminazione…</string><string name="move_verified_complete_body">Il file è nella cartella scelta. L’originale è stato rimosso solo dopo la verifica di entrambe le copie.</string><string name="move_verified_attention">Lo spostamento richiede attenzione</string><string name="move_verified_done">Fatto</string><string name="share_sanitized_failed">Impossibile preparare una copia senza posizione</string><string name="media_change_mismatch">L\'elemento approvato non corrisponde alla modifica in sospeso</string><string name="media_change_failed">Impossibile applicare la modifica a questo elemento</string><string name="about_no_link_handler">Nessuna app può aprire questo link</string><string name="video_export_complete_fallback">Video salvato con impostazioni del codificatore adattate a questo dispositivo</string><string name="create_memory_desc">Raggruppa le foto in un ricordo</string><string name="create_memory_video_desc">Trasforma un ricordo in un breve video</string><string name="create_gif_desc">Anima una serie di foto</string><string name="create_pdf_desc">Foto, ricevute e documenti in PDF</string><string name="create_album_desc">Organizza le foto in un nuovo album</string><string name="create_collage_desc">Combina le foto in un unico layout</string><string name="create_section_organize">Organizza</string><string name="create_section_from_photos">Dalle tue foto</string>
+    <string name="move_copy_review_body">Riprova ricrea la copia dall’originale. Elimina rimuove solo la copia. Entrambe controllano prima i file e nessuna elimina l’originale.</string>
+    <string name="move_copy_forget_body">Smettere di seguirlo senza eliminare alcun file? Nella cartella scelta potrebbe restare una copia incompleta.</string>
+<string name="creation_collage_needs_two_images">Hai selezionato solo %1$d foto. Scegline da 2 a 4.</string><string name="creation_collage_too_many">Hai selezionato %1$d foto. Non sceglierne più di 4.</string><string name="creation_collage_images_only">I collage usano solo foto. Togli i video dalla selezione.</string><string name="creation_collage_draft_pending">È ancora in ripristino una bozza di collage. Aprila o eliminala prima.</string><string name="creation_collage_sources_missing">Le foto selezionate non sono più disponibili. Scegline altre e riprova.</string><string name="album_delete">Elimina album</string><string name="album_delete_title">Eliminare «%1$s»?</string><string name="album_delete_body">Questa operazione elimina solo l’album. Le tue foto non vengono eliminate: restano su questo dispositivo e rimangono in Foto e nelle loro cartelle.</string><string name="album_delete_confirm">Elimina album</string><string name="album_delete_cancel">Annulla</string><string name="album_delete_failed">Impossibile eliminare l’album. Riprova.</string><string name="album_delete_deleting">Eliminazione…</string><string name="move_verified_complete_body">Il file è nella cartella scelta. L’originale è stato rimosso solo dopo aver controllato entrambe le copie.</string><string name="move_verified_attention">Lo spostamento richiede attenzione</string><string name="move_verified_done">Fatto</string><string name="share_sanitized_failed">Impossibile preparare una copia senza posizione</string><string name="media_change_mismatch">Quell’elemento non corrisponde alla modifica approvata. Non è stato cambiato nulla.</string><string name="media_change_failed">Impossibile modificare questo elemento</string><string name="rename_name_taken">Questo nome è già in uso. Scegline un altro.</string><string name="about_no_link_handler">Nessuna app può aprire questo link</string><string name="video_export_complete_fallback">Video salvato con impostazioni adattate a questo dispositivo</string><string name="create_memory_desc">Raggruppa le foto in un ricordo</string><string name="create_memory_video_desc">Trasforma un ricordo in un breve video</string><string name="create_gif_desc">Anima una serie di foto</string><string name="create_pdf_desc">Foto, ricevute e documenti in PDF</string><string name="create_album_desc">Organizza le foto in un nuovo album</string><string name="create_collage_desc">Combina le foto in un unico layout</string><string name="create_section_organize">Organizza</string><string name="create_section_from_photos">Dalle tue foto</string>
     <plurals name="about_dependencies_count">
-        <item quantity="one">%1$d dipendenza di runtime</item>
-        <item quantity="many">%1$d dipendenze di runtime</item>
-        <item quantity="other">%1$d dipendenze di runtime</item>
+        <item quantity="one">%1$d libreria open source</item>
+        <item quantity="many">%1$d librerie open source</item>
+        <item quantity="other">%1$d librerie open source</item>
     </plurals>
-<string name="app_lock_unavailable_body">Lightforge Studio è bloccata, ma questo dispositivo non ha un blocco schermo, un PIN o la biometria per sbloccarla.</string><string name="app_lock_turn_off">Disattiva il blocco</string><string name="destructive_auth_unavailable">Questa azione richiede un blocco schermo, un PIN o la biometria sul dispositivo. Impostane uno o disattiva il blocco delle azioni distruttive nelle impostazioni.</string>
+<string name="app_lock_unavailable_body">Lightforge Studio è bloccata, ma questo dispositivo non ha un blocco schermo, un PIN, un’impronta o un volto per sbloccarla.</string><string name="app_lock_turn_off">Disattiva il blocco</string><string name="destructive_auth_unavailable">Questa azione richiede un blocco schermo, un PIN, un’impronta o un volto sul dispositivo. Impostane uno oppure disattiva il blocco per l’eliminazione nelle Impostazioni.</string>
     <string name="settings_export_done">Impostazioni e preferiti esportati</string>
     <string name="settings_export_failed">Impossibile esportare impostazioni e preferiti</string>
     <string name="settings_import_done">Impostazioni importate</string>
@@ -90,23 +90,23 @@
     <string name="album_create_too_long">Usa 200 caratteri o meno.</string>
     <string name="album_create_failed">Impossibile creare l’album. Potrebbe esistere già un album con questo nome.</string>
 <string name="video_music_untitled">Traccia audio</string>
-    <string name="share_cropped_failed">Impossibile preparare il JPEG ritagliato</string>
-    <string name="share_cropped_too_large">Memoria insufficiente per sviluppare questo RAW come JPEG. Condividi l’originale o esportalo come TIFF dall’editor.</string>
+    <string name="share_cropped_failed">Impossibile preparare la foto ritagliata</string>
+    <string name="share_cropped_too_large">Questa foto RAW è troppo grande per essere preparata ora. Condividi l’originale oppure salvala come TIFF dall’editor.</string>
     <string name="folder_shortcut_failed">Impossibile aggiungere il collegamento alla schermata Home</string>
     <string name="folder_op_hidden">Cartella nascosta</string>
     <string name="folder_op_unhidden">Cartella di nuovo visibile</string>
     <string name="folder_op_renamed">Cartella rinominata</string>
     <string name="folder_op_deleted">Cartella eliminata</string>
     <string name="folder_op_created">Cartella creata</string>
-    <string name="folder_op_not_granted">L\'accesso a tutti i file non è stato concesso.</string>
+    <string name="folder_op_not_granted">Il permesso di gestire tutti i file non è ancora stato concesso.</string>
     <string name="folder_op_grant_action">Concedi accesso</string>
-    <string name="folder_op_hidden_by_others">Un\'altra app nasconde già questa cartella con il proprio file .nomedia, quindi non può essere resa di nuovo visibile da qui.</string>
+    <string name="folder_op_hidden_by_others">Un’altra app nasconde già questa cartella, quindi da qui non si può mostrare di nuovo.</string>
     <string name="folder_op_failed">La cartella non è stata modificata.</string>
     <string name="device_folders_new_folder">Nuova cartella</string>
     <string name="device_folders_more_options">Altre opzioni</string>
     <string name="device_folders_show_hidden">Mostra gli elementi nascosti per ora</string>
     <string name="device_folders_include_subfolders">Includi sottocartelle</string>
-    <string name="device_folders_compact_chains">Unisci le catene di una sola cartella</string>
+    <string name="device_folders_compact_chains">Unisci le cartelle che contengono solo un’altra cartella</string>
     <string name="device_folders_refresh">Aggiorna</string>
     <string name="device_folders_checked">Selezionato</string>
     <string name="folder_op_moved">Cartella spostata</string>
@@ -115,6 +115,8 @@
     <string name="adv_transfer_nothing">Tutto è già in quella cartella.</string>
     <string name="adv_transfer_partial">%1$d completati, %2$d non trasferiti</string>
     <string name="adv_transfer_failed">Non è stato trasferito nulla.</string>
+    <string name="adv_transfer_refused_photos">Android non permette di tenere foto in quella cartella. Scegline una dentro Pictures o DCIM.</string>
+    <string name="adv_transfer_refused_videos">Android non permette di tenere video in quella cartella. Scegline una dentro Movies, Pictures o DCIM.</string>
     <string name="adv_transfer_progress_move">Spostamento di %1$d su %2$d</string>
     <string name="adv_transfer_progress_copy">Copia di %1$d su %2$d</string>
     <string name="selection_move_to_folder">Sposta in una cartella</string>
@@ -131,4 +133,16 @@
     <string name="video_frame_saved">Fotogramma salvato</string>
     <string name="video_frame_save_failed">Impossibile salvare il fotogramma</string>
     <string name="video_frame_view">Visualizza</string>
+    <string name="memory_saved_after_closing">«%1$s» è ora nei tuoi ricordi</string>
+    <string name="album_create_hint">Poi potrai scegliere le foto.</string>
+    <string name="album_pick_hint">Scegli foto e video per l’album</string>
+    <string name="album_pick_add">Aggiungi a questo album</string>
+    <string name="editor_opening_close">Chiudi</string>
+    <string name="editor_video_cannot">Non è possibile modificare questo video. Il file potrebbe essere stato spostato o eliminato.</string>
+    <string name="editor_photo_cannot">Non è possibile modificare questa foto. Il file potrebbe essere danneggiato, spostato o eliminato.</string>
+    <string name="editor_photo_unreadable_kept">Al momento non è possibile leggere questa foto. Le modifiche sono conservate.</string>
+    <string name="editor_video_not_ready">Non è stato possibile aprire il video per modificarlo. Attendi un momento e riprova.</string>
+    <string name="editor_video_no_length">Non è possibile modificare questo video: non si riesce a leggerne la durata. Potrebbe essere danneggiato.</string>
+    <string name="editor_photo_not_ready">Non è stato possibile aprire la foto per modificarla. Attendi un momento e riprova.</string>
+    <string name="editor_retry">Riprova</string>
 </resources>

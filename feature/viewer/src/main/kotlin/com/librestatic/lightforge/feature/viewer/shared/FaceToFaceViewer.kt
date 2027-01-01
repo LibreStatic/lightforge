@@ -1,14 +1,24 @@
 package com.librestatic.lightforge.feature.viewer.shared
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.unit.IntSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
@@ -40,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveIconButton
 import com.librestatic.lightforge.core.designsystem.GalleryFoldInfo
@@ -55,6 +66,8 @@ import com.librestatic.lightforge.feature.viewer.PhotoLoadState
 import com.librestatic.lightforge.feature.viewer.R
 import com.librestatic.lightforge.feature.viewer.VideoViewerController
 import com.librestatic.lightforge.feature.viewer.VideoViewerState
+import com.librestatic.lightforge.feature.viewer.TopScrimPolicy
+import com.librestatic.lightforge.feature.viewer.rememberTopScrimAlpha
 import com.librestatic.lightforge.feature.viewer.viewerTopScrim
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -179,7 +192,10 @@ private fun FaceToFaceHalfPane(
             )
         }
         RotatedPane(half.rotationDegrees, Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize()) {
+            var paneSize by remember { mutableStateOf(IntSize.Zero) }
+            var barHeightPx by remember { mutableIntStateOf(0) }
+            val photoScrimAlpha = rememberTopScrimAlpha(media.kind, photoState, zoom.isZoomed, paneSize, barHeightPx, headroom = 1f)
+            Box(Modifier.fillMaxSize().onSizeChanged { paneSize = it }) {
                 HorizontalPager(
                     state = pagerState,
                     beyondViewportPageCount = 1,
@@ -234,11 +250,33 @@ private fun FaceToFaceHalfPane(
                     videoState = videoState,
                     onSwitchAxis = onSwitchAxis,
                     onExit = onExit,
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    ends = topBarEnds(half.rotationDegrees, systemEdges()),
+                    // Videos have no veil of their own here, so the bar takes the one for a white picture.
+                    scrimAlpha = { if (media.kind == MediaKind.Video) TopScrimPolicy.alphaFor(1f) else photoScrimAlpha.value },
+                    modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { barHeightPx = it.height },
                 )
             }
         }
     }
+}
+
+/**
+ * What the system keeps along each window edge, counted even while its bars are hidden: foldables
+ * and tablets leave a multitasking handle at the top centre that takes the touches there.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun systemEdges(): WindowEdges {
+    val density = LocalDensity.current
+    val insets = WindowInsets.systemBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .union(WindowInsets.systemGestures)
+    return WindowEdges(
+        left = insets.getLeft(density, LayoutDirection.Ltr),
+        top = insets.getTop(density),
+        right = insets.getRight(density, LayoutDirection.Ltr),
+        bottom = insets.getBottom(density),
+    )
 }
 
 /** Exit, position and the split switch, in the half's own turned frame. */
@@ -251,10 +289,15 @@ private fun FaceToFaceTopBar(
     videoState: VideoViewerState?,
     onSwitchAxis: () -> Unit,
     onExit: () -> Unit,
+    ends: Pair<Int, Int>,
+    scrimAlpha: () -> Float,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current
+    val (leftEnd, rightEnd) = with(density) { ends.first.toDp() to ends.second.toDp() }
     Row(
-        modifier.fillMaxWidth().viewerTopScrim().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 20.dp),
+        modifier.fillMaxWidth().viewerTopScrim(scrimAlpha, fade = 24.dp)
+            .absolutePadding(left = leftEnd + 16.dp, right = rightEnd + 16.dp, top = 8.dp, bottom = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val exitLabel = stringResource(R.string.viewer_face_to_face_exit)

@@ -78,11 +78,11 @@ object AnimatedImageSniffer {
 
 /** Fills [MediaStoreRecord.isAnimated]; opens a file only for the formats that need its header. */
 internal class AnimatedImageProbe(private val resolver: ContentResolver) {
-    fun complete(record: MediaStoreRecord): MediaStoreRecord {
+    fun complete(record: MediaStoreRecord, onUnreadable: () -> Unit = {}): MediaStoreRecord {
         if (record.kind != MediaKind.Image) return record
         if (AnimatedImageSniffer.isAnimatedByMime(record.mimeType)) return record.copy(isAnimated = true)
-        if (!record.needsFileProbe()) return record
-        val header = readHeader(record) ?: return record
+        if (!AnimatedImageSniffer.needsHeader(record.mimeType)) return record
+        val header = readHeader(record) ?: return record.also { onUnreadable() }
         return record.copy(isAnimated = AnimatedImageSniffer.isAnimated(record.mimeType, header))
     }
 

@@ -147,11 +147,11 @@ class RecognitionSettingsContentDeviceTest {
 
         compose.onNode(hasTestTag("video_scrubbing_mode_row")).assertIsDisplayed().performClick()
         compose.onNode(hasTestTag("video_scrubbing_mode_dialog")).assertExists()
-        compose.onNode(hasTestTag("video_scrubbing_mode_Filmstrip")).performClick()
+        compose.onNode(hasTestTag("video_scrubbing_mode_LegacySeekBar")).performClick()
         compose.waitForIdle()
 
-        assertEquals(VideoScrubbingMode.Filmstrip, settings.playback.videoScrubbingMode)
-        compose.onNode(hasText(context.getString(R.string.settings_video_scrubbing_filmstrip))).assertIsDisplayed()
+        assertEquals(VideoScrubbingMode.LegacySeekBar, settings.playback.videoScrubbingMode)
+        compose.onNode(hasText(context.getString(R.string.settings_video_scrubbing_legacy))).assertIsDisplayed()
     }
 
     @Test

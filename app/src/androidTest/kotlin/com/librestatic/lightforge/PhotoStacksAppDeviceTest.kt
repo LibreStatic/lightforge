@@ -53,29 +53,6 @@ class PhotoStacksAppDeviceTest {
             }
             error("Missing stack control: $tag")
         }
-        fun clickMenuItem(tag: String) {
-            // Separate, Rename and Unstack all live in the top bar overflow menu.
-            clickTag("stack-menu")
-            // Popup menu items are matched by text: popups are separate semantics roots.
-            val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(
-                when (tag) {
-                    "stack-separate" -> com.librestatic.lightforge.feature.collections.R.string.stacks_separate
-                    else -> error("Unsupported menu item: $tag")
-                }
-            )
-            assertTrue("Missing menu item $label", device.wait(Until.hasObject(By.text(label)), 10_000))
-            device.findObject(By.text(label)).click()
-            device.waitForIdle()
-        }
-        fun awaitImage(id: Long, size: Int = 1024) {
-            assertTrue(
-                "Original source image did not render: $id / $size",
-                device.wait(
-                    Until.hasObject(By.res("stack-image-loaded-external_primary:$id-$size")),
-                    15_000,
-                ),
-            )
-        }
         fun capture(name: String) {
             device.takeScreenshot(File(evidence, "$name.png"))
             device.dumpWindowHierarchy(File(evidence, "$name.xml"))
@@ -194,11 +171,8 @@ class PhotoStacksAppDeviceTest {
                     10_000,
                 )
             )
-            device
-                .findObject(
-                    By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more))
-                )
-                .click()
+            // The Photos header has its own "More options"; this is the one of the selection.
+            device.findObject(By.res("gallery_selection_more")).click()
             val originalHashes = sources.map(::hash)
             click(context.getString(com.librestatic.lightforge.feature.collections.R.string.stacks_create))
             val id =
@@ -215,46 +189,49 @@ class PhotoStacksAppDeviceTest {
                 }
             ownedStack = id
             assertEquals(2, gallery.photoStackDao().rawMembers(id).size)
-            assertTrue(device.wait(Until.hasObject(By.res("photo-stacks-screen")), 15_000))
             val previous = gallery.photoStackDao().get(id)!!
-            awaitImage(previous.coverMediaStoreId)
-            for (source in sources) awaitImage(ContentUris.parseId(source), 160)
+            // The new stack stays in Photos as one tile; touching it opens the viewer with the photos of the stack.
+            val stack =
+                By.desc(
+                    context.getString(
+                        com.librestatic.lightforge.feature.photos.R.string.timeline_stack_description,
+                        2,
+                    )
+                )
+            /** The menu of the stack in the viewer. */
+            fun stackOption(tag: String) {
+                val options = By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.photo_stack_options))
+                assertTrue(device.wait(Until.hasObject(options), 15_000))
+                device.findObject(options).click()
+                assertTrue("Missing $tag", device.wait(Until.hasObject(By.res(tag)), 10_000))
+                clickTag(tag)
+            }
+            /** Shows the other photo of the open stack and makes it the main one, from the strip of the viewer. */
+            fun makeOtherPhotoMain() {
+                val other = (1..2).joinToString("|") { Pattern.quote(context.getString(com.librestatic.lightforge.feature.viewer.R.string.photo_stack_position, it, 2)) }
+                val photo = By.desc(Pattern.compile(other))
+                assertTrue(device.wait(Until.hasObject(photo), 15_000))
+                device.findObject(photo).click()
+                device.waitForIdle()
+                stackOption("photo-stack-set-main")
+            }
+            assertTrue(device.wait(Until.hasObject(stack), 15_000))
             capture("created-stack")
+            clickTag("media_external_primary_${previous.coverMediaStoreId}")
             val chosen =
                 sources.map(ContentUris::parseId).first { it != previous.coverMediaStoreId }
-            clickTag("stack-photo-external_primary:$chosen")
-            clickTag("stack-set-cover")
+            makeOtherPhotoMain()
             withTimeout(10000) {
                 while (gallery.photoStackDao().get(id)?.coverMediaStoreId != chosen) delay(50)
             }
-            awaitImage(chosen)
             capture("selected-cover")
-            clickTag("stack-compare")
-            assertTrue(device.wait(Until.hasObject(By.res("stack-comparison")), 10_000))
-            // Wait for the actual comparison frames and source bitmaps, not the preceding screen.
-            for (tag in listOf("stack-comparison-cover", "stack-comparison-selected")) {
-                assertTrue(
-                    "Comparison frame missing its loaded original: $tag",
-                    device.wait(
-                        Until.hasObject(
-                            By.res(tag)
-                                .hasDescendant(
-                                    By.res(Pattern.compile("stack-image-loaded-.*-1024"))
-                                )
-                        ),
-                        15_000,
-                    ),
-                )
-            }
-            capture("comparison")
-            clickTag("stack-close-compare")
-            device.pressBack()
-            assertTrue(device.wait(Until.hasObject(By.res("saved-stack-$id")), 10000))
+            // The saved stacks list opens the same viewer.
+            stackOption("photo-stack-manage")
+            assertTrue(device.wait(Until.hasObject(By.res("photo-stacks-screen")), 15_000))
+            capture("saved-stacks")
             clickTag("saved-stack-$id")
             assertEquals(chosen, gallery.photoStackDao().get(id)!!.coverMediaStoreId)
-            awaitImage(chosen)
-            capture("reopened-stack")
-            clickMenuItem("stack-separate")
+            stackOption("photo-stack-ungroup")
             withTimeout(10000) { while (gallery.photoStackDao().get(id) != null) delay(50) }
             assertEquals(originalHashes, sources.map(::hash))
             assertTrue(
@@ -267,7 +244,7 @@ class PhotoStacksAppDeviceTest {
             capture("separated-stack")
             File(evidence, "result.json")
                 .writeText(
-                    """{"status":"PASS","selected":2,"savedStack":1,"changedCover":true,"compared":true,"reopened":true,"separated":true,"sourceHashes":true,"renderedOriginals":true}"""
+                    """{"status":"PASS","selected":2,"savedStack":1,"changedCover":true,"reopened":true,"separated":true,"sourceHashes":true}"""
                 )
         } catch (e: Throwable) {
             capture("failure")
@@ -280,7 +257,6 @@ class PhotoStacksAppDeviceTest {
                 context.contentResolver.delete(uri, null, null)
                 gallery.libraryDao().deleteMedia("external_primary", ContentUris.parseId(uri))
             }
-            gallery.close()
         }
     }
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="folders_internal_storage">Almacenamiento interno</string>
+    <string name="folders_on_servers">En tus servidores</string>
     <string name="folders_files_in_folder">Archivos de esta carpeta</string>
     <string name="folders_empty_title">No hay carpetas en el dispositivo</string>
     <string name="folders_empty_body">Las carpetas con fotos y videos aparecerán aquí.</string>
@@ -59,9 +60,9 @@
     <string name="folders_photo">Foto</string>
     <string name="folders_revoked_action">Mostrar carpetas</string>
     <plurals name="folders_revoked_notice">
-        <item quantity="one">El acceso a todos los archivos está desactivado, pero %1$d carpeta sigue oculta por Lightforge. Muéstrala para ver sus fotos de nuevo.</item>
-        <item quantity="many">El acceso a todos los archivos está desactivado, pero %1$d carpetas siguen ocultas por Lightforge. Muéstralas para ver sus fotos de nuevo.</item>
-        <item quantity="other">El acceso a todos los archivos está desactivado, pero %1$d carpetas siguen ocultas por Lightforge. Muéstralas para ver sus fotos de nuevo.</item>
+        <item quantity="one">El permiso para gestionar todos los archivos está desactivado, pero %1$d carpeta sigue oculta por Lightforge. Vuelve a mostrarla para ver sus fotos otra vez.</item>
+        <item quantity="many">El permiso para gestionar todos los archivos está desactivado, pero %1$d carpetas siguen ocultas por Lightforge. Vuelve a mostrarlas para ver sus fotos otra vez.</item>
+        <item quantity="other">El permiso para gestionar todos los archivos está desactivado, pero %1$d carpetas siguen ocultas por Lightforge. Vuelve a mostrarlas para ver sus fotos otra vez.</item>
     </plurals>
     <string name="folders_new_title">Nueva carpeta</string>
     <string name="folders_new_confirm">Crear</string>
@@ -142,14 +143,14 @@
         <item quantity="other">%1$d subcarpetas</item>
     </plurals>
     <plurals name="folders_delete_other">
-        <item quantity="one">%1$d archivo no es una foto ni un vídeo (un documento, audio o datos de una app)</item>
-        <item quantity="many">%1$d archivos no son fotos ni vídeos (documentos, audio o datos de apps)</item>
-        <item quantity="other">%1$d archivos no son fotos ni vídeos (documentos, audio o datos de apps)</item>
+        <item quantity="one">%1$d archivo no es una foto ni un video (por ejemplo, un documento o un archivo de audio)</item>
+        <item quantity="many">%1$d archivos no son fotos ni videos (por ejemplo, documentos o archivos de audio)</item>
+        <item quantity="other">%1$d archivos no son fotos ni videos (por ejemplo, documentos o archivos de audio)</item>
     </plurals>
     <plurals name="folders_delete_hidden">
-        <item quantity="one">%1$d foto o vídeo está oculto en la galería</item>
-        <item quantity="many">%1$d fotos o vídeos están ocultos en la galería</item>
-        <item quantity="other">%1$d fotos o vídeos están ocultos en la galería</item>
+        <item quantity="one">%1$d foto o video está oculto en la galería</item>
+        <item quantity="many">%1$d fotos o videos están ocultos en la galería</item>
+        <item quantity="other">%1$d fotos o videos están ocultos en la galería</item>
     </plurals>
     <string name="folders_delete_irreversible">No se puede deshacer. Nada pasa a la papelera.</string>
     <plurals name="folders_delete_has_trash">
@@ -164,7 +165,7 @@
     <string name="folders_excluded_badge_include">Incluir de nuevo</string>
     <string name="folders_cover_title">Portada de %1$s</string>
     <string name="folders_cover_use">Usar %1$s como portada</string>
-    <string name="folders_cover_empty_title">No hay fotos ni vídeos aquí</string>
+    <string name="folders_cover_empty_title">No hay fotos ni videos aquí</string>
     <string name="folders_cover_empty_body">Esta carpeta aún no tiene nada que usar como portada.</string>
     <string name="folders_prop_selected_files">También hay archivos seleccionados</string>
     <string name="folders_prop_names">Carpetas</string>
@@ -190,28 +191,31 @@
     <string name="folders_view_files_filter_header">Mostrar archivos</string>
     <string name="folders_view_files_as_list">Mostrar archivos como lista</string>
     <string name="folders_view_files_as_list_supporting">Un archivo por fila, con su nombre, tamaño y fecha</string>
+    <string name="folders_view_details_supporting">Agrega el nombre, el tamaño y la fecha debajo de cada archivo. Se aplica a todas las pantallas con fotos, no solo a esta carpeta.</string>
     <string name="folders_file_sort_newest">Más recientes primero</string>
     <string name="folders_file_sort_oldest">Más antiguos primero</string>
     <string name="folders_file_sort_name_asc">Nombre, de A a Z</string>
     <string name="folders_file_sort_name_desc">Nombre, de Z a A</string>
     <string name="folders_file_sort_size_asc">Tamaño, menores primero</string>
     <string name="folders_file_sort_size_desc">Tamaño, mayores primero</string>
-    <string name="folders_file_filter_all">Fotos y vídeos</string>
+    <string name="folders_file_filter_all">Fotos y videos</string>
     <string name="folders_file_filter_images">Solo fotos</string>
-    <string name="folders_file_filter_videos">Solo vídeos</string>
+    <string name="folders_file_filter_videos">Solo videos</string>
+    <string name="folders_file_filter_audio">Solo audio</string>
+    <string name="folders_audio_in_folder">Audio</string>
     <string name="batch_rename_title">Renombrar archivos</string>
     <string name="batch_rename_pattern_label">Patrón de nombre</string>
-    <string name="batch_rename_hint">Variables: {date}, {time}, {n:3} secuencia, {name} nombre original, {album}. Se conserva la extensión.</string>
+    <string name="batch_rename_hint">Usa {date}, {time}, {n:3} para un número, {name} para el nombre original y {album}. Se conserva la terminación del archivo (como .jpg).</string>
     <string name="batch_rename_error_unclosedbrace">El patrón tiene un { sin su } de cierre.</string>
     <string name="batch_rename_error_unmatchedclosingbrace">El patrón tiene un } sin su { de apertura.</string>
-    <string name="batch_rename_error_unknowntoken">Variable desconocida. Usa date, time, n, name o album.</string>
+    <string name="batch_rename_error_unknowntoken">Código desconocido. Usa date, time, n, name o album.</string>
     <string name="batch_rename_error_baddateformat">Formato de fecha u hora no válido.</string>
     <string name="batch_rename_error_badsequence">Secuencia no válida. Usa {n} o {n:3}.</string>
     <string name="batch_rename_status_suffix">Número añadido</string>
     <string name="batch_rename_status_invalid">Nombre no válido</string>
     <string name="batch_rename_status_unchanged">Sin cambios</string>
-    <string name="batch_rename_sidecars_renamed">Los archivos auxiliares (como .xmp) se renombran junto con sus fotos.</string>
-    <string name="batch_rename_sidecars_untouched">Los archivos auxiliares (como .xmp) no se modifican.</string>
+    <string name="batch_rename_sidecars_renamed">Los archivos complementarios (como .xmp) se renombran junto con sus fotos.</string>
+    <string name="batch_rename_sidecars_untouched">Los archivos complementarios (como .xmp) se dejan como están.</string>
     <string name="batch_rename_progress">Renombrando %1$d de %2$d</string>
     <string name="batch_rename_cancel">Cancelar</string>
     <string name="batch_rename_preview">Vista previa</string>
@@ -220,4 +224,6 @@
         <item quantity="many">Renombrar %1$d archivos</item>
         <item quantity="other">Renombrar %1$d archivos</item>
     </plurals>
+    <string name="folders_stop_showing_in_photos">Dejar de mostrar en Fotos</string>
+    <string name="folders_on_server">En %1$s</string>
 </resources>

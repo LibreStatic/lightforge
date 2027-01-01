@@ -22,7 +22,6 @@ import com.librestatic.lightforge.core.model.TimelineEntry
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailSource
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -92,7 +91,6 @@ class PinchDensityDeviceTest {
         val items = List(80) { TimelineEntry.Media(media(it)) }
         val reported = mutableListOf<Int>()
         val entries = entriesFlow(items)
-        // Start away from both adaptive limits on phone and tablet. A no-op is not success.
         val density = TimelineDensityState(densityIndex = 2, anchorIndex = 0, anchorOffset = 0)
         compose.setContent {
             LightforgeTheme {
@@ -107,15 +105,16 @@ class PinchDensityDeviceTest {
             }
         }
         compose.waitForIdle()
-        assertTrue("density callback must fire at least once", reported.isNotEmpty())
-        val baseline = reported.last()
+        // The width's own column count is never reported: only what the user changes is stored.
+        assertTrue("nothing is reported before the first pinch: $reported", reported.isEmpty())
 
         pinchOutOnce()
-        compose.waitUntil(10_000) { reported.last() < baseline }
-        assertTrue("pinch-out enlarges photos and must reduce columns: reported=$reported", reported.last() < baseline)
+        compose.waitUntil(10_000) { reported.isNotEmpty() }
+        val enlarged = reported.last()
         pinchInOnce()
-        compose.waitUntil(10_000) { reported.last() == baseline }
-        assertEquals("pinch-in restores baseline columns: reported=$reported", baseline, reported.last())
+        compose.waitUntil(10_000) { reported.last() > enlarged }
+        pinchOutOnce()
+        compose.waitUntil(10_000) { reported.last() == enlarged }
         thumbnails.close()
     }
 }

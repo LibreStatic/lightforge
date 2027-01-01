@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_view_separate">Carpetas separadas de las fotos</string>
+    <string name="remote_view_folder">Carpeta %1$s</string>
+    <!-- The parameter is a time in the past as Android writes it, such as "3 min. ago". -->
+    <string name="remote_view_updated">Actualizado %1$s</string>
+    <string name="remote_view_updated_now">Actualizado recién</string>
+    <string name="remote_view_updating">Actualizando…</string>
+    <string name="remote_view_reading">Leyendo la carpeta</string>
+    <string name="remote_view_opening">Abriendo la carpeta</string>
+    <string name="remote_view_nothing_new">No hay nada nuevo</string>
+    <plurals name="remote_view_new_items">
+        <item quantity="one">%,d elemento nuevo</item>
+        <item quantity="many">%,d elementos nuevos</item>
+        <item quantity="other">%,d elementos nuevos</item>
+    </plurals>
+    <plurals name="remote_view_folders">
+        <item quantity="one">%,d carpeta</item>
+        <item quantity="many">%,d carpetas</item>
+        <item quantity="other">%,d carpetas</item>
+    </plurals>
+    <string name="remote_mode_all_files_here">Todos los archivos de esta carpeta</string>
+    <string name="remote_other_files">Dejar otros archivos en las carpetas</string>
+    <string name="remote_other_files_help">Un archivo con un nombre que no dice qué es guarda su lugar mientras la app lo revisa. Si no es una foto ni un video, se quita de la pantalla. Con esto activado se queda, con un ícono de documento.</string>
+    <string name="remote_other_file">Archivo que no es foto ni video: %1$s</string>
+    <string name="remote_checking_file">Revisando qué es este archivo: %1$s</string>
+    <string name="remote_sort_taken_newest">Fecha de captura, más recientes primero</string>
+    <string name="remote_sort_taken_oldest">Fecha de captura, más antiguos primero</string>
+    <string name="remote_folder_actions">Acciones de %1$s</string>
+    <plurals name="remote_folder_arriving">
+        <item quantity="one">Leyendo una carpeta grande: %1$d archivo hasta ahora.</item>
+        <item quantity="many">Leyendo una carpeta grande: %1$d de archivos hasta ahora.</item>
+        <item quantity="other">Leyendo una carpeta grande: %1$d archivos hasta ahora.</item>
+    </plurals>
+    <plurals name="remote_folder_arriving_unsorted">
+        <item quantity="one">Leyendo una carpeta grande: %1$d archivo hasta ahora. Se muestran como los manda el servidor y se ordenan al final.</item>
+        <item quantity="many">Leyendo una carpeta grande: %1$d de archivos hasta ahora. Se muestran como los manda el servidor y se ordenan al final.</item>
+        <item quantity="other">Leyendo una carpeta grande: %1$d archivos hasta ahora. Se muestran como los manda el servidor y se ordenan al final.</item>
+    </plurals>
+    <string name="remote_together_open">Ver todos los álbumes juntos</string>
+    <string name="remote_together_title">Todos tus servidores</string>
+    <string name="remote_together_settings">Ajustes de tus servidores</string>
+    <plurals name="remote_together_albums">
+        <item quantity="one">%1$d álbum en tu servidor</item>
+        <item quantity="many">%1$d álbumes en tus servidores</item>
+        <item quantity="other">%1$d álbumes en tus servidores</item>
+    </plurals>
+    <string name="remote_audio_only_title">Aquí solo hay audio</string>
+    <string name="remote_audio_only_body">Esta carpeta no tiene fotos ni videos.</string>
+    <string name="remote_audio_only_action">Mostrar el audio</string>
+    <string name="remote_together_full">Estos álbumes tienen más fotos y videos de los que se pueden mostrar juntos. Estás viendo %1$,d.</string>
+    <string name="remote_sort_short_taken">Fecha de captura</string>
+    <string name="remote_sort_short_changed">Fecha de cambio</string>
+    <string name="remote_sort_short_size">Tamaño</string>
+    <string name="remote_sort_short_folder">Carpeta</string>
+    <string name="remote_sort_short_random">Al azar</string>
+</resources>

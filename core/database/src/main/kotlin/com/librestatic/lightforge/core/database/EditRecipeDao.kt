@@ -10,6 +10,18 @@ import com.librestatic.lightforge.core.model.EditRecipe
 import com.librestatic.lightforge.core.model.MediaKey
 import kotlinx.coroutines.flow.Flow
 
+data class StoredRecipeRow(
+    val recipeId: String,
+    val volumeName: String,
+    val mediaStoreId: Long,
+    val sourceGenerationModified: Long,
+    val revision: Int,
+    val updatedAtMillis: Long,
+    val encodedOperation: String?,
+)
+
+data class StoredRecipe(val recipe: EditRecipe, val updatedAtMillis: Long)
+
 @Dao
 interface EditRecipeDao {
     @Query("SELECT * FROM edit_recipes WHERE recipeId=:recipeId")
@@ -17,6 +29,35 @@ interface EditRecipeDao {
 
     @Query("SELECT * FROM edit_operations WHERE recipeId=:recipeId ORDER BY ordinal")
     suspend fun operations(recipeId: String): List<EditOperationEntity>
+
+    /**
+     * The recipe and every operation of it as one statement sees them: consistent without a transaction, so it is read
+     * while something else is writing. [load] plus [recipe] would need one, and a transaction waits for the writer.
+     */
+    @Query(
+        "SELECT r.recipeId AS recipeId, r.volumeName AS volumeName, r.mediaStoreId AS mediaStoreId, " +
+            "r.sourceGenerationModified AS sourceGenerationModified, r.revision AS revision, " +
+            "r.updatedAtMillis AS updatedAtMillis, o.encodedOperation AS encodedOperation " +
+            "FROM edit_recipes r LEFT JOIN edit_operations o ON o.recipeId = r.recipeId " +
+            "WHERE r.recipeId=:recipeId ORDER BY o.ordinal",
+    )
+    suspend fun storedRows(recipeId: String): List<StoredRecipeRow>
+
+    /** The recipe with when it was last saved, or null when there is none. */
+    suspend fun stored(recipeId: String): StoredRecipe? {
+        val rows = storedRows(recipeId)
+        val first = rows.firstOrNull() ?: return null
+        return StoredRecipe(
+            EditRecipe(
+                recipeId = first.recipeId,
+                source = MediaKey(first.volumeName, first.mediaStoreId),
+                sourceGenerationModified = first.sourceGenerationModified,
+                operations = rows.mapNotNull { row -> row.encodedOperation?.let(EditOperationCodec::decode) },
+                revision = first.revision,
+            ),
+            first.updatedAtMillis,
+        )
+    }
 
     @Query("SELECT * FROM edit_recipes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId")
     suspend fun recipeForSource(volumeName: String, mediaStoreId: Long): EditRecipeEntity?

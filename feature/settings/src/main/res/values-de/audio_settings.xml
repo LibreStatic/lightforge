@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_audio_mixed">Audio bei Fotos und Videos anzeigen</string>
+    <string name="portable_audio_kinds">Angezeigtes Audio</string>
+    <string name="portable_audio_in_backups">Audio mitsichern</string>
+    <string name="portable_audio_queue_folder">Rest des Ordners abspielen</string>
+    <string name="audio_kind_music">Musik</string>
+    <string name="audio_kind_recordings">Aufnahmen</string>
+    <string name="audio_kind_voice_notes">Sprachnachrichten</string>
+    <string name="audio_kind_spoken">Podcasts und Hörbücher</string>
+    <string name="audio_kind_ringtones">Klingeltöne</string>
+    <string name="audio_kind_system_sounds">Benachrichtigungs- und Wecktöne</string>
+    <string name="settings_card_audio">Audio</string>
+    <string name="settings_audio_mixed_summary">Audio erscheint auch in Fotos und in den Alben. Ausgeschaltet bleibt es im eigenen Filter „Audio“.</string>
+    <string name="settings_audio_queue_folder_summary">Wenn du auf eine Audiodatei tippst, werden danach die folgenden im Ordner abgespielt. Ausgeschaltet wird nur diese Datei abgespielt.</string>
+    <string name="settings_audio_kinds_done">Fertig</string>
+</resources>

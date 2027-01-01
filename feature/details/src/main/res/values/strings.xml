@@ -2,45 +2,37 @@
     <string name="details_title">Details</string>
     <string name="details_name">Name</string><string name="details_type">Type</string>
     <string name="details_size">Size</string><string name="details_dimensions">Dimensions</string>
-    <string name="details_date">Date</string><string name="details_folder">Folder</string>
-    <string name="details_unknown">Unknown</string><string name="details_load_metadata">Load camera metadata</string>
-    <string name="details_camera_make">Camera maker</string><string name="details_camera_model">Camera model</string>
-    <string name="details_lens">Lens</string><string name="details_iso">ISO</string>
+    <string name="details_unknown">Unknown</string><string name="details_load_metadata">Load camera info</string>
     <string name="details_exposure">Exposure</string><string name="details_original_time">Original time</string>
     <string name="details_location">Location</string><string name="details_location_missing">No location</string>
     <string name="details_location_permission">Location permission required</string>
-    <string name="details_metadata_not_image">Camera metadata is not available for videos.</string>
-    <string name="details_metadata_unavailable">Metadata is corrupt or unsupported.</string>
-    <string name="details_media_unavailable">This media is currently unavailable.</string>
+    <string name="details_metadata_not_image">Camera info isn’t available for videos.</string>
+    <string name="details_metadata_unavailable">Couldn’t read this file’s camera info.</string>
+    <string name="details_media_unavailable">This photo or video isn’t available right now.</string>
     <string name="details_detected_text">Detected text</string>
     <string name="details_copy_text">Copy text</string>
-    <string name="details_section_captured">Captured</string>
     <string name="details_section_file">File</string>
     <string name="details_section_camera">Camera</string>
-    <string name="details_time">Time</string>
     <string name="details_format">Format</string>
     <string name="details_duration">Duration</string>
-    <string name="details_aperture">Aperture</string>
-    <string name="details_shutter">Shutter speed</string>
     <string name="details_focal_length">Focal length</string>
     <string name="details_camera_empty">This file has no camera information.</string>
     <string name="details_location_empty_body">This file doesn\'t record where it was taken.</string>
-    <string name="details_place">Place</string>
     <string name="details_place_near">Near %1$s</string>
     <string name="details_coordinates">Coordinates</string>
     <string name="details_expand_section">Expand %1$s</string>
     <string name="details_collapse_section">Collapse %1$s</string>
     <string name="details_section_image">Image</string>
-    <string name="details_section_container">Container</string>
-    <string name="details_section_video">Video stream</string>
-    <string name="details_section_video_n">Video stream %1$d</string>
-    <string name="details_section_audio">Audio stream</string>
-    <string name="details_section_audio_n">Audio stream %1$d</string>
-    <string name="details_section_other">Other stream</string>
-    <string name="details_section_other_n">Other stream %1$d</string>
+    <string name="details_section_container">Media file</string>
+    <string name="details_section_video">Video track</string>
+    <string name="details_section_video_n">Video track %1$d</string>
+    <string name="details_section_audio">Audio track</string>
+    <string name="details_section_audio_n">Audio track %1$d</string>
+    <string name="details_section_other">Other track</string>
+    <string name="details_section_other_n">Other track %1$d</string>
     <string name="details_track">Track</string>
     <string name="details_tracks">Tracks</string>
-    <string name="details_codec">Codec</string>
+    <string name="details_codec">Format (codec)</string>
     <string name="details_profile">Profile</string>
     <string name="details_level">Level</string>
     <string name="details_resolution">Resolution</string>
@@ -49,24 +41,23 @@
     <string name="details_capture_frame_rate">Capture frame rate</string>
     <string name="details_bitrate">Bitrate</string>
     <string name="details_color_primaries">Color primaries</string>
-    <string name="details_color_transfer">Transfer function</string>
+    <string name="details_color_transfer">Brightness curve</string>
     <string name="details_color_range">Color range</string>
     <string name="details_range_limited">Limited</string>
     <string name="details_range_full">Full</string>
     <string name="details_transfer_linear">Linear</string>
-    <string name="details_hdr_static_info">HDR metadata</string>
+    <string name="details_hdr_static_info">HDR info</string>
     <string name="details_present">Present</string>
     <string name="details_yes">Yes</string>
     <string name="details_bit_depth">Bit depth</string>
     <string name="details_bit_depth_value">%1$d-bit</string>
     <string name="details_language">Language</string>
-    <string name="details_encoder">Encoder</string>
+    <string name="details_encoder">Created with</string>
     <string name="details_channels">Channels</string>
     <string name="details_channels_mono">Mono</string>
     <string name="details_channels_stereo">Stereo</string>
     <string name="details_sample_rate">Sample rate</string>
     <string name="details_lens_make">Lens maker</string>
-    <string name="details_focal_length_35">Focal length (35 mm eq.)</string>
     <string name="details_exposure_bias">Exposure bias</string>
     <string name="details_exposure_program">Exposure program</string>
     <string name="details_metering">Metering</string>
@@ -89,7 +80,7 @@
     <string name="details_orientation_normal">Normal</string>
     <string name="details_orientation_rotated">Rotated %1$d°</string>
     <string name="details_orientation_mirrored">Mirrored</string>
-    <string name="details_gain_map">Ultra HDR gain map</string>
+    <string name="details_gain_map">Ultra HDR photo</string>
     <string name="details_altitude">Altitude</string>
     <string name="details_flash_fired">Fired</string>
     <string name="details_flash_fired_auto">Fired (auto)</string>
@@ -142,4 +133,10 @@
     <string name="virtual_crop_share_original">Share original</string>
     <string name="virtual_crop_cancel">Cancel</string>
     <string name="virtual_crop_working">Preparing JPEG…</string>
+    <string name="details_focal_length_equiv">%1$s (35 mm equiv.)</string>
+    <string name="details_camera_more">More camera data</string>
+    <string name="details_camera_less">Less camera data</string>
+    <string name="details_copy_coordinates">Copy coordinates</string>
+    <string name="details_folder">Folder</string>
+    <string name="details_lens">Lens</string>
 </resources>

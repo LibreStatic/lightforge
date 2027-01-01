@@ -1,6 +1,6 @@
 <resources>
     <string name="documents_title">Documentos</string>
-    <string name="documents_hint">Revise fotos com texto detectado neste dispositivo. Escolha as categorias; os originais ficam no lugar.</string>
+    <string name="documents_hint">Fotos de papéis ou com texto. A busca é feita neste dispositivo. Escolha as categorias você mesmo; seus originais ficam onde estão.</string>
     <string name="documents_all">Todos</string>
     <string name="documents_suggested">Para revisar</string>
     <string name="documents_receipts">Recibos</string>
@@ -12,9 +12,10 @@
     <string name="documents_prepare_pdf">Preparar PDF (%1$d)</string>
     <string name="documents_studio">Abrir PDF Studio</string>
     <string name="documents_clear_selection">Limpar seleção</string>
-    <string name="documents_selection_hint">Selecione até 24 fotos na ordem das páginas. Para adicionar, selecione em Fotos e escolha Documentos.</string>
-    <string name="documents_empty">Nenhum documento correspondente. Classifique fotos manualmente ou revise a análise de texto local opcional.</string>
-    <string name="documents_empty_body">Classifique fotos manualmente ou revise a análise de texto local opcional.</string>
+    <string name="documents_selected_page">Selecionado, página %1$d</string>
+    <string name="documents_selection_hint">Toque e segure uma foto para selecioná-la. Você pode escolher até 24, na ordem das páginas. Para adicionar, selecione em Fotos e escolha Documentos.</string>
+    <string name="documents_empty">Nenhum documento correspondente. Classifique as fotos selecionadas você mesmo ou veja o que a análise de texto opcional encontrar neste dispositivo.</string>
+    <string name="documents_empty_body">Classifique as fotos selecionadas você mesmo ou veja o que a análise de texto opcional encontrar neste dispositivo.</string>
     <string name="documents_empty_title">Ainda não há documentos</string>
     <string name="documents_back">Voltar</string>
     <string name="documents_retry">Tentar novamente</string>
@@ -23,18 +24,27 @@
     <string name="documents_undo">Desfazer</string>
     <string name="documents_copied">Texto copiado</string>
     <string name="documents_untitled">Foto sem título</string>
-    <string name="documents_archived">Arquivado</string>
     <string name="documents_unavailable">Carregando documento. Se o acesso foi removido, volte à lista.</string>
     <string name="documents_category">Categoria</string>
-    <string name="documents_text">Texto reconhecido · até 20.000 caracteres</string>
-    <string name="documents_no_text">Nenhum texto local atualizado. A classificação manual e a criação de PDF continuam disponíveis.</string>
+    <string name="documents_text">Texto encontrado na foto</string>
+    <string name="documents_no_text">Nenhum texto encontrado ainda. Você ainda pode escolher uma categoria e criar um PDF.</string>
     <string name="documents_copy">Copiar texto</string>
     <string name="documents_archive">Arquivar foto</string>
     <string name="documents_unarchive">Desarquivar foto</string>
     <string name="documents_exclude">Excluir de Documentos</string>
-    <string name="documents_reset">Redefinir minha classificação</string>
+    <string name="documents_reset">Desfazer minha escolha de categoria</string>
     <string name="documents_photo">Foto</string>
     <string name="documents_organize">Adicionar a Documentos</string>
-    <plurals name="documents_collection_count"><item quantity="one">%1$d foto · categorias e texto locais</item><item quantity="many">%1$d fotos · categorias e texto locais</item><item quantity="other">%1$d fotos · categorias e texto locais</item></plurals>
+    <plurals name="documents_collection_count"><item quantity="one">%1$d foto</item><item quantity="many">%1$d fotos</item><item quantity="other">%1$d fotos</item></plurals>
     <string name="documents_more_actions">Mais opções</string>
+    <plurals name="documents_mixed_action">
+        <item quantity="one">Isto vale só para %1$d item deste dispositivo.</item>
+        <item quantity="many">Isto vale só para %1$d de itens deste dispositivo.</item>
+        <item quantity="other">Isto vale só para %1$d itens deste dispositivo.</item>
+    </plurals>
+    <plurals name="documents_mixed_servers">
+        <item quantity="one">%1$d está em um servidor e fica lá como está.</item>
+        <item quantity="many">%1$d estão em um servidor e ficam lá como estão.</item>
+        <item quantity="other">%1$d estão em um servidor e ficam lá como estão.</item>
+    </plurals>
 </resources>

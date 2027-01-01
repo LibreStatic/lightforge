@@ -83,6 +83,27 @@ class FolderSummariesDeviceTest {
     }
 
     @Test
+    fun coverSkipsSvgAndFallsBackWhenEveryItemIsSvg() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            GalleryDatabase::class.java,
+        ).build()
+        try {
+            val db = database.openHelper.writableDatabase
+            insert(db, 1, 1, 10, 1000, "DCIM/Camera/", 10)
+            insert(db, 2, 1, 10, 3000, "DCIM/Camera/", 10)
+            insert(db, 3, 1, 10, 500, "Vectors/", 20)
+            insert(db, 4, 1, 10, 600, "Vectors/", 20)
+            db.execSQL("UPDATE media_items SET mimeType = 'image/svg+xml' WHERE mediaStoreId IN (2, 3, 4)")
+            val rows = database.libraryDao().folderSummaries().first()
+            assertEquals(1L, rows.single { it.relativePath == "DCIM/Camera/" }.coverMediaStoreId)
+            assertEquals(4L, rows.single { it.relativePath == "Vectors/" }.coverMediaStoreId)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun thirtyOneToThirtyTwoAddsRelativePathIndexAndKeepsRows() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

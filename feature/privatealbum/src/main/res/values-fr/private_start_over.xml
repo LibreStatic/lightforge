@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_album_title">Album privé</string>
+    <string name="private_lost_title">Cet album ne peut plus être ouvert</string>
+    <string name="private_lost_body">Cela arrive quand le verrouillage de l’écran du téléphone est supprimé. Les photos et vidéos qu’il contenait ne peuvent pas être récupérées, même si vous remettez le même verrouillage. Si vous avez fait une sauvegarde chiffrée, vous pouvez la restaurer dans un nouvel album.</string>
+    <string name="private_start_over">Recommencer</string>
+    <string name="private_start_over_title">Recommencer avec un album vide ?</string>
+    <string name="private_start_over_body">Ce qui reste de l’ancien album sera supprimé définitivement. Cette action est irréversible. Le reste de votre galerie ne change pas.</string>
+    <string name="private_start_over_confirm">Supprimer et recommencer</string>
+    <string name="private_start_over_failed">L’ancien album n’a pas pu être entièrement supprimé. Réessayez.</string>
+    <string name="private_key_protection_risk_new">Si vous supprimez le verrouillage de l’écran du téléphone, il vous faudra un code de récupération pour rouvrir cet album. Vous pourrez l’enregistrer à l’étape suivante. Vous pouvez changer votre code, schéma ou mot de passe sans rien perdre.</string>
+</resources>

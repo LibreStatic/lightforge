@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_view_separate">Pastas separadas das fotos</string>
+    <string name="remote_view_folder">Pasta %1$s</string>
+    <!-- The parameter is a time in the past as Android writes it, such as "3 min. ago". -->
+    <string name="remote_view_updated">Atualizado %1$s</string>
+    <string name="remote_view_updated_now">Atualizado agora</string>
+    <string name="remote_view_updating">Atualizando…</string>
+    <string name="remote_view_reading">Lendo a pasta</string>
+    <string name="remote_view_opening">Abrindo a pasta</string>
+    <string name="remote_view_nothing_new">Nada de novo</string>
+    <plurals name="remote_view_new_items">
+        <item quantity="one">%,d item novo</item>
+        <item quantity="many">%,d itens novos</item>
+        <item quantity="other">%,d itens novos</item>
+    </plurals>
+    <plurals name="remote_view_folders">
+        <item quantity="one">%,d pasta</item>
+        <item quantity="many">%,d pastas</item>
+        <item quantity="other">%,d pastas</item>
+    </plurals>
+    <string name="remote_mode_all_files_here">Todos os arquivos desta pasta</string>
+    <string name="remote_other_files">Manter outros arquivos nas pastas</string>
+    <string name="remote_other_files_help">Um arquivo com nome pouco claro guarda seu lugar enquanto o app verifica o que é. Se não for uma foto nem um vídeo, ele sai da tela. Com isto ativado, ele fica, com um ícone de documento.</string>
+    <string name="remote_other_file">Arquivo que não é foto nem vídeo: %1$s</string>
+    <string name="remote_checking_file">Verificando o que é este arquivo: %1$s</string>
+    <string name="remote_sort_taken_newest">Data da captura, mais recentes primeiro</string>
+    <string name="remote_sort_taken_oldest">Data da captura, mais antigos primeiro</string>
+    <string name="remote_folder_actions">Ações de %1$s</string>
+    <plurals name="remote_folder_arriving">
+        <item quantity="one">Lendo uma pasta grande: %1$d arquivo até agora.</item>
+        <item quantity="many">Lendo uma pasta grande: %1$d de arquivos até agora.</item>
+        <item quantity="other">Lendo uma pasta grande: %1$d arquivos até agora.</item>
+    </plurals>
+    <plurals name="remote_folder_arriving_unsorted">
+        <item quantity="one">Lendo uma pasta grande: %1$d arquivo até agora. Eles aparecem como o servidor envia e são ordenados no final.</item>
+        <item quantity="many">Lendo uma pasta grande: %1$d de arquivos até agora. Eles aparecem como o servidor envia e são ordenados no final.</item>
+        <item quantity="other">Lendo uma pasta grande: %1$d arquivos até agora. Eles aparecem como o servidor envia e são ordenados no final.</item>
+    </plurals>
+    <string name="remote_together_open">Ver todos os álbuns juntos</string>
+    <string name="remote_together_title">Todos os seus servidores</string>
+    <string name="remote_together_settings">Configurações dos seus servidores</string>
+    <plurals name="remote_together_albums">
+        <item quantity="one">%1$d álbum no seu servidor</item>
+        <item quantity="many">%1$d álbuns nos seus servidores</item>
+        <item quantity="other">%1$d álbuns nos seus servidores</item>
+    </plurals>
+    <string name="remote_audio_only_title">Aqui só há áudio</string>
+    <string name="remote_audio_only_body">Esta pasta não tem fotos nem vídeos.</string>
+    <string name="remote_audio_only_action">Mostrar o áudio</string>
+    <string name="remote_together_full">Estes álbuns têm mais fotos e vídeos do que é possível mostrar de uma vez. Você está vendo %1$,d.</string>
+    <string name="remote_sort_short_taken">Data da captura</string>
+    <string name="remote_sort_short_changed">Data de alteração</string>
+    <string name="remote_sort_short_size">Tamanho</string>
+    <string name="remote_sort_short_folder">Pasta</string>
+    <string name="remote_sort_short_random">Aleatória</string>
+</resources>

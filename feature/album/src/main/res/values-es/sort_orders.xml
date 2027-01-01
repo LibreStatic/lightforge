@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_sort_modified_newest">Fecha de cambio, más recientes primero</string>
+    <string name="album_sort_modified_oldest">Fecha de cambio, más antiguos primero</string>
+    <string name="album_sort_name_exact_asc">Nombre, de A a Z (10 antes que 2)</string>
+    <string name="album_sort_name_exact_desc">Nombre, de Z a A (2 antes que 10)</string>
+    <string name="album_sort_folder_asc">Carpeta, de A a Z</string>
+    <string name="album_sort_folder_desc">Carpeta, de Z a A</string>
+    <string name="album_sort_random">Orden aleatorio</string>
+</resources>

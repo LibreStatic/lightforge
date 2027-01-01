@@ -4,8 +4,9 @@ import android.content.Context
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.MediaItemEntity
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.ServerVolume
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 enum class PetType(val canonicalLabel: String) { Dog("dog"), Cat("cat") }
 
@@ -29,19 +30,23 @@ class PetCollectionSettings(context: Context) {
 class PetCollectionRepository(database: GalleryDatabase) {
     private val dao = database.libraryDao()
 
-    fun summary(): Flow<PetCollectionSummary> = dao.petCollectionSummaryFlow().map {
+    /** The cover is a photo of the device when there is one: it is always at hand. */
+    fun summary(): Flow<PetCollectionSummary> = combine(dao.petCollectionSummaryFlow(), dao.serverPetsFlow()) { it, servers ->
+        val dogs = servers.firstOrNull { row -> row.canonicalLabel == PetType.Dog.canonicalLabel }
+        val cats = servers.firstOrNull { row -> row.canonicalLabel == PetType.Cat.canonicalLabel }
         PetCollectionSummary(
-            dogCount = it.dogCount,
-            catCount = it.catCount,
+            dogCount = it.dogCount + (dogs?.photos ?: 0),
+            catCount = it.catCount + (cats?.photos ?: 0),
             dogCover = it.dogCoverVolumeName?.let { volume ->
                 it.dogCoverMediaStoreId?.let { id -> MediaKey(volume, id) }
-            },
+            } ?: dogs?.let { row -> MediaKey(ServerVolume, row.newestId) },
             catCover = it.catCoverVolumeName?.let { volume ->
                 it.catCoverMediaStoreId?.let { id -> MediaKey(volume, id) }
-            },
+            } ?: cats?.let { row -> MediaKey(ServerVolume, row.newestId) },
         )
     }
 
-    /** The photos behind [summary]'s count for [type], newest first. */
-    suspend fun media(type: PetType, limit: Int): List<MediaItemEntity> = dao.labeledMedia(type.canonicalLabel, limit)
+    /** The photos of the device behind [summary]'s count for [type], newest first. */
+    suspend fun media(type: PetType, limit: Int, offset: Int = 0): List<MediaItemEntity> =
+        dao.labeledMedia(type.canonicalLabel, limit, offset)
 }

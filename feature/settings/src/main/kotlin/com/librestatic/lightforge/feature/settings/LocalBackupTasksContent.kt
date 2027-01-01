@@ -237,7 +237,7 @@ private fun LocalBackupTaskStatus.stringId(): Int =
         LocalBackupTaskStatus.Completed -> R.string.local_backup_task_completed
     }
 
-/** Each count carries its own plural so "file(s)" and "byte(s)" agree independently. */
+/** The file count carries its own plural; the size is shown in everyday units. */
 @Composable
 internal fun localBackupProgressText(done: Int, total: Int, bytes: Long): String = stringResource(
     R.string.local_backup_progress,
@@ -247,4 +247,4 @@ internal fun localBackupProgressText(done: Int, total: Int, bytes: Long): String
 
 @Composable
 internal fun localBackupBytesText(bytes: Long): String =
-    pluralStringResource(R.plurals.local_backup_bytes, bytes.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), bytes)
+    android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, bytes)

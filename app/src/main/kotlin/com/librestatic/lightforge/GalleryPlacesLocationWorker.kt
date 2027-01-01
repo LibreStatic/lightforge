@@ -11,6 +11,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -56,11 +58,18 @@ class GalleryPlacesLocationWorker(context:Context,parameters:WorkerParameters):C
             WorkManager.getInstance(context).enqueueUniqueWork(Name,ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<GalleryPlacesLocationWorker>().build())
         }
-        internal fun observe(context:Context)=WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(Name).map { jobs ->
-            val active=jobs.firstOrNull { !it.state.isFinished }
-            val last=active ?: jobs.lastOrNull()
-            val data=if(last?.state?.isFinished==true) last.outputData else last?.progress
-            PlacesLocationReadState(active!=null,data?.getInt("indexed",0) ?: 0,data?.getInt("failed",0) ?: 0)
+        /**
+         * Counts come from the library, not from the current run, so they never restart from zero when a run is
+         * replaced or the screen is reopened: indexed is every photo with a location, failed every photo still unread.
+         */
+        internal fun observe(context:Context):kotlinx.coroutines.flow.Flow<PlacesLocationReadState> {
+            val running=WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(Name).map { jobs -> jobs.any { !it.state.isFinished } }
+            return kotlinx.coroutines.flow.flow {
+                val dao=GalleryDatabaseFactory.open(context).placesDao()
+                emitAll(kotlinx.coroutines.flow.combine(running,dao.observeLocatedCount(),dao.observeUnreadLocationCount()) { active,located,unread ->
+                    PlacesLocationReadState(active,located,unread)
+                })
+            }.flowOn(Dispatchers.IO)
         }
     }
 }

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 
 enum class CreationGifPublicationUi { Checking, None, RetryableMissing, Incomplete, Conflict, Unreadable, Unverified, Published, Retired }
 internal fun gifAllowsNewExport(status: CreationGifPublicationUi, sourcesAvailable: Boolean) =
@@ -57,7 +58,7 @@ internal fun gifPublicationBinding(sessionId: String, identities: List<String>):
     return arrayListOf(sessionId, hash.digest().joinToString("") { "%02x".format(it) })
 }
 
-data class CreationGifExportState(val running: Boolean = false, val progress: Int = 0,
+data class CreationGifExportState(val running: Boolean = false, val exporting: Boolean = false, val progress: Int = 0,
     val uri: String? = null, val failed: Boolean = false, val cancelled: Boolean = false,
     val publication: CreationGifPublicationUi = CreationGifPublicationUi.Checking,
     val receipt: CreationGifPublicationReceipt? = null)
@@ -186,13 +187,26 @@ class CreationGifViewModel(application: Application, private val savedState: Sav
         job = viewModelScope.launch { recover() }
     }
 
-    fun start(request: CreationGifRequest, order: List<Int>) {
-        if (closed || gifHasOwnedWork(job) || mutableState.value.publication != CreationGifPublicationUi.None) return
+    /** The export [start] began, for whoever follows it after the screen is left. */
+    fun export(order: CreationGifOrder) = CreationExport(
+        order = order,
+        percent = state.map { it.progress.takeIf { _ -> it.exporting } },
+        end = {
+            job?.join()
+            val ended = state.value
+            CreationExportEnd(ended.uri?.let(Uri::parse), ended.cancelled)
+        },
+        close = { closeResolvedDraft() },
+    )
+
+    /** False when this draft cannot be exported now. */
+    fun start(request: CreationGifRequest, order: List<Int>): Boolean {
+        if (closed || gifHasOwnedWork(job) || mutableState.value.publication != CreationGifPublicationUi.None) return false
         check(request.sources.map { it.identity } == identities)
         publishedUri = null
         userCancelled = false
         mark(markerKey) // Saved UI distinguishes a failed pre-intent attempt; the journal owns publication truth.
-        mutableState.value = CreationGifExportState(running = true, publication = CreationGifPublicationUi.Checking)
+        mutableState.value = CreationGifExportState(running = true, exporting = true, publication = CreationGifPublicationUi.Checking)
         job = viewModelScope.launch {
             try {
                 exporter.export(checkNotNull(session), request, order,
@@ -209,6 +223,7 @@ class CreationGifViewModel(application: Application, private val savedState: Sav
                 }
             }
         }
+        return true
     }
 
     private suspend fun cleanUpCancelledExport() {

@@ -7,7 +7,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Immutable record of imported items, keyed by source id + name + size + date. */
+/** Immutable record of imported items, saved as [ImportKey]s. */
 class ImportLedger(
     keys: Set<String> = emptySet(),
     val wasCorrupt: Boolean = false,
@@ -15,7 +15,25 @@ class ImportLedger(
     val keys: Set<String> = keys.toSet()
     val size: Int get() = keys.size
 
-    fun isImported(sourceId: String, item: SourceItem): Boolean = keyOf(sourceId, item) in keys
+    /** Read once: a listing is compared with all of them. */
+    private val parsedKeys: List<ImportKey> by lazy { this.keys.mapNotNull(ImportKey::parse) }
+
+    fun isImported(sourceId: String, item: SourceItem): Boolean = item in imported(sourceId, listOf(item))
+
+    /**
+     * The items of [listed] that were imported before. Pass everything the device lists, so that two files with
+     * the same name and size are not taken for each other (see [matchImportKeys]).
+     */
+    fun imported(sourceId: String, listed: List<SourceItem>): Set<SourceItem> {
+        val matches = matchImportKeys(listed.map { ImportKey.of(sourceId, it) }, parsedKeys)
+        return listed.filterIndexedTo(HashSet()) { index, _ -> matches[index] != null }
+    }
+
+    /** Those of [requested] that were imported before. */
+    fun importedKeys(requested: List<ImportKey>): Set<ImportKey> {
+        val matches = matchImportKeys(requested, parsedKeys)
+        return requested.filterIndexedTo(HashSet()) { index, _ -> matches[index] != null }
+    }
 
     fun markImported(sourceId: String, item: SourceItem): ImportLedger =
         ImportLedger(keys + keyOf(sourceId, item))
@@ -32,8 +50,7 @@ class ImportLedger(
     companion object {
         private const val HEADER = "lf-import-ledger-v1"
 
-        fun keyOf(sourceId: String, item: SourceItem): String =
-            "$sourceId\u0000${item.name}\u0000${item.sizeBytes}\u0000${item.dateMillis}"
+        fun keyOf(sourceId: String, item: SourceItem): String = ImportKey.of(sourceId, item).encode()
 
         /** Never throws: unreadable input yields an empty ledger with [wasCorrupt] set. */
         fun parse(text: String?): ImportLedger {
@@ -77,8 +94,10 @@ class FileImportLedgerStore(private val file: File) : ImportLedgerStore {
 
 object ImportSelection {
     /** Items not yet in the ledger, in the original order. */
-    fun preselect(sourceId: String, items: List<SourceItem>, ledger: ImportLedger): List<SourceItem> =
-        items.filter { it.kind != null && !ledger.isImported(sourceId, it) }
+    fun preselect(sourceId: String, items: List<SourceItem>, ledger: ImportLedger): List<SourceItem> {
+        val imported = ledger.imported(sourceId, items)
+        return items.filter { it.kind != null && it !in imported }
+    }
 }
 
 /** Local-date buckets, newest day first and newest item first inside each day. */

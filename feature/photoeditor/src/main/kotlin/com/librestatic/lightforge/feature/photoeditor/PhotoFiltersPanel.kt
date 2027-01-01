@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.photoeditor
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -9,6 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +54,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
@@ -84,6 +92,7 @@ internal fun FiltersControls(
     tab: PhotoLooksTab,
     onTabChange: (PhotoLooksTab) -> Unit,
     actions: PhotoPanelActions,
+    wrap: Boolean = false,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
         FilterChip(
@@ -106,27 +115,43 @@ internal fun FiltersControls(
         actions.onLookChangeFinished()
     }
     when (tab) {
-        PhotoLooksTab.Filters -> LazyRow(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
-            item(key = "none") {
+        PhotoLooksTab.Filters -> {
+            val none: @Composable (Modifier) -> Unit = { cardModifier ->
                 LookCard(
                     thumbnail = plain,
                     label = stringResource(R.string.photo_editor_look_none),
                     selected = state.look == null,
                     testTag = "photo-look-none",
                     onClick = { select(null) },
+                    modifier = cardModifier,
                 )
             }
-            items(PhotoBuiltinLooks, key = { it.first }) { (id, label) ->
+            val builtin: @Composable (Int, Modifier) -> Unit = { index, cardModifier ->
+                val (id, label) = PhotoBuiltinLooks[index]
                 LookCard(
                     thumbnail = state.lookThumbnails[id] ?: plain,
                     label = stringResource(label),
                     selected = state.look?.id == id,
                     testTag = "photo-look-$id",
                     onClick = { select(EditOperation.Look(id, 1f)) },
+                    modifier = cardModifier,
                 )
             }
+            if (wrap) {
+                PhotoCardGrid(PhotoBuiltinLooks.size + 1, minCellWidth = CardWidth) { index, cardModifier ->
+                    if (index == 0) none(cardModifier) else builtin(index - 1, cardModifier)
+                }
+            } else {
+                val rowState = rememberLazyListState()
+                LazyRow(Modifier.sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+                    item(key = "none") { none(Modifier.width(CardWidth)) }
+                    items(PhotoBuiltinLooks.size, key = { PhotoBuiltinLooks[it].first }) {
+                        builtin(it, Modifier.width(CardWidth))
+                    }
+                }
+            }
         }
-        PhotoLooksTab.Mine -> MyLooks(state, plain, ::select, actions)
+        PhotoLooksTab.Mine -> MyLooks(state, plain, ::select, actions, wrap)
     }
     state.look?.let { look ->
         LookIntensity(
@@ -151,79 +176,95 @@ private fun MyLooks(
     plain: Bitmap?,
     onSelect: (EditOperation.Look?) -> Unit,
     actions: PhotoPanelActions,
+    wrap: Boolean,
 ) {
     var renaming by remember { mutableStateOf<PhotoCustomLook?>(null) }
     var deleting by remember { mutableStateOf<PhotoCustomLook?>(null) }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
-        item(key = "create") {
-            Surface(
-                onClick = actions.onCreateCustomLook,
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.width(CardWidth).testTag("photo-look-create"),
+    val create: @Composable (Modifier) -> Unit = { cardModifier ->
+        Surface(
+            onClick = actions.onCreateCustomLook,
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = cardModifier.testTag("photo-look-create"),
+        ) {
+            Column(
+                Modifier.padding(GallerySpacing.Sm).fillMaxWidth().height(CardWidth + 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xs, Alignment.CenterVertically),
             ) {
-                Column(
-                    Modifier.padding(GallerySpacing.Sm).size(width = CardWidth, height = CardWidth + 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(GallerySpacing.Xs, Alignment.CenterVertically),
-                ) {
-                    Icon(GalleryIcons.Plus, contentDescription = null)
-                    Text(
-                        stringResource(R.string.photo_editor_look_create),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
+                Icon(GalleryIcons.Plus, contentDescription = null)
+                Text(
+                    stringResource(R.string.photo_editor_look_create),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
         }
-        items(state.customLooks, key = { it.id }) { look ->
-            var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                LookCard(
-                    thumbnail = state.lookThumbnails[look.id] ?: plain,
-                    label = look.name,
-                    selected = state.look?.id == look.id,
-                    testTag = "photo-look-${look.id}",
-                    onClick = { onSelect(EditOperation.Look(look.id, 1f)) },
-                    onLongClick = { menuOpen = true },
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp),
+    }
+    val custom: @Composable (PhotoCustomLook, Modifier) -> Unit = { look, cardModifier ->
+        var menuOpen by remember { mutableStateOf(false) }
+        Box(cardModifier) {
+            LookCard(
+                thumbnail = state.lookThumbnails[look.id] ?: plain,
+                label = look.name,
+                selected = state.look?.id == look.id,
+                testTag = "photo-look-${look.id}",
+                onClick = { onSelect(EditOperation.Look(look.id, 1f)) },
+                onLongClick = { menuOpen = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp),
+            ) {
+                IconButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.testTag("photo-look-menu-${look.id}"),
                 ) {
-                    IconButton(
-                        onClick = { menuOpen = true },
-                        modifier = Modifier.testTag("photo-look-menu-${look.id}"),
-                    ) {
-                        Icon(
-                            GalleryIcons.More,
-                            contentDescription = stringResource(R.string.photo_editor_look_options, look.name),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                GalleryDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    GalleryMenuItem(
-                        text = stringResource(R.string.photo_editor_look_rename),
-                        onClick = { menuOpen = false; renaming = look },
-                        icon = GalleryIcons.Rename,
-                        testTag = "photo-look-rename",
-                    )
-                    GalleryMenuDivider()
-                    GalleryMenuItem(
-                        text = stringResource(R.string.photo_editor_look_delete),
-                        onClick = { menuOpen = false; deleting = look },
-                        icon = GalleryIcons.Trash,
-                        destructive = true,
-                        testTag = "photo-look-delete",
+                    Icon(
+                        GalleryIcons.More,
+                        contentDescription = stringResource(R.string.photo_editor_look_options, look.name),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
+            GalleryDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                GalleryMenuItem(
+                    text = stringResource(R.string.photo_editor_look_rename),
+                    onClick = { menuOpen = false; renaming = look },
+                    icon = GalleryIcons.Rename,
+                    testTag = "photo-look-rename",
+                )
+                GalleryMenuDivider()
+                GalleryMenuItem(
+                    text = stringResource(R.string.photo_editor_look_delete),
+                    onClick = { menuOpen = false; deleting = look },
+                    icon = GalleryIcons.Trash,
+                    destructive = true,
+                    testTag = "photo-look-delete",
+                )
+            }
+        }
+    }
+    if (wrap) {
+        PhotoCardGrid(state.customLooks.size + 1, minCellWidth = CardWidth) { index, cardModifier ->
+            if (index == 0) {
+                create(cardModifier)
+            } else {
+                val look = state.customLooks[index - 1]
+                key(look.id) { custom(look, cardModifier) }
+            }
+        }
+    } else {
+        val rowState = rememberLazyListState()
+        LazyRow(Modifier.sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+            item(key = "create") { create(Modifier.width(CardWidth)) }
+            items(state.customLooks, key = { it.id }) { custom(it, Modifier.width(CardWidth)) }
         }
     }
     renaming?.let { look ->
@@ -289,6 +330,7 @@ private fun LookCard(
     testTag: String,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -298,8 +340,7 @@ private fun LookCard(
             if (selected) 2.dp else 1.dp,
             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         ),
-        modifier = Modifier
-            .width(CardWidth)
+        modifier = modifier
             .testTag(testTag)
             .semantics { this.selected = selected }
             .combinedClickable(role = Role.RadioButton, onClick = onClick, onLongClick = onLongClick),
@@ -311,10 +352,10 @@ private fun LookCard(
                     bitmap = image,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(CardWidth),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 )
             } else {
-                Box(Modifier.size(CardWidth).background(MaterialTheme.colorScheme.surfaceVariant))
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant))
             }
             Text(
                 label,
@@ -343,5 +384,34 @@ private fun LookIntensity(name: String, intensity: Float, onChange: (Float) -> U
             valueRange = 0f..100f,
             modifier = Modifier.fillMaxWidth().testTag("photo-look-intensity").semantics { contentDescription = label },
         )
+    }
+}
+
+/**
+ * Lays [count] cards out in as many equal columns as fit [minCellWidth]. A panel too narrow for two
+ * columns gets the cards stacked one under the other.
+ */
+@Composable
+internal fun PhotoCardGrid(
+    count: Int,
+    minCellWidth: Dp,
+    modifier: Modifier = Modifier,
+    /** For a handful of cards: stack them all rather than leave one alone on a second row. */
+    singleRowOrStack: Boolean = false,
+    cell: @Composable (index: Int, modifier: Modifier) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val gap = GallerySpacing.Sm
+        val fitting = ((maxWidth + gap) / (minCellWidth + gap)).toInt().coerceIn(1, count.coerceAtLeast(1))
+        val columns = if (singleRowOrStack && fitting < count) 1 else fitting
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (start in 0 until count step columns) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (index in start until start + columns) {
+                        if (index < count) cell(index, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }

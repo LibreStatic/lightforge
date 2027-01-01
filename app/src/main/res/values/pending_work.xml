@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pending_work_photo_title">Your photo wasn’t saved</string>
+    <string name="pending_work_video_title">Your video wasn’t saved</string>
+    <string name="pending_work_gif_title">Your GIF wasn’t created</string>
+    <string name="pending_work_collage_title">Your collage wasn’t created</string>
+    <string name="pending_work_memory_title">Your memories video wasn’t created</string>
+    <string name="pending_work_no_space">There isn’t enough free space. Free up about %1$s and try again.</string>
+    <string name="pending_work_no_space_unknown">There isn’t enough free space. Delete something you don’t need and try again.</string>
+    <string name="pending_work_no_memory">Your phone ran out of memory. Close other apps and try again.</string>
+    <string name="pending_work_original_missing">The original can’t be found. If it’s in the trash or on a memory card you took out, bring it back and try again.</string>
+    <string name="pending_work_photo_missing">One of the photos can’t be found. If it’s in the trash or on a memory card you took out, bring it back and try again.</string>
+    <string name="pending_work_photo_changed">One of the photos has changed since you picked it. Try again to use it as it is now.</string>
+    <string name="pending_work_music_missing">The music you chose can’t be found. Bring the song back and try again.</string>
+    <string name="pending_work_original_damaged">The original can’t be read. Check that it opens and try again.</string>
+    <string name="pending_work_no_access">Lightforge isn’t allowed to open the original. Allow access to your photos and videos in your phone’s settings and try again.</string>
+    <string name="pending_work_keeps_crashing">Lightforge closed by itself twice at the same point. Restart your phone and try again.</string>
+    <string name="pending_work_unsupported">Your phone can’t save it this way. Try again, or edit it with other settings.</string>
+    <string name="pending_work_unknown">Something went wrong. Try again.</string>
+    <string name="pending_work_retry">Try again</string>
+    <string name="pending_work_discard">Discard</string>
+    <string name="pending_work_discard_title">Discard it?</string>
+    <string name="pending_work_discard_text">What you were creating will be lost. Your original photos and videos stay as they are.</string>
+    <string name="pending_work_keep">Keep it</string>
+</resources>

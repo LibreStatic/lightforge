@@ -18,17 +18,61 @@ data class FavoriteBackupRecord(
 data class GalleryBackupPayload(
     val settings: JSONObject,
     val favorites: List<FavoriteBackupRecord>,
+    /** The servers and their albums, as written; null in files without them. Read by whoever restores them. */
+    val remoteServers: JSONObject? = null,
 )
+
+data class GalleryBackupCounts(val servers: Int, val albums: Int, val favorites: Int)
 
 object GalleryBackupCodec {
     const val Format = "com.librestatic.lightforge.backup"
     const val CurrentVersion = 1
 
+    /**
+     * The optional part with the servers and their albums, never their passwords or keys. It is also added to the
+     * settings of complete backups. Versions that do not know it skip it, so [CurrentVersion] stays.
+     */
+    const val RemoteServersKey = "remoteServers"
+    private const val MaxDepth = 32
+
+    /** Reads the text of a file that may come from anywhere. */
+    fun parse(text: String): JSONObject {
+        // org.json reads nested values by recursion.
+        var depth = 0
+        var quoted = false
+        var escaped = false
+        text.forEach { character ->
+            if (quoted) {
+                if (escaped) escaped = false else if (character == '\\') escaped = true else if (character == '"') quoted = false
+            } else if (character == '"') quoted = true
+            else if (character == '{' || character == '[') require(++depth <= MaxDepth) { "Nested too deeply" }
+            else if (character == '}' || character == ']') depth--
+        }
+        return JSONObject(text)
+    }
+
+    /** How much a settings file holds, to tell several of them apart. */
+    fun count(text: String): GalleryBackupCounts {
+        val root = parse(text)
+        val remote = root.optJSONObject(RemoteServersKey)
+        return GalleryBackupCounts(
+            servers = remote?.optJSONArray("servers")?.length() ?: 0,
+            albums = remote?.optJSONArray("albums")?.length() ?: 0,
+            favorites = decode(root).favorites.size,
+        )
+    }
+
+    /** The settings as complete backups hold them, with the servers beside them. */
+    fun settingsWithServers(settings: JSONObject, remoteServers: JSONObject?): String =
+        settings.apply { remoteServers?.let { put(RemoteServersKey, it) } }.toString()
+
     fun encode(
         settings: JSONObject,
         favorites: List<FavoriteBackupRecord>,
         createdAtMillis: Long = System.currentTimeMillis(),
+        remoteServers: JSONObject? = null,
     ): JSONObject = JSONObject().apply {
+        remoteServers?.let { put(RemoteServersKey, it) }
         put("format", Format)
         put("schemaVersion", CurrentVersion)
         put("createdAtMillis", createdAtMillis)
@@ -80,7 +124,7 @@ object GalleryBackupCodec {
                 )
             }
         }.distinctBy { Triple(it.volumeName, it.mediaStoreId, it.mediaKind) }
-        return GalleryBackupPayload(settings, favorites)
+        return GalleryBackupPayload(settings, favorites, root.optJSONObject(RemoteServersKey))
     }
 
     private fun JSONObject.putNullable(name: String, value: Any?) {

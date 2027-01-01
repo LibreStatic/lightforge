@@ -52,13 +52,17 @@ private fun demoLayers(): List<DrawLayer> = listOf(
 )
 
 @Composable
-private fun DrawEditorAt(tool: PhotoDrawTool, initial: List<DrawLayer>) {
+private fun DrawEditorAt(
+    tool: PhotoDrawTool,
+    initial: List<DrawLayer>,
+    ui: PhotoEditorInitialUi = PhotoEditorInitialUi(),
+) {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
             val photo = remember { drawFakePhoto() }
             var layers by remember { mutableStateOf(initial) }
             CompositionLocalProvider(
-                LocalPhotoEditorInitialUi provides PhotoEditorInitialUi(tool = PhotoEditorTool.Draw, drawTool = tool),
+                LocalPhotoEditorInitialUi provides ui.copy(tool = PhotoEditorTool.Draw, drawTool = tool),
             ) {
                 PhotoEditorContent(
                     state = PhotoEditorContentState(
@@ -102,6 +106,26 @@ fun PhotoDrawTextPreview() = DrawEditorAt(PhotoDrawTool.Text, demoLayers())
 @Preview
 @Composable
 fun PhotoDrawEmptyPreview() = DrawEditorAt(PhotoDrawTool.Highlighter, emptyList())
+
+/** Tools hidden: the top row and the button that brings them back. */
+@Preview
+@Composable
+fun PhotoDrawHiddenToolsPreview() =
+    DrawEditorAt(PhotoDrawTool.Pen, demoLayers(), PhotoEditorInitialUi(visibility = PhotoToolsVisibility.Hidden))
+
+/** The controls as they look while a stroke goes under them. */
+@Preview
+@Composable
+fun PhotoDrawSeeThroughPreview() = DrawEditorAt(PhotoDrawTool.Pen, demoLayers(), PhotoEditorInitialUi(seeThrough = true))
+
+/** Zoomed in and moved past the photo's top left corner, with the options folded. */
+@Preview
+@Composable
+fun PhotoDrawPastTheEdgePreview() = DrawEditorAt(
+    PhotoDrawTool.Pen,
+    demoLayers(),
+    PhotoEditorInitialUi(visibility = PhotoToolsVisibility.ToolsOnly, transform = CanvasTransform(3f, androidx.compose.ui.geometry.Offset(2900f, 1700f))),
+)
 
 private fun drawFakePhoto(): Bitmap = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888).also { bitmap ->
     val paint = Paint().apply {

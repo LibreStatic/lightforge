@@ -17,6 +17,11 @@ enum class BackupRunState {
 
     /** Stopped by the system (time limit, constraints); [BackupStatus.pending] items were left. */
     Interrupted,
+    /** Stopped by the person, who can continue from where it was. */
+    Paused,
+
+    /** Cancelled by the person: [BackupStatus.pending] items of that run were left. */
+    Stopped,
 }
 
 enum class BackupAttentionReason {
@@ -25,6 +30,15 @@ enum class BackupAttentionReason {
     Permission,
     Unsupported,
     Network,
+
+    /** The folder of the copies is not on the server any more. */
+    Folder,
+
+    /** The server has no room left. */
+    Full,
+
+    /** The server does not let this user save in the folder. [Permission] is what this device does not allow. */
+    Refused,
 }
 
 data class BackupStatus(
@@ -39,7 +53,42 @@ data class BackupStatus(
     val attention: BackupAttentionReason? = null,
     val progressDone: Int = 0,
     val progressTotal: Int = 0,
+    /** When the running backup began to copy; null while it is still connecting. */
+    val startedAt: Long? = null,
+    /** The photo being copied. Only while running, never written to disk. */
+    val currentName: String? = null,
+    /** A run was asked for and waits for the network. Comes from the system, never written to disk. */
+    val waiting: Boolean = false,
+    /** The run that waits was told to use Wi-Fi only, so mobile data does not start it. */
+    val waitingForWifi: Boolean = false,
 )
+
+/** What may be said about the files of the phone after the last run. */
+enum class CopyClaim {
+    UpToDate,
+
+    /** Some are not on the server, however the last run ended. */
+    Missing,
+
+    /** Not counted yet, so nothing is claimed. */
+    Counting,
+}
+
+/** [missing] is how many files the server does not have right now, null while that is not known. */
+fun BackupStatus.claim(missing: Int?): CopyClaim =
+    when {
+        itemsFailed > 0 || (missing ?: 0) > 0 -> CopyClaim.Missing
+        missing == null -> CopyClaim.Counting
+        else -> CopyClaim.UpToDate
+    }
+
+/** The status once the new identity of the server was accepted; null when it was not waiting for that. */
+fun BackupStatus.afterAcceptedIdentity(): BackupStatus? =
+    if (state == BackupRunState.NeedsAttention && attention == BackupAttentionReason.HostKey) {
+        copy(state = BackupRunState.Idle, attention = null)
+    } else {
+        null
+    }
 
 interface BackupStatusStore {
     val status: StateFlow<BackupStatus>
@@ -74,8 +123,8 @@ class FileBackupStatusStore(private val file: File) : BackupStatusStore {
 }
 
 /** File-backed schedule persistence with the same atomic write strategy. */
-class BackupScheduleStore(private val file: File) {
-    private val flow = MutableStateFlow(readSchedule(file))
+class BackupScheduleStore(private val file: File, private val initial: BackupSchedule = BackupSchedule()) {
+    private val flow = MutableStateFlow(if (file.isFile) readSchedule(file) else initial)
     val schedule: StateFlow<BackupSchedule> = flow.asStateFlow()
 
     @Synchronized
@@ -108,6 +157,7 @@ internal fun serializeStatus(s: BackupStatus): String = buildString {
     s.nextRunAt?.let { append("nextRunAt=$it\n") }
     s.attention?.let { append("attention=${it.name}\n") }
     append("progressDone=${s.progressDone}\nprogressTotal=${s.progressTotal}\n")
+    s.startedAt?.let { append("startedAt=$it\n") }
 }
 
 internal fun parseStatus(text: String): BackupStatus {
@@ -125,6 +175,7 @@ internal fun parseStatus(text: String): BackupStatus {
             attention = m["attention"]?.let { BackupAttentionReason.valueOf(it) },
             progressDone = m["progressDone"]?.toInt() ?: 0,
             progressTotal = m["progressTotal"]?.toInt() ?: 0,
+            startedAt = m["startedAt"]?.toLong(),
         )
     } catch (_: Exception) {
         BackupStatus()
@@ -187,12 +238,13 @@ fun classifyFailure(error: Throwable): FailureKind =
                 RemoteFailure.IDENTITY_CHANGED ->
                     FailureKind.NeedsAttention(BackupAttentionReason.HostKey)
                 RemoteFailure.PERMISSION ->
-                    FailureKind.NeedsAttention(BackupAttentionReason.Permission)
+                    FailureKind.NeedsAttention(BackupAttentionReason.Refused)
                 RemoteFailure.UNSUPPORTED ->
                     FailureKind.NeedsAttention(BackupAttentionReason.Unsupported)
+                RemoteFailure.NOT_FOUND -> FailureKind.NeedsAttention(BackupAttentionReason.Folder)
+                RemoteFailure.NO_SPACE -> FailureKind.NeedsAttention(BackupAttentionReason.Full)
                 RemoteFailure.CONNECTION,
                 RemoteFailure.CANCELLED,
-                RemoteFailure.NOT_FOUND,
                 RemoteFailure.ALREADY_EXISTS,
                 RemoteFailure.CONFLICT,
                 RemoteFailure.INVALID_PATH -> FailureKind.Transient

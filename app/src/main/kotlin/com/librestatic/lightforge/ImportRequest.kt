@@ -1,8 +1,11 @@
 package com.librestatic.lightforge
 
 import android.content.Context
+import com.librestatic.lightforge.feature.importer.ImportKey
 import com.librestatic.lightforge.feature.importer.ImportLedger
+import com.librestatic.lightforge.feature.importer.ImportResult
 import com.librestatic.lightforge.feature.importer.SourceItem
+import com.librestatic.lightforge.feature.importer.matchImportKeys
 import java.io.File
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -18,8 +21,9 @@ internal sealed interface ImportSourceSpec {
 }
 
 /**
- * Everything [GalleryImportWorker] needs. Selected items are kept as ledger keys (source id, name, size,
- * date), not handles: an MTP handle can change when the camera is reconnected, the key cannot.
+ * Everything [GalleryImportWorker] needs. Selected items are kept as ledger keys ([ImportKey]), not handles: an
+ * MTP handle can change when the camera is reconnected. A date can change too, by the 2 seconds
+ * [matchImportKeys] accepts.
  */
 internal data class ImportRequest(
     val source: ImportSourceSpec,
@@ -44,9 +48,41 @@ internal data class ImportRequest(
         append(name).append('=').append(URLEncoder.encode(value, "UTF-8")).append('\n')
     }
 
+    private fun wanted(): List<ImportKey> = keys.mapNotNull(ImportKey::parse)
+
+    private fun match(listed: List<SourceItem>): Map<SourceItem, ImportKey> {
+        val media = listed.filter { it.kind != null }
+        val matches = matchImportKeys(media.map { ImportKey.of(source.id, it) }, wanted())
+        return media.indices.mapNotNull { i -> matches[i]?.let { media[i] to it } }.toMap(LinkedHashMap())
+    }
+
     /** The listed items this request selected, in listing order. */
-    fun select(listed: List<SourceItem>): List<SourceItem> =
-        listed.filter { it.kind != null && ImportLedger.keyOf(source.id, it) in keys }
+    fun select(listed: List<SourceItem>): List<SourceItem> = match(listed).keys.toList()
+
+    /** The names of requested files that the device does not list and that no run has copied. */
+    fun missing(listed: List<SourceItem>, ledger: ImportLedger): List<String> {
+        val accounted = match(listed).values.toSet() + ledger.importedKeys(wanted())
+        return keys.mapNotNull { text ->
+            val key = ImportKey.parse(text)
+            if (key == null) text else key.name.takeIf { key !in accounted }
+        }
+    }
+
+    /** The outcome when the device cannot be reached at all: what earlier runs copied is still copied. */
+    fun lost(ledger: ImportLedger): ImportResult.SourceLost {
+        val copied = ledger.importedKeys(wanted()).size
+        return ImportResult.SourceLost(copied, keys.size - copied)
+    }
+
+    /**
+     * [result] of a run over the files found, corrected to cover the whole request: [missing] files count as
+     * failed, or as left when the device went away.
+     */
+    fun settle(result: ImportResult, missing: List<String>, ledger: ImportLedger): ImportResult = when (result) {
+        is ImportResult.Completed -> result.copy(failed = result.failed + missing)
+        is ImportResult.SourceLost -> lost(ledger)
+        is ImportResult.NotEnoughSpace -> result.copy(remaining = lost(ledger).remaining)
+    }
 
     companion object {
         private const val Header = "lf-import-request-v1"

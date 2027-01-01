@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.places
 
+import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,11 +33,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -45,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -268,10 +274,12 @@ fun LocationPickerScreen(
                     OfflineMapCamera(state.cameraLatitude, state.cameraLongitude, state.cameraZoom)
                 if (state.latitude == null && state.cameraToken == 0) {
                     val b = map.pack.bounds
+                    // Where most of the photos are is a likelier start than the middle of the map, which may be the sea.
+                    val usual = libraryPlaces.firstOrNull { b.contains(it.lat, it.lon) }
                     state.initCamera(
-                        (b.north + b.south) / 2,
-                        if (b.west <= b.east) (b.west + b.east) / 2 else 0.0,
-                        map.pack.minZoom.coerceAtLeast(3).toDouble(),
+                        usual?.lat ?: ((b.north + b.south) / 2),
+                        usual?.lon ?: if (b.west <= b.east) (b.west + b.east) / 2 else 0.0,
+                        map.pack.minZoom.coerceAtLeast(if (usual != null) 5 else 3).toDouble(),
                     )
                 }
                 key(state.cameraToken, map.pack.id, map.dark) {
@@ -344,8 +352,12 @@ private fun SearchPanel(
     recentPlaces: List<RecentPlace>,
     showMap: Boolean,
 ) {
-    val results = remember(state.query, gazetteer) { gazetteer.search(state.query, SEARCH_LIMIT) }
+    val names = rememberPlaceNames()
+    val results = remember(state.query, gazetteer, names) { gazetteer.search(state.query, SEARCH_LIMIT, names) }
     val searching = state.query.isNotBlank()
+    // Once a place is chosen the keyboard would only hide the confirm button.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(state.cameraToken) { if (state.cameraToken > 0) focusManager.clearFocus() }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -354,7 +366,7 @@ private fun SearchPanel(
         shadowElevation = if (showMap) 4.dp else 0.dp,
         modifier = Modifier.padding(12.dp).fillMaxWidth(),
     ) {
-        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = state::updateQuery,
@@ -370,26 +382,29 @@ private fun SearchPanel(
                             )
                         }
                 },
+                // The surface around it already frames the field.
+                colors =
+                    OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                    ),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("location-picker-search"),
             )
             if (searching) {
                 if (results.isEmpty())
-                    Text(
+                    GalleryInlineEmpty(
                         stringResource(R.string.location_picker_no_results),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp).testTag("location-picker-no-results"),
+                        modifier = Modifier.testTag("location-picker-no-results"),
+                        icon = GalleryIcons.Place,
                     )
                 else
                     Column(Modifier.testTag("location-picker-results")) {
                         results.forEachIndexed { index, city ->
                             if (index > 0) HorizontalDivider()
                             ListItem(
-                                headlineContent = { Text(city.name) },
+                                headlineContent = { Text(names.city(city)) },
                                 supportingContent = {
-                                    Text(
-                                        if (city.admin1.isBlank() || city.admin1 == city.name) city.country
-                                        else "${city.admin1}, ${city.country}"
-                                    )
+                                    Text(names.regionAndCountry(city))
                                 },
                                 leadingContent = { Icon(Icons.Default.Place, contentDescription = null) },
                                 modifier =
@@ -429,13 +444,13 @@ private fun SearchPanel(
         }
     }
     if (!showMap) {
-        Text(
+        GalleryInlineEmpty(
             stringResource(
                 if (state.mapFailed) R.string.location_picker_map_failed
                 else R.string.location_picker_no_map
             ),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).testTag("location-picker-no-map"),
+            modifier = Modifier.padding(horizontal = 8.dp).testTag("location-picker-no-map"),
+            icon = if (state.mapFailed) GalleryIcons.Warning else GalleryIcons.Place,
         )
     }
 }
@@ -465,6 +480,7 @@ private fun PointReadout(
     showMap: Boolean,
     mapFailed: Boolean,
 ) {
+    val names = rememberPlaceNames()
     val nearest = remember(lat, lon, gazetteer) {
         if (lat == null || lon == null) null
         else gazetteer.reverseGeocode(lat, lon)?.takeIf { it.distanceKm <= NEAREST_CITY_MAX_KM }?.city
@@ -490,7 +506,7 @@ private fun PointReadout(
             )
             if (nearest != null)
                 Text(
-                    stringResource(R.string.location_picker_near, nearest.name, nearest.country),
+                    stringResource(R.string.location_picker_near, names.city(nearest), names.country(nearest)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("location-picker-nearest"),

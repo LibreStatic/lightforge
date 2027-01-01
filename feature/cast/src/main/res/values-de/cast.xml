@@ -5,7 +5,7 @@
     <string name="cast_searching_hint">Smartphone und Fernseher müssen im selben WLAN sein.</string>
     <string name="cast_devices_found">Verfügbare Geräte</string>
     <string name="cast_none_found">Keine Geräte gefunden</string>
-    <string name="cast_none_found_hint">Prüfen Sie, ob der Fernseher eingeschaltet und mit diesem WLAN verbunden ist und ob DLNA oder Medienfreigabe aktiviert ist.</string>
+    <string name="cast_none_found_hint">Prüfe, ob der Fernseher eingeschaltet, mit diesem WLAN verbunden und die Medienfreigabe (DLNA) in seinen Einstellungen aktiviert ist.</string>
     <string name="cast_retry">Erneut suchen</string>
     <string name="cast_wifi_off">WLAN nicht verbunden</string>
     <string name="cast_wifi_off_hint">Übertragen funktioniert nur über WLAN. Verbinden Sie sich mit dem Netzwerk des Fernsehers.</string>
@@ -17,10 +17,9 @@
     <string name="cast_error_unsupported">Dieses Gerät kann dieses Format nicht abspielen.</string>
     <string name="cast_error_unreachable">Das Gerät ist nicht erreichbar. Prüfen Sie, ob es eingeschaltet und im selben WLAN ist.</string>
     <string name="cast_error_transcode">Diese Datei konnte nicht in ein Format umgewandelt werden, das das Gerät abspielen kann.</string>
-    <string name="cast_error_renderer">Das Gerät hat ein Problem gemeldet und die Übertragung beendet.</string>
-    <string name="cast_error_protocol">Das Gerät hat unerwartet geantwortet.</string>
+    <string name="cast_error_renderer">Das Gerät hatte ein Problem und hat die Übertragung beendet.</string>
+    <string name="cast_error_protocol">Das Gerät hat nicht wie erwartet reagiert.</string>
     <string name="cast_error_unknown">Bei der Übertragung ist etwas schiefgelaufen.</string>
-    <string name="cast_error_details">Details: %1$s</string>
     <string name="cast_slideshow">Als Diashow übertragen</string>
     <string name="cast_slideshow_photos_only">Nur Fotos</string>
     <string name="cast_slideshow_interval">Foto wechseln alle</string>
@@ -39,7 +38,7 @@
     <string name="cast_notification_channel_name">Auf den Fernseher übertragen</string>
     <string name="cast_notification_channel_description">Zeigt, was auf Ihrem Fernseher läuft, und lässt Sie es steuern.</string>
     <string name="cast_notification_text">Übertragung auf %1$s</string>
-    <string name="cast_device_unknown_model">DLNA-Gerät</string>
+    <string name="cast_device_unknown_model">Fernseher oder Lautsprecher</string>
     <!-- Title sent to the TV: generic on purpose, never the file name. -->
     <string name="cast_tv_title_photo">Foto</string>
     <string name="cast_tv_title_video">Video</string>

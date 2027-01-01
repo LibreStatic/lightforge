@@ -65,6 +65,17 @@ import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 
+/**
+ * What the screen says about servers. They travel with the organization of a complete backup, so the words follow
+ * that choice; where it cannot be made, nothing is said.
+ */
+internal fun serversNote(canIncludeOrganization: Boolean, includesOrganization: Boolean): Int? =
+    when {
+        !canIncludeOrganization -> null
+        includesOrganization -> R.string.local_backup_holds_servers
+        else -> R.string.local_backup_without_servers
+    }
+
 /** A complete originals-only workflow; organization/preferences are deliberately not implied. */
 @Composable fun LocalBackupContent(onBack: () -> Unit) = LocalBackupContent(null, onBack)
 
@@ -80,6 +91,8 @@ fun LocalBackupContent(
     reviewTaskId: String? = null,
     onBack: () -> Unit,
     preferencesPort: com.librestatic.lightforge.core.preferences.PortablePreferencesPort? = null,
+    /** Shown beside the settings of a backup, for what they hold that this module does not restore. */
+    preferencesExtra: @Composable (ByteArray) -> Unit = {},
 ) {
     val context = LocalContext.current
     val sessionId = rememberSaveable { UUID.randomUUID().toString() }
@@ -331,6 +344,7 @@ fun LocalBackupContent(
             manifest = preview,
             operationId = requireNotNull(preferencesOperationId),
             onBack = { preferencesOperationId = null },
+            extra = preferencesExtra,
         )
         return
     }
@@ -377,6 +391,7 @@ fun LocalBackupContent(
                     )
                 )
                 Text(stringResource(R.string.local_backup_local_hint))
+                serversNote(organizationPort != null, includeOrganization)?.let { Text(stringResource(it)) }
                 if (taskController != null) {
                     Text(stringResource(R.string.local_backup_task_durable_hint))
                 }

@@ -24,6 +24,8 @@ class SelectionChunker(private val source: SelectionKeySource) {
                 .chunked(chunkSize)
                 .forEach { action(it) }
             is SelectionSpec.QueryAll -> streamQueryAll(selection, chunkSize, action)
+            // The source reads the library of the device.
+            is SelectionSpec.Everywhere -> streamQueryAll(selection.device, chunkSize, action)
         }
     }
 

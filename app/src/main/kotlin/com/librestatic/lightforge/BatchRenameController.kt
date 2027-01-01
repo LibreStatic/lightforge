@@ -133,6 +133,7 @@ internal class BatchRenameController(
     private val scope: CoroutineScope,
     private val resolver: () -> ContentResolver,
     private val advanced: () -> AdvancedStorage?,
+    /** The names taken in a folder on the device right now, see [FolderNameReader]. */
     private val existingNames: suspend (volumeName: String, relativePath: String) -> Set<String>,
     private val loadSources: suspend (List<MediaKey>) -> List<BatchRenameSource>,
     private val applyHint: suspend (MediaKey) -> Unit,
@@ -163,7 +164,11 @@ internal class BatchRenameController(
     fun open(keys: List<MediaKey>) {
         if (mutableProgress.value is BatchRenameProgress.Working) return
         scope.launch(Dispatchers.IO) {
-            val sources = loadSources(keys)
+            // The library can lag behind a rename or an undo that just ran; the device knows the real name.
+            val sources = loadSources(keys).map { source ->
+                val name = currentName(MediaActionTarget(source.key, source.kind))
+                if (name.isNullOrBlank() || name == source.displayName) source else source.copy(displayName = name)
+            }
             if (sources.isEmpty()) return@launch
             existing = sources.map { it.volumeName to it.relativePath }.distinct()
                 .associate { (volume, path) -> "$volume:$path" to existingNames(volume, path) }

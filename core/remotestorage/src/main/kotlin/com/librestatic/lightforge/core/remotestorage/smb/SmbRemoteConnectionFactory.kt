@@ -20,7 +20,11 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
 
-/** A dedicated encrypted connection; no pooling across workers or implicit DFS/symlink routing. */
+/**
+ * A dedicated connection; no pooling across workers or implicit DFS/symlink routing. It is encrypted, unless the
+ * person accepted a server that cannot do it (SMB 2): then every message is still signed, so nothing can be changed
+ * on the way, and the password itself never travels.
+ */
 class SmbRemoteConnectionFactory(private val timeoutMillis: Int = 15000) : RemoteConnectionFactory {
     init {
         require(timeoutMillis in 100..120000)
@@ -30,31 +34,55 @@ class SmbRemoteConnectionFactory(private val timeoutMillis: Int = 15000) : Remot
         profile: RemoteProfile,
         credentials: RemoteCredentials,
         cancellation: RemoteCancellation,
-    ): RemoteConnection {
+    ): RemoteConnection =
+        session(profile, credentials, cancellation) { client, sockets, share, identity ->
+            val encrypted = share.treeConnect.session.shouldEncryptData()
+            SmbRemoteConnection(client, sockets, share, SmbPaths.root(profile.root), cancellation, identity, encrypted)
+                .also { it.pinRoot() }
+        }
+
+    /** Signed-in share; [use] owns the client and the sockets once it returns. */
+    internal fun config(sockets: SocketFactory): SmbConfig =
+        SmbConfig.builder()
+            // The old ones are always offered, to be able to say what the server lacks; see session.
+            .withDialects(SMB2Dialect.SMB_3_1_1, SMB2Dialect.SMB_3_0_2, SMB2Dialect.SMB_3_0,
+                SMB2Dialect.SMB_2_1, SMB2Dialect.SMB_2_0_2)
+            .withSigningEnabled(true)
+            .withSigningRequired(true)
+            .withEncryptData(true)
+            .withDfsEnabled(false)
+            .withDirectoryLeasingEnabled(false)
+            .withSocketFactory(sockets)
+            // Each request has this long to be answered. There is no limit for the socket itself: smbj takes a
+            // quiet one for a broken one, so a pause between two files ended the connection, and a request made
+            // at that moment was carried out by the server but reported as an error.
+            .withTimeout(timeoutMillis.toLong(), TimeUnit.MILLISECONDS)
+            .withSoTimeout(0, TimeUnit.MILLISECONDS)
+            .build()
+
+    internal fun <T> session(
+        profile: RemoteProfile,
+        credentials: RemoteCredentials,
+        cancellation: RemoteCancellation,
+        use: (SMBClient, Closeable, DiskShare, String) -> T,
+    ): T {
         var client: SMBClient? = null
         val sockets = CancellableSockets(cancellation, timeoutMillis)
+        var agreed = false
         try {
             profile.validate()
             require(profile.protocol == RemoteProtocol.SMB)
             val password =
                 credentials as? RemoteCredentials.Password
                     ?: throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
-            val root = SmbPaths.root(profile.root)
+            SmbPaths.root(profile.root)
             cancellation.check()
-            val config =
-                SmbConfig.builder()
-                    .withDialects(SMB2Dialect.SMB_3_1_1, SMB2Dialect.SMB_3_0_2, SMB2Dialect.SMB_3_0)
-                    .withSigningEnabled(true)
-                    .withSigningRequired(true)
-                    .withEncryptData(true)
-                    .withDfsEnabled(false)
-                    .withDirectoryLeasingEnabled(false)
-                    .withSocketFactory(sockets)
-                    .withTimeout(timeoutMillis.toLong(), TimeUnit.MILLISECONDS)
-                    .withSoTimeout(timeoutMillis.toLong(), TimeUnit.MILLISECONDS)
-                    .build()
-            client = SMBClient(config)
+            client = SMBClient(config(sockets))
             val connection = client.connect(profile.host, profile.port)
+            agreed = true
+            // Before the user name is sent anywhere.
+            if (profile.tls && !connection.negotiatedProtocol.dialect.isSmb3x)
+                throw RemoteStorageException(RemoteFailure.UNSUPPORTED, refusal = RemoteRefusal.UNPROTECTED_ONLY)
             val auth = AuthenticationContext(profile.username, password.value, profile.domain)
             val session =
                 try {
@@ -62,31 +90,37 @@ class SmbRemoteConnectionFactory(private val timeoutMillis: Int = 15000) : Remot
                 } finally {
                     auth.password.fill('\u0000')
                 }
-            if (session.isGuest || session.isAnonymous || !session.shouldEncryptData()) {
-                throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
-            }
+            if (session.isGuest || session.isAnonymous) throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
+            val encrypted = session.shouldEncryptData()
+            if (profile.tls && !encrypted)
+                throw RemoteStorageException(RemoteFailure.UNSUPPORTED, refusal = RemoteRefusal.UNPROTECTED_ONLY)
             val original =
                 session.connectShare(profile.share) as? DiskShare
                     ?: throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
             if (original.treeConnect.isDfsShare)
                 throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
             // Connection's default resolver follows symlinks even when DFS is disabled.
-            val confined = DiskShare(original.smbPath, original.treeConnect, PathResolver.LOCAL)
-            return SmbRemoteConnection(
-                    client,
-                    sockets,
-                    confined,
-                    root,
-                    cancellation,
-                    "SMB " +
-                        connection.negotiatedProtocol.dialect.name +
-                        "; encryption required; signing required",
-                )
-                .also { it.pinRoot() }
+            // Only the share that the session made hears that the connection ended, after a while without use.
+            val confined =
+                object : DiskShare(original.smbPath, original.treeConnect, PathResolver.LOCAL) {
+                    override fun isConnected(): Boolean = super.isConnected() && original.isConnected
+                }
+            return use(
+                client,
+                sockets,
+                confined,
+                "SMB " +
+                    connection.negotiatedProtocol.dialect.name +
+                    (if (encrypted) "; encryption required" else "; not encrypted") +
+                    "; signing required",
+            )
         } catch (error: Exception) {
             sockets.close()
             runCatching { client?.close() }
-            throw mapped(error, cancellation)
+            val failure = mapped(error, cancellation)
+            if (!agreed && sockets.reached && SmbFirstVersion.isAllThereIs(profile.host, profile.port, cancellation))
+                throw RemoteStorageException(RemoteFailure.UNSUPPORTED, refusal = RemoteRefusal.OUTDATED)
+            throw failure
         } finally {
             credentials.close()
         }
@@ -112,8 +146,12 @@ private class CancellableSockets(
 ) : SocketFactory(), Closeable {
     private val sockets = mutableListOf<Socket>()
 
+    /** Something answered at that address, whatever it was. */
+    @Volatile var reached = false
+        private set
+
     override fun createSocket(): Socket =
-        Socket().also {
+        cancellation.newSocket().also {
             cancellation.register(it)
             synchronized(sockets) { sockets.add(it) }
         }
@@ -124,6 +162,7 @@ private class CancellableSockets(
             if (local != null) socket.bind(local)
             cancellation.check()
             socket.connect(address, timeout)
+            reached = true
             return socket
         } catch (error: Exception) {
             socket.close()
@@ -158,15 +197,16 @@ private class CancellableSockets(
 
 private class SmbRemoteConnection(
     private val client: SMBClient,
-    private val sockets: CancellableSockets,
+    private val sockets: Closeable,
     private val share: DiskShare,
     private val root: String,
     private val cancellation: RemoteCancellation,
     override val identity: String,
+    private val encrypted: Boolean,
     private val owner: SmbRemoteConnection? = null,
 ) : RemoteManagedConnection {
     override val capabilities =
-        RemoteCapabilities(atomicPublish = true, encrypted = true, signed = true)
+        RemoteCapabilities(atomicPublish = true, encrypted = encrypted, signed = true)
     private val roots = mutableListOf<Directory>()
     private val partialNames = java.util.Collections.synchronizedSet(linkedSetOf<String>())
     override val residualNames: List<String>
@@ -463,7 +503,7 @@ private class SmbRemoteConnection(
                 opened.add(directory)
                 checkAttributes(directory.fileInformation)
             }
-            SmbRemoteConnection(client, sockets, share, path, cancellation, identity, this).also {
+            SmbRemoteConnection(client, sockets, share, path, cancellation, identity, encrypted, this).also {
                 try { it.pinRoot() } catch (error: Exception) { it.close(); throw error }
             }
         } finally { opened.forEach { runCatching { it.close() } } }
@@ -514,7 +554,7 @@ private class SmbRemoteConnection(
     }
 }
 
-private fun mapped(error: Exception, cancellation: RemoteCancellation): RemoteStorageException {
+internal fun mapped(error: Exception, cancellation: RemoteCancellation): RemoteStorageException {
     cancellation.check()
     if (error is RemoteStorageException) return error
     val code = (error as? SMBApiException)?.statusCode
@@ -524,8 +564,11 @@ private fun mapped(error: Exception, cancellation: RemoteCancellation): RemoteSt
             code == 0xC000006DL || code == 0xC000006AL || code == 0xC0000064L ->
                 RemoteFailure.AUTHENTICATION
             code == 0xC0000022L -> RemoteFailure.PERMISSION
+            // Disk full, and the two ways of saying that this account's share of it is used up.
+            code == 0xC000007FL || code == 0xC0000044L || code == 0xC0000802L -> RemoteFailure.NO_SPACE
             code == 0xC0000035L -> RemoteFailure.ALREADY_EXISTS
-            code == 0xC0000034L || code == 0xC000003AL -> RemoteFailure.NOT_FOUND
+            // The last one is a shared folder that the server does not have.
+            code == 0xC0000034L || code == 0xC000003AL || code == 0xC00000CCL -> RemoteFailure.NOT_FOUND
             code == 0xC0000043L || code == 0xC0000056L -> RemoteFailure.CONFLICT
             code == 0x8000002DL || code == 0xC0000279L || code == 0xC000050BL ->
                 RemoteFailure.INVALID_PATH

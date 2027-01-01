@@ -6,7 +6,6 @@ import com.librestatic.lightforge.core.database.AlbumFolderEntity
 import com.librestatic.lightforge.core.database.AlbumFolderMemberCoverRow
 import com.librestatic.lightforge.core.database.AlbumFolderMemberEntity
 import com.librestatic.lightforge.core.database.GalleryDatabase
-import com.librestatic.lightforge.core.database.PhysicalAlbumRow
 import com.librestatic.lightforge.core.database.VirtualAlbumRow
 import com.librestatic.lightforge.core.model.AlbumAvailability
 import com.librestatic.lightforge.core.model.AlbumFolder
@@ -14,6 +13,7 @@ import com.librestatic.lightforge.core.model.AlbumFolderRef
 import com.librestatic.lightforge.core.model.AlbumKey
 import com.librestatic.lightforge.core.model.AlbumSummary
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.NaturalOrder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -152,7 +152,7 @@ class AlbumFolderRepository(
         val nodes = folders.map { AlbumFolderRules.Node(it.folderId, it.parentFolderId, it.name) }
         val membersByFolder = members.groupBy { it.folderId }
         val children = folders.filter { it.parentFolderId == parentId }
-            .sortedWith(compareBy({ it.normalizedName }, { it.folderId }))
+            .sortedWith(compareBy(NaturalOrder, AlbumFolderEntity::name).thenBy { it.folderId })
         AlbumFolderListing(
             folders = children.map { folder ->
                 val subtree = AlbumFolderRules.subtree(folder.folderId, nodes)
@@ -182,7 +182,8 @@ class AlbumFolderRepository(
         dao.observeFolderVirtualAlbums(folderId),
         dao.observeFolderPhysicalAlbums(folderId),
     ) { virtual, physical ->
-        (virtual.map { it.summary() } + physical.map { it.summary() })
+        val duplicates = duplicateAlbumNames(physical)
+        (virtual.map { it.summary() } + physical.map { it.summary(duplicates) })
             .sortedWith(compareByDescending<AlbumSummary> { it.latestSortMillis ?: Long.MIN_VALUE })
     }
 
@@ -220,15 +221,6 @@ class AlbumFolderRepository(
 
     private fun AlbumFolderMemberCoverRow.cover(): MediaKey? =
         if (coverVolumeName != null && coverMediaStoreId != null) MediaKey(coverVolumeName!!, coverMediaStoreId!!) else null
-
-    private fun PhysicalAlbumRow.summary() = AlbumSummary(
-        key = AlbumKey.Physical(volumeName, bucketId),
-        name = displayName?.takeIf(String::isNotBlank),
-        itemCount = itemCount,
-        latestSortMillis = latestSortMillis,
-        cover = coverMediaStoreId?.let { MediaKey(volumeName, it) },
-        availability = if (isAvailable) AlbumAvailability.Available else AlbumAvailability.VolumeUnavailable,
-    )
 
     private fun VirtualAlbumRow.summary() = AlbumSummary(
         key = AlbumKey.Virtual(albumId),

@@ -262,6 +262,17 @@ class FolderExplorerStateTest {
     }
 
     @Test
+    fun audioIsListedAloneOrAfterThePhotosWhenThePersonMixesThem() {
+        fun state(filter: FolderFileFilter, mixed: Boolean) = buildFolderExplorerUiState(
+            single, FolderLocation("external_primary", "DCIM/Camera/"), options = FolderViewOptions(fileFilter = filter), audioWithPhotos = mixed,
+        ) as FolderExplorerUiState.Folder
+        state(FolderFileFilter.Audio, false).let { assertNull(it.media); assertEquals("DCIM/Camera/", it.sounds?.relativePath) }
+        state(FolderFileFilter.All, false).let { assertNull(it.sounds); assertEquals("DCIM/Camera/", it.media?.relativePath) }
+        state(FolderFileFilter.All, true).let { assertEquals("DCIM/Camera/", it.sounds?.relativePath); assertEquals("DCIM/Camera/", it.media?.relativePath) }
+        assertNull(state(FolderFileFilter.Videos, true).sounds)
+    }
+
+    @Test
     fun chainCompactionCanBeSwitchedOff() {
         val root = FolderLocation("external_primary", null)
         fun names(compact: Boolean) =

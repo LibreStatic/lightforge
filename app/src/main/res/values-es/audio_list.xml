@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_list_filter">Audio</string>
+    <string name="audio_list_access_title">Permite el acceso a tu audio</string>
+    <string name="audio_list_access_body">Lightforge necesita tu permiso para mostrar la música y las grabaciones de este teléfono.</string>
+    <string name="audio_list_access_action">Permitir</string>
+    <string name="audio_list_empty_title">No hay audio aquí</string>
+    <string name="audio_list_empty_body">Aquí aparecen la música, las grabaciones y las notas de voz. En Ajustes eliges qué tipos de audio se muestran.</string>
+    <string name="audio_list_empty_folder">No hay audio en esta carpeta.</string>
+    <string name="audio_list_empty_action">Mostrar todo</string>
+    <string name="audio_list_only_servers">Solo se muestra el audio de tus servidores.</string>
+    <string name="audio_list_on_server">En un servidor</string>
+    <string name="audio_list_share">Compartir</string>
+    <string name="audio_list_delete">Eliminar</string>
+    <string name="audio_list_select_all">Seleccionar todo</string>
+    <string name="audio_list_cancel">Cancelar</string>
+    <string name="audio_list_delete_failed">No se pudieron eliminar estos archivos. Inténtalo de nuevo.</string>
+    <plurals name="audio_list_delete_title">
+        <item quantity="one">¿Eliminar %d archivo de audio?</item>
+        <item quantity="many">¿Eliminar %d archivos de audio?</item>
+        <item quantity="other">¿Eliminar %d archivos de audio?</item>
+    </plurals>
+    <string name="audio_list_delete_body">Se eliminan de este teléfono para siempre y no van a la papelera.</string>
+</resources>

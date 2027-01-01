@@ -5,7 +5,7 @@
     <string name="cast_searching_hint">Votre téléphone et le téléviseur doivent être sur le même réseau Wi-Fi.</string>
     <string name="cast_devices_found">Appareils disponibles</string>
     <string name="cast_none_found">Aucun appareil trouvé</string>
-    <string name="cast_none_found_hint">Vérifiez que le téléviseur est allumé, connecté à ce réseau Wi-Fi et que DLNA ou le partage de médias est activé.</string>
+    <string name="cast_none_found_hint">Vérifiez que le téléviseur est allumé, connecté à ce réseau Wi-Fi et que le partage de médias (DLNA) est activé dans ses réglages.</string>
     <string name="cast_retry">Rechercher à nouveau</string>
     <string name="cast_wifi_off">Wi-Fi non connecté</string>
     <string name="cast_wifi_off_hint">La diffusion ne fonctionne qu\'en Wi-Fi. Connectez-vous au même réseau que votre téléviseur.</string>
@@ -16,11 +16,10 @@
     <string name="cast_error_title">Diffusion interrompue</string>
     <string name="cast_error_unsupported">Cet appareil ne peut pas lire ce format.</string>
     <string name="cast_error_unreachable">L\'appareil est injoignable. Vérifiez qu\'il est allumé et sur le même réseau Wi-Fi.</string>
-    <string name="cast_error_transcode">Ce fichier n\'a pas pu être converti dans un format lisible par l\'appareil.</string>
-    <string name="cast_error_renderer">L\'appareil a signalé un problème et a arrêté la diffusion.</string>
-    <string name="cast_error_protocol">L\'appareil a répondu de manière inattendue.</string>
+    <string name="cast_error_transcode">Ce fichier n’a pas pu être préparé dans un format lisible par l’appareil.</string>
+    <string name="cast_error_renderer">L’appareil a rencontré un problème et a arrêté la diffusion.</string>
+    <string name="cast_error_protocol">L’appareil n’a pas répondu comme prévu.</string>
     <string name="cast_error_unknown">Un problème est survenu pendant la diffusion.</string>
-    <string name="cast_error_details">Détails : %1$s</string>
     <string name="cast_slideshow">Diffuser en diaporama</string>
     <string name="cast_slideshow_photos_only">Photos uniquement</string>
     <string name="cast_slideshow_interval">Changer de photo toutes les</string>
@@ -39,7 +38,7 @@
     <string name="cast_notification_channel_name">Diffuser sur la TV</string>
     <string name="cast_notification_channel_description">Affiche ce qui est lu sur votre téléviseur et permet de le contrôler.</string>
     <string name="cast_notification_text">Diffusion vers %1$s</string>
-    <string name="cast_device_unknown_model">Appareil DLNA</string>
+    <string name="cast_device_unknown_model">Téléviseur ou enceinte</string>
     <!-- Title sent to the TV: generic on purpose, never the file name. -->
     <string name="cast_tv_title_photo">Photo</string>
     <string name="cast_tv_title_video">Vidéo</string>

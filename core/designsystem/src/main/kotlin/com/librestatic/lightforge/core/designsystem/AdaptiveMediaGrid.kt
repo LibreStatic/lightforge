@@ -51,7 +51,7 @@ data class MediaGridLayout(
  *
  * Columns come from the available width and a minimum cell size, never from a fixed count, so a
  * fold, a tablet and a desktop window each get a full row instead of fixed cells and a ghost
- * column. Edge margins grow with the window class; gaps stay at [Gap] everywhere.
+ * column. Photos run edge to edge; gaps stay at [Gap] everywhere.
  */
 object AdaptiveMediaGridDefaults {
     val Gap: Dp = GalleryGridMetrics.Gap
@@ -64,25 +64,22 @@ object AdaptiveMediaGridDefaults {
     const val MaxColumns: Int = MaxGridColumns
 
     /**
-     * Minimum cell size for a grid whose own width is [width]: 112 dp on phones, growing linearly
+     * Minimum cell size for a grid whose own width is [width]: 114 dp on phones, growing linearly
      * to 160 dp at 1200 dp. About three columns on a phone, four to five on a fold, seven on a
      * tablet and ten on a desktop window. The ramp is continuous so resizing a window never drops
      * several columns at a breakpoint.
      */
     fun minCellSize(width: Dp): Dp = when {
-        width < 600.dp -> 112.dp
+        width < 600.dp -> 114.dp
         width >= 1200.dp -> 160.dp
-        else -> 112.dp + 48.dp * ((width - 600.dp) / 600.dp)
+        else -> 114.dp + 46.dp * ((width - 600.dp) / 600.dp)
     }
 
     /**
-     * Edge margin for a grid whose own width is [width]. Compact grids run nearly edge to edge,
-     * like every photo grid on a phone; wider ones share the shell gutter, so the grid lines up
-     * with headers and other content of the same window class.
+     * Grids of photos run edge to edge in every window size. Headers, filters and notices keep their
+     * text margin ([headerInset]).
      */
-    fun edgePadding(width: Dp): Dp =
-        if (galleryWindowClass(width) == GalleryWindowClass.Compact) GallerySpacing.Xs
-        else galleryAdaptiveLayoutInfo(width).gutter
+    val EdgePadding = 0.dp
 }
 
 /**
@@ -96,7 +93,7 @@ fun mediaGridLayout(
     availableWidth: Dp,
     minCellSize: Dp = AdaptiveMediaGridDefaults.minCellSize(availableWidth),
     gap: Dp = AdaptiveMediaGridDefaults.Gap,
-    edgePadding: Dp = AdaptiveMediaGridDefaults.edgePadding(availableWidth),
+    edgePadding: Dp = AdaptiveMediaGridDefaults.EdgePadding,
     minColumns: Int = AdaptiveMediaGridDefaults.MinColumns,
     maxColumns: Int = AdaptiveMediaGridDefaults.MaxColumns,
     itemCount: Int? = null,
@@ -136,7 +133,13 @@ fun mediaGridLayout(
  * A lazy grid of square media cells sized by [mediaGridLayout]. The grid measures its own width,
  * so it adapts to panes, rails and side panels as well as to the window.
  *
- * @param itemCount pass the total for a small, fully known list to enable the sparse variant.
+ * With neither [layout] nor [minCellSize] it is a grid of photos: [mediaTileGridLayout] gives it the columns
+ * chosen for Photos.
+ *
+ * @param itemCount pass the total for a small, fully known list to enable the sparse variant of a grid with
+ *   its own [minCellSize] or with [details].
+ * @param details true when the tiles follow the detailed view and it is on
+ *   (LocalThumbnailTileSettings.current.showDetails with [MediaGridTile] or [MediaTileFrame]).
  * @param layout a layout the caller already computed with [mediaGridLayout] for this grid's width,
  *   for screens that need the column count and cell size outside the grid (thumbnail prefetch).
  * @param content receives the computed layout (columns, cell size, decode size) so items and
@@ -152,14 +155,17 @@ fun AdaptiveMediaGrid(
     bottomPadding: Dp = galleryBottomContentPadding(),
     gridModifier: Modifier = Modifier,
     layout: MediaGridLayout? = null,
+    details: Boolean = false,
     content: LazyGridScope.(MediaGridLayout) -> Unit,
 ) {
+    val settings = LocalThumbnailTileSettings.current
     BoxWithConstraints(modifier) {
-        val gridLayout = layout ?: mediaGridLayout(
-            availableWidth = maxWidth,
-            minCellSize = minCellSize ?: AdaptiveMediaGridDefaults.minCellSize(maxWidth),
-            itemCount = itemCount,
-        )
+        val gridLayout = layout
+            ?: if (minCellSize == null) {
+                mediaTileGridLayout(maxWidth, settings, details = details, itemCount = itemCount)
+            } else {
+                mediaGridLayout(availableWidth = maxWidth, minCellSize = minCellSize, itemCount = itemCount)
+            }
         LazyVerticalGrid(
             columns = GridCells.Fixed(gridLayout.columns),
             state = state,

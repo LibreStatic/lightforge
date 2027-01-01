@@ -143,7 +143,9 @@ interface PetIdentityRepository {
     /**
      * Revision CAS; <=2000 selected observations/identities, names trimmed <=80 characters.
      * Validate current source generations, same Cat/Dog species, and no duplicate identity in one photo.
-     * Uncertain observations remain unassigned until an explicit SetSpecies edit; groups are never Uncertain.
+     * Uncertain observations remain unassigned until the person says the species, with SetSpecies or while
+     * creating their group: CreateIdentity sets its species on the Uncertain ones in the same edit (and the
+     * same undo). Groups are never Uncertain.
      * Preserve names/groups on reanalysis. Save a pet-only undo record atomically with this edit.
      */
     suspend fun edit(expectedRevision: Long, edit: PetEdit): PetEditResult

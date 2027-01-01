@@ -206,6 +206,7 @@ data class PortableOrganizationSnapshot(
     val photoRecipes: List<PortablePhotoRecipe> = emptyList(),
     val annotations: List<PortableMediaAnnotation> = emptyList(),
     val albumFolders: List<PortableAlbumFolder> = emptyList(),
+    val serverMarks: List<PortableServerMark> = emptyList(),
 ) {
     fun totals() =
         PortableOrganizationTotals(
@@ -238,7 +239,8 @@ data class PortableOrganizationSnapshot(
         )
 
     fun validate(): PortableOrganizationSnapshot = apply {
-        require(schemaVersion in 1..6)
+        require(schemaVersion in 1..CurrentSchema)
+        require(schemaVersion >= 7 || serverMarks.isEmpty())
         require(schemaVersion >= 6 || albumFolders.isEmpty())
         require(schemaVersion >= 5 || annotations.isEmpty())
         require(schemaVersion >= 4 || albums.all { it.coverSourceId == null })
@@ -317,6 +319,9 @@ data class PortableOrganizationSnapshot(
             }
         }
         validateAlbumFolders()
+        require(serverMarks.size <= PortableServerMark.Maximum)
+        serverMarks.forEach(PortableServerMark::validate)
+        unique(serverMarks.map { Triple(it.server, it.folder, it.name) })
         unique(memories.map { it.entityId })
         memories.forEach {
             require(it.entityId.isNotBlank())
@@ -455,6 +460,8 @@ data class PortableOrganizationSnapshot(
     }
 
     companion object {
+        /** The newest one that can be written and read. */
+        const val CurrentSchema = 7
         const val MaximumAlbumFolders = 1_000
         const val MaximumAlbumFolderNameLength = 200
         /** Mirrors AlbumFolderRules.MAX_FOLDER_DEPTH in core:data. */

@@ -11,6 +11,8 @@ data class SourceItem(
     val dateMillis: Long,
     val mimeType: String,
     val handle: String,
+    /** Where the file is inside the source, starting with "/". Null when the source does not tell. */
+    val folder: String? = null,
 ) {
     val kind: SourceKind?
         get() = SourceMime.kindOf(mimeType)
@@ -26,9 +28,16 @@ interface ImportSource {
 
     fun open(item: SourceItem): InputStream
 
-    fun thumbnail(item: SourceItem): ByteArray?
+    /** An encoded picture of about [sizePx]. A camera only has the small one it stored with the photo. */
+    fun thumbnail(item: SourceItem, sizePx: Int): ByteArray?
 
     fun delete(item: SourceItem): Boolean
+
+    /**
+     * Whether the device can still be reached. Asked after something failed, to tell one bad file from a device
+     * that was unplugged.
+     */
+    fun isConnected(): Boolean = true
 }
 
 object SourceMime {

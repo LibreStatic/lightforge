@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.folders
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -107,7 +109,8 @@ internal fun BatchRenameSheetContent(
                 )
             },
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val rowState = rememberLazyListState()
+        LazyRow(Modifier.sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(TokenChips) { token ->
                 AssistChip(
                     onClick = {

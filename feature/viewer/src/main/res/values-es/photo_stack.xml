@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_stack_main_photo">Foto principal</string>
+    <string name="photo_stack_options">Cambiar la foto principal o editar la pila</string>
+    <string name="photo_stack_position">Foto %1$d de %2$d</string>
+    <string name="photo_stack_position_main">Foto principal, %1$d de %2$d</string>
+    <string name="photo_stack_set_main">Establecer como principal</string>
+    <string name="photo_stack_keep_only">Conservar esta, borrar el resto</string>
+    <string name="photo_stack_remove">Quitar de la pila</string>
+    <string name="photo_stack_ungroup">Dejar de agrupar</string>
+    <string name="photo_stack_select_several">Seleccionar varias</string>
+    <string name="photo_stack_manage">Administrar pilas</string>
+    <string name="photo_stack_keep_only_body">La foto que estás viendo se queda donde está. Puedes recuperar las demás desde la papelera.</string>
+    <string name="photo_stack_keep_only_confirm">Enviar a la papelera</string>
+    <string name="photo_stack_main_changed">Foto principal cambiada</string>
+    <string name="photo_stack_removed">Foto quitada de la pila</string>
+    <string name="photo_stack_ungrouped">Las fotos ya no están agrupadas</string>
+    <string name="photo_stack_view">Ver</string>
+    <string name="photo_stack_undo">Deshacer</string>
+    <string name="photo_stack_failed">No funcionó. Puede que la pila haya cambiado. Inténtalo de nuevo.</string>
+    <string name="photo_stack_unavailable">Estas fotos no están disponibles ahora.</string>
+    <string name="photo_stack_select_title">Fotos de esta pila</string>
+    <plurals name="photo_stack_keep_only_title">
+        <item quantity="one">¿Enviar %1$d foto a la papelera?</item>
+        <item quantity="many">¿Enviar %1$d fotos a la papelera?</item>
+        <item quantity="other">¿Enviar %1$d fotos a la papelera?</item>
+    </plurals>
+    <plurals name="photo_stack_created">
+        <item quantity="one">%1$d foto apilada</item>
+        <item quantity="many">%1$d fotos apiladas</item>
+        <item quantity="other">%1$d fotos apiladas</item>
+    </plurals>
+</resources>

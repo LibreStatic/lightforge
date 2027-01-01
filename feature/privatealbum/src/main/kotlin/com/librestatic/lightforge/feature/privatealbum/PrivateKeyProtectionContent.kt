@@ -41,6 +41,7 @@ fun PrivateKeyProtectionContent(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     automatic: Boolean = false,
+    newAlbum: Boolean = false,
 ) {
     val working = phase == PrivateKeyProtectionPhase.Working
     val complete = phase == PrivateKeyProtectionPhase.Complete
@@ -75,7 +76,7 @@ fun PrivateKeyProtectionContent(
                 Text(stringResource(R.string.private_key_protection_index_scope))
                 if (!complete) Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     shape = MaterialTheme.shapes.small) {
-                    Text(stringResource(R.string.private_key_protection_risk), Modifier.padding(12.dp), color = LocalContentColor.current)
+                    Text(stringResource(if (newAlbum) R.string.private_key_protection_risk_new else R.string.private_key_protection_risk), Modifier.padding(12.dp), color = LocalContentColor.current)
                 }
             }
         },

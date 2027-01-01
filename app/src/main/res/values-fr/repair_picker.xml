@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_picker_title">Choisir une autre vidéo</string>
+    <string name="repair_picker_hint">Choisissez un MP4 filmé avec la même caméra.</string>
+    <string name="repair_picker_local">Sur cet appareil</string>
+    <string name="repair_picker_servers">Serveurs enregistrés</string>
+    <string name="repair_picker_server">Serveur</string>
+    <string name="repair_picker_no_servers">Aucun serveur n’a été ajouté.</string>
+    <string name="repair_picker_servers_error">Impossible de lire les serveurs enregistrés.</string>
+    <string name="repair_picker_loading_servers">Recherche des serveurs enregistrés…</string>
+    <string name="repair_picker_loading">Recherche des vidéos…</string>
+    <string name="repair_picker_loading_folder">Ouverture du dossier…</string>
+    <string name="repair_picker_empty_local">Aucune autre vidéo MP4 sur cet appareil.</string>
+    <string name="repair_picker_empty_folder">Aucune autre vidéo MP4 dans ce dossier.</string>
+    <string name="repair_picker_other_folder">Autres</string>
+    <string name="repair_picker_local_error">Impossible de lire les vidéos de cet appareil. Réessayez.</string>
+    <string name="repair_picker_permission">Autorisez l’accès aux vidéos pour les voir ici, puis réessayez.</string>
+    <string name="repair_picker_remote_error">Impossible d’ouvrir ce dossier. Vérifiez la connexion et réessayez.</string>
+    <string name="repair_picker_retry">Réessayer</string>
+    <string name="repair_picker_cancel">Annuler</string>
+    <string name="repair_picker_back">Retour</string>
+    <string name="repair_picker_truncated">Seules les premières vidéos de ce dossier sont affichées.</string>
+    <plurals name="repair_picker_video_count">
+        <item quantity="one">%d vidéo</item>
+        <item quantity="many">%d vidéos</item>
+        <item quantity="other">%d vidéos</item>
+    </plurals>
+</resources>

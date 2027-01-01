@@ -17,10 +17,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.filter
 import com.librestatic.lightforge.core.model.AlbumSummary
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.feature.collections.AlbumFolderActions
@@ -32,8 +28,6 @@ import com.librestatic.lightforge.feature.collections.AlbumFolderSection
 import com.librestatic.lightforge.feature.collections.R
 import com.librestatic.lightforge.feature.collections.flattenFolderPicker
 import com.librestatic.lightforge.feature.collections.folderBreadcrumb
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 
 /** Window width from which Collections shows its list beside the opened album (see CollectionsListDetailThresholds). */
 private const val ListDetailMinWidthDp = 1100
@@ -52,21 +46,12 @@ internal fun rememberAlbumFolderSection(
     appliesTopInset: Boolean = false,
 ): AlbumFolderSection {
     val gallery = viewModel<GalleryViewModel>()
-    val folders = viewModel<AlbumFolderViewModel>(
-        factory = viewModelFactory { initializer { AlbumFolderViewModel(gallery.albumFolderRepository) } },
-    )
+    val folders = albumFolderViewModel(gallery)
     val selection by folders.selection.collectAsState()
-    val top by folders.topFolders.collectAsState()
     val openId by folders.openFolderId.collectAsState()
     val page by folders.page.collectAsState()
     val selectedAlbum by gallery.selectedAlbum.collectAsState()
-    // The grouped keys arrive before any list, so grouped albums never show up and vanish.
-    val virtual = remember(gallery, folders) {
-        combine(gallery.virtualAlbums, folders.grouped.filterNotNull()) { data, grouped -> data.filter { it.key !in grouped } }
-    }.collectAsLazyPagingItems()
-    val physical = remember(gallery, folders) {
-        combine(gallery.physicalAlbums, folders.grouped.filterNotNull()) { data, grouped -> data.filter { it.key !in grouped } }
-    }.collectAsLazyPagingItems()
+    val home = rememberCollectionsHomeLists(gallery, folders)
     // Leaving the surface (another tab, an opened album) ends selection mode; a rotation keeps it.
     val activity = LocalContext.current.findActivity()
     DisposableEffect(folders) { onDispose { if (activity?.isChangingConfigurations != true) folders.clearSelection() } }
@@ -85,9 +70,10 @@ internal fun rememberAlbumFolderSection(
     }
     val dialogs: @Composable () -> Unit = { AlbumFolderDialogs(folders) }
     return AlbumFolderSection(
-        folders = top,
-        virtualAlbums = virtual,
-        physicalAlbums = physical,
+        folders = home.folders,
+        saved = home.saved,
+        virtualAlbums = home.virtualAlbums,
+        physicalAlbums = home.physicalAlbums,
         actions = actions,
         onNewFolder = { folders.beginNewFolder(null) },
         onClearSelection = folders::clearSelection,

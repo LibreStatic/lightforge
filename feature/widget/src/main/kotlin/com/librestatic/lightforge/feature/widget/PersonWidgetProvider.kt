@@ -30,16 +30,20 @@ class PersonWidgetProvider : MemoryWidgetProvider() {
         val clusterId = store.personId(id)
         val content = if (clusterId == null) PersonWidgetContent.Empty else runCatching {
             val dao = database(context).personDao()
-            // Re-checked on every update: the person may have been hidden, renamed away or deleted.
-            val name = dao.widgetPerson(clusterId, PersonClusteringMlEngine.AlgorithmVersion)?.displayName
-            val ids = if (name == null) emptyList() else
+            // Re-checked on every update: the person may have been hidden, renamed or deleted.
+            val person = dao.widgetPerson(clusterId, PersonClusteringMlEngine.AlgorithmVersion)
+            val ids = if (person == null) emptyList() else
                 dao.widgetPersonMediaIds(clusterId, PersonWidgetSelection.PHOTO_LIMIT)
-            PersonWidgetSelection.next(name, ids, store.lastPhoto(id))
+            PersonWidgetSelection.next(person, ids, store.lastPhoto(id))
         }.onFailure { Log.w(TAG, "Person query failed", it) }.getOrDefault(PersonWidgetContent.Empty)
         if (!ticket.isActive) return null
         val photo = content as? PersonWidgetContent.Photo
         val bitmap = photo?.let {
-            val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it.mediaStoreId)
+            val uri = ContentUris.withAppendedId(
+                if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo("external", it.mediaStoreId, false)) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                it.mediaStoreId,
+            )
             decode(context, manager, id, uri, ticket, TAG)
         }
         if (!ticket.isActive) return null
@@ -48,7 +52,10 @@ class PersonWidgetProvider : MemoryWidgetProvider() {
         return MemoryWidgetRenderer.render(
             context, bitmap, if (shown) photo?.name else null,
             emptyText = context.getString(R.string.widget_person_empty),
-            contentDescription = photo?.let { context.getString(R.string.widget_person_content_description, it.name) },
+            contentDescription = photo?.let {
+                if (it.name == null) context.getString(R.string.widget_content_description)
+                else context.getString(R.string.widget_person_content_description, it.name)
+            },
             appearance = appearance(context),
         ).apply {
             val destination = if (shown && clusterId != null) WidgetDestination.Person(clusterId) else null

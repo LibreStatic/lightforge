@@ -164,7 +164,7 @@ class GalleryAlbumRepositoryDeviceTest {
         PagingSource.LoadParams.Refresh(key = null, loadSize = size, placeholdersEnabled = false),
     ) as PagingSource.LoadResult.Page
 
-    private suspend fun AlbumPagingSource.append(key: com.librestatic.lightforge.core.database.AlbumKeyset, size: Int) = load(
+    private suspend fun AlbumPagingSource.append(key: com.librestatic.lightforge.core.database.OrderedRow, size: Int) = load(
         PagingSource.LoadParams.Append(key = key, loadSize = size, placeholdersEnabled = false),
     ) as PagingSource.LoadResult.Page
 

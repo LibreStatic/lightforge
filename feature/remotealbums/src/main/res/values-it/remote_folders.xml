@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_folders_manage">Cartelle in Raccolte</string>
+    <string name="remote_folders_change">Aggiungi o cambia cartelle</string>
+    <string name="remote_folders_change_help">Scegli cosa mostra questo server in Raccolte</string>
+    <string name="remote_folders_none">Non ci sono ancora cartelle di questo server in Raccolte.</string>
+    <string name="remote_folders_remove">Rimuovi %1$s da Raccolte</string>
+    <plurals name="remote_folders_left_out_count">
+        <item quantity="one">%d cartella esclusa</item>
+        <item quantity="many">%d cartelle escluse</item>
+        <item quantity="other">%d cartelle escluse</item>
+    </plurals>
+    <string name="remote_folders_save">Salva modifiche</string>
+    <plurals name="remote_folders_remove_count">
+        <item quantity="one">Rimuovi album</item>
+        <item quantity="many">Rimuovi %d album</item>
+        <item quantity="other">Rimuovi %d album</item>
+    </plurals>
+    <string name="remote_folders_removing">Sarà rimossa da Raccolte</string>
+    <string name="remote_folders_left_out">Esclusa da %1$s</string>
+    <string name="remote_folders_some_left_out">Alcune cartelle all’interno sono escluse</string>
+    <string name="remote_folders_some_chosen">Ci sono cartelle scelte all’interno</string>
+    <string name="remote_folders_nothing_deleted">Sul server non viene eliminato nulla.</string>
+</resources>

@@ -17,6 +17,7 @@ object BiometricGate {
             BiometricManager.BIOMETRIC_SUCCESS
     }
 
+    /** [onError] gets an empty message when the prompt was cancelled: there is nothing to explain then. */
     fun authenticate(
         activity: FragmentActivity,
         title: String,
@@ -31,7 +32,9 @@ object BiometricGate {
                 onSuccess()
             }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                onError(errString.toString())
+                val cancelled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                    errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON || errorCode == BiometricPrompt.ERROR_CANCELED
+                onError(if (cancelled) "" else errString.toString())
             }
             override fun onAuthenticationFailed() {
                 onFail()

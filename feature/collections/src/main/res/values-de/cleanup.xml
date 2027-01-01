@@ -3,15 +3,17 @@
     <string name="cleanup_title">Speicher freigeben</string>
     <string name="cleanup_collection_body">Exakte Duplikate, große Videos und unscharfe Fotos zum Prüfen</string>
     <string name="cleanup_back">Sammlungen</string>
-    <string name="cleanup_analysis_off">Die Erkennung von Duplikaten und unscharfen Fotos ist aus. Schalte sie ein, um deine Mediathek auf diesem Gerät zu analysieren.</string>
+    <string name="cleanup_analysis_off">Die Suche nach Duplikaten und unscharfen Fotos ist aus. Schalte sie ein, um deine Mediathek auf diesem Gerät zu prüfen.</string>
     <string name="cleanup_analysis_enable">Analyse einschalten</string>
-    <string name="cleanup_analysis_hint">Die Analyse läuft auf diesem Gerät beim Laden oder wenn Lightforge Studio mit genug Akku geöffnet ist. Ergebnisse erscheinen nach und nach.</string>
+    <string name="cleanup_analysis_hint">Die Prüfung läuft auf diesem Gerät beim Laden oder bei geöffnetem Lightforge Studio mit genug Akku. Ergebnisse erscheinen nach und nach.</string>
     <string name="cleanup_duplicates_title">Exakte Duplikate</string>
     <string name="cleanup_keep">Behalten</string>
     <string name="cleanup_large_videos_title">Große Videos (100 MB oder mehr)</string>
     <string name="cleanup_screenshots_title">Screenshots</string>
     <string name="cleanup_blurry_title">Unscharfe Fotos</string>
     <string name="cleanup_empty">Noch nichts gefunden.</string>
+    <string name="cleanup_all_clear_title">Noch nichts aufzuräumen</string>
+    <string name="cleanup_all_clear_body">Bisher keine Duplikate, großen Videos, Screenshots oder unscharfen Fotos. Neue erscheinen hier, sobald die Prüfung sie findet.</string>
     <string name="cleanup_trash_body">Du kannst Elemente aus dem Papierkorb wiederherstellen, bis sie automatisch gelöscht werden.</string>
     <string name="cleanup_trash_confirm">In den Papierkorb verschieben</string>
     <string name="cleanup_cancel">Abbrechen</string>
@@ -67,6 +69,8 @@
         <item quantity="one">%1$d Element · %2$s</item>
         <item quantity="other">%1$d Elemente · %2$s</item>
     </plurals>
+    <string name="collections_places">Orte</string>
+    <string name="collections_places_body">Deine Fotos auf einer Karte</string>
     <string name="collections_import_device">Von einem Gerät importieren</string>
     <string name="collections_import_device_body">Fotos und Videos von einer Kamera, einem USB-Laufwerk oder einer SD-Karte</string>
 </resources>

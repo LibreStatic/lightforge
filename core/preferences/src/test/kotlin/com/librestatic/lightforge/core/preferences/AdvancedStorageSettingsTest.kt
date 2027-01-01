@@ -172,6 +172,22 @@ class AdvancedStorageSettingsTest {
     }
 
     @Test
+    fun `saving edits in the background defaults on and round trips through the export`() = test { repo ->
+        assertEquals(true, repo.settings.first().operations.saveEditsInBackground)
+        repo.update { it.copy(operations = it.operations.copy(saveEditsInBackground = false)) }
+        assertEquals(false, repo.settings.first().operations.saveEditsInBackground)
+        val exported = repo.exportJson()
+        assertEquals(false, exported.getJSONObject("operations").getBoolean("saveEditsInBackground"))
+        repo.reset()
+        assertEquals(true, repo.settings.first().operations.saveEditsInBackground)
+        repo.importJson(exported)
+        assertEquals(false, repo.settings.first().operations.saveEditsInBackground)
+        // An older export without the key means the default.
+        repo.importJson(JSONObject("""{"operations":{}}"""))
+        assertEquals(true, repo.settings.first().operations.saveEditsInBackground)
+    }
+
+    @Test
     fun `a fresh install keeps the default and has nothing pending`() = test { repo ->
         assertFalse(repo.resolveOnboarding())
         repo.resolveAdvancedStorageDefault()

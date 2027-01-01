@@ -30,13 +30,10 @@ class SemanticSearchEngine(
         val index = database.semanticDao().index(indexId)?.takeIf { it.status == "active" } ?: return@withContext emptyList()
         val encodedQuery = CompactSemanticEmbedding.quantize(queryEmbedding(installed, query))
         val candidates = candidates(indexId, encodedQuery, installed.descriptor.version)
-        val ranked = candidates.asSequence()
+        val scored = candidates
             .filterNot { candidate -> candidate.quantizedVector.all { it == 0.toByte() } }
             .map { it to CompactSemanticEmbedding.cosine(encodedQuery, it.quantizedVector) }
-            .filter { (_, score) -> score >= MinimumCosine }
-            .sortedByDescending { it.second }
-            .take(limit)
-            .toList()
+        val ranked = SemanticCutoff.matches(installed.descriptor.id, query, scored).take(limit)
         if (ranked.isEmpty()) return@withContext emptyList()
         fun key(volume: String, id: Long) = "$volume:$id"
         val mediaByKey = database.semanticDao().mediaForEncodedKeys(
@@ -122,6 +119,5 @@ class SemanticSearchEngine(
         const val MaximumCandidates = 20_000
         const val CandidatesPerBand = 2_500
         const val ScanPageSize = 2_000
-        const val MinimumCosine = 0.16f
     }
 }

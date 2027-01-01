@@ -59,14 +59,15 @@ class BackupStatusTest {
             RemoteFailure.AUTHENTICATION to attention(BackupAttentionReason.Credentials),
             RemoteFailure.IDENTITY_REQUIRED to attention(BackupAttentionReason.HostKey),
             RemoteFailure.IDENTITY_CHANGED to attention(BackupAttentionReason.HostKey),
-            RemoteFailure.PERMISSION to attention(BackupAttentionReason.Permission),
+            RemoteFailure.PERMISSION to attention(BackupAttentionReason.Refused),
             RemoteFailure.UNSUPPORTED to attention(BackupAttentionReason.Unsupported),
             RemoteFailure.CONNECTION to FailureKind.Transient,
             RemoteFailure.CANCELLED to FailureKind.Transient,
-            RemoteFailure.NOT_FOUND to FailureKind.Transient,
+            RemoteFailure.NOT_FOUND to attention(BackupAttentionReason.Folder),
             RemoteFailure.ALREADY_EXISTS to FailureKind.Transient,
             RemoteFailure.CONFLICT to FailureKind.Transient,
             RemoteFailure.INVALID_PATH to FailureKind.Transient,
+            RemoteFailure.NO_SPACE to attention(BackupAttentionReason.Full),
         )
         assertEquals(RemoteFailure.entries.toSet(), expected.keys)
         for ((f, k) in expected) assertEquals(f.name, k, classifyFailure(RemoteStorageException(f)))

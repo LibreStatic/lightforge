@@ -53,6 +53,8 @@ class MediaSearchCursor internal constructor(
     private val dateChip: Boolean = false,
     /** Drops hits the index cannot judge itself (a folder scope); null keeps every hit. */
     private val hitFilter: (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? = null,
+    /** Words typed in quotes. AppSearch only knows that they all appear; their order is judged from the document. */
+    private val phrases: Set<String> = emptySet(),
 ) : SearchResultCursor {
     private var closed = false
 
@@ -67,10 +69,10 @@ class MediaSearchCursor internal constructor(
                 result = MediaSearchPage(emptyList(), true)
                 continue
             }
-            val hits = page.map { it.hit(expression, strategy) }.let { hitFilter?.invoke(it) ?: it }
+            val hits = page.filter { it.holdsPhrases() }.map { it.hit(expression, strategy) }.let { hitFilter?.invoke(it) ?: it }
             // A scope can filter out a whole page; keep reading (bounded) so the caller is not handed an empty page
             // that looks like the end of the results.
-            if (hits.isNotEmpty() || hitFilter == null || ++scanned >= MaxFilteredPages) {
+            if (hits.isNotEmpty() || (hitFilter == null && phrases.isEmpty()) || ++scanned >= MaxFilteredPages) {
                 result = MediaSearchPage(hits, false)
             }
         }
@@ -82,6 +84,13 @@ class MediaSearchCursor internal constructor(
         closed = true
         results.close()
         session.close()
+    }
+
+    /** The last word may be the start of a longer one, as in a search without quotes. */
+    private fun SearchResult.holdsPhrases(): Boolean {
+        if (phrases.isEmpty()) return true
+        val text = " " + genericDocument.getPropertyString(MediaSearchSchema.Property.NormalizedText).orEmpty()
+        return phrases.all { " $it" in text }
     }
 
     /** Read from the match infos AppSearch already returned with the page, so it costs no extra query. */
@@ -164,7 +173,7 @@ class AppSearchMediaSearchRepository(
                     .build()
                 MediaSearchCursor(
                     session, session.search(expression, spec), expression, strategy,
-                    query.normalizedTerms, query.dateChip != null, hitFilter,
+                    query.normalizedTerms + query.typedWords.values.flatten(), query.dateChip != null, hitFilter, query.phrases,
                 )
             } catch (failure: Throwable) {
                 session.close()
@@ -174,7 +183,10 @@ class AppSearchMediaSearchRepository(
 }
 
 internal fun ParsedSearchQuery.expression(): String = buildList {
-    normalizedTerms.forEach(::add)
+    normalizedTerms.forEach { term ->
+        val typed = typedWords[term]
+        add(if (typed == null) term else typed.joinToString(" OR ", "($term OR ", ")") { if (' ' in it) "($it)" else it })
+    }
     kind?.let { add("${MediaSearchSchema.Property.Kind}:${it.name.lowercase()}") }
     if (favoriteOnly) add("${MediaSearchSchema.Property.FavoriteToken}:favorite")
     personIds.forEach { add("${MediaSearchSchema.Property.PersonIds}:$it") }

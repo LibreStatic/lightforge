@@ -6,17 +6,17 @@
     <string name="private_portable_password_note">Usa al menos 12 caracteres. La contraseña no se guarda.</string>
     <string name="private_portable_password">Contraseña</string>
     <string name="private_portable_confirm_password">Confirmar contraseña</string>
-    <string name="private_portable_prepare">Preparar y verificar</string>
-    <string name="private_portable_progress">Verificando %1$d de %2$d…</string>
-    <plurals name="private_portable_review"><item quantity="one">Hay %1$d elemento verificado. Los originales quedan intactos. Se agregarán copias cifradas a este álbum privado.</item><item quantity="many">Hay %1$d elementos verificados. Los originales quedan intactos. Se agregarán copias cifradas a este álbum privado.</item><item quantity="other">Hay %1$d elementos verificados. Los originales quedan intactos. Se agregarán copias cifradas a este álbum privado.</item></plurals>
+    <string name="private_portable_prepare">Preparar y comprobar</string>
+    <string name="private_portable_progress">Comprobando %1$d de %2$d…</string>
+    <plurals name="private_portable_review"><item quantity="one">%1$d elemento comprobado y listo. Los originales no cambian. Al restaurar se añaden copias a este álbum privado.</item><item quantity="many">%1$d elementos comprobados y listos. Los originales no cambian. Al restaurar se añaden copias a este álbum privado.</item><item quantity="other">%1$d elementos comprobados y listos. Los originales no cambian. Al restaurar se añaden copias a este álbum privado.</item></plurals>
     <string name="private_portable_commit">Restaurar copias privadas</string>
     <plurals name="private_portable_restored"><item quantity="one">Se restauró %1$d copia privada.</item><item quantity="many">Se restauraron %1$d copias privadas.</item><item quantity="other">Se restauraron %1$d copias privadas.</item></plurals>
-    <plurals name="private_portable_previous"><item quantity="one">Esta copia ya se restauró (%1$d elemento). Es un comprobante histórico; los elementos que eliminaste no se restauran nuevamente.</item><item quantity="many">Esta copia ya se restauró (%1$d elementos). Es un comprobante histórico; los elementos que eliminaste no se restauran nuevamente.</item><item quantity="other">Esta copia ya se restauró (%1$d elementos). Es un comprobante histórico; los elementos que eliminaste no se restauran nuevamente.</item></plurals>
-    <string name="private_portable_saved">Copia cifrada guardada y verificada mediante lectura.</string>
+    <plurals name="private_portable_previous"><item quantity="one">Esta copia de seguridad ya se restauró antes (%1$d elemento). Los elementos que borraste desde entonces no se restaurarán de nuevo.</item><item quantity="many">Esta copia de seguridad ya se restauró antes (%1$d elementos). Los elementos que borraste desde entonces no se restaurarán de nuevo.</item><item quantity="other">Esta copia de seguridad ya se restauró antes (%1$d elementos). Los elementos que borraste desde entonces no se restaurarán de nuevo.</item></plurals>
+    <string name="private_portable_saved">Copia de seguridad cifrada guardada y comprobada.</string>
     <string name="private_portable_share">Compartir copia cifrada</string>
-    <string name="private_portable_error">La copia no se pudo verificar. Revisa la contraseña, el acceso al archivo y el espacio libre. No se agregaron elementos sin verificar.</string>
+    <string name="private_portable_error">No se pudo comprobar la copia de seguridad. Asegúrate de que la contraseña es correcta y de tener espacio libre, y vuelve a intentarlo. No se añadió nada.</string>
     <string name="private_portable_cancel_title">¿Cancelar esta operación?</string>
-    <string name="private_portable_cancel_body">Se eliminarán los archivos cifrados temporales sin confirmar. Tus originales y los elementos restaurados anteriormente quedan intactos.</string>
+    <string name="private_portable_cancel_body">Se eliminarán los archivos que aún se estaban preparando. Tus originales y los elementos restaurados antes no cambian.</string>
     <string name="private_portable_continue">Continuar</string>
     <string name="private_portable_crop_title">Fotos con recorte virtual</string>
     <string name="private_portable_crop_body">La copia conserva los archivos RAW originales completos. Quien la abra con la contraseña podrá descubrir la imagen completa del sensor detrás del recorte virtual. Para evitarlo, exporta la foto como JPEG o PNG final desde el editor y agrégala al álbum en su lugar, o déjala fuera de la copia.</string>

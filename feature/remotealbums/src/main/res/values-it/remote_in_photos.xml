@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_in_photos">In Foto</string>
+    <string name="remote_in_photos_all">Mostra le cartelle dei server in Foto</string>
+    <string name="remote_in_photos_all_help">Le loro foto e i loro video compaiono tra quelli di questo dispositivo, per data. Ogni cartella può essere disattivata nelle impostazioni del suo server.</string>
+    <string name="remote_in_photos_on">Le sue foto e i suoi video sono anche in Foto.</string>
+    <string name="remote_in_photos_off">Solo in Raccolte.</string>
+    <string name="remote_in_photos_cut">Questa cartella ha più di %1$s foto e video, quindi Foto ne mostra solo una parte. Per vedere tutto, apri la cartella oppure aggiungi una per una le cartelle che contiene.</string>
+</resources>

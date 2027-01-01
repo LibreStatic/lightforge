@@ -87,6 +87,22 @@ class PrivateExportPublicationDeviceTest {
         } finally { f.finish(passed) }
     }
 
+    /** A photo named as a video, taken in while nothing said what it was: Android's type, the library's kind. */
+    @Test fun itemStoredWithTheNamedTypeAndTheOtherKindCanBeTakenOut() = runBlocking {
+        val f = Fixture(); var passed = false
+        try {
+            val repository = PrivateAlbumRepository(f.context, f.database); attach(f, repository)
+            val result = repository.importFromUri(Uri.fromFile(f.source), "photo-${f.source.nameWithoutExtension}.mp4",
+                "video/mp4", "image", 1, 1, 0, f.master)
+            assertTrue(result.error, result.success)
+            val uri = requireNotNull(repository.exportToMediaStore(requireNotNull(result.mediaId), f.master))
+            assertEquals(f.sourceSha, publicSnapshot(f.base, uri)!!.getString("sha256"))
+            assertTrue(publicSnapshot(f.base, uri)!!.getString("_display_name").endsWith(".mp4"))
+            assertEquals(PrivateExportStatus.Published, repository.exportRecoveries().single().status)
+            f.record("PASS", "named-type-other-kind", null); passed = true
+        } finally { f.finish(passed) }
+    }
+
     @Test fun readyInterruptionCompletesSamePendingAfterReopen() = runBlocking {
         val f = Fixture(); var passed = false
         try {
@@ -165,7 +181,7 @@ class PrivateExportPublicationDeviceTest {
             val keyFiles = f.context.noBackupFilesDir.listFiles()!!.filter { it.extension == "key" }.associate { it.name to sha(it) }
             f.reopen()
             val after = requireNotNull(f.database.privateMediaDao().getById(id))
-            assertEquals(4, f.database.openHelper.writableDatabase.version)
+            assertEquals(5, f.database.openHelper.writableDatabase.version)
             assertEquals(before.containerPath, after.containerPath)
             assertArrayEquals(before.encryptedDataKey, after.encryptedDataKey); assertArrayEquals(before.dataKeyIv, after.dataKeyIv)
             assertEquals(cipherSha, sha(File(after.containerPath))); assertTrue(f.database.privateExportDao().list().isEmpty())
@@ -457,7 +473,7 @@ class PrivateExportPublicationDeviceTest {
         }
         private val publicColumns = arrayOf("_id", "owner_package_name", "generation_added", "generation_modified", "is_pending", "is_trashed", "_display_name", "relative_path", "mime_type", "_size")
         private fun publicSnapshot(base: Context, uri: Uri): JSONObject? {
-            require(uri.toString().matches(Regex("content://media/external_primary/images/media/[1-9][0-9]*")))
+            require(uri.toString().matches(Regex("content://media/external_primary/(images|video)/media/[1-9][0-9]*")))
             val json = base.contentResolver.query(uri, publicColumns, null, null, null)?.use { cursor ->
                 if (!cursor.moveToFirst()) null else JSONObject().apply {
                     publicColumns.forEachIndexed { index, name -> put(name, if (cursor.isNull(index)) JSONObject.NULL else cursor.getString(index)) }

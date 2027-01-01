@@ -144,6 +144,8 @@ class WidgetPhotoSelection(private val context: Context) {
                 while (rows < WidgetSelectionPolicy.QUERY_LIMIT && cursor.moveToNext()) {
                     rows++ // Also bound reading if a provider ignores the limit or repeats malformed IDs.
                     val id = cursor.getLong(0)
+                    // A video named like a photo is in Android's picture list.
+                    if (com.librestatic.lightforge.core.model.MislabelledMedia.find("external", id)?.kind == com.librestatic.lightforge.core.model.MediaKind.Video) continue
                     if (id >= 0) ContentUris.withAppendedId(collection, id).let { if (it !in uris) uris.add(it) }
                 }
             }

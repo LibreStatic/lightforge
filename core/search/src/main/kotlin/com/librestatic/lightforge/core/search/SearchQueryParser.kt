@@ -15,6 +15,11 @@ data class ParsedSearchQuery(
     val original: String,
     val normalizedTerms: List<String>,
     val kind: MediaKind? = null,
+    /**
+     * For each term of [normalizedTerms] that is a category's name ("beach"), the words typed for it ("playa").
+     * Photo text, tags and descriptions say the typed word, so either one matches.
+     */
+    val typedWords: Map<String, Set<String>> = emptyMap(),
     val favoriteOnly: Boolean = false,
     val personIds: List<String> = emptyList(),
     val fromMillisInclusive: Long? = null,
@@ -37,6 +42,8 @@ data class ParsedSearchQuery(
     val ratingMax: Int? = null,
     /** The natural-language date expression ("last week", "summer 2023") that set the date range, if any. */
     val dateChip: DateChip? = null,
+    /** The entries of [normalizedTerms] that were typed in quotes and hold several words: they must appear together, in this order. */
+    val phrases: Set<String> = emptySet(),
 ) {
     val hasAnnotationFilter: Boolean get() = tags.isNotEmpty() || ratingMin != null || ratingMax != null
 
@@ -121,11 +128,13 @@ class SearchQueryParser(
     clock: Clock = Clock.systemDefaultZone(),
     hemisphere: Hemisphere = Hemisphere.North,
     weekStart: DayOfWeek = DayOfWeek.MONDAY,
+    /** The app language, so "chat" is a cat only in French (see [SearchVocabulary.resolve]); null accepts all. */
+    private val language: String? = null,
 ) {
     private val naturalDates = NaturalDateParser(clock, zoneId, hemisphere, weekStart)
 
     fun parse(raw: String): ParsedSearchQuery {
-        SearchVocabulary.resolve(raw)?.let { concept ->
+        SearchVocabulary.resolve(raw, language)?.let { concept ->
             return concept.asExactQuery(raw)
         }
         var kind: MediaKind? = null
@@ -141,14 +150,26 @@ class SearchQueryParser(
         var ratingMax: Int? = null
         val people = linkedSetOf<String>()
         val terms = mutableListOf<String>()
+        val typedWords = linkedMapOf<String, MutableSet<String>>()
+        val phrases = linkedSetOf<String>()
         val freeText = mutableListOf<FreeTextToken>()
 
         // A quoted folder keeps its spaces: swap them for a placeholder while the query is split into tokens.
-        val quoted = QuotedFolder.replace(raw.trim()) { match ->
-            match.groupValues[1] + ":" + match.groupValues[2].replace(' ', SpacePlaceholder)
+        // Any other quoted words are looked for as written, so "Thursday meeting" is not read as a date.
+        val quoted = QuotedText.replace(
+            QuotedFolder.replace(raw.trim()) { match ->
+                match.groupValues[1] + ":" + match.groupValues[2].replace(' ', SpacePlaceholder)
+            },
+        ) { match ->
+            val phrase = SearchTextNormalizer.normalize(match.groupValues[1])
+            terms += phrase
+            if (' ' in phrase) phrases += phrase
+            " "
         }
-        quoted.split(Whitespace).filter(String::isNotBlank).forEachIndexed { position, rawToken ->
-            val token = SearchTextNormalizer.normalize(rawToken)
+        val rawTokens = quoted.split(Whitespace).filter(String::isNotBlank)
+        val tokens = rawTokens.map(SearchTextNormalizer::normalize)
+        rawTokens.forEachIndexed { position, rawToken ->
+            val token = tokens[position]
             val separator = rawToken.indexOf(':')
             val key = if (separator > 0) SearchTextNormalizer.normalize(rawToken.substring(0, separator)) else ""
             val rawValue = if (separator > 0) rawToken.substring(separator + 1) else ""
@@ -177,7 +198,7 @@ class SearchQueryParser(
                     to = java.time.Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate()
                         .plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
                 }
-                else -> when (val concept = SearchVocabulary.resolve(rawToken)) {
+                else -> when (val concept = SearchVocabulary.resolveWithin(tokens, position, language)) {
                     SearchConcept.Image -> kind = MediaKind.Image
                     SearchConcept.Video -> kind = MediaKind.Video
                     null -> when (token) {
@@ -187,7 +208,11 @@ class SearchQueryParser(
                             terms += token
                         }
                     }
-                    else -> terms += concept.canonicalTerm ?: token
+                    else -> {
+                        val canonical = concept.canonicalTerm
+                        if (canonical != null && canonical != token) typedWords.getOrPut(canonical, ::linkedSetOf) += token
+                        terms += canonical ?: token
+                    }
                 }
             }
         }
@@ -199,6 +224,7 @@ class SearchQueryParser(
         return ParsedSearchQuery(
             original = raw,
             normalizedTerms = terms.filter(String::isNotBlank).distinct(),
+            typedWords = typedWords,
             kind = kind,
             favoriteOnly = favoriteOnly,
             personIds = people.toList(),
@@ -212,6 +238,7 @@ class SearchQueryParser(
             ratingMin = ratingMin,
             ratingMax = ratingMax,
             dateChip = dateChip,
+            phrases = phrases,
         )
     }
 
@@ -269,6 +296,9 @@ class SearchQueryParser(
     private fun SearchConcept.asExactQuery(raw: String) = ParsedSearchQuery(
         original = raw,
         normalizedTerms = canonicalTerm?.let(::listOf).orEmpty(),
+        typedWords = canonicalTerm?.let { canonical ->
+            SearchTextNormalizer.normalize(raw).takeIf { it != canonical }?.let { mapOf(canonical to setOf(it)) }
+        }.orEmpty(),
         kind = when (this) {
             SearchConcept.Image -> MediaKind.Image
             SearchConcept.Video -> MediaKind.Video
@@ -304,6 +334,7 @@ class SearchQueryParser(
         val QuotedFolder = Regex("(?i)(?<![\\p{L}\\p{N}])(in|en|dans|em|tag|etiqueta|etiquette|étiquette|etichetta|marca):\\\"([^\\\"]+)\\\"")
         val RatingValue = Regex("(>=|<=|>|<|=)?(\\d{1,2})")
         const val MaxRating = 5
+        val QuotedText = Regex("(?<!:)\"([^\"]+)\"")
         const val SpacePlaceholder = '\u0001'
         val OpaqueId = Regex("[a-z0-9_-]{1,100}")
     }

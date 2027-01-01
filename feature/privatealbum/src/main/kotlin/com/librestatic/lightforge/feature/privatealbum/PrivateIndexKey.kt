@@ -71,6 +71,15 @@ internal class PrivateIndexKey(context: Context, private val databaseName: Strin
         } catch (failure: Throwable) { password.fill(0); throw failure }
     }
 
+    fun exists(): Boolean = file.exists() || File(file.path + ".bak").exists()
+
+    /** The master key named by the stored record; null when there is no record or it needs none. */
+    fun authenticatedAlias(): String? {
+        if (!exists()) return null
+        val record = readRecord(AtomicFile(file))
+        return try { PrivateIndexKeyRecord.parse(record).authenticatedAlias } finally { record.fill(0) }
+    }
+
     fun isProtected(expectedAlias: String): Boolean {
         val atomic = AtomicFile(file)
         if (!file.exists() && !File(file.path + ".bak").exists()) return false
@@ -119,6 +128,30 @@ internal class PrivateIndexKey(context: Context, private val databaseName: Strin
             if (store.containsAlias(alias)) store.deleteEntry(alias)
             check(!store.containsAlias(alias)) { "Legacy private index key retirement requires retry" }
         } finally { password.fill(0) }
+    }
+
+    /** Replaces a record whose key is gone, for a password that the recovery code already opened. */
+    fun replaceLost(authenticatedAlias: String, password: ByteArray) {
+        require(password.size == 32)
+        val target = PrivateAlbumCrypto.requireExistingMasterKey(authenticatedAlias)
+        check(PrivateAlbumCrypto.isAuthenticationBound(authenticatedAlias))
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, target); updateAAD(authenticatedAad(authenticatedAlias))
+        }
+        val candidate = PrivateIndexKeyRecord.encode(authenticatedAlias, cipher.iv, cipher.doFinal(password))
+        try {
+            val verified = decrypt(candidate, store)
+            try { check(MessageDigest.isEqual(password, verified)) } finally { verified.fill(0) }
+            val atomic = AtomicFile(file)
+            val output = atomic.startWrite()
+            try { output.write(candidate); output.fd.sync(); atomic.finishWrite(output) }
+            catch (failure: Throwable) { atomic.failWrite(output); throw failure }
+            val persisted = readRecord(atomic)
+            try { check(MessageDigest.isEqual(candidate, persisted)) { "Private index wrapper publication failed" } }
+            finally { persisted.fill(0) }
+        } finally { candidate.fill(0) }
+        PrivateIndexStorage.syncDirectory(requireNotNull(file.parentFile))
     }
 
     private fun readRecord(atomic: AtomicFile): ByteArray {

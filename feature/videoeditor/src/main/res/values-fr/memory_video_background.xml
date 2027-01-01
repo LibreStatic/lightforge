@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_background">Continuer en arrière-plan</string>
+    <string name="memory_video_leave_title">Quitter cet écran ?</string>
+    <string name="memory_video_leaving_background">Vous pouvez quitter : la création continue et nous vous prévenons quand c’est prêt.</string>
+    <string name="video_export_background">En arrière-plan</string>
+    <string name="video_export_background_hint">Vous pouvez continuer à utiliser l’appli. La vidéo apparaît dans Photos dès qu’elle est prête.</string>
+</resources>

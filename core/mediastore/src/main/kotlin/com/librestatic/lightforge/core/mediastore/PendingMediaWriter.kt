@@ -32,6 +32,33 @@ data class MediaWriteSpec(
     }
 }
 
+/**
+ * The type Android must be told for a file called [name] that begins as [mimeType]. Android files a photo or video
+ * by the ending of its name, and refuses or renames one declared as the other kind; so a file written back or
+ * copied under its own name is declared by that name. What it really is gets read from it afterwards
+ * (see [MislabelledFileProbe]).
+ */
+fun typeForName(name: String, mimeType: String): String {
+    val ending = name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
+    val named = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ending) ?: return mimeType
+    val swapped = (named.startsWith("image/") && mimeType.startsWith("video/")) ||
+        (named.startsWith("video/") && mimeType.startsWith("image/"))
+    return if (swapped) named else mimeType
+}
+
+/** This copy declared by its name, in the collection that goes with that. */
+fun MediaWriteSpec.asNamed(): MediaWriteSpec {
+    val declared = typeForName(displayName, mimeType)
+    if (declared == mimeType) return this
+    val video = declared.startsWith("video/")
+    // Android takes no photo under Movies; a video goes there to sit with the others.
+    val (from, to) = if (video) "Pictures/" to "Movies/" else "Movies/" to "Pictures/"
+    return copy(
+        mimeType = declared, kind = if (video) MediaKind.Video else MediaKind.Image,
+        relativePath = if (relativePath.startsWith(from)) to + relativePath.removePrefix(from) else relativePath,
+    )
+}
+
 data class PendingWriteSnapshot(
     val pendingUri: String,
     val spec: MediaWriteSpec,
@@ -134,10 +161,15 @@ class PendingMediaWriter(
         PublishedCopy(pending, bytes, expectedSha256)
     }
 
-    /** Publishes an already-rendered local file through the same pending/verify protocol as a URI copy. */
+    /**
+     * Publishes an already-rendered local file through the same pending/verify protocol as a URI copy.
+     * [modifiedMillis] becomes the date of the new file. MediaStore ignores date columns written by an app and
+     * reads the file when it is published, and it also needs that date to place EXIF times without a time zone.
+     */
     suspend fun publishFile(
         source: File,
         spec: MediaWriteSpec,
+        modifiedMillis: Long? = null,
         onProgress: suspend (Long) -> Unit = {},
         onVerifying: suspend () -> Unit = {},
         beforePublish: suspend () -> Unit = {},
@@ -177,7 +209,10 @@ class PendingMediaWriter(
             check(copied == expectedSize) { "Rendered source changed while publishing" }
             val expectedDigest = sourceDigest.digest().hex()
             onVerifying()
-            verifyAndPublish(pending, copied, expectedDigest, beforePublish)
+            verifyAndPublish(pending, copied, expectedDigest) {
+                beforePublish()
+                if (modifiedMillis != null && modifiedMillis > 0) setFileDate(pending, modifiedMillis)
+            }
             persistPending(null)
             PublishedCopy(pending, copied, expectedDigest)
         } catch (cancelled: CancellationException) {
@@ -317,6 +352,16 @@ class PendingMediaWriter(
     )?.use { if (it.moveToFirst()) it.getInt(0) else null }
 
     private fun MediaWriteSpec.collection() = collection(destinationVolume, kind)
+
+    /** Best effort: a copy with today's date is better than no copy. */
+    private fun setFileDate(uri: Uri, millis: Long) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            val path = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            path?.let { File(it).setLastModified(millis) }
+        }
+    }
 
     private suspend fun pendingOutput(
         pending: Uri,

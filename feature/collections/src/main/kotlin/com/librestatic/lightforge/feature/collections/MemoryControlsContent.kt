@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.collections
 
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
 import java.time.format.FormatStyle
 import java.time.format.DateTimeFormatter
 import java.time.ZoneId
@@ -803,13 +805,15 @@ private fun MemoryControlImage(photo: MediaItemEntity?, loader: ThumbnailLoader?
             }
         }
     key(request, loader) {
-        val bitmap by
-            produceState<Bitmap?>(null, request, loader) {
+        val picture by
+            produceState(MediaTilePicture(null), request, loader) {
                 try {
-                    value = request?.let { loader?.load(it) }
+                    value = MediaTilePicture(request?.let { loader?.load(it) })
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                    value = MediaTilePicture(null, failed = true)
+                }
             }
         Surface(
             Modifier.size(64.dp),
@@ -818,14 +822,14 @@ private fun MemoryControlImage(photo: MediaItemEntity?, loader: ThumbnailLoader?
             shape = MaterialTheme.shapes.medium,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                bitmap?.let {
+                picture.bitmap?.let {
                     Image(
                         it.asImageBitmap(),
                         null,
                         Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                     )
-                } ?: Icon(GalleryIcons.Image, null)
+                } ?: if (picture.failed) BrokenMediaPlate(isVideo = false) else Icon(GalleryIcons.Image, null)
             }
         }
     }

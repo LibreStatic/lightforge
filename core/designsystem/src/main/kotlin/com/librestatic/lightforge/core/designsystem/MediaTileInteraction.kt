@@ -6,12 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -23,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -92,6 +93,8 @@ fun Modifier.mediaTileInput(
     interactionSource: MutableInteractionSource,
     onClick: (MediaClickModifiers) -> Unit,
     onSecondaryClick: (Offset) -> Unit,
+    /** Where the picture shows the press and not the cell. Its source is [interactionSource]. */
+    press: MediaTilePress? = null,
 ): Modifier = composed {
     val held = remember { MediaClickModifiersHolder() }
     val secondary by rememberUpdatedState(onSecondaryClick)
@@ -115,7 +118,7 @@ fun Modifier.mediaTileInput(
                 }
             }
         }
-        .clickable(interactionSource = interactionSource, indication = LocalIndication.current) {
+        .clickable(interactionSource = interactionSource, indication = if (press == null) LocalIndication.current else press.indication) {
             val modifiers = held.value
             held.value = MediaClickModifiers()
             click(modifiers)
@@ -172,7 +175,7 @@ fun mediaTileDate(epochMillis: Long): String? {
 
 /**
  * The selection affordance on a tile that is not selected: a hollow check circle at the top end
- * over a short scrim. Shown on every tile while a selection exists, and on hover otherwise so a
+ * over a scrim in that corner. Shown on every tile while a selection exists, and on hover otherwise so a
  * mouse user can start a selection without a long press. [onToggle] makes the circle itself a
  * click target (hover case); pass null when the whole tile already toggles.
  */
@@ -181,14 +184,24 @@ fun MediaSelectionAffordance(
     visible: Boolean,
     modifier: Modifier = Modifier,
     onToggle: (() -> Unit)? = null,
+    /** False on a tile that is a plain colour: the circle is then drawn in its content colour, without a shade. */
+    onPicture: Boolean = true,
 ) {
     if (!visible) return
+    // The picture can be thinner than the shade of the corner, which would then be over the empty part of the cell.
+    val whole = !LocalThumbnailTileSettings.current.cropToFill
     Box(modifier.fillMaxSize()) {
-        Box(
+        if (!onPicture) Unit
+        else if (whole) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).background(GalleryScrims.Label, CircleShape))
+        else Box(
             Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.35f)
-                .background(GalleryScrims.top()),
+                .align(Alignment.TopEnd)
+                .size(68.dp)
+                .drawBehind {
+                    // Only the corner of the circle, so it does not darken the badges at the start of the tile.
+                    val x = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width
+                    drawRect(GalleryScrims.corner(Offset(x, 0f), radius = 68.dp.toPx()))
+                },
         )
         val circle = Modifier
             .align(Alignment.TopEnd)
@@ -203,7 +216,7 @@ fun MediaSelectionAffordance(
             Icon(
                 GalleryIcons.Unchecked,
                 contentDescription = null,
-                tint = GalleryScrims.Content,
+                tint = if (onPicture) GalleryScrims.Content else MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(26.dp),
             )
         }

@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.videoeditor
 
+import com.librestatic.lightforge.core.designsystem.fadingHorizontalScroll
 import com.librestatic.lightforge.core.annotation.AnnotationShape
 import com.librestatic.lightforge.core.annotation.AnnotationAppearance
 import com.librestatic.lightforge.core.annotation.AnnotationStyle
@@ -10,7 +11,6 @@ import com.librestatic.lightforge.core.annotation.densifyEraserPath
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -213,7 +213,7 @@ internal fun VideoAnnotationControls(
             .padding(horizontal = GallerySpacing.Md),
         verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
     ) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fadingHorizontalScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AnnotationAppearance.entries.forEach { appearance ->
                 FilterChip(
                     colors = editorFilterChipColors(),
@@ -229,7 +229,7 @@ internal fun VideoAnnotationControls(
                 label = { Text(stringResource(R.string.video_editor_annotation_eraser)) },
             )
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fadingHorizontalScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AnnotationShape.entries.forEach { shape ->
                 FilterChip(
                     colors = editorFilterChipColors(),
@@ -321,7 +321,7 @@ internal fun VideoAnnotationControls(
             }
         }
         if (state.annotations.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fadingHorizontalScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.annotations.forEachIndexed { index, layer ->
                     FilterChip(
                         colors = editorFilterChipColors(),
@@ -354,7 +354,7 @@ internal fun VideoAnnotationControls(
                 valueRange = 0f..duration.toFloat(),
                 modifier = Modifier.semantics { contentDescription = timingDescription },
             )
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fadingHorizontalScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 VideoAnnotationTrackingMode.entries.forEach { mode ->
                     FilterChip(
                         colors = editorFilterChipColors(),

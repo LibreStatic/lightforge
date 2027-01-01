@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** The Wi-Fi network cast traffic is allowed to use. Mobile data and VPNs are never considered. */
 sealed interface WifiState {
+    /** The system has not said yet whether there is Wi-Fi; shown as searching so the sheet never flashes "no Wi-Fi". */
+    data object Checking : WifiState
     data object Off : WifiState
     data class Connected(
         val address: Inet4Address,

@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -121,12 +122,12 @@ class GalleryBaselineProfile {
             awaitNode(device, cell, 90_000).click()
             awaitNode(device, decodedPhoto(context))
             awaitNode(device, By.desc(targetString(context, "viewer_edit"))).click()
-            val title = By.text(targetString(context, "photo_editor_title"))
+            val title = By.desc(targetString(context, "photo_editor_preview_description"))
             awaitNode(device, title, 30_000)
             device.waitForIdle(2_000)
             // PhotoEditorTab labels; absent tabs (for example Raw on a PNG) are simply not visited.
             EditorTabLabels.forEach { label ->
-                findEditorTab(device, targetString(context, label))?.let { tile ->
+                findEditorTab(device, context, targetString(context, label))?.let { tile ->
                     tile.click()
                     device.waitForIdle(2_000)
                     if (label == "photo_editor_adjust") {
@@ -149,19 +150,30 @@ private val EditorTabLabels = listOf(
     "photo_editor_filters", "photo_editor_tab_more", "photo_editor_raw_title", "photo_editor_export_tab",
 )
 
-/** Finds a tab in the horizontally scrolling bottom strip, scrolling it to either end if needed. */
-private fun findEditorTab(device: UiDevice, label: String): androidx.test.uiautomator.UiObject2? {
-    val strip = device.findObjects(By.scrollable(true)).lastOrNull {
-        it.visibleBounds.top > device.displayHeight * 4 / 5
-    } ?: return null
-    strip.findObject(By.text(label))?.let { return it }
-    for (direction in listOf(Direction.RIGHT, Direction.LEFT)) {
-        strip.scroll(direction, 1.0f)
+/**
+ * Finds a tab in the editor's tools: a strip along the bottom, or a rail on the side of a wide or square window. The
+ * list is only scrollable when the tabs do not all fit, and a short rail shows icons whose label is a description.
+ */
+private fun findEditorTab(device: UiDevice, context: Context, label: String): UiObject2? {
+    val labels = EditorTabLabels.map { targetString(context, it) }
+    val tools = device.findObjects(By.scrollable(true))
+        .map { list -> list to labels.count { list.hasObject(By.text(it)) || list.hasObject(By.desc(it)) } }
+        .filter { it.second > 1 }
+        .maxByOrNull { it.second }?.first
+        ?: return device.findObjects(By.text(label)).plus(device.findObjects(By.desc(label))).firstOrNull(::isTappable)
+    fun visibleTab() = tools.findObject(By.text(label)) ?: tools.findObject(By.desc(label))
+    visibleTab()?.let { return it }
+    val vertical = tools.visibleBounds.run { height() > width() }
+    for (direction in if (vertical) listOf(Direction.DOWN, Direction.UP) else listOf(Direction.RIGHT, Direction.LEFT)) {
+        tools.scroll(direction, 1.0f)
         device.waitForIdle(1_000)
-        strip.findObject(By.text(label))?.let { return it }
+        visibleTab()?.let { return it }
     }
     return null
 }
+
+/** The open tool repeats its name as a title, which does nothing when tapped. */
+private fun isTappable(node: UiObject2): Boolean = generateSequence(node) { it.parent }.take(3).any { it.isClickable }
 
 /** Runs [body] with a published fixture photo and always applies the exact-URI cleanup. */
 private fun withProfileFixture(scope: String, body: (context: Context, fixture: ProfilePhoto) -> Unit) {

@@ -2,9 +2,13 @@ package com.librestatic.lightforge
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import androidx.paging.filter
 import com.librestatic.lightforge.core.data.AlbumFolderRepository
 import com.librestatic.lightforge.core.data.AlbumFolderRules
 import com.librestatic.lightforge.core.data.GalleryAlbumRepository
+import com.librestatic.lightforge.core.data.withoutHidden
 import com.librestatic.lightforge.core.model.AlbumFolder
 import com.librestatic.lightforge.core.model.AlbumFolderRef
 import com.librestatic.lightforge.core.model.AlbumKey
@@ -65,7 +69,13 @@ internal sealed interface AlbumFolderDialog {
  * owned by the activity, so Collections, All albums and the wide list pane always agree.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class AlbumFolderViewModel(repository: Flow<AlbumFolderRepository?>) : ViewModel() {
+internal class AlbumFolderViewModel(
+    repository: Flow<AlbumFolderRepository?>,
+    virtualAlbums: Flow<PagingData<AlbumSummary>>,
+    physicalAlbums: Flow<PagingData<AlbumSummary>>,
+    /** Items the grids already hide and the index still counts, per album. */
+    hiddenItems: Flow<Map<AlbumKey, Long>> = flowOf(emptyMap()),
+) : ViewModel() {
     private val repo: Flow<AlbumFolderRepository> = repository.filterNotNull()
 
     private val mutableOpenFolderId = MutableStateFlow<Long?>(null)
@@ -79,8 +89,22 @@ internal class AlbumFolderViewModel(repository: Flow<AlbumFolderRepository?>) : 
     val grouped: StateFlow<Set<AlbumKey>?> = repo.flatMapLatest { it.observeGroupedAlbumKeys() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val topFolders: StateFlow<List<AlbumFolder>> = repo.flatMapLatest { it.observe(null) }.map { it.folders }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Null until the first read. */
+    val loadedTopFolders: StateFlow<List<AlbumFolder>?> = repo.flatMapLatest { it.observe(null) }.map { it.folders }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** False until Collections has everything it shows after a launch; see [CollectionsWarmUp]. */
+    val homeSettled = MutableStateFlow(false)
+    val createdAtMillis = android.os.SystemClock.elapsedRealtime()
+
+    /** The album lists without the albums that sit in a folder. */
+    val topVirtualAlbums: Flow<PagingData<AlbumSummary>> = virtualAlbums.ungrouped()
+    val topPhysicalAlbums: Flow<PagingData<AlbumSummary>> = physicalAlbums.ungrouped()
+
+    /** The grouped keys arrive before any list, so grouped albums never show up and vanish. */
+    private fun Flow<PagingData<AlbumSummary>>.ungrouped(): Flow<PagingData<AlbumSummary>> =
+        combine(this, grouped.filterNotNull()) { data, keys -> data.filter { it.key !in keys } }
+            .cachedIn(viewModelScope)
 
     val folderNodes: StateFlow<List<AlbumFolderRules.Node>> = repo.flatMapLatest { it.observeFolderNodes() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -88,8 +112,8 @@ internal class AlbumFolderViewModel(repository: Flow<AlbumFolderRepository?>) : 
     /** Null while nothing is open or the first read is pending. */
     val page: StateFlow<AlbumFolderPageState?> = mutableOpenFolderId.flatMapLatest { id ->
         if (id == null) flowOf(null) else repo.flatMapLatest { repository ->
-            combine(repository.observePath(id), repository.observe(id), repository.observeAlbums(id)) { path, listing, albums ->
-                AlbumFolderPageState(path, listing.folders, albums)
+            combine(repository.observePath(id), repository.observe(id), repository.observeAlbums(id), hiddenItems) { path, listing, albums, hidden ->
+                AlbumFolderPageState(path, listing.folders, albums.map { it.withoutHidden(hidden) })
             }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)

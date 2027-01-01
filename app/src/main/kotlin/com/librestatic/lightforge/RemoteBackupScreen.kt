@@ -18,7 +18,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.librestatic.lightforge.core.designsystem.ReadableContentMaxWidth
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
-import com.librestatic.lightforge.feature.remotebackup.RemoteBackupContent
 import com.librestatic.lightforge.feature.remotebackup.RemoteBackupController
 
 /** Android 17's runtime LAN permission is requested only after opening user-owned storage. */
@@ -29,13 +28,7 @@ internal fun RemoteBackupScreen(
     onOpenLocalTask: (String) -> Unit,
 ) {
     OwnStorageNetworkGate(onBack) {
-        RemoteBackupContent(
-            controller,
-            onBack,
-            onOpenLocalTask,
-            headerContent = { BackupStatusHeaderRoute(controller) },
-            extraContent = { ScheduledBackupRoute(controller) },
-        )
+        ServerBackupRoute(controller, onBack, onOpenLocalTask)
     }
 }
 
@@ -70,12 +63,13 @@ internal fun OwnStorageNetworkGate(onBack: () -> Unit, content: @Composable () -
                 windowInsets = WindowInsets(0, 0, 0, 0),
             )
             Column(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxSize()
                     .wrapContentWidth(Alignment.CenterHorizontally)
                     .widthIn(max = ReadableContentMaxWidth)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                // The only thing on the page, so it goes in the middle; it scrolls when it does not fit.
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             ) {
                 Text(stringResource(R.string.remote_storage_permission_explanation))
                 Button(

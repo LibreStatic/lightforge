@@ -1,6 +1,8 @@
 package com.librestatic.lightforge.feature.privatealbum
 
 import com.librestatic.lightforge.core.security.PrivateAlbumCrypto
+import java.util.logging.Level
+import java.util.logging.Logger
 import kotlinx.coroutines.CancellationException
 
 /** [interrupted]: authentication was not renewed or access ended, so the rest was not attempted. */
@@ -37,6 +39,11 @@ suspend fun <T, K> importPrivateBatch(
         } catch (failure: Exception) {
             if (!requiresAuthentication(failure)) {
                 // Only the key resolution escapes here; a vault without a usable key adds nothing more.
+                // The type and place only: a message could name a file.
+                Logger.getLogger("PrivateAlbum").log(
+                    Level.WARNING,
+                    "Adding stopped: ${failure.javaClass.simpleName} at ${failure.stackTrace.firstOrNull()}",
+                )
                 return PrivateImportBatchResult(successful, interrupted = false)
             }
             if (renewedAt == index || !reauthenticate() || !hasAccess()) {

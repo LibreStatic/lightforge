@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_show_memories">Afficher les souvenirs en haut de Photos</string>
+    <string name="settings_show_memories_summary">Cartes avec des photos de ce jour d’autres années, et des selfies.</string>
+    <string name="settings_hidden_memories">Réafficher les cartes masquées</string>
+    <plurals name="settings_hidden_memories_count">
+        <item quantity="one">%d carte masquée</item>
+        <item quantity="other">%d cartes masquées</item>
+    </plurals>
+</resources>

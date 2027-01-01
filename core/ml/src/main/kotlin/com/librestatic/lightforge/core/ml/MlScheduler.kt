@@ -7,6 +7,7 @@ import android.os.BatteryManager
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 import androidx.work.await
+import java.time.Duration
 
 data class MlControlState(
     val consentGranted: Boolean,
@@ -38,7 +39,9 @@ class MlScheduler(context: Context) {
 
     suspend fun revokeConsentAndDelete(task: MlTaskType) = deleteDerivedData(task)
 
-    fun enqueue(task: MlTaskType, mode: MlRunMode = MlRunMode.Recent): Boolean {
+    fun enqueue(task: MlTaskType, mode: MlRunMode = MlRunMode.Recent): Boolean = enqueue(task, mode, delay = null)
+
+    private fun enqueue(task: MlTaskType, mode: MlRunMode, delay: Duration?): Boolean {
         if (!state.isConsentEnabled(task)) return false
         if (state.requestedMode(task) != null) return true
         state.setPaused(task, false)
@@ -47,9 +50,35 @@ class MlScheduler(context: Context) {
         workManager.enqueueUniqueWork(
             MlChunkWorker.uniqueName(task),
             ExistingWorkPolicy.KEEP,
-            MlChunkWorker.request(task, mode),
+            MlChunkWorker.request(task, mode, LocalAnalysisForegroundState.waitForNewWork(), delay),
         )
         return true
+    }
+
+    /**
+     * Photos were added or changed: queue every consented, unpaused analysis again. A finished task
+     * is otherwise never run again, so new photos went unanalyzed (no duplicates, text or labels).
+     * Engines pick only items that are missing or out of date, so a pass with nothing new ends at
+     * once. Face embeddings and person grouping follow face detection through the stage chain.
+     *
+     * Changes that arrive close together share one pass: it starts [NewPhotosDelay] after the first, and
+     * a task already asked for is not asked for again. With the app closed the pass waits for a charger.
+     */
+    fun onLibraryChanged() {
+        MlTaskType.entries.filter { it !in ChainedStages }.forEach { task ->
+            if (!state.isConsentEnabled(task) || state.isPaused(task)) return@forEach
+            enqueue(task, MlRunMode.Recent, NewPhotosDelay)
+        }
+    }
+
+    /**
+     * Photos whose labels must be made again (an update that reads them better) queue the label pass without waiting
+     * for a change in the library. Does nothing once they are done, or while the person keeps that analysis off.
+     */
+    suspend fun resumeLabelRechecks(database: com.librestatic.lightforge.core.database.GalleryDatabase) {
+        val task = MlTaskType.ImageLabels
+        if (!state.isConsentEnabled(task) || state.isPaused(task) || state.requestedMode(task) != null) return
+        if (database.libraryDao().hasLabelRechecks()) enqueue(task, MlRunMode.Recent)
     }
 
     fun pause(task: MlTaskType) {
@@ -72,20 +101,13 @@ class MlScheduler(context: Context) {
     }
 
     /**
-     * Stops unplugged full-library work while preserving its durable request: the replacement
-     * waits for a charger, so plugging in resumes it without reopening the app.
+     * Stops unplugged work while preserving its durable request: the replacement waits for a
+     * charger, so plugging in resumes it from its checkpoint without reopening the app.
      */
     fun onAppBackgrounded() {
         LocalAnalysisForegroundState.setForeground(false)
         if (AndroidAnalysisBatteryStateProvider(appContext).current().charging) return
-        MlTaskType.entries.filter { state.requestedMode(it) == MlRunMode.FullLibrary }.forEach {
-            if (!state.isConsentEnabled(it) || state.isPaused(it)) return@forEach
-            workManager.enqueueUniqueWork(
-                MlChunkWorker.uniqueName(it),
-                ExistingWorkPolicy.REPLACE,
-                MlChunkWorker.request(it, MlRunMode.FullLibrary, MlBackoffWait.Charging),
-            )
-        }
+        resumeRequestedWork()
     }
 
     /** Replaces delayed retries so an eligible foreground pass resumes immediately. */
@@ -117,13 +139,15 @@ class MlScheduler(context: Context) {
             workManager.enqueueUniqueWork(
                 MlChunkWorker.uniqueName(task),
                 ExistingWorkPolicy.REPLACE,
-                MlChunkWorker.request(task, mode),
+                MlChunkWorker.request(task, mode, LocalAnalysisForegroundState.waitForNewWork()),
             )
         }
     }
 
     suspend fun deleteDerivedData(task: MlTaskType) {
         workManager.cancelUniqueWork(MlChunkWorker.uniqueName(task)).await()
+        // It starts again by itself for what stays on.
+        workManager.cancelUniqueWork(ServerPhotoAnalysisWorker.Name).await()
         MlRuntimeRegistry.engine(task)?.purgeDerivedData()
         state.clear(task)
         state.setConsent(task, false)
@@ -153,5 +177,12 @@ class MlScheduler(context: Context) {
         // WorkManager holds battery-not-low work before the worker can record why it is waiting.
         val battery = appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         return if (battery?.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW, false) == true) MlBackoffWait.Charging else null
+    }
+
+    private companion object {
+        val NewPhotosDelay: Duration = Duration.ofSeconds(10)
+
+        /** Started by [MlChunkWorker] when the stage before them finishes. */
+        val ChainedStages = MlTaskType.entries.mapNotNull(MlChunkWorker::nextStage).toSet()
     }
 }

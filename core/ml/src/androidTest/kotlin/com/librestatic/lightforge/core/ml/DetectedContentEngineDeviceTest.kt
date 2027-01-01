@@ -72,6 +72,43 @@ class DetectedContentEngineDeviceTest {
         }
     }
 
+    @Test fun aDogAndACatSideBySideAreBothStoredAndSearchable() = runBlocking {
+        // Left half red (the "dog"), right half blue (the "cat").
+        val picture = Bitmap.createBitmap(1_000, 600, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).apply {
+                drawColor(Color.RED)
+                drawRect(500f, 0f, 1_000f, 600f, Paint().apply { color = Color.BLUE })
+            }
+        }
+        val fixture = imageFixture("pets-${UUID.randomUUID()}.png", "PETS", picture)
+        database.libraryDao().upsertMedia(listOf(media(fixture, bucket = "Camera", sort = 10)))
+        val searchName = "pets-${UUID.randomUUID()}"
+        ImageLabelMlEngine(
+            context.contentResolver, database, AppSearchMediaIndex(context, searchName), { true },
+            inference = ImageLabelInference { bitmap ->
+                val readable = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                val steps = 20
+                val dog = (0 until steps).count { x ->
+                    Color.red(readable.getPixel(x * readable.width / steps, readable.height / 2)) > 128
+                } / steps.toFloat()
+                listOf(RawImageLabel("Dog", .45f + dog / 2), RawImageLabel("Cat", .30f + (1 - dog) / 2))
+            },
+            animalDetector = {
+                AnimalDetection {
+                    listOf(
+                        AnimalBox(PetRegion(0f, 0f, .5f, 1f), catScore = .1f, dogScore = .7f),
+                        AnimalBox(PetRegion(.5f, 0f, 1f, 1f), catScore = .7f, dogScore = .1f),
+                    )
+                }
+            },
+        ).use { assertEquals(MlChunkOutcome.Complete(1), it.process(null, 50)) }
+        val key = fixture.key()
+        assertEquals(setOf("dog", "cat"), database.libraryDao().labels(key.volumeName, key.mediaStoreId).map { it.canonicalLabel }.toSet())
+        for (word in listOf("dog", "cat")) AppSearchMediaSearchRepository(context, searchName).search(word).use { cursor ->
+            assertEquals(listOf(key), cursor.nextPage().hits.map { it.key })
+        }
+    }
+
     @Test fun ocrPrioritizesScreenshotsStoresBlocksAndIsSearchable() = runBlocking {
         val normal = imageFixture("normal-${UUID.randomUUID()}.png", "NORMAL")
         val screenshot = imageFixture("screenshot-${UUID.randomUUID()}.png", "FACTURA 123")

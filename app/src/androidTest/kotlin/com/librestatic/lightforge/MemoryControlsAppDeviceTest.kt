@@ -437,8 +437,8 @@ class MemoryControlsAppDeviceTest {
             val expanded = context.resources.configuration.screenWidthDp >= 840
             if (expanded) {
                 // The rail holds root destinations only; memory controls live in Collections.
-                awaitTag("rail-collections")
-                click("rail-collections")
+                awaitTag("nav-collections")
+                click("nav-collections")
                 click("collections-memory-controls")
                 awaitTag("memory-controls-screen")
                 capture("rail-entry")

@@ -16,6 +16,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 
+/** Rows of one action written to the index in one transaction. */
+private const val HintBatch = 500
+
 interface IncrementalMediaIndexStore : MediaIndexStore {
     suspend fun deleteMedia(volumeName: String, id: Long): Int
 
@@ -36,6 +39,15 @@ interface IncrementalMediaIndexStore : MediaIndexStore {
 
     /** Hides the rows with these ids (isAccessible=0), keeping everything saved about them. */
     suspend fun markMediaIdsInaccessible(volumeName: String, ids: List<Long>): Int
+
+    /** One checkpoint per volume the index has read, connected or not. */
+    suspend fun checkpoints(): List<MediaStoreCheckpointEntity>
+
+    /** Hides every row of the checkpoint's volume and stores the checkpoint, in one transaction. */
+    suspend fun hideVolume(checkpoint: MediaStoreCheckpointEntity): Int
+
+    /** Shows the hidden rows among [ids] again; returns how many there were. */
+    suspend fun revealMedia(volumeName: String, ids: List<Long>): Int
 }
 
 /** The MediaStore folder and file name of an indexed row. */
@@ -83,8 +95,59 @@ class IncrementalMediaSynchronizer(
      */
     private val fileStillExists: (volumeName: String, relativePath: String?, displayName: String?) -> Boolean =
         { _, _, _ -> false },
+    /**
+     * Whether the storage volume is connected. An item missing from one that is not was taken away with its
+     * drive or card, not deleted, so everything saved about it has to stay.
+     */
+    private val volumeConnected: (volumeName: String) -> Boolean = { true },
 ) {
     init { require(pageSize in 1..1_000) }
+
+    /**
+     * Hides the items of every indexed volume that is not in [connected] (a USB drive or card that was taken
+     * out), keeping all that is saved about them. [sync] shows them again once the volume is back. Runs inside
+     * the caller's refresh lock. Returns how many items were hidden.
+     */
+    suspend fun hideDisconnectedVolumes(connected: Set<String>): Int = withContext(Dispatchers.IO) {
+        // An empty answer means storage as a whole is not ready, not that every volume was taken out.
+        if (connected.isEmpty()) return@withContext 0
+        store.checkpoints()
+            // Also those already marked: a volume can leave again while its items are being shown, before it is
+            // marked as back, and a late change can show one of its items. Only items still shown are written.
+            .filter { it.volumeName !in connected }
+            .sumOf { checkpoint ->
+                store.hideVolume(
+                    if (checkpoint.scanState == ScanState.Complete.name || checkpoint.scanState == ScanState.Disconnected.name) {
+                        checkpoint.copy(scanState = ScanState.Disconnected.name)
+                    }
+                    // Cut short by the disconnection: resuming would leave the part already read hidden, so start over.
+                    else checkpoint.copy(activeScanId = null),
+                )
+            }
+    }
+
+    /** Shows the items of a volume that is back, as far as MediaStore still lists them. Null: access was lost. */
+    private suspend fun revealReturnedVolume(checkpoint: MediaStoreCheckpointEntity): Long? {
+        var revealed = 0L
+        var afterId = -1L
+        while (true) {
+            coroutineContext.ensureActive()
+            if (!currentAccess().canReadAny()) return null
+            val ids = try {
+                source.readIdsOnly(checkpoint.volumeName, afterId, SweepReadLimit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SecurityException) {
+                return null
+            }
+            if (ids.isEmpty()) break
+            check(ids.last() > afterId) { "MediaStore id page did not advance" }
+            afterId = ids.last()
+            revealed += store.revealMedia(checkpoint.volumeName, ids.toList())
+        }
+        store.upsertCheckpoint(checkpoint)
+        return revealed
+    }
 
     suspend fun sync(
         volume: VolumeGeneration,
@@ -92,7 +155,8 @@ class IncrementalMediaSynchronizer(
     ): IncrementalSyncResult = withContext(Dispatchers.IO) {
         var checkpoint = store.checkpoint(volume.volumeName)
             ?: return@withContext IncrementalSyncResult.NeedsInitialScan
-        if (checkpoint.scanState != ScanState.Complete.name) {
+        val returned = checkpoint.scanState == ScanState.Disconnected.name
+        if (checkpoint.scanState != ScanState.Complete.name && !returned) {
             return@withContext IncrementalSyncResult.NeedsInitialScan
         }
         if (checkpoint.providerVersion != volume.providerVersion || volume.generation < checkpoint.generation) {
@@ -100,14 +164,21 @@ class IncrementalMediaSynchronizer(
         }
         if (!currentAccess().canReadAny()) return@withContext IncrementalSyncResult.PausedPermission(0)
 
+        val revealed = if (returned) {
+            checkpoint = checkpoint.copy(scanState = ScanState.Complete.name)
+            revealReturnedVolume(checkpoint) ?: return@withContext IncrementalSyncResult.PausedPermission(0)
+        } else 0L
+        // Files may have been added or removed on another device meanwhile.
+        val sweep = reconcileUnobservedChanges || returned
+
         // Generation deltas carry changed rows, not tombstones, so removals made while this process was
         // absent are invisible to them. With [reconcileUnobservedChanges] the delta is followed by an
         // id-only absence sweep (cheap: no records, no file opens) instead of a full volume scan.
         suspend fun finish(changed: Long, generationMoved: Boolean): IncrementalSyncResult {
-            if (!reconcileUnobservedChanges) return IncrementalSyncResult.Complete(changed)
+            if (!sweep) return IncrementalSyncResult.Complete(changed)
             return when (val swept = sweepAbsences(volume.volumeName)) {
                 is SweepOutcome.Done -> {
-                    val total = changed + swept.changed
+                    val total = revealed + changed + swept.changed
                     if (total == 0L && !generationMoved) IncrementalSyncResult.NoChange
                     else IncrementalSyncResult.Complete(total)
                 }
@@ -119,7 +190,7 @@ class IncrementalMediaSynchronizer(
         val target = checkpoint.deltaTargetGeneration ?: volume.generation
         if (checkpoint.deltaTargetGeneration == null) {
             if (target == checkpoint.generation) {
-                return@withContext if (reconcileUnobservedChanges) finish(0, generationMoved = false)
+                return@withContext if (sweep) finish(0, generationMoved = false)
                 else IncrementalSyncResult.NoChange
             }
             checkpoint = checkpoint.copy(
@@ -260,6 +331,33 @@ class IncrementalMediaSynchronizer(
         return SweepOutcome.Done((gone.size + records.size).toLong())
     }
 
+    /**
+     * [applyRowHint] for every item of one action. The rows that are still there are written together: one write per
+     * row made every grid reload once per photo, which took seconds after moving a whole album to the trash.
+     */
+    suspend fun applyRowHints(keys: List<MediaKey>) = withContext(Dispatchers.IO) {
+        keys.chunked(HintBatch).forEach { batch ->
+            val present = ArrayList<MediaItemEntity>(batch.size)
+            val others = ArrayList<MediaKey>()
+            val checkpointed = HashMap<String, Boolean>()
+            val readable = currentAccess().canReadAny()
+            for (key in batch) {
+                val row = if (!readable) null else try {
+                    source.readRow(key)
+                } catch (_: SecurityException) {
+                    null
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+                if (row is MediaStoreRow.Present &&
+                    checkpointed.getOrPut(key.volumeName) { store.checkpoint(key.volumeName) != null }
+                ) present += row.record.toEntity(0) else others += key
+            }
+            if (present.isNotEmpty()) store.upsertHintedMedia(present)
+            others.forEach { applyRowHint(it) }
+        }
+    }
+
     /** Uses a row-specific observer URI to distinguish a deletion from a changed row. */
     suspend fun applyRowHint(key: MediaKey): RowHintResult = withContext(Dispatchers.IO) {
         if (!currentAccess().canReadAny()) return@withContext RowHintResult.PermissionLost
@@ -267,9 +365,17 @@ class IncrementalMediaSynchronizer(
             source.readRow(key)
         } catch (_: SecurityException) {
             return@withContext RowHintResult.PermissionLost
+        } catch (failure: IllegalArgumentException) {
+            // MediaStore refuses to answer about a volume it no longer has.
+            if (volumeConnected(key.volumeName)) throw failure
+            MediaStoreRow.Absent
         }
         when (row) {
             MediaStoreRow.Absent -> {
+                if (!volumeConnected(key.volumeName)) {
+                    store.markMediaInaccessible(key.volumeName, key.mediaStoreId)
+                    return@withContext RowHintResult.Hidden
+                }
                 // With partial permissions, an absent row can mean a revoked selection, not deletion.
                 val access = currentAccess()
                 if (access.images != GrantLevel.Full || access.videos != GrantLevel.Full)

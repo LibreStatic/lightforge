@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.text.format.Formatter
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DataObject
-import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,24 +47,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveButton
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
 import com.librestatic.lightforge.core.model.CheapMediaDetails
 import com.librestatic.lightforge.core.model.ExifLoadResult
+import com.librestatic.lightforge.core.model.ExifMediaDetails
 import com.librestatic.lightforge.core.model.AudioStream
 import com.librestatic.lightforge.core.model.ColorRange
 import com.librestatic.lightforge.core.model.ImageTechnicalInfo
@@ -74,9 +79,11 @@ import com.librestatic.lightforge.core.model.VideoStream
 import java.time.ZoneId
 
 /**
- * Media details grouped as Captured, File, Camera, Image, Container, stream and Location cards. Values are formatted by
- * [DetailsFormatting]; anything the file does not carry is left out, and a missing location
- * says so instead of showing an empty row.
+ * Media details, most useful first: the title, a plain capture summary (date, time, dimensions, size, duration),
+ * the annotations card, then the Camera and Location cards (photos only), which stay open and lead with a
+ * summary, and finally the File, Image, container and stream cards, which start collapsed with a one-line summary
+ * under their title. Detected text closes the panel. Values are formatted by [DetailsFormatting]; anything the
+ * file does not carry is left out, and a missing location says so instead of showing an empty row.
  */
 @Composable
 fun DetailsContent(
@@ -120,100 +127,50 @@ fun DetailsContent(
 
         if (virtualCrop != null) VirtualCropNote(virtualCrop)
 
+        val sizeText = if (cheap.sizeBytes > 0) Formatter.formatShortFileSize(context, cheap.sizeBytes) else null
+        val formatText = DetailsFormatting.formatName(cheap.mimeType, cheap.displayName)
+        val folder = cheap.relativePath?.takeIf { it.isNotBlank() }?.trimEnd('/')
+        CaptureSummary(
+            moment = moment,
+            locale = locale,
+            details = DetailsFormatting.joinParts(
+                DetailsFormatting.dimensions(cheap.width, cheap.height, locale),
+                sizeText,
+                DetailsFormatting.duration(cheap.durationMillis),
+            ),
+        )
+
         if (annotations != null) AnnotationsSection(annotations)
 
-        if (moment != null) {
-            DetailsSection("captured", Icons.Rounded.Event, stringResource(R.string.details_section_captured)) {
-                DetailRow(stringResource(R.string.details_date), DetailsFormatting.date(moment, locale))
-                DetailRow(stringResource(R.string.details_time), DetailsFormatting.time(moment, locale))
-                if (ready?.dateTimeOriginal != null) {
-                    DetailsFormatting.preciseTime(moment, image?.subsecondTime)?.let {
-                        DetailRow(stringResource(R.string.details_precise_time), it)
-                    }
-                }
-            }
-        }
+        // Videos carry no EXIF; their container and stream sections replace Camera and Location.
+        val isVideo = exif is ExifLoadResult.NotAnImage
+        if (!isVideo) CameraSection(exif, ready, isExifLoading, onLoadExif, image, locale)
+        if (exif != null && !isExifLoading && !isVideo) LocationSection(ready, image, placeName, locale)
 
-        DetailsSection("file", Icons.Rounded.Description, stringResource(R.string.details_section_file)) {
+        DetailsSection(
+            "file", Icons.Rounded.Description, stringResource(R.string.details_section_file),
+            summary = DetailsFormatting.joinParts(formatText, sizeText, folder),
+            initiallyExpanded = false,
+        ) {
             DetailRow(stringResource(R.string.details_name), cheap.displayName ?: unknown)
-            DetailRow(
-                stringResource(R.string.details_format),
-                DetailsFormatting.formatName(cheap.mimeType, cheap.displayName) ?: unknown,
-            )
-            if (cheap.sizeBytes > 0) {
-                DetailRow(stringResource(R.string.details_size), Formatter.formatShortFileSize(context, cheap.sizeBytes))
-            }
+            DetailRow(stringResource(R.string.details_format), formatText ?: unknown)
+            sizeText?.let { DetailRow(stringResource(R.string.details_size), it) }
             DetailsFormatting.dimensions(cheap.width, cheap.height, locale)?.let {
                 DetailRow(stringResource(R.string.details_dimensions), it)
             }
             DetailsFormatting.duration(cheap.durationMillis)?.let {
                 DetailRow(stringResource(R.string.details_duration), it)
             }
-            cheap.relativePath?.takeIf { it.isNotBlank() }?.let {
-                DetailRow(stringResource(R.string.details_folder), it.trimEnd('/'))
-            }
-        }
-
-        // Videos carry no EXIF; their container and stream sections replace Camera and Location.
-        val isVideo = exif is ExifLoadResult.NotAnImage
-        if (!isVideo) DetailsSection("camera", Icons.Rounded.PhotoCamera, stringResource(R.string.details_section_camera)) {
-            when {
-                isExifLoading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    GalleryLoadingIndicator()
+            folder?.let { DetailRow(stringResource(R.string.details_folder), it) }
+            if (moment != null && ready?.dateTimeOriginal != null) {
+                DetailsFormatting.preciseTime(moment, image?.subsecondTime)?.let {
+                    DetailRow(stringResource(R.string.details_precise_time), it)
                 }
-                exif == null -> GalleryExpressiveButton(onClick = onLoadExif) {
-                    Text(stringResource(R.string.details_load_metadata))
-                }
-                ready != null -> {
-                    val camera = DetailsFormatting.cameraName(ready.make, ready.model)
-                    val aperture = DetailsFormatting.aperture(ready.aperture, locale)
-                    val shutter = DetailsFormatting.exposure(ready.exposureTime, locale)
-                    val iso = DetailsFormatting.iso(ready.iso)
-                    val focal = DetailsFormatting.focalLength(ready.focalLength, locale)
-                    val lens = ready.lensModel?.trim()?.takeIf { it.isNotEmpty() }
-                    val extras = image?.let { cameraExtras(it, locale) }.orEmpty()
-                    if (extras.isEmpty() && listOf(camera, lens, aperture, shutter, iso, focal).all { it == null }) {
-                        SectionMessage(stringResource(R.string.details_camera_empty))
-                    }
-                    // cameraName falls back to the maker alone, which is not a model.
-                    val cameraLabel = if (ready.model.isNullOrBlank()) R.string.details_camera_make else R.string.details_camera_model
-                    camera?.let { DetailRow(stringResource(cameraLabel), it) }
-                    lens?.let { DetailRow(stringResource(R.string.details_lens), it) }
-                    aperture?.let { DetailRow(stringResource(R.string.details_aperture), it) }
-                    shutter?.let { DetailRow(stringResource(R.string.details_shutter), it) }
-                    iso?.let { DetailRow(stringResource(R.string.details_iso), it.removePrefix("ISO ")) }
-                    focal?.let { DetailRow(stringResource(R.string.details_focal_length), it) }
-                    extras.forEach { (label, value) -> DetailRow(stringResource(label), value) }
-                }
-                exif is ExifLoadResult.NotAnImage -> SectionMessage(stringResource(R.string.details_metadata_not_image))
-                exif is ExifLoadResult.CorruptOrUnsupported -> SectionMessage(stringResource(R.string.details_metadata_unavailable))
-                else -> SectionMessage(stringResource(R.string.details_media_unavailable))
             }
         }
 
         if (image != null) ImageSection(image, locale)
         if (technical != null) TechnicalSections(technical, cheap.mimeType, cheap.displayName, locale)
-
-        if (exif != null && !isExifLoading && !isVideo) {
-            DetailsSection("location", Icons.Rounded.Place, stringResource(R.string.details_location)) {
-                val location = ready?.location
-                when {
-                    ready?.locationState == LocationAccessState.PermissionRequired ->
-                        SectionMessage(stringResource(R.string.details_location_permission))
-                    location != null && ready.locationState == LocationAccessState.Available -> {
-                        placeName?.let { DetailRow(stringResource(R.string.details_place), stringResource(R.string.details_place_near, it)) }
-                        DetailRow(
-                            stringResource(R.string.details_coordinates),
-                            DetailsFormatting.coordinates(location.latitude, location.longitude),
-                        )
-                        DetailsFormatting.altitude(image?.gpsAltitudeMeters, locale)?.let {
-                            DetailRow(stringResource(R.string.details_altitude), it)
-                        }
-                    }
-                    else -> EmptyLocation()
-                }
-            }
-        }
 
         detectedText?.takeIf { it.isNotBlank() }?.let { text ->
             val detectedTextLabel = stringResource(R.string.details_detected_text)
@@ -235,11 +192,155 @@ fun DetailsContent(
     }
 }
 
-/** Camera-card rows beyond the cached EXIF fields; resolved to (label, value) pairs. */
+/** Date, time and the key file facts as a plain block (no card); without a moment only the facts line shows. */
+@Composable
+private fun CaptureSummary(moment: DetailsFormatting.Moment?, locale: java.util.Locale, details: String?) {
+    if (moment == null && details == null) return
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            .testTag("details-capture-summary")
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (moment != null) {
+            Text(DetailsFormatting.date(moment, locale), style = MaterialTheme.typography.titleLarge)
+            Text(
+                DetailsFormatting.time(moment, locale),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (details != null) {
+            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Camera card: loading, load button and error branches, or the name, exposure and focal summary with the rest behind a disclosure. */
+@Composable
+private fun CameraSection(
+    exif: ExifLoadResult?,
+    ready: ExifMediaDetails?,
+    isExifLoading: Boolean,
+    onLoadExif: () -> Unit,
+    image: ImageTechnicalInfo?,
+    locale: java.util.Locale,
+) {
+    DetailsSection("camera", Icons.Rounded.PhotoCamera, stringResource(R.string.details_section_camera)) {
+        when {
+            isExifLoading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                GalleryLoadingIndicator()
+            }
+            exif == null -> GalleryExpressiveButton(onClick = onLoadExif) {
+                Text(stringResource(R.string.details_load_metadata))
+            }
+            ready != null -> CameraDetails(ready, image, locale)
+            exif is ExifLoadResult.NotAnImage -> SectionMessage(stringResource(R.string.details_metadata_not_image))
+            exif is ExifLoadResult.CorruptOrUnsupported -> SectionMessage(stringResource(R.string.details_metadata_unavailable))
+            else -> SectionMessage(stringResource(R.string.details_media_unavailable))
+        }
+    }
+}
+
+@Composable
+private fun CameraDetails(ready: ExifMediaDetails, image: ImageTechnicalInfo?, locale: java.util.Locale) {
+    val camera = DetailsFormatting.cameraName(ready.make, ready.model)
+    val exposure = DetailsFormatting.joinParts(
+        DetailsFormatting.aperture(ready.aperture, locale),
+        DetailsFormatting.exposure(ready.exposureTime, locale),
+        DetailsFormatting.iso(ready.iso),
+    )
+    val focal = DetailsFormatting.focalLength(ready.focalLength, locale)
+    val focal35 = DetailsFormatting.focalLength35(image?.focalLength35mm)
+    // The 35 mm equivalent leads the summary; the physical focal length then moves behind the disclosure.
+    val focalLine = focal35?.let { stringResource(R.string.details_focal_length_equiv, it) } ?: focal
+    val lens = ready.lensModel?.trim()?.takeIf { it.isNotEmpty() }
+    val more = buildList<Pair<String, String>> {
+        lens?.let { add(stringResource(R.string.details_lens) to it) }
+        image?.lensMake?.let { add(stringResource(R.string.details_lens_make) to it) }
+        if (focal35 != null) focal?.let { add(stringResource(R.string.details_focal_length) to it) }
+        image?.let { cameraExtras(it, locale) }?.forEach { (label, value) -> add(stringResource(label) to value) }
+    }
+    if (camera == null && exposure == null && focalLine == null && more.isEmpty()) {
+        SectionMessage(stringResource(R.string.details_camera_empty))
+        return
+    }
+    camera?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("details-camera-name")) }
+    exposure?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    focalLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (more.isNotEmpty()) {
+        var open by rememberSaveable("camera-more") { mutableStateOf(false) }
+        if (open) more.forEach { (label, value) -> DetailRow(label, value) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { open = !open }
+                .testTag("details-camera-more"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(if (open) R.string.details_camera_less else R.string.details_camera_more),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+/**
+ * Draws a map of the given latitude and longitude in the Location card. The app provides it (the map lives in
+ * another feature); null, the default, shows the card without a map.
+ */
+val LocalDetailsLocationMap = staticCompositionLocalOf<(@Composable (Double, Double) -> Unit)?> { null }
+
+@Composable
+private fun LocationSection(ready: ExifMediaDetails?, image: ImageTechnicalInfo?, placeName: String?, locale: java.util.Locale) {
+    val context = LocalContext.current
+    DetailsSection("location", Icons.Rounded.Place, stringResource(R.string.details_location)) {
+        val location = ready?.location
+        when {
+            ready?.locationState == LocationAccessState.PermissionRequired ->
+                SectionMessage(stringResource(R.string.details_location_permission))
+            location != null && ready.locationState == LocationAccessState.Available -> {
+                placeName?.let {
+                    Text(stringResource(R.string.details_place_near, it), style = MaterialTheme.typography.bodyLarge)
+                }
+                LocalDetailsLocationMap.current?.invoke(location.latitude, location.longitude)
+                val coordinates = DetailsFormatting.coordinates(location.latitude, location.longitude)
+                val coordinatesLabel = stringResource(R.string.details_coordinates)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(coordinates, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = {
+                            context.getSystemService(ClipboardManager::class.java)
+                                .setPrimaryClip(ClipData.newPlainText(coordinatesLabel, coordinates))
+                        },
+                        modifier = Modifier.testTag("details-copy-coordinates"),
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.details_copy_coordinates))
+                    }
+                }
+                DetailsFormatting.altitude(image?.gpsAltitudeMeters, locale)?.let {
+                    DetailRow(stringResource(R.string.details_altitude), it)
+                }
+            }
+            else -> EmptyLocation()
+        }
+    }
+}
+
+/** Camera-card rows beyond the cached EXIF fields (lens make and the 35 mm equivalent are handled by the card); resolved to (label, value) pairs. */
 @Composable
 private fun cameraExtras(image: ImageTechnicalInfo, locale: java.util.Locale): List<Pair<Int, String>> = buildList {
-    image.lensMake?.let { add(R.string.details_lens_make to it) }
-    DetailsFormatting.focalLength35(image.focalLength35mm)?.let { add(R.string.details_focal_length_35 to it) }
     DetailsFormatting.exposureBias(image.exposureBias, locale)?.let { add(R.string.details_exposure_bias to it) }
     DetailsFormatting.exposureProgramLabel(image.exposureProgram)?.let { add(R.string.details_exposure_program to stringResource(it)) }
     DetailsFormatting.meteringLabel(image.meteringMode)?.let { add(R.string.details_metering to stringResource(it)) }
@@ -251,6 +352,12 @@ private fun cameraExtras(image: ImageTechnicalInfo, locale: java.util.Locale): L
 
 @Composable
 private fun ImageSection(image: ImageTechnicalInfo, locale: java.util.Locale) {
+    val colorSpace = image.decodedColorSpace ?: when (image.exifColorSpace) {
+        1 -> "sRGB"
+        65535 -> stringResource(R.string.details_color_space_uncalibrated)
+        else -> null
+    }
+    val bitDepth = image.bitDepth?.let { stringResource(R.string.details_bit_depth_value, it) }
     val rows = buildList<Pair<Int, String>> {
         image.software?.let { add(R.string.details_software to it) }
         image.artist?.let { add(R.string.details_artist to it) }
@@ -259,13 +366,8 @@ private fun ImageSection(image: ImageTechnicalInfo, locale: java.util.Locale) {
         DetailsFormatting.exifMoment(image.dateTimeDigitized, null)?.let {
             add(R.string.details_digitized to DetailsFormatting.dateTime(it, locale))
         }
-        val colorSpace = image.decodedColorSpace ?: when (image.exifColorSpace) {
-            1 -> "sRGB"
-            65535 -> stringResource(R.string.details_color_space_uncalibrated)
-            else -> null
-        }
         colorSpace?.let { add(R.string.details_color_space to it) }
-        image.bitDepth?.let { add(R.string.details_bit_depth to stringResource(R.string.details_bit_depth_value, it)) }
+        bitDepth?.let { add(R.string.details_bit_depth to it) }
         if (image.hasGainMap) add(R.string.details_gain_map to stringResource(R.string.details_yes))
         DetailsFormatting.printResolution(image.xResolution, image.yResolution, image.resolutionUnit, locale)?.let {
             add(R.string.details_print_resolution to it)
@@ -284,7 +386,11 @@ private fun ImageSection(image: ImageTechnicalInfo, locale: java.util.Locale) {
         }
     }
     if (rows.isEmpty()) return
-    DetailsSection("image", Icons.Rounded.Image, stringResource(R.string.details_section_image)) {
+    DetailsSection(
+        "image", Icons.Rounded.Image, stringResource(R.string.details_section_image),
+        summary = DetailsFormatting.joinParts(colorSpace, bitDepth),
+        initiallyExpanded = false,
+    ) {
         rows.forEach { (label, value) -> DetailRow(stringResource(label), value) }
     }
 }
@@ -304,7 +410,11 @@ private fun TechnicalSections(
         val capture = DetailsFormatting.frameRate(container.captureFrameRate, locale)
         val tracks = container.trackCount?.takeIf { it > 0 }
         if (listOf(format, bitrate, capture, container.encoder, tracks).any { it != null }) {
-            DetailsSection("container", Icons.Rounded.Inventory2, stringResource(R.string.details_section_container)) {
+            DetailsSection(
+                "container", Icons.Rounded.Inventory2, stringResource(R.string.details_section_container),
+                summary = DetailsFormatting.joinParts(format, bitrate),
+                initiallyExpanded = false,
+            ) {
                 format?.let { DetailRow(stringResource(R.string.details_format), it) }
                 bitrate?.let { DetailRow(stringResource(R.string.details_bitrate), it) }
                 capture?.let { DetailRow(stringResource(R.string.details_capture_frame_rate), it) }
@@ -317,20 +427,40 @@ private fun TechnicalSections(
         val title = if (technical.videoStreams.size > 1) {
             stringResource(R.string.details_section_video_n, position + 1)
         } else stringResource(R.string.details_section_video)
-        DetailsSection("video-${stream.trackIndex}", Icons.Rounded.Videocam, title) { VideoStreamRows(stream, locale) }
+        DetailsSection(
+            "video-${stream.trackIndex}", Icons.Rounded.Videocam, title,
+            summary = DetailsFormatting.joinParts(
+                DetailsFormatting.codecName(stream.mimeType),
+                stream.width?.takeIf { it > 0 }?.let { w -> stream.height?.takeIf { it > 0 }?.let { h -> "$w × $h" } },
+                DetailsFormatting.frameRate(stream.frameRate, locale),
+            ),
+            initiallyExpanded = false,
+        ) { VideoStreamRows(stream, locale) }
     }
     technical.audioStreams.forEachIndexed { position, stream ->
         val title = if (technical.audioStreams.size > 1) {
             stringResource(R.string.details_section_audio_n, position + 1)
         } else stringResource(R.string.details_section_audio)
-        DetailsSection("audio-${stream.trackIndex}", Icons.Rounded.GraphicEq, title) { AudioStreamRows(stream, locale) }
+        DetailsSection(
+            "audio-${stream.trackIndex}", Icons.Rounded.GraphicEq, title,
+            summary = DetailsFormatting.joinParts(
+                DetailsFormatting.codecName(stream.mimeType),
+                stream.channels?.let { channelText(it) },
+                DetailsFormatting.sampleRate(stream.sampleRate, locale),
+            ),
+            initiallyExpanded = false,
+        ) { AudioStreamRows(stream, locale) }
     }
     technical.otherStreams.forEachIndexed { position, stream ->
         val title = if (technical.otherStreams.size > 1) {
             stringResource(R.string.details_section_other_n, position + 1)
         } else stringResource(R.string.details_section_other)
         val icon = if (DetailsFormatting.isSubtitleMime(stream.mimeType)) Icons.Rounded.Subtitles else Icons.Rounded.DataObject
-        DetailsSection("other-${stream.trackIndex}", icon, title) { OtherStreamRows(stream, locale) }
+        DetailsSection(
+            "other-${stream.trackIndex}", icon, title,
+            summary = DetailsFormatting.otherStreamName(stream.mimeType),
+            initiallyExpanded = false,
+        ) { OtherStreamRows(stream, locale) }
     }
 }
 
@@ -361,20 +491,20 @@ private fun VideoStreamRows(stream: VideoStream, locale: java.util.Locale) {
 }
 
 @Composable
+private fun channelText(count: Int): String = when (DetailsFormatting.channelLayout(count)) {
+    DetailsFormatting.ChannelLayout.Mono -> stringResource(R.string.details_channels_mono)
+    DetailsFormatting.ChannelLayout.Stereo -> stringResource(R.string.details_channels_stereo)
+    DetailsFormatting.ChannelLayout.Surround51 -> "5.1"
+    DetailsFormatting.ChannelLayout.Surround71 -> "7.1"
+    DetailsFormatting.ChannelLayout.Other -> pluralStringResource(R.plurals.details_channels_count, count, count)
+}
+
+@Composable
 private fun AudioStreamRows(stream: AudioStream, locale: java.util.Locale) {
     DetailRow(stringResource(R.string.details_track), (stream.trackIndex + 1).toString())
     DetailsFormatting.codecName(stream.mimeType)?.let { DetailRow(stringResource(R.string.details_codec), it) }
     stream.profile?.let { DetailRow(stringResource(R.string.details_profile), it) }
-    stream.channels?.let { count ->
-        val text = when (DetailsFormatting.channelLayout(count)) {
-            DetailsFormatting.ChannelLayout.Mono -> stringResource(R.string.details_channels_mono)
-            DetailsFormatting.ChannelLayout.Stereo -> stringResource(R.string.details_channels_stereo)
-            DetailsFormatting.ChannelLayout.Surround51 -> "5.1"
-            DetailsFormatting.ChannelLayout.Surround71 -> "7.1"
-            DetailsFormatting.ChannelLayout.Other -> pluralStringResource(R.plurals.details_channels_count, count, count)
-        }
-        DetailRow(stringResource(R.string.details_channels), text)
-    }
+    stream.channels?.let { count -> DetailRow(stringResource(R.string.details_channels), channelText(count)) }
     DetailsFormatting.sampleRate(stream.sampleRate, locale)?.let { DetailRow(stringResource(R.string.details_sample_rate), it) }
     DetailsFormatting.bitrate(stream.bitrate, locale)?.let { DetailRow(stringResource(R.string.details_bitrate), it) }
     stream.bitDepth?.let { DetailRow(stringResource(R.string.details_bit_depth), stringResource(R.string.details_bit_depth_value, it)) }
@@ -388,15 +518,20 @@ private fun OtherStreamRows(stream: OtherStream, locale: java.util.Locale) {
     DetailsFormatting.languageName(stream.language, locale)?.let { DetailRow(stringResource(R.string.details_language), it) }
 }
 
-/** A collapsible tonal card; the header icon sits on a secondary-container badge. */
+/**
+ * A collapsible tonal card; the header icon sits on a secondary-container badge. It starts open unless
+ * [initiallyExpanded] is false, and a collapsed card shows [summary] under its title.
+ */
 @Composable
 internal fun DetailsSection(
     key: String,
     icon: ImageVector,
     title: String,
+    summary: String? = null,
+    initiallyExpanded: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    var expanded by rememberSaveable(key) { mutableStateOf(true) }
+    var expanded by rememberSaveable(key) { mutableStateOf(initiallyExpanded) }
     val reducedMotion = rememberGalleryReducedMotion()
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -412,6 +547,7 @@ internal fun DetailsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
+                    .testTag("details-section-$key")
                     .toggleable(value = expanded, role = Role.Button, onValueChange = { expanded = it })
                     .semantics { heading() }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -428,7 +564,18 @@ internal fun DetailsSection(
                         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
-                Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    if (!expanded && summary != null) {
+                        Text(
+                            summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 Icon(
                     if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     contentDescription = actionLabel,

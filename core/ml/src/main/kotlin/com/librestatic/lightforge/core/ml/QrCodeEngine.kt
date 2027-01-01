@@ -80,8 +80,8 @@ class BundledMlKitBarcodeInference : QrInference, Closeable {
 }
 
 /**
- * Finds the codes in one candidate. Like the OCR path it throws [FileNotFoundException] for a row whose
- * file is gone, [SecurityException] when access was lost and ImageDecoder.DecodeException for bytes that
+ * Finds the codes in one candidate. Like the OCR path it throws [FileNotFoundException] for a file
+ * that is gone or that the provider cannot make a thumbnail of, [SecurityException] when access was lost and ImageDecoder.DecodeException for bytes that
  * cannot be decoded; [QrMlEngine] decides what each means.
  */
 fun interface QrImageScanner { suspend fun scan(candidate: MediaItemEntity): List<RawQrCode> }
@@ -91,7 +91,8 @@ class ThumbnailQrScanner(
     private val inference: QrInference = BundledMlKitBarcodeInference(),
 ) : QrImageScanner, Closeable {
     override suspend fun scan(candidate: MediaItemEntity): List<RawQrCode> {
-        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(candidate.volumeName), candidate.mediaStoreId)
+        val uri = ContentUris.withAppendedId((if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(candidate.volumeName, candidate.mediaStoreId, false)) MediaStore.Video.Media.getContentUri(candidate.volumeName)
+            else MediaStore.Images.Media.getContentUri(candidate.volumeName)), candidate.mediaStoreId)
         val bitmap = resolver.loadThumbnail(uri, Size(QrMlEngine.QrThumbnail, QrMlEngine.QrThumbnail), CancellationSignal())
         if (bitmap.width < QrMlEngine.MinimumInputPixels || bitmap.height < QrMlEngine.MinimumInputPixels) return emptyList()
         return inference.infer(bitmap)
@@ -104,14 +105,12 @@ class ThumbnailQrScanner(
 interface QrIndexStore {
     suspend fun pending(modelVersion: String, limit: Int): List<MediaItemEntity>
     suspend fun replace(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>)
-    suspend fun deleteMedia(volumeName: String, mediaStoreId: Long)
     suspend fun purge()
 }
 
 class LibraryDaoQrIndexStore(private val dao: LibraryDao) : QrIndexStore {
     override suspend fun pending(modelVersion: String, limit: Int) = dao.pendingQrCandidates(modelVersion, limit)
     override suspend fun replace(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>) = dao.replaceQrResult(run, codes)
-    override suspend fun deleteMedia(volumeName: String, mediaStoreId: Long) { dao.deleteMedia(volumeName, mediaStoreId) }
     override suspend fun purge() = dao.purgeQr()
 }
 
@@ -144,8 +143,8 @@ class QrMlEngine(
             val found = try {
                 scanner.scan(candidate)
             } catch (_: FileNotFoundException) {
-                store.deleteMedia(candidate.volumeName, candidate.mediaStoreId)
-                continue
+                // Missing or impossible to preview: never a reason to drop the row (see ImageLabelMlEngine).
+                emptyList()
             } catch (_: android.graphics.ImageDecoder.DecodeException) {
                 // Undecodable bytes are not transient: persist an empty run for this generation and
                 // model version (as OCR does) so the chunk is not retried forever. Editing the file
@@ -154,13 +153,7 @@ class QrMlEngine(
             } catch (_: SecurityException) {
                 return@withContext MlChunkOutcome.PermissionLost
             }
-            val codes = found.mapIndexed { index, code ->
-                val payload = QrPayloadParser.parse(code.content, code.format)
-                MediaQrCodeEntity(
-                    candidate.volumeName, candidate.mediaStoreId, index, payload.type, payload.raw,
-                    code.format, code.left, code.top, code.right, code.bottom,
-                )
-            }
+            val codes = codesOf(found, MediaKey(candidate.volumeName, candidate.mediaStoreId))
             // An item without codes still records its run, so it is not scanned again until it changes.
             store.replace(
                 MediaQrRunEntity(candidate.volumeName, candidate.mediaStoreId, candidate.generationModified, modelVersion, nowMillis()),
@@ -177,6 +170,14 @@ class QrMlEngine(
     companion object {
         const val ModelVersion = "mlkit-barcode-scanning-17.3.0"
         const val QrThumbnail = 2_048
+
+        internal fun codesOf(found: List<RawQrCode>, key: MediaKey): List<MediaQrCodeEntity> = found.mapIndexed { index, code ->
+            val payload = QrPayloadParser.parse(code.content, code.format)
+            MediaQrCodeEntity(
+                key.volumeName, key.mediaStoreId, index, payload.type, payload.raw,
+                code.format, code.left, code.top, code.right, code.bottom,
+            )
+        }
         const val MinimumInputPixels = 32
     }
 }

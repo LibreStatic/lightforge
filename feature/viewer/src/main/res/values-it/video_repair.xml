@@ -1,0 +1,22 @@
+<resources>
+    <string name="repair_title">Il file è danneggiato, ma potrebbe essere recuperabile</string>
+    <string name="repair_hint">Scegli un video funzionante registrato con la stessa fotocamera e le stesse impostazioni. L’originale rimane intatto.</string>
+    <string name="repair_choose">Scegli un altro video</string>
+    <string name="repair_failed">Recupero non riuscito. Prova un altro video della stessa fotocamera.</string>
+    <string name="repair_working">Recupero del video…</string>
+    <string name="repair_save">Salva copia</string>
+    <string name="repair_saved">Copia salvata in Movies/Lightforge.</string>
+    <string name="repair_save_failed">Impossibile salvare la copia. Controlla lo spazio disponibile e riprova.</string>
+    <string name="repair_temporary">Riparazione temporanea</string>
+    <string name="repair_silent">Riparazione temporanea senza audio. Controlla le immagini.</string>
+    <string name="repair_change">Prova un altro video</string>
+    <string name="repair_check">Il video si vede bene?</string>
+    <string name="repair_check_hint">Controlla queste immagini prima di salvare. Se esci dal lettore durante il salvataggio, la copia verrà annullata.</string>
+    <string name="repair_warning">Alcune immagini sembrano vuote o quasi monocromatiche. Se il video si vede male, prova un’altra registrazione.</string>
+    <string name="repair_unchecked">Non è stato possibile controllare tutte le immagini. Riproduci il video prima di salvare.</string>
+    <string name="repair_connection">Impossibile leggere il video dal server. Controlla la connessione e riprova.</string>
+    <string name="repair_retry">Riprova</string>
+    <string name="repair_space">Spazio insufficiente. Libera spazio e riprova.</string>
+    <string name="repair_saving">Salvataggio in corso… Se esci dal lettore, la copia verrà annullata.</string>
+    <string name="repair_review">Controlla immagini</string>
+</resources>

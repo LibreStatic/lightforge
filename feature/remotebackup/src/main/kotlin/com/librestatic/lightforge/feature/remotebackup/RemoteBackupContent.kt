@@ -2,6 +2,7 @@
 
 package com.librestatic.lightforge.feature.remotebackup
 
+import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import android.app.Activity
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import android.content.Context
@@ -49,10 +50,6 @@ fun RemoteBackupContent(
     controller: RemoteBackupController,
     onBack: () -> Unit,
     onOpenLocalTask: (String) -> Unit = {},
-    /** Optional content shown first, full width (for example a status card). */
-    headerContent: @Composable () -> Unit = {},
-    /** Optional section shown after the servers and tasks, in the same scroll. */
-    extraContent: @Composable () -> Unit = {},
 ) {
     val profiles by controller.profiles.collectAsState()
     val tasks by controller.tasks.collectAsState()
@@ -91,7 +88,14 @@ fun RemoteBackupContent(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: RemoteStorageException) {
-                    error = failure.failure
+                    val key = failure.observedHostKey
+                    val profileId = selected?.id
+                    if (key != null && profileId != null && failure.failure in
+                        setOf(RemoteFailure.IDENTITY_REQUIRED, RemoteFailure.IDENTITY_CHANGED)
+                    )
+                        // Nothing is wrong yet: the person has to recognise the server first.
+                        trust = Triple(profileId, key, false)
+                    else error = failure.failure
                 } catch (_: Exception) {
                     genericError = true
                 } finally {
@@ -148,7 +152,6 @@ fun RemoteBackupContent(
             contentPadding = readableListPadding(maxWidth),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { headerContent() }
             item {
                 var showScope by rememberSaveable { mutableStateOf(false) }
                 TextButton(onClick = { showScope = true }) {
@@ -173,6 +176,7 @@ fun RemoteBackupContent(
                             when (error) {
                                 RemoteFailure.UNSUPPORTED -> R.string.remote_unsupported
                                 RemoteFailure.INVALID_PATH -> R.string.remote_error_invalid_path
+                                RemoteFailure.NO_SPACE -> R.string.remote_error_full
                                 else -> R.string.remote_error
                             }
                         ),
@@ -380,7 +384,7 @@ fun RemoteBackupContent(
                     }
                 }
                 if (remoteEntries?.isEmpty() == true)
-                    item { GalleryInlineEmpty(stringResource(R.string.remote_empty)) }
+                    item { GalleryInlineEmpty(stringResource(R.string.remote_empty), icon = GalleryIcons.Folder) }
                 items(remoteEntries.orEmpty(), key = { "remote-${it.name}" }) { entry ->
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -410,7 +414,7 @@ fun RemoteBackupContent(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.remote_resume_hint))
-                if (tasks.isEmpty()) GalleryInlineEmpty(stringResource(R.string.remote_history_empty))
+                if (tasks.isEmpty()) GalleryInlineEmpty(stringResource(R.string.remote_history_empty), icon = GalleryIcons.History)
             }
             items(tasks, key = { "task-${it.id}" }) { task ->
                 Surface(
@@ -459,7 +463,12 @@ fun RemoteBackupContent(
                             Text(stringResource(R.string.remote_unsupported))
                         if (task.failure == RemoteFailure.INVALID_PATH.name)
                             Text(stringResource(R.string.remote_error_invalid_path))
-                        if (task.residuals.isNotEmpty())
+                        // A finished backup has nothing left to check: its files were verified on the server.
+                        if (task.failure == Refused && task.status == RemoteBackupStatus.WaitingPermission)
+                            Text(stringResource(R.string.remote_refused))
+                        if (task.failure == RemoteFailure.NO_SPACE.name && task.status != RemoteBackupStatus.Completed)
+                            Text(stringResource(R.string.remote_error_full))
+                        if (task.residuals.isNotEmpty() && task.status != RemoteBackupStatus.Completed)
                             Text(
                                 stringResource(
                                     R.string.remote_residuals,
@@ -527,7 +536,7 @@ fun RemoteBackupContent(
                                 Text(stringResource(R.string.remote_trust))
                             }
                         if (
-                            task.status == RemoteBackupStatus.WaitingPermission &&
+                            task.status == RemoteBackupStatus.WaitingPermission && task.failure != Refused &&
                                 task.phase == RemoteBackupPhase.Preparing
                         ) {
                             OutlinedButton(
@@ -541,7 +550,7 @@ fun RemoteBackupContent(
                             }
                         }
                         if (
-                            task.status == RemoteBackupStatus.WaitingPermission &&
+                            task.status == RemoteBackupStatus.WaitingPermission && task.failure != Refused &&
                                 task.phase == RemoteBackupPhase.RestoreHandoff &&
                                 task.restoreDestination != null
                         ) {
@@ -571,7 +580,6 @@ fun RemoteBackupContent(
                     }
                 }
             }
-            item { extraContent() }
         }
         }
         }
@@ -609,7 +617,10 @@ fun RemoteBackupContent(
                         trust = null
                         action {
                             if (request.third) controller.trustTask(request.first, request.second)
-                            else controller.trustProfile(request.first, request.second)
+                            else {
+                                controller.trustProfile(request.first, request.second)
+                                controller.testConnection(request.first)
+                            }
                         }
                     }
                 ) {
@@ -648,124 +659,40 @@ fun RemoteBackupContent(
     }
     reviewed?.let { (id, review) ->
         val task = tasks.singleOrNull { it.id == id }
-        val upload = task?.status == RemoteBackupStatus.AwaitingUploadReview
-        AlertDialog(
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-            onDismissRequest = { reviewed = null },
-            title = { Text(stringResource(R.string.remote_review)) },
-            text = {
-                LazyColumn(
-                    Modifier.heightIn(max = 460.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item {
-                        Text(task?.name.orEmpty())
-                        Text(task?.profile?.let { remoteLocationLabel(it.host, it.share, it.root) }.orEmpty())
-                        Text(
-                            pluralStringResource(
-                                R.plurals.remote_archive_summary,
-                                review.manifest.entries.size,
-                                review.manifest.version,
-                                review.manifest.entries.size,
-                                Formatter.formatShortFileSize(context, review.manifest.totalBytes),
-                            )
-                        )
-                        Text(stringResource(R.string.remote_restore_scope))
-                        review.organization?.let { org ->
-                            Text(
-                                stringResource(
-                                    R.string.remote_org_summary,
-                                    org.sourceCount,
-                                    org.totalSources,
-                                    org.omitted,
-                                    org.unresolved,
-                                )
-                            )
-                            if (!upload && org.partial)
-                                LabelledCheck(
-                                    allowPartial,
-                                    { allowPartial = it },
-                                    stringResource(R.string.remote_partial),
-                                )
-                            if (!upload && org.globalRuleCount > 0)
-                                LabelledCheck(
-                                    importGlobal,
-                                    { importGlobal = it },
-                                    stringResource(R.string.remote_global),
-                                )
-                        }
-                    }
-                    items(review.manifest.entries, key = { it.path }) { entry ->
-                        Text(
-                            entry.name +
-                                " · " +
-                                entry.mime +
-                                " · " +
-                                Formatter.formatShortFileSize(context, entry.bytes)
-                        )
-                    }
+        RemoteReviewDialog(
+            name = task?.name.orEmpty(),
+            location =
+                task?.profile?.let { remoteLocationLabel(it.host, it.share, it.root) }.orEmpty(),
+            review = review,
+            upload = task?.status == RemoteBackupStatus.AwaitingUploadReview,
+            busy = busy,
+            allowPartial = allowPartial,
+            onAllowPartialChange = { allowPartial = it },
+            importGlobal = importGlobal,
+            onImportGlobalChange = { importGlobal = it },
+            onUpload = {
+                action {
+                    controller.confirmUpload(id)
+                    reviewed = null
                 }
             },
-            confirmButton = {
-                Column {
-                    if (upload)
-                        Button(
-                            onClick = {
-                                action {
-                                    controller.confirmUpload(id)
-                                    reviewed = null
-                                }
-                            },
-                            enabled = !busy,
-                        ) {
-                            Text(stringResource(R.string.remote_upload))
-                        }
-                    else {
-                        Button(
-                            onClick = {
-                                action {
-                                    controller.restoreReviewed(
-                                        id,
-                                        true,
-                                        null,
-                                        LocalRestoreOrganizationOptions(importGlobal, allowPartial),
-                                    )
-                                    reviewed = null
-                                }
-                            },
-                            enabled =
-                                !busy &&
-                                    review.organization?.canRestore == true &&
-                                    (review.organization.partial.not() || allowPartial),
-                        ) {
-                            Text(stringResource(R.string.remote_gallery))
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                folderTask = id
-                                folderPicker.launch(Unit)
-                            },
-                            enabled = !busy,
-                        ) {
-                            Text(stringResource(R.string.remote_restore_folder))
-                        }
-                    }
+            onRestoreToGallery = {
+                action {
+                    controller.restoreReviewed(
+                        id,
+                        true,
+                        null,
+                        LocalRestoreOrganizationOptions(importGlobal, allowPartial),
+                    )
+                    reviewed = null
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { reviewed = null }) {
-                    Text(stringResource(R.string.remote_back))
-                }
+            onRestoreToFolder = {
+                folderTask = id
+                folderPicker.launch(Unit)
             },
+            onDismiss = { reviewed = null },
         )
-    }
-}
-
-@Composable
-private fun LabelledCheck(checked: Boolean, onChange: (Boolean) -> Unit, label: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Checkbox(checked, onChange)
-        Text(label, Modifier.weight(1f).padding(top = 12.dp))
     }
 }
 
@@ -861,7 +788,7 @@ private fun RemoteProfileEditor(
                                 onClick = {
                                     protocol = value
                                     fieldErrors = emptyMap()
-                                    port = if (value == RemoteProtocol.SFTP) "22" else "445"
+                                    port = value.defaultPort(tls = true).toString()
                                     if (value == RemoteProtocol.SFTP && root.isEmpty()) root = "/"
                                     if (value == RemoteProtocol.SMB && root == "/") root = ""
                                     if (value == RemoteProtocol.SMB) keyAuth = false

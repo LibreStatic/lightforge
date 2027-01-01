@@ -125,7 +125,7 @@ object ExifGpsWriter {
         uri: Uri,
         coordinate: GeoCoordinate?,
         cacheDir: File,
-    ): GeoEditWriteResult = applyToDescriptor(originalOpener(resolver, uri), coordinate, cacheDir)
+    ): GeoEditWriteResult = applyToDescriptor(originalOpener(resolver, uri), coordinate, cacheDir, mediaPathOf(resolver, uri))
 
     /** Writes [snapshot] back into the file behind [uri], with the same safety as [applyToUri]. */
     suspend fun restoreToUri(
@@ -133,13 +133,15 @@ object ExifGpsWriter {
         uri: Uri,
         snapshot: GpsSnapshot,
         cacheDir: File,
-    ): GeoEditWriteResult = restoreToDescriptor(originalOpener(resolver, uri), snapshot, cacheDir)
+    ): GeoEditWriteResult = restoreToDescriptor(originalOpener(resolver, uri), snapshot, cacheDir, mediaPathOf(resolver, uri))
 
     internal suspend fun applyToDescriptor(
         open: (String) -> ParcelFileDescriptor?,
         coordinate: GeoCoordinate?,
         cacheDir: File,
+        path: String? = null,
     ): GeoEditWriteResult = rewrite(open, cacheDir,
+        path = path,
         transform = { file -> apply(file, coordinate) },
         verify = { file, _ ->
             val after = read(file)
@@ -153,7 +155,9 @@ object ExifGpsWriter {
         open: (String) -> ParcelFileDescriptor?,
         snapshot: GpsSnapshot,
         cacheDir: File,
+        path: String? = null,
     ): GeoEditWriteResult = rewrite(open, cacheDir,
+        path = path,
         transform = { file -> restore(file, snapshot) },
         verify = { file, _ -> read(file) == snapshot },
     )
@@ -163,7 +167,8 @@ object ExifGpsWriter {
         cacheDir: File,
         transform: (File) -> GpsSnapshot,
         verify: (File, GpsSnapshot) -> Boolean,
-    ): GeoEditWriteResult = when (val result = SafeExifRewrite.rewrite(open, cacheDir, "geo-edit", transform, verify)) {
+        path: String?,
+    ): GeoEditWriteResult = when (val result = SafeExifRewrite.rewrite(open, cacheDir, "geo-edit", transform, verify, path)) {
         is SafeRewriteResult.Written -> GeoEditWriteResult.Written(result.original)
         is SafeRewriteResult.Failed -> GeoEditWriteResult.Failed(
             when (result.reason) {

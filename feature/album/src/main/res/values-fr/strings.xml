@@ -1,4 +1,4 @@
-<resources><string name="album_untitled">Album sans titre</string><string name="album_volume_unavailable">Stockage indisponible</string><string name="album_volume_unavailable_body">Reconnectez le stockage pour afficher cet album.</string><string name="album_all">Tout</string><string name="album_photos">Photos</string><string name="album_videos">Vidéos</string><string name="album_newest">Plus récent</string><string name="album_oldest">Plus ancien</string><string name="album_empty">Album vide</string><string name="album_empty_body">Les médias ajoutés apparaîtront ici.</string><string name="album_photo">Photo</string><string name="album_video">Vidéo</string>
+<resources><string name="album_untitled">Album sans titre</string><string name="album_volume_unavailable">Stockage indisponible</string><string name="album_volume_unavailable_body">Reconnectez le stockage pour afficher cet album.</string><string name="album_all">Tout</string><string name="album_photos">Photos</string><string name="album_videos">Vidéos</string><string name="album_audio">Audio</string><string name="album_newest">Plus récent</string><string name="album_oldest">Plus ancien</string><string name="album_empty">Album vide</string><string name="album_empty_body">Les médias ajoutés apparaîtront ici.</string><string name="album_no_match">Rien ne correspond à ce filtre</string><string name="album_no_match_body">Choisissez Tout pour voir tout l’album.</string><string name="album_photo">Photo</string><string name="album_video">Vidéo</string>
     <string name="album_rename">Renommer l’album</string>
     <string name="album_rename_title">Renommer l’album</string>
     <string name="album_rename_body">Seul le nom de l’album change. Vos photos et vidéos restent à leur emplacement.</string>
@@ -34,4 +34,7 @@
     <string name="album_cover_action">Choisir la couverture</string>
     <string name="album_rename_folder">Renommer le dossier</string>
     <string name="album_slideshow">Diaporama</string>
+    <string name="album_add_photos">Ajouter des photos</string>
+    <string name="album_empty_add_body">Choisissez les photos et vidéos à réunir ici.</string>
+    <string name="album_side_panel_more">Options pour %1$s</string>
 </resources>

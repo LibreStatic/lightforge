@@ -36,7 +36,8 @@ private const val MaxSidecars = 4
 @Composable
 internal fun rememberVideoSubtitleRoute(
     controller: VideoViewerController?,
-    media: TimelineMedia,
+    /** Null for a video of a server, which has no folder on this device to look for subtitles in. */
+    media: TimelineMedia?,
     viewModel: GalleryViewModel,
 ): (() -> Unit)? {
     val context = LocalContext.current
@@ -75,9 +76,9 @@ internal fun rememberVideoSubtitleRoute(
     }
 
     // Looking beside the video needs the all-files permission, which only non-Play builds can hold.
-    LaunchedEffect(controller, media.key, advancedActive) {
+    LaunchedEffect(controller, media?.key, advancedActive) {
         val active = controller ?: return@LaunchedEffect
-        if (!BuildConfig.ALL_FILES_ACCESS || !advancedActive || media.kind != MediaKind.Video) return@LaunchedEffect
+        if (!BuildConfig.ALL_FILES_ACCESS || !advancedActive || media?.kind != MediaKind.Video) return@LaunchedEffect
         val uri = viewModel.mediaUri(media)
         val found = withContext(Dispatchers.IO) {
             val path = context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)

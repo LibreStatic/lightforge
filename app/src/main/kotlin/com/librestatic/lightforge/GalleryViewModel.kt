@@ -1,5 +1,9 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.mediastore.libraryType
+import com.librestatic.lightforge.core.data.hideKey
+import com.librestatic.lightforge.feature.places.namedPlaces
+import com.librestatic.lightforge.feature.places.toPlaceSuggestions
 import com.librestatic.lightforge.core.annotation.AnnotationShape
 import com.librestatic.lightforge.core.annotation.AnnotationPoint
 import com.librestatic.lightforge.core.thumbnail.isViewerAnimated
@@ -22,6 +26,13 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import android.util.Log
+import com.librestatic.lightforge.core.model.EditorSaveProgress
+import com.librestatic.lightforge.core.model.EditorSaveStage
+import com.librestatic.lightforge.core.model.SaveProgressThrottle
+import com.librestatic.lightforge.core.model.withPendingSaveTiles
+import com.librestatic.lightforge.feature.photos.PendingEditorSave
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlin.math.roundToInt
 import com.librestatic.lightforge.core.mediastore.VolumeGeneration
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -29,8 +40,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
+import androidx.paging.flatMap
+import com.librestatic.lightforge.core.data.LibraryMarks
 import com.librestatic.lightforge.core.data.MomentRepository
 import com.librestatic.lightforge.core.data.withAnnotationReasons as withDataAnnotationReasons
+import com.librestatic.lightforge.core.data.fileNameQueryOf
+import com.librestatic.lightforge.core.data.withFileNamesFirst
+import com.librestatic.lightforge.core.search.FileNameQuery
 import com.librestatic.lightforge.core.database.ArchivedMediaEntity
 import com.librestatic.lightforge.core.database.StorageCategoryRow
 import com.librestatic.lightforge.core.database.StorageFolderRow
@@ -41,6 +57,7 @@ import com.librestatic.lightforge.core.database.MomentMemberRow
 import com.librestatic.lightforge.core.database.MomentSummaryRow
 import com.librestatic.lightforge.core.data.GalleryTimelineRepository
 import com.librestatic.lightforge.core.data.GalleryAlbumRepository
+import com.librestatic.lightforge.feature.photos.PhotosGrouping
 import com.librestatic.lightforge.core.data.GalleryTrashRepository
 import com.librestatic.lightforge.core.data.GalleryArchiveRepository
 import com.librestatic.lightforge.core.data.GalleryActivityRepository
@@ -59,8 +76,12 @@ import com.librestatic.lightforge.core.data.MediaStoreChangeMonitor
 import com.librestatic.lightforge.core.data.RoomMediaIndexStore
 import com.librestatic.lightforge.core.data.RoomSelectionTargetSource
 import com.librestatic.lightforge.core.data.RoomViewerMediaSource
+import com.librestatic.lightforge.core.data.ServerItemsRepository
 import com.librestatic.lightforge.core.data.GallerySearchIndexRepository
+import com.librestatic.lightforge.core.data.favoriteHits
+import com.librestatic.lightforge.core.data.foldsStacks
 import com.librestatic.lightforge.core.data.rawMediaIds
+import com.librestatic.lightforge.core.data.toTimelineMedia
 import com.librestatic.lightforge.core.search.DateChip
 import com.librestatic.lightforge.core.search.Hemisphere
 import com.librestatic.lightforge.core.search.ParsedSearchQuery
@@ -129,7 +150,11 @@ import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.CheapMediaDetails
 import com.librestatic.lightforge.core.model.ExifLoadResult
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.isAudio
+import com.librestatic.lightforge.core.model.isOnDevice
+import com.librestatic.lightforge.core.model.isServer
 import com.librestatic.lightforge.core.model.TimelineAnchor
+import com.librestatic.lightforge.core.model.TimelineDayBucket
 import com.librestatic.lightforge.core.model.TimelineEntry
 import com.librestatic.lightforge.core.model.TimelineIndex
 import com.librestatic.lightforge.core.model.TechnicalMediaDetails
@@ -145,9 +170,8 @@ import com.librestatic.lightforge.core.preferences.VideoResumePolicy
 import com.librestatic.lightforge.core.preferences.FavoriteBackupRecord
 import com.librestatic.lightforge.core.preferences.DismissibleWarning
 import com.librestatic.lightforge.core.preferences.GalleryBackupCodec
-import com.librestatic.lightforge.core.editing.image.PhotoExportOutcome
+import com.librestatic.lightforge.core.preferences.GalleryBackupPayload
 import com.librestatic.lightforge.core.editing.image.PhotoAutoEnhancementAnalyzer
-import com.librestatic.lightforge.core.editing.image.PhotoExportFailureKind
 import com.librestatic.lightforge.core.editing.image.PhotoExportWarning
 import com.librestatic.lightforge.core.editing.image.PhotoImageRenderer
 import com.librestatic.lightforge.core.editing.image.AutoStraighten
@@ -156,10 +180,8 @@ import com.librestatic.lightforge.core.editing.image.grade.PhotoGraders
 import com.librestatic.lightforge.core.editing.image.grade.PhotoLut
 import com.librestatic.lightforge.core.editing.image.grade.PhotoLutBaker
 import com.librestatic.lightforge.feature.photoeditor.PhotoCustomLook
-import com.librestatic.lightforge.core.editing.video.Media3VideoExporter
 import com.librestatic.lightforge.core.editing.video.VideoEditRecipe
 import com.librestatic.lightforge.core.editing.video.VideoGeometry
-import com.librestatic.lightforge.core.editing.video.VideoExportRequest
 import com.librestatic.lightforge.core.editing.video.CubeLut
 import com.librestatic.lightforge.core.editing.video.CustomLutOption
 import com.librestatic.lightforge.core.editing.video.LogProfileDetector
@@ -183,8 +205,6 @@ import com.librestatic.lightforge.core.database.MediaItemEntity
 import com.librestatic.lightforge.core.database.PhysicalAlbumRow
 import com.librestatic.lightforge.core.raw.DngCameraFramingReader
 import com.librestatic.lightforge.core.raw.RawDeveloper
-import com.librestatic.lightforge.core.raw.RawExportFailureKind
-import com.librestatic.lightforge.core.raw.RawExportOutcome
 import com.librestatic.lightforge.core.raw.RawPreviewSession
 import com.librestatic.lightforge.core.raw.isRawMimeOrName
 import com.librestatic.lightforge.core.selection.SelectionReducer
@@ -192,11 +212,11 @@ import com.librestatic.lightforge.core.selection.SelectionSpec
 import com.librestatic.lightforge.core.selection.MediaQuery
 import com.librestatic.lightforge.core.thumbnail.NativeImageDecoder
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
+import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 import com.librestatic.lightforge.feature.collections.CleanupDuplicateGroupUi
 import com.librestatic.lightforge.feature.collections.CleanupList
 import com.librestatic.lightforge.feature.collections.CleanupSection
 import com.librestatic.lightforge.feature.collections.CleanupUiState
-import com.librestatic.lightforge.feature.collections.cleanupFolderLabel
 import com.librestatic.lightforge.feature.collections.LocalMeUiState
 import com.librestatic.lightforge.feature.collections.MomentMemberUi
 import com.librestatic.lightforge.feature.collections.PeopleUiState
@@ -210,6 +230,7 @@ import com.librestatic.lightforge.feature.viewer.PhotoPreviewTransition
 import com.librestatic.lightforge.feature.viewer.PhotoViewerPipeline
 import com.librestatic.lightforge.feature.viewer.ViewerAdjacentPreloadPlanner
 import com.librestatic.lightforge.feature.viewer.ViewerUiState
+import com.librestatic.lightforge.feature.viewer.viewerNeighbourAfterRemoval
 import com.librestatic.lightforge.feature.photoeditor.PhotoEditorContentState
 import com.librestatic.lightforge.feature.photoeditor.PhotoPoint
 import com.librestatic.lightforge.feature.photoeditor.eraseRegionsFor
@@ -233,10 +254,13 @@ import com.librestatic.lightforge.feature.semanticsearch.SemanticAnalysisPriorit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filter
@@ -246,12 +270,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.callbackFlow
@@ -259,6 +287,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -286,6 +315,8 @@ import android.webkit.MimeTypeMap
 import javax.inject.Inject
 import org.json.JSONObject
 import com.librestatic.lightforge.core.model.ViewerMedia
+import com.librestatic.lightforge.core.model.ViewerStack
+import com.librestatic.lightforge.core.model.holding
 
 enum class LibraryEngineState { Starting, Indexing, Ready, PermissionRequired, Error }
 
@@ -301,12 +332,18 @@ data class GallerySearchUiState(
     val error: Boolean = false,
     /** Semantic search threw; results are keyword-only. Distinct from "no results". */
     val semanticUnavailable: Boolean = false,
+    /** Opened from the Dogs or Cats collection: lists exactly the photos its tile counts. */
+    val petCollectionOnly: Boolean = false,
 )
 
 internal fun GallerySearchUiState.withEditedQuery(value: String): GallerySearchUiState {
     if (value == query) return this
     return GallerySearchUiState(query = value, terminal = value.isBlank())
 }
+
+/** Whether searching for [raw] replaces the results instead of reading the same ones again. */
+internal fun GallerySearchUiState.isAnotherSearch(raw: String, petCollectionOnly: Boolean): Boolean =
+    query.trim() != raw || this.petCollectionOnly != petCollectionOnly
 
 data class PhotoEditorSession(
     val source: EditorMediaSource,
@@ -374,7 +411,6 @@ data class EditorMediaSource(
 }
 
 /** The experimental eraser and subject clip decode one full-size bitmap; larger photos are refused. */
-private const val EXPERIMENTAL_PHOTO_MAX_PIXELS = 24_000_000L
 
 /** Long side of the Filters tab thumbnails, and of the reference photo decoded for My filters. */
 private const val LOOK_THUMBNAIL_PX = 160
@@ -416,6 +452,17 @@ data class QuickSlowMotionSaveState(
 )
 
 private const val LibraryLogTag = "LightforgeLibrary"
+
+/** "Select all" in Search reads at most this many more pages of results. */
+private const val MaxSearchPagesToSelect = 100
+private const val EditorSaveLogTag = "LightforgeEditorSave"
+private const val EditorOpeningTag = "LightforgeEditorOpen"
+/** Longest side of the placeholder picture a background save leaves in Photos. */
+private const val PendingSavePreviewPx = 512
+/** How long a finished background save waits for its real tile before the placeholder goes anyway. */
+private const val PendingEditorSaveFallbackMillis = 6_000L
+/** The cards and day counts above Photos arrive one after another; they are saved together. */
+private const val LaunchPhotosSettledMillis = 300L
 private const val VIDEO_ANNOTATION_COALESCE_MILLIS = 1_500L
 
 private data class GalleryRuntime(
@@ -423,7 +470,9 @@ private data class GalleryRuntime(
     val timeline: GalleryTimelineRepository,
     val scanner: InitialMediaScanner,
     val synchronizer: IncrementalMediaSynchronizer,
+    val indexStore: com.librestatic.lightforge.core.data.HeldTrashIndexStore,
     val generations: MediaStoreGenerationProbe,
+    val audio: com.librestatic.lightforge.core.data.AudioSynchronizer,
     var thumbnails: ThumbnailLoader,
     val motionKeyFrames: com.librestatic.lightforge.core.data.MotionKeyFrameRepository,
     val thumbnailFactory: () -> ThumbnailLoader,
@@ -432,6 +481,8 @@ private data class GalleryRuntime(
     val albums: GalleryAlbumRepository,
     val trash: GalleryTrashRepository,
     val archive: GalleryArchiveRepository,
+    val serverItems: ServerItemsRepository,
+    val marks: LibraryMarks,
     val activity: GalleryActivityRepository,
     val highlights: GalleryHighlightsRepository,
     val queryMedia: GalleryQueryMediaRepository,
@@ -444,6 +495,9 @@ private data class GalleryRuntime(
     var monitor: MediaStoreChangeMonitor? = null,
 )
 
+/** Far above what an export of a very large library takes. */
+private const val MaxSettingsFileBytes = 64 * 1024 * 1024
+
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class GalleryViewModel @Inject constructor(
@@ -454,6 +508,53 @@ class GalleryViewModel @Inject constructor(
     private val advancedStatus: AdvancedStorageStatus,
 ) : AndroidViewModel(application) {
     private val runtime = MutableStateFlow<GalleryRuntime?>(null)
+    /** What the app showed last, to open with it while the library loads. */
+    internal val launchView = LaunchView(
+        application.noBackupFilesDir, viewModelScope,
+        usable = permissions.access.value.let {
+            it.images != com.librestatic.lightforge.core.model.GrantLevel.None || it.videos != com.librestatic.lightforge.core.model.GrantLevel.None
+        },
+        connectedVolumes = { connectedVolumeNames(application) },
+    )
+    private val folderViews = FolderViewCache(
+        application.noBackupFilesDir,
+        usable = {
+            permissions.access.value.let {
+                it.images != com.librestatic.lightforge.core.model.GrantLevel.None || it.videos != com.librestatic.lightforge.core.model.GrantLevel.None
+            }
+        },
+        connectedVolumes = { connectedVolumeNames(getApplication()) },
+    )
+
+    /**
+     * [keys] are being removed from the library, which is also how a photo moved to the private album leaves it: what
+     * was kept to show them at once is removed now, before the system is even asked.
+     */
+    private fun forgetSaved(keys: Set<MediaKey>) {
+        if (keys.isEmpty()) return
+        folderViews.forget(keys)
+        viewModelScope.launch { launchView.forget(keys) }
+    }
+
+    /** [keys] stayed after all. */
+    private fun allowSaved(keys: Set<MediaKey>) {
+        folderViews.allow(keys)
+        launchView.allow(keys)
+    }
+
+    /** Copies of [keys] went to the private album; the originals may go next. */
+    internal fun dropSaved(keys: Set<MediaKey>) {
+        viewModelScope.launch(Dispatchers.IO) { folderViews.drop(keys) }
+        viewModelScope.launch { launchView.forget(keys); launchView.allow(keys) }
+    }
+
+    /** Keeps the top of a folder for the next time it is opened. */
+    internal fun saveFolderView(request: AlbumRequest, rows: List<TimelineMedia>, days: List<TimelineDayBucket>) {
+        if (rows.any { it.key in pendingLibraryRemovals.value }) return
+        viewModelScope.launch(Dispatchers.IO) { folderViews.save(request, rows, days) }
+    }
+
+    internal val timelineLook = PhotosTimelineLookStore(application.noBackupFilesDir, viewModelScope, runtime.map { it?.database })
     private val mutableEngineState = MutableStateFlow(LibraryEngineState.Starting)
     private val mutableSearch = MutableStateFlow(GallerySearchUiState())
     val search = mutableSearch.asStateFlow()
@@ -644,13 +745,19 @@ class GalleryViewModel @Inject constructor(
         completionTimes = { dao, since -> dao.labelCompletionTimes(ImageLabelMlEngine.ModelVersion, since) },
     )
     private val petRefreshGeneration = MutableStateFlow(0L)
-    val petSummary = combine(runtime.filterNotNull(), petRefreshGeneration) { current, _ -> current }
+    /** Null until the first read. */
+    internal val loadedPets = combine(runtime.filterNotNull(), petRefreshGeneration) { current, _ -> current }
         .flatMapLatest { PetCollectionRepository(it.database).summary() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, PetCollectionSummary())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val petSummary = loadedPets.filterNotNull().stateIn(viewModelScope, SharingStarted.Eagerly, PetCollectionSummary())
     private val peopleRefreshGeneration = MutableStateFlow(0L)
+    private val mutablePeopleRead = MutableStateFlow(false)
+    /** False while [peopleSummaries] is only empty because it has not been read. */
+    val peopleRead = mutablePeopleRead.asStateFlow()
     val peopleSummaries = combine(runtime.filterNotNull(), peopleRefreshGeneration) { current, _ -> current }
         .flatMapLatest { PeopleRepository(it.database).people() }
         .map { rows -> rows.map(::personCard) }
+        .onEach { mutablePeopleRead.value = true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val hiddenPeopleSummaries = combine(runtime.filterNotNull(), peopleRefreshGeneration) { current, _ -> current }
         .flatMapLatest { PeopleRepository(it.database).hiddenPeople() }
@@ -688,9 +795,19 @@ class GalleryViewModel @Inject constructor(
     // The counter makes a repeated jump to the same day (or to the newest photo) restart the pager.
     private data class TimelineJump(val anchor: TimelineAnchor?, val count: Long = 0)
     private val mutableTimelineJump = MutableStateFlow(TimelineJump(null))
+    private var timelinePosition: TimelineAnchor? = null
+    private var timelinePositionKnown = false
+
+    /** The rows the Photos grid shows now; null at the newest end. A reload of the same view resumes there. */
+    fun onTimelinePositionChange(position: TimelineAnchor?) {
+        timelinePosition = position
+        timelinePositionKnown = true
+    }
 
     /** Restarts the timeline at [anchor]'s day, or at the newest photo when null. */
     fun jumpTimeline(anchor: TimelineAnchor?) {
+        timelinePosition = null
+        timelinePositionKnown = false
         mutableTimelineJump.update { TimelineJump(anchor, it.count + 1) }
     }
 
@@ -701,6 +818,8 @@ class GalleryViewModel @Inject constructor(
      */
     private val pendingLibraryRemovals = MutableStateFlow<Set<MediaKey>>(emptySet())
     private val pendingTrashRemovals = MutableStateFlow<Set<MediaKey>>(emptySet())
+    /** What the library grids hide right now, for counts kept outside this view model. */
+    internal val hiddenLibraryItems = pendingLibraryRemovals.asStateFlow()
 
     private fun <T : Any> Flow<PagingData<T>>.withoutPending(
         pending: MutableStateFlow<Set<MediaKey>>,
@@ -751,44 +870,134 @@ class GalleryViewModel @Inject constructor(
     fun hiddenOverlayRow(key: MediaKey): com.librestatic.lightforge.core.mediastore.HiddenMediaRow? =
         hiddenOverlayRows.value.firstOrNull { it.volumeName == key.volumeName && it.mediaStoreId == key.mediaStoreId }
 
+    private val serverPhotos = (application as LightforgeApplication).serverPhotos
+
+    /** Whether Photos has photos of servers. Without them it asks the library exactly what it always did. */
+    private val serversShown = serverPhotos.shown.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+    /** The kinds of audio that are among the photos: none unless the person asked for it. */
+    private val audioShown = gallerySettings.map { if (it.audio.mixIntoLibrary) it.audio.kinds else emptySet() }.distinctUntilChanged()
+
+    /** What Photos has besides the photos of the device: the ones of servers, and audio. */
+    private val mixedIn = combine(serversShown, audioShown, ::Pair).distinctUntilChanged()
+
+    /** The file on its server, or null when it is not in Photos any more. */
+    internal suspend fun serverRef(key: MediaKey): com.librestatic.lightforge.feature.remotealbums.RemoteMediaRef? = serverPhotos.ref(key)
+
+    /** The photo of Photos for a file of a server; null when Photos does not show it. */
+    internal suspend fun serverPhoto(ref: com.librestatic.lightforge.feature.remotealbums.RemoteMediaRef): TimelineMedia? =
+        serverPhotos.item(ref)?.toTimelineMedia()
+
     val timeline: Flow<PagingData<TimelineEntry>> by lazy {
-        combine(gallerySettings.map { it.library }, selection.map {
-            it !is SelectionSpec.Explicit || it.keys.isNotEmpty()
-        }, hiddenOverlayRows) { library, selecting, hidden -> Triple(library, selecting, hidden.map { it.toOverlayMedia() }) }
+        combine(gallerySettings.map { it.library }, hiddenOverlayRows, mixedIn) { library, hidden, mixed ->
+            Triple(library, hidden.map { it.toOverlayMedia() }, mixed)
+        }
             .distinctUntilChanged()
-            .flatMapLatest { (library, selecting, hidden) ->
+            .flatMapLatest { (library, hidden, mixed) ->
                 // A different library view has different rows, so an old jump target no longer applies.
                 if (library != previousTimelineLibrary) {
                     previousTimelineLibrary = library
                     mutableTimelineJump.value = TimelineJump(null)
+                    timelinePosition = null
+                    timelinePositionKnown = false
                 }
-                mutableTimelineJump.flatMapLatest { (anchor) ->
+                // Showing or hiding the hidden items needs a new list. Starting it at the last jump (or the top)
+                // dropped the rows on screen and threw the grid to an unrelated day. Selecting must never get
+                // here: stacks stay folded, because opening them moved the photos under the finger.
+                // Only a date order can be resumed by date.
+                val position = timelinePosition
+                var resuming = timelinePositionKnown && library.sort == com.librestatic.lightforge.core.preferences.LibrarySort.DateTaken
+                mutableTimelineJump.flatMapLatest { (jumped) ->
+                    val anchor = if (resuming) position else jumped
+                    resuming = false
                     runtime.filterNotNull().flatMapLatest {
                         it.timeline.timeline(
                             ZoneId.systemDefault(),
                             library,
-                            collapseStacks = !selecting,
+                            collapseStacks = true,
                             anchor = anchor,
                             hidden = hidden,
+                            servers = mixed.first,
+                            audio = mixed.second,
                         )
                     }
                 }
             }.cachedIn(viewModelScope)
             .withoutPending(pendingLibraryRemovals) { (it as? TimelineEntry.Media)?.value?.key }
+            .combine(mutableEmptiedDays) { data, emptied ->
+                if (emptied.isEmpty()) data else data.filter { entry ->
+                    entry !is TimelineEntry.DayHeader || entry.epochDay !in emptied ||
+                        entry.granularity != com.librestatic.lightforge.core.model.TimelineGrouping.Day
+                }
+            }
+            .withPendingEditorSaveTiles()
+            // The saved rows are there from the first frame; Paging keeps them until the library's first page arrives.
+            .let { live ->
+                val saved = launchView.photos ?: return@let live
+                live.startingWith(fixedPage(saved.rows), viewModelScope)
+            }
     }
+
+    /** Keeps the top of Photos for the next launch; called by the timeline whenever it settles. */
+    internal suspend fun saveLaunchPhotos(
+        rows: List<TimelineEntry>,
+        pictures: List<com.librestatic.lightforge.core.thumbnail.ThumbnailRequest>,
+        loader: ThumbnailLoader,
+    ) {
+        if (loader === launchView.loader) return
+        suspend fun save(cards: List<com.librestatic.lightforge.core.data.GalleryHighlight>, index: TimelineIndex?) = launchView.save(
+            SavedPhotos(rows, index?.days?.map { it.copy(cover = null) }, cards, java.time.LocalDate.now().toEpochDay()),
+            pictures + cards.map { it.photosCardRequest() }, loader,
+        )
+        // Checking a large library takes longer than many visits last. With nothing saved yet the next launch
+        // would show the app loading again, so what is on screen now is kept at once, even if it gets cut short.
+        if (!launchView.hasPhotos) withContext(kotlinx.coroutines.NonCancellable) { save(highlights.value.cards, timelineIndex.value) }
+        // Before the first check the list can still be the one from last time.
+        mutableEngineState.first { it == LibraryEngineState.Ready }
+        combine(highlights, timelineIndex) { memories, index -> memories to index }
+            .debounce(LaunchPhotosSettledMillis)
+            .collectLatest { (memories, index) -> save(memories.cards, index) }
+    }
+
+    /**
+     * Places a placeholder tile right before the source of every background save (see [saveEditorCopyInBackground]).
+     * Only the set of saves matters here: progress is read by the tile itself, so a tick never re-submits the page data.
+     */
+    private fun Flow<PagingData<TimelineEntry>>.withPendingEditorSaveTiles(): Flow<PagingData<TimelineEntry>> =
+        combine(
+            this,
+            mutablePendingEditorSaves.map { saves -> saves.map(PendingEditorSave::toSlot) }.distinctUntilChanged(),
+        ) { data, slots ->
+            if (slots.isEmpty()) data else {
+                val seen = HashSet<MediaKey>()
+                data.flatMap { entry -> withPendingSaveTiles(entry, slots, seen) { removePendingEditorSave(it.id) } }
+            }
+        }
     private var previousTimelineLibrary: com.librestatic.lightforge.core.preferences.LibrarySettings? = null
+
+    /** Days whose every item is hidden while its move to trash settles; their headers hide too. */
+    private val mutableEmptiedDays = MutableStateFlow<Set<Long>>(emptySet())
+
+    private suspend fun pendingRemovalRows(keys: Set<MediaKey>) = withContext(Dispatchers.IO) {
+        val dao = runtime.value?.database?.libraryDao() ?: return@withContext emptyList()
+        keys.mapNotNull { dao.media(it.volumeName, it.mediaStoreId) }
+    }
 
     /** Day histogram behind the timeline scrubber; null when the current sort has no dates. */
     val timelineIndex: kotlinx.coroutines.flow.StateFlow<TimelineIndex?> by lazy {
-        combine(gallerySettings.map { it.library }, selection.map {
-            it !is SelectionSpec.Explicit || it.keys.isNotEmpty()
-        }) { library, selecting -> library to selecting }
+        combine(gallerySettings.map { it.library }, mixedIn, ::Pair)
             .distinctUntilChanged()
-            .flatMapLatest { (library, selecting) ->
+            .flatMapLatest { (library, mixed) ->
                 runtime.filterNotNull().flatMapLatest {
-                    it.timeline.timelineIndex(library, collapseStacks = !selecting)
+                    it.timeline.timelineIndex(library, collapseStacks = true, servers = mixed.first, audio = mixed.second)
                 }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            }.combine(pendingLibraryRemovals) { index, hidden -> index to hidden }
+            .mapLatest { (index, hidden) ->
+                val visible = if (index == null || hidden.isEmpty()) VisibleTimelineIndex(index, emptySet())
+                else index.withoutHidden(pendingRemovalRows(hidden), ZoneId.systemDefault())
+                mutableEmptiedDays.value = visible.emptiedDays
+                visible.index
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, launchView.photos?.index())
     }
     private val mutableBackupRecovery = MutableStateFlow(BackupRecoveryUiState())
     val backupRecovery = mutableBackupRecovery.asStateFlow()
@@ -817,16 +1026,29 @@ class GalleryViewModel @Inject constructor(
         viewModelScope, SharingStarted.Eagerly, null,
     )
     private val thumbnailEpoch = MutableStateFlow(0L)
-    val thumbnailLoader = combine(runtime, thumbnailEpoch) { active, _ -> active?.thumbnails }.stateIn(
+    val thumbnailLoader = combine(runtime, thumbnailEpoch) { active, _ -> active?.thumbnails ?: launchView.loader }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        null,
+        launchView.loader,
     )
-    val physicalAlbums: Flow<PagingData<AlbumSummary>> = runtime.filterNotNull()
-        .flatMapLatest { it.albums.physicalAlbums() }
+    // Reuse the complete folder picker query to detect collisions across paging boundaries.
+    private val physicalRows = runtime.filterNotNull()
+        .flatMapLatest { active -> active.database.libraryDao().physicalAlbumOptions().map { active.albums to it } }
+        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+    /** Items the grids already hide and the index still counts, per album. */
+    internal val hiddenAlbumItems = runtime.filterNotNull()
+        .flatMapLatest { it.albums.hiddenItemCounts(pendingLibraryRemovals) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val physicalAlbums: Flow<PagingData<AlbumSummary>> = physicalRows
+        .map { (albums, rows) -> albums to com.librestatic.lightforge.core.data.duplicateAlbumNames(rows) }
+        .distinctUntilChanged()
+        .flatMapLatest { (albums, duplicates) -> albums.physicalAlbums(duplicates) }
         .cachedIn(viewModelScope)
-    val galleryFolderOptions = runtime.filterNotNull()
-        .flatMapLatest { it.database.libraryDao().physicalAlbumOptions() }
+        .withoutHidden(hiddenAlbumItems)
+        .withAudioAlbums(
+            combine(runtime.filterNotNull(), audioShown, ::Pair).flatMapLatest { (active, kinds) -> audioAlbums(active.database, kinds) },
+        )
+    val galleryFolderOptions = physicalRows.map { it.second }
         .map { rows ->
             rows.filter(PhysicalAlbumRow::isAvailable).map { row ->
                 GalleryFolderOption(
@@ -842,14 +1064,15 @@ class GalleryViewModel @Inject constructor(
     val virtualAlbums: Flow<PagingData<AlbumSummary>> = runtime.filterNotNull()
         .flatMapLatest { it.albums.virtualAlbums() }
         .cachedIn(viewModelScope)
+        .withoutHidden(hiddenAlbumItems)
     val trash: Flow<PagingData<TimelineMedia>> = runtime.filterNotNull()
         .flatMapLatest { it.trash.trash() }
         .cachedIn(viewModelScope)
         .withoutPending(pendingTrashRemovals) { it.key }
     val trashCount = runtime.filterNotNull().flatMapLatest { it.trash.countFlow() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
-    val archive: Flow<PagingData<TimelineMedia>> = runtime.filterNotNull()
-        .flatMapLatest { it.archive.media() }
+    val archive: Flow<PagingData<TimelineMedia>> = combine(runtime.filterNotNull(), serversShown, ::Pair)
+        .flatMapLatest { (active, servers) -> active.archive.media(servers) }
         .cachedIn(viewModelScope)
         .withoutPending(pendingLibraryRemovals) { it.key }
     val memoryExclusionRepository = runtime.map { active ->
@@ -884,6 +1107,73 @@ class GalleryViewModel @Inject constructor(
         catch (_: Exception) { null }
     }
 
+    /** The viewer's changes to the stack on screen. */
+    internal val viewerStacks = ViewerStackController(
+        viewModelScope, GalleryPhotoStackEdits { photoStackRepository.value }, ::showChangedStack,
+    )
+
+    private fun showChangedStack(moveTo: TimelineMedia?, from: MediaKey?) {
+        val current = mutableCurrentMedia.value ?: return
+        if (moveTo != null && current.key == from) selectViewerMedia(moveTo, forceWindowReload = true)
+        else reloadViewerWindow(current)
+    }
+
+    /** Groups the selection and leaves the person where they are; the snackbar offers to look at the stack. */
+    fun stackSelection() {
+        val count = mutableSelectionCount.value.toInt()
+        viewModelScope.launch {
+            val id = createSelectedPhotoStack()
+            viewerStacks.notify(if (id == null) PhotoStackNotice.CreateFailed else PhotoStackNotice.Created(id, count))
+        }
+    }
+
+    /** The photos of a stack that are still in the library, in its own order. */
+    fun stackPhotos(id: String): Flow<List<TimelineMedia>> =
+        photoStackRepository.filterNotNull().flatMapLatest { it.photos(id) }
+            .combine(pendingLibraryRemovals) { photos, hidden -> photos.filterNot { it.key in hidden } }
+
+    fun selectAllOfStack(id: String) {
+        viewModelScope.launch { stackPhotos(id).first().forEach { setMediaSelected(it, true) } }
+    }
+
+    /** Shows a stack in the viewer at its main photo. False when none of its photos can be shown now. */
+    suspend fun openPhotoStack(id: String): Boolean {
+        val active = runtime.value ?: return false
+        val photo = photoStackRepository.value?.openingPhoto(id) ?: return false
+        // A filtered library may leave the stack out; then it opens among all the photos.
+        val library = currentLibraryQuery()
+        val query = if (active.viewerMedia.stackOf(library, photo.key) != null) library
+            else MediaQuery(archiveMode = MediaQuery.ArchiveMode.Include)
+        openMedia(photo, query)
+        return true
+    }
+
+    /** Goes back to the viewer after the Stacks surface; false when there is nothing left to show there. */
+    suspend fun reopenViewerAfterStacks(stackId: String?): Boolean {
+        val current = mutableCurrentMedia.value ?: return false
+        val left = if (stackId == null) emptyList() else stackPhotos(stackId).first()
+        val next = left.firstOrNull { it.key == current.key }
+            ?: current.takeIf { photo ->
+                val row = runtime.value?.database?.libraryDao()?.media(photo.key.volumeName, photo.key.mediaStoreId)
+                row != null && row.isAccessible && !row.isTrashed && photo.key !in pendingLibraryRemovals.value
+            }
+            ?: left.firstOrNull()
+            ?: return false
+        selectViewerMedia(next, forceWindowReload = true)
+        return true
+    }
+
+    /** Moves every photo of [stack] but [keep] to the trash, with the same request and undo as any other move. */
+    fun trashStackExcept(stack: ViewerStack, keep: MediaKey) {
+        val targets = stack.othersThan(keep).map { MediaActionTarget(it.key, it.kind) }
+        if (targets.isEmpty()) return
+        beginTargetsAction(targets, MediaAction.Trash(true), canWaitForUndo = viewerQuery.scope.hidesTrashedAtOnce())
+    }
+
+    fun viewerNeighbourAfterTrash(media: TimelineMedia): TimelineMedia? = mutableViewerState.value.let { viewer ->
+        viewerNeighbourAfterRemoval(viewer.items, viewer.stacks.holding(media.key), media.key)
+    }
+
     val documentRepository = runtime.map { active ->
         active?.let { com.librestatic.lightforge.core.data.GalleryDocumentRepository(it.database) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -915,30 +1205,53 @@ class GalleryViewModel @Inject constructor(
         catch (_: Exception) { false }
     }
 
-    val archiveCount = runtime.filterNotNull().flatMapLatest { it.archive.count() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+    /** Null until it has been counted. */
+    val archiveTotal = combine(runtime.filterNotNull(), serversShown, ::Pair)
+        .flatMapLatest { (active, servers) ->
+            if (servers) active.archive.count().combine(active.serverItems.archivedCount()) { device, server -> device + server }
+            else active.archive.count()
+        }
+        .stateIn<Long?>(viewModelScope, SharingStarted.Eagerly, null)
+    val archiveCount = archiveTotal.map { it ?: 0L }.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     val activity = runtime.filterNotNull().flatMapLatest { it.activity.latest() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<GalleryActivityEvent>())
-    val highlights = runtime.filterNotNull().flatMapLatest { it.highlights.highlights(ZoneId.systemDefault()) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<GalleryHighlight>())
+    internal val highlights = memoryCards(
+        shown = gallerySettingsRepository.settings.map { it.thumbnails.showMemories },
+        hidden = gallerySettingsRepository.hiddenMemoryCards,
+        library = runtime.map { it?.highlights },
+        saved = launchView.photos?.highlightsOn().orEmpty(),
+        scope = viewModelScope,
+    )
     private val mutableSelectedHighlight = MutableStateFlow<GalleryHighlight?>(null)
     val selectedHighlight = mutableSelectedHighlight.asStateFlow()
-    val highlightMedia: Flow<PagingData<TimelineMedia>> = runtime.filterNotNull()
-        .flatMapLatest { active ->
-            mutableSelectedHighlight.filterNotNull().flatMapLatest { active.queryMedia.media(it.query) }
-        }
-        .cachedIn(viewModelScope)
-        .withoutPending(pendingLibraryRemovals) { it.key }
-    val momentSummaries = runtime.filterNotNull().flatMapLatest { it.moments.summaries() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<MomentSummaryRow>())
-    private val albumRequest = MutableStateFlow<AlbumRequest?>(null)
-    val albumMedia: Flow<PagingData<TimelineMedia>> = runtime.filterNotNull()
-        .flatMapLatest { active ->
-            albumRequest.filterNotNull().flatMapLatest { request ->
-                active.albums.media(request.key, request.filter, request.sort)
+    internal val highlightPages = mutableSelectedHighlight.pagesByKey(viewModelScope) { highlight, scope ->
+        runtime.filterNotNull()
+            .flatMapLatest { it.queryMedia.media(highlight.query) }
+            .cachedIn(scope)
+            .withoutPending(pendingLibraryRemovals) { it.key }
+    }
+    /** Null until the first read. */
+    internal val loadedMoments = runtime.filterNotNull().flatMapLatest { it.moments.summaries() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val momentSummaries = loadedMoments.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    internal val albumListings = AlbumListings<TimelineMedia>(
+        viewModelScope,
+        media = { request, scope ->
+            runtime.filterNotNull()
+                .flatMapLatest { active ->
+                    flowOf(request).withShuffle { it.sort }.flatMapLatest { (wanted, seed) ->
+                        active.albums.media(wanted.key, wanted.filter, wanted.sort, seed, jumping = true)
+                    }
+                }.cachedIn(scope)
+                .withoutPending(pendingLibraryRemovals) { it.key }
+        },
+        days = { request -> albumRepository.flatMapLatest { it.mediaDays(request.key, request.filter, request.sort) } },
+        saved = { request ->
+            folderViews.read(request)?.let { view ->
+                AlbumSaved(fixedPage(view.rows.filterNot { it.key in pendingLibraryRemovals.value }), view.days)
             }
-        }.cachedIn(viewModelScope)
-        .withoutPending(pendingLibraryRemovals) { it.key }
+        },
+    )
     private val mutableCurrentMedia = MutableStateFlow<TimelineMedia?>(null)
     val currentMedia = mutableCurrentMedia.asStateFlow()
     private val mutableViewerState = MutableStateFlow(ViewerUiState())
@@ -947,14 +1260,36 @@ class GalleryViewModel @Inject constructor(
     private var viewerWindowJob: Job? = null
     private val mutableSelectedAlbum = MutableStateFlow<AlbumSummary?>(null)
     val selectedAlbum = mutableSelectedAlbum.asStateFlow()
+    private val openAlbumCount = MutableStateFlow<LiveAlbumCount?>(null)
+
+    init {
+        // The open album was a snapshot of the list row; keep its count live so the top bar follows
+        // a move to trash, an undo or new items without leaving the album.
+        viewModelScope.launch {
+            runtime.filterNotNull()
+                .flatMapLatest { active ->
+                    openAlbumCounts(mutableSelectedAlbum.map { it?.key }) { active.albums.itemCount(it, pendingLibraryRemovals) }
+                }
+                .collect { live ->
+                    openAlbumCount.value = live
+                    mutableSelectedAlbum.update { it?.withLiveCount(live) }
+                }
+        }
+    }
     private val restoredCreationState = CreationRestoreSnapshot.validatedOrNull(savedStateHandle.get<Any>(CreationStateKey))
     private val mutableSelection = MutableStateFlow<SelectionSpec>(restoredCreationState?.selection?.selection ?: SelectionSpec.explicit())
     val selection = mutableSelection.asStateFlow()
     private var selectionRevision = 0L
     private val mutableSelectionCount = MutableStateFlow(restoredCreationState?.selection?.count ?: 0L)
+    /** How many of them are on servers when everything is selected; hand-picked ones are counted from their keys. */
+    private val selectedOnServers = MutableStateFlow(0L)
     val selectionCount = mutableSelectionCount.asStateFlow()
-    private val explicitTargets = linkedMapOf<com.librestatic.lightforge.core.model.MediaKey, MediaActionTarget>().apply {
-        restoredCreationState?.selection?.targets?.forEach { put(it.key, it) }
+    /**
+     * What the actions on a selection get. Never something of a server, so that none of those actions can take its
+     * number for the one of a file of the device.
+     */
+    private val explicitTargets = DeviceTargets().apply {
+        restoredCreationState?.selection?.targets?.forEach { set(it.key, it) }
     }
     private var pendingRestoredViewer = restoredCreationState?.viewer
     private val mutableViewerRestoreSnapshot = MutableStateFlow(pendingRestoredViewer)
@@ -984,13 +1319,84 @@ class GalleryViewModel @Inject constructor(
     val actionLaunches = mutableActionLaunches.asSharedFlow()
 
     /** Offers an undo for the latest approved move to trash; the deferred advanced-mode folder clean-up rides on it. */
-    private val trashUndo = TrashUndoController(viewModelScope) { parents -> advancedOperations.deleteEmptyParents(parents) }
+    private val trashUndo = TrashUndoController(
+        viewModelScope,
+        onWindowClosed = { targets -> settleHeldTrash(targets.mapTo(HashSet()) { it.key }) },
+    ) { parents -> advancedOperations.deleteEmptyParents(parents) }
     val trashUndoOffer = trashUndo.offer
 
     fun undoTrash(offerId: Long) {
         val targets = trashUndo.undo(offerId) ?: return
-        beginTargetsAction(targets, MediaAction.Trash(false))
+        val keys = targets.mapTo(HashSet()) { it.key }
+        // Shown again before the system is even asked: a held item never left the index.
+        showUndoneTrash(keys)
+        val hints = trashHintsJob
+        if (hints == null || hints.isCompleted) restoreUndoneTrash(targets, keys)
+        // Restoring before the trash hints land could let a late hint write the old state back.
+        else viewModelScope.launch { hints.join(); restoreUndoneTrash(targets, keys) }
     }
+
+    private fun restoreUndoneTrash(targets: List<MediaActionTarget>, keys: Set<MediaKey>) {
+        val started = runCatching { beginTargetsAction(targets, MediaAction.Trash(false)) }
+            .onFailure { Log.w(LibraryLogTag, "Undo of a move to trash could not start", it) }.getOrDefault(false)
+        // Not started: the items are still in the trash, so the index must say so.
+        if (!started) settleHeldTrash(keys)
+    }
+
+    private fun showUndoneTrash(keys: Set<MediaKey>) {
+        allowSaved(keys)
+        pendingLibraryRemovals.update { it - keys }
+        searchHitsBeforeTrash?.let { (after, before) ->
+            mutableSearch.update { state -> if (state.hits === after) state.copy(hits = before) else state }
+        }
+        searchHitsBeforeTrash = null
+        viewerTrashedKeys.removeAll(keys)
+        showUndoneTrashInViewer()
+    }
+
+    /** Puts undone items back between the neighbours of the photo on screen. */
+    private fun showUndoneTrashInViewer() {
+        val current = mutableCurrentMedia.value ?: return
+        if (mutableViewerState.value.items.any { it.key == current.key }) reloadViewerWindow(current)
+    }
+
+    /** Items inside their undo window: the grids hide them and the index does not know yet (see HeldTrashIndexStore). */
+    private val heldTrash = HashSet<MediaKey>()
+    private val heldTrashJournal by lazy { HeldTrashJournal(getApplication<Application>()) }
+    private var trashCanWaitForUndo = false
+    /** Whether the move to trash being asked for leaves part of a stack; read while the system asks. */
+    private var trashSplitsStack: kotlinx.coroutines.Deferred<Boolean>? = null
+    private var searchHitsBeforeTrash: Pair<List<MediaSearchHit>, List<MediaSearchHit>>? = null
+
+    private fun holdTrash(keys: Set<MediaKey>) {
+        val store = runtime.value?.indexStore ?: return
+        store.hold(keys)
+        heldTrash += keys
+        heldTrashJournal.add(keys)
+    }
+
+    /** Lets the index read what really happened to [keys]; returns those that were held. */
+    private fun releaseHeldTrash(keys: Set<MediaKey>): Set<MediaKey> {
+        val released = keys.filterTo(HashSet()) { it in heldTrash }
+        if (released.isEmpty()) return released
+        heldTrash -= released
+        runtime.value?.indexStore?.release(released)
+        return released
+    }
+
+    fun settleHeldTrash() = settleHeldTrash(heldTrash.toSet())
+
+    private fun settleHeldTrash(keys: Set<MediaKey>) {
+        val released = releaseHeldTrash(keys)
+        if (released.isEmpty()) return
+        viewModelScope.launch {
+            runtime.value?.synchronizer?.applyRowHints(released.toList())
+            heldTrashJournal.remove(released)
+            releasePendingRemovals(listOf(pendingLibraryRemovals), released)
+            refreshWidget()
+        }
+    }
+    private var trashHintsJob: Job? = null
 
     private val mutableHardwareVolumeKeys = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val hardwareVolumeKeys = mutableHardwareVolumeKeys.asSharedFlow()
@@ -1007,7 +1413,8 @@ class GalleryViewModel @Inject constructor(
     private var photoAutoEnhancementJob: Job? = null
     private var photoAutoEnhancementGeneration = 0L
     private var photoRecipeJob: Job? = null
-    private var photoRecipeDiscardJob: Job? = null
+    /** Pending discards by photo: reopening one waits for its own, never for another's. */
+    private val photoRecipeDiscardJobs = mutableMapOf<MediaKey, Job>()
     private var rawPreviewJob: Job? = null
     private var photoGradeController: PhotoEditorGradeController? = null
     private var photoLookThumbnailJob: Job? = null
@@ -1033,7 +1440,9 @@ class GalleryViewModel @Inject constructor(
     private var rawPreviewProfile: RawPreviewProfile? = null
     private var videoEditorJob: Job? = null
     private var videoRecipeJob: Job? = null
-    private var videoRecipeDiscardJob: Job? = null
+    private val videoRecipeDiscardJobs = mutableMapOf<MediaKey, Job>()
+    private val editorRefusalChannel = Channel<EditorRefused>(Channel.CONFLATED)
+    internal val editorRefusals = editorRefusalChannel.receiveAsFlow()
     private var videoEditorOpenGeneration = 0L
     private var videoAnnotationTrackingJob: Job? = null
     private val videoAnnotationTrackingEpoch = MemoryVideoRequestEpoch()
@@ -1082,6 +1491,18 @@ class GalleryViewModel @Inject constructor(
     private val mutableEditorCopyNotice = MutableSharedFlow<String>(extraBufferCapacity = 1)
     /** Localized notices about lossy fallbacks in a copy that was just saved and opened. */
     val editorCopyNotice = mutableEditorCopyNotice.asSharedFlow()
+    private val nextPendingEditorSaveId = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
+    private val mutablePendingEditorSaves = MutableStateFlow<List<PendingEditorSave>>(emptyList())
+    private val pendingPhotoSaves = PendingPhotoSaves(application)
+    internal val pendingWork = PendingWork.of(application)
+    private val videoExportMaker = VideoExportMaker(application, pendingWork)
+    private val quickVideoSaves = QuickVideoSaves(application)
+    private var quickVideoSaveKey: String? = null
+    private val photoSaveMaker = PhotoSaveMaker(application, { photoRenderer }, pendingWork::ensureSpace)
+    /** The copy the photo editor is covered by, until it is done or the person leaves it in the background. */
+    private var photoSaveOnScreen: PhotoSaveRun? = null
+    /** Edited copies being saved in the background; each has a placeholder tile in Photos until it is done. */
+    val pendingEditorSaves = mutablePendingEditorSaves.asStateFlow()
     private val mutableSavedVideoFrame = MutableSharedFlow<VideoFrameSaveResult>(extraBufferCapacity = 1)
     /** One event per [saveVideoFrame] / [saveVideoEditorFrame]: the saved still or the failure. */
     val savedVideoFrame = mutableSavedVideoFrame.asSharedFlow()
@@ -1174,17 +1595,15 @@ class GalleryViewModel @Inject constructor(
             if (mutablePlacesSource.value?.hasLocationAccess()!=true) return@launch
             val row=active.database.libraryDao().media(key.volumeName,key.mediaStoreId) ?: return@launch
             if (!row.isAccessible || row.isTrashed || row.mediaType !in listOf(1,3)) return@launch
-            openMedia(TimelineMedia(key,if(row.mediaType==3) MediaKind.Video else MediaKind.Image,
-                row.generationModified,row.timelineSortMillis,row.width,row.height,row.durationMillis,
-                row.dateExpiresSeconds?.times(1000),row.isFavorite,row.isTrashed))
+            openMedia(row.toTimelineMedia())
         }
     }
-    suspend fun placeThumbnail(key: MediaKey): android.graphics.Bitmap? {
+    suspend fun placeThumbnail(key: MediaKey, sizePx: Int): android.graphics.Bitmap? {
         val active=runtime.value ?: return null
         if(mutablePlacesSource.value?.hasLocationAccess()!=true) return null
         val row=active.database.libraryDao().media(key.volumeName,key.mediaStoreId) ?: return null
         if(!row.isAccessible || row.isTrashed) return null
-        return try { active.thumbnails.load(com.librestatic.lightforge.core.thumbnail.ThumbnailRequest(key,row.generationModified,160,160)) }
+        return try { active.thumbnails.load(com.librestatic.lightforge.core.thumbnail.ThumbnailRequest(key,row.generationModified,sizePx,sizePx)) }
         catch(cancelled: CancellationException) { throw cancelled }
         catch(_: Exception) { null }
     }
@@ -1201,15 +1620,20 @@ class GalleryViewModel @Inject constructor(
         com.librestatic.lightforge.feature.places.OfflineGazetteer(com.librestatic.lightforge.feature.places.BundledGazetteer.load())
     }
 
+    private val placeWording = MutableStateFlow(PlaceWording.of(application))
+
+    /** Names places in the language of [context]; this object outlives the activity a language change recreates. */
+    fun showPlacesIn(context: Context) { placeWording.value = PlaceWording.of(context) }
+
     /** No new GPS reads: only current, permission-authorized cached EXIF from visible members. */
     fun momentPlaceLabel(momentId: String): kotlinx.coroutines.flow.Flow<String?> =
-        combine(runtime, access) { current, permission -> current to permission.unredactedLocation }
-            .flatMapLatest { (current, allowed) ->
+        combine(runtime, access, placeWording) { current, permission, wording -> Triple(current, permission.unredactedLocation, wording) }
+            .flatMapLatest { (current, allowed, wording) ->
                 if (current == null || !allowed) kotlinx.coroutines.flow.flowOf(null)
                 else current.database.momentDao().observeLocation(momentId).map { location ->
                     location?.let { momentTitleGazetteer.reverseGeocode(it.latitude, it.longitude) }
                         // The bundled catalogue is sparse. A distant nearest city is not a place label.
-                        ?.takeIf { it.distanceKm <= 25.0 }?.city?.name
+                        ?.takeIf { it.distanceKm <= 25.0 }?.city?.let(wording.names::city)
                 }
             }.distinctUntilChanged()
 
@@ -1219,7 +1643,7 @@ class GalleryViewModel @Inject constructor(
      * while Search is on screen; the repository rebuilds on library changes, not per frame.
      */
     val searchSuggestions: StateFlow<com.librestatic.lightforge.core.search.SearchSuggestions?> =
-        runtime.filterNotNull().flatMapLatest { active ->
+        combine(runtime.filterNotNull(), placeWording) { active, wording -> active to wording }.flatMapLatest { (active, wording) ->
             val people = PeopleRepository(active.database).people().map { rows ->
                 com.librestatic.lightforge.core.search.namedPeople(
                     rows.map { com.librestatic.lightforge.core.search.PersonCandidate(it.cluster.clusterId, it.cluster.displayName, it.visibleMemberCount) },
@@ -1228,12 +1652,10 @@ class GalleryViewModel @Inject constructor(
             com.librestatic.lightforge.core.data.SearchSuggestionsRepository(active.database).suggestions(
                 people = people,
                 includePlaces = access.map { it.unredactedLocation }.distinctUntilChanged(),
-                resolvePlace = { lat, lon ->
-                    momentTitleGazetteer.reverseGeocode(lat, lon)?.let { found ->
-                        com.librestatic.lightforge.core.search.ResolvedPlace(
-                            found.city.name, found.city.country, found.city.lat, found.city.lon, found.distanceKm,
-                        )
-                    }
+                loadPlaces = {
+                    GalleryPlacesSource(application, active.database)
+                        .namedPlaces(null, momentTitleGazetteer, wording.near, wording.names)
+                        .toPlaceSuggestions()
                 },
             )
         }
@@ -1331,6 +1753,19 @@ class GalleryViewModel @Inject constructor(
                 mutableCreationGifRestoring.value = false
                 saveCreationState()
             }
+        }
+    }
+
+    internal val creationRuns = CreationRuns.of(application)
+
+    /** Opens a creation that ended after its screen was left. */
+    internal fun openCreation(run: CreationRun) {
+        val uri = run.uri ?: return
+        creationRuns.dismiss(run.id)
+        viewModelScope.launch {
+            val kind = if (run.kind == CreationKind.MemoryVideo) MediaKind.Video else MediaKind.Image
+            openMedia(publishedTimelineMedia(uri, kind) ?: return@launch)
+            mutableEditorCopyOpened.emit(Unit)
         }
     }
 
@@ -1508,6 +1943,42 @@ class GalleryViewModel @Inject constructor(
         if (pendingRestoredManualMoment == null) mutableManualMomentRestoring.value = false
     }
 
+    /**
+     * The app closed while a memory was being saved. The person already asked for it, so it is finished
+     * without questions; they are only asked when it cannot be done.
+     */
+    private suspend fun finishInterruptedManualMoment(active: GalleryRuntime) {
+        val finished = try {
+            withContext(Dispatchers.IO) {
+                val request = manualMomentPendingStore.read() ?: return@withContext null
+                val repo = com.librestatic.lightforge.core.data.ManualMomentRepository(active.database)
+                val status = repo.committedStatus(
+                    request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia, request.cover)
+                check(status != com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Conflict)
+                val missing = status == com.librestatic.lightforge.core.data.ManualMomentCommitStatus.Missing
+                if (missing) {
+                    verifyManualMomentProviderSources(request)
+                    // The same id is used again, so it can never be saved twice.
+                    repo.create(request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia, request.cover)
+                }
+                check(manualMomentPendingStore.clear(request))
+                request to missing
+            }
+        } catch (cancelled: CancellationException) { throw cancelled
+        } catch (_: Exception) { null }
+        finished?.let { (request, missing) ->
+            clearManualDraftForPending(request)
+            saveCreationState()
+            if (missing && request.title.isNotBlank()) viewModelScope.launch {
+                // The screen may not be there yet to say it.
+                mutableSettingsNotice.subscriptionCount.first { it > 0 }
+                mutableSettingsNotice.emit(
+                    getApplication<Application>().getString(R.string.memory_saved_after_closing, request.title))
+            }
+        }
+        reconcilePendingManualMomentCreate(active)
+    }
+
     private suspend fun reconcilePendingManualMomentCreate(active: GalleryRuntime) {
         mutableManualMomentAcknowledgementToken.value = null
         manualMomentRecoveryChecking = true
@@ -1516,7 +1987,7 @@ class GalleryViewModel @Inject constructor(
             request = withContext(Dispatchers.IO) { manualMomentPendingStore.read() }
             val status = request?.let { value -> withContext(Dispatchers.IO) {
                 com.librestatic.lightforge.core.data.ManualMomentRepository(active.database).committedStatus(
-                    value.draft.toDraft(), value.orderedKeys, value.title, value.includeSpecialMedia,
+                    value.draft.toDraft(), value.orderedKeys, value.title, value.includeSpecialMedia, value.cover,
                 )
             } }
             if (runtime.value !== active) return
@@ -1565,7 +2036,7 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    /** User-triggered Retry/Open: recheck receipt before provider access; never replay on initialization. */
+    /** User-triggered Retry/Open: recheck receipt before provider access. */
     suspend fun resumePendingManualMomentCreate(): String? {
         if (mutableManualMomentBusy.value || manualMomentRecoveryChecking) return null
         val request = mutableManualMomentPendingCreate.value ?: return null
@@ -1614,7 +2085,7 @@ class GalleryViewModel @Inject constructor(
         try {
             withContext(Dispatchers.IO) {
                 val status = com.librestatic.lightforge.core.data.ManualMomentRepository(active.database).committedStatus(
-                    request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia,
+                    request.draft.toDraft(), request.orderedKeys, request.title, request.includeSpecialMedia, request.cover,
                 )
                 check(manualMomentMayAcknowledge(request, mutableManualMomentAcknowledgementToken.value,
                     selectedMoment.value?.momentId, status))
@@ -1802,6 +2273,11 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
+    private var memorySavedFromSelection = false
+
+    /** True once after the selection was emptied because its photos were saved as a memory. */
+    fun takeMemorySavedFromSelection(): Boolean = memorySavedFromSelection.also { memorySavedFromSelection = false }
+
     suspend fun createManualMoment(title: String, orderedKeys: List<MediaKey>, includeSpecialMedia: Boolean, cover: MediaKey): String? {
         if (mutableManualMomentBusy.value || manualMomentRecoveryChecking) return null
         if (mutableManualMomentPendingCreate.value != null || manualMomentJournalUnavailable) {
@@ -1840,6 +2316,7 @@ class GalleryViewModel @Inject constructor(
             mutableManualMomentSession.value = null
             mutableManualMomentSessionId.value = null
             pendingRestoredManualMoment = null
+            memorySavedFromSelection = consumeSelection
             if (consumeSelection) clearSelection() else saveCreationState()
             id
         } catch (cancelled: CancellationException) {
@@ -1911,13 +2388,15 @@ class GalleryViewModel @Inject constructor(
         val permission = access.value
         val repository = active.moments
         val detail = repository.observeMoment(id).first() ?: return false
-        val rows = repository.members(id)
+        // A video is made from files that are here.
+        val rows = repository.members(id).filter { MediaKey(it.media.volumeName, it.media.mediaStoreId).isOnDevice }
         if (!memoryVideoRequestEpoch.isCurrent(requestEpoch) || rows.isEmpty() || rows.size > 120 || mutableSelectedMomentId.value != id || runtime.value !== active || access.value != permission) return false
         mutableMemoryVideoTitle.value = detail.title
         mutableMemoryVideoSources.value = rows.map { row ->
             com.librestatic.lightforge.core.editing.video.MemoryVideoSource(
                 android.content.ContentUris.withAppendedId(
-                    android.provider.MediaStore.Images.Media.getContentUri(row.media.volumeName), row.media.mediaStoreId
+                    (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(row.media.volumeName, row.media.mediaStoreId, false)) android.provider.MediaStore.Video.Media.getContentUri(row.media.volumeName)
+            else android.provider.MediaStore.Images.Media.getContentUri(row.media.volumeName)), row.media.mediaStoreId
                 ), row.media.generationModified, row.media.generationAdded
             )
         }
@@ -2070,32 +2549,29 @@ class GalleryViewModel @Inject constructor(
         mutableHardwareVolumeKeys.tryEmit(Unit)
     }
 
-    private val mutableCollectionLayoutWorking = MutableStateFlow(false)
-    val collectionLayoutWorking = mutableCollectionLayoutWorking.asStateFlow()
     private val mutableCollectionLayoutFailed = MutableStateFlow(false)
     val collectionLayoutFailed = mutableCollectionLayoutFailed.asStateFlow()
-    private val mutableCollectionLayoutRevision = MutableStateFlow(0)
-    val collectionLayoutRevision = mutableCollectionLayoutRevision.asStateFlow()
+    private var collectionLayoutSave: Job? = null
 
+    /** Each change carries the whole order, so a newer one replaces a save that has not finished. */
     fun saveCollectionLayout(order: List<String>, hidden: Set<String>) {
-        if (mutableCollectionLayoutWorking.value) return
-        val ordered = order.toList()
-        val invisible = hidden.toSet()
-        mutableCollectionLayoutWorking.value = true
-        mutableCollectionLayoutFailed.value = false
-        viewModelScope.launch {
+        val previous = collectionLayoutSave
+        collectionLayoutSave = viewModelScope.launch {
+            previous?.cancelAndJoin()
             try {
-                gallerySettingsRepository.update { it.copy(library = it.library.copy(collectionOrder = ordered, hiddenCollections = invisible)) }
-                mutableCollectionLayoutRevision.value += 1
+                gallerySettingsRepository.update { it.copy(library = it.library.copy(collectionOrder = order, hiddenCollections = hidden)) }
+                mutableCollectionLayoutFailed.value = false
             } catch (cancelled: CancellationException) { throw cancelled
-            } catch (_: Exception) { mutableCollectionLayoutFailed.value = true
-            } finally { mutableCollectionLayoutWorking.value = false }
+            } catch (_: Exception) { mutableCollectionLayoutFailed.value = true }
         }
     }
 
     fun updateGallerySettings(transform: (GallerySettings) -> GallerySettings) {
         viewModelScope.launch { gallerySettingsRepository.update(transform) }
     }
+
+    suspend fun rememberGridScreen(screen: com.librestatic.lightforge.core.preferences.GridScreen) =
+        gallerySettingsRepository.rememberGridScreen(screen)
 
     private val mutableSettingsNotice = MutableSharedFlow<String>(extraBufferCapacity = 4)
     /** Localized outcome of the settings export, import and reset actions. */
@@ -2122,10 +2598,10 @@ class GalleryViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val favorites = runtime.value?.database?.libraryDao()?.favoriteMediaForBackup().orEmpty()
-                    .map { it.toFavoriteBackupRecord() }
-                val backup = GalleryBackupCodec.encode(gallerySettingsRepository.exportJson(), favorites)
+
+                val backup = settingsBackupFile(getApplication(), gallerySettingsRepository.exportJson(), favorites)
                 val output = checkNotNull(getApplication<Application>().contentResolver.openOutputStream(uri))
-                output.bufferedWriter().use { it.write(backup.toString(2)) }
+                output.bufferedWriter().use { it.write(backup) }
                 notifySettings(R.string.settings_export_done)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -2135,13 +2611,21 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    fun importGallerySettings(uri: Uri) {
+    private val mutablePendingSettingsImport = MutableStateFlow<GalleryBackupPayload?>(null)
+    /** A settings file with servers, shown to the person before anything of it is applied. */
+    val pendingSettingsImport = mutablePendingSettingsImport.asStateFlow()
+
+    fun importGallerySettings(uri: Uri) = importSettingsText {
+        getApplication<Application>().contentResolver.openInputStream(uri)?.use {
+            String(readAtMost(it, MaxSettingsFileBytes), Charsets.UTF_8)
+        } ?: throw IllegalStateException("Unreadable settings file")
+    }
+
+    /** From wherever the file is; the person sees the same preview and warnings. */
+    fun importSettingsText(read: suspend () -> String) {
         viewModelScope.launch(Dispatchers.IO) {
             val payload = try {
-                val root = getApplication<Application>().contentResolver.openInputStream(uri)?.bufferedReader()?.use {
-                    JSONObject(it.readText())
-                } ?: throw IllegalStateException("Unreadable settings file")
-                GalleryBackupCodec.decode(root).also { gallerySettingsRepository.importJson(it.settings) }
+                GalleryBackupCodec.decode(GalleryBackupCodec.parse(read()))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -2149,8 +2633,38 @@ class GalleryViewModel @Inject constructor(
                 notifySettings(R.string.settings_import_failed)
                 return@launch
             }
-            notifySettings(R.string.settings_import_done)
-            val dao = runtime.value?.database?.libraryDao() ?: return@launch
+            if (payload.remoteServers != null) mutablePendingSettingsImport.value = payload
+            else applySettingsImport(payload)
+        }
+    }
+
+    fun finishSettingsImport() {
+        mutablePendingSettingsImport.value = null
+    }
+
+    private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return output.toByteArray()
+            output.write(buffer, 0, read)
+            require(output.size() <= limit) { "Settings file too large" }
+        }
+    }
+
+    /** False when nothing was changed. */
+    suspend fun applySettingsImport(payload: GalleryBackupPayload): Boolean = withContext(Dispatchers.IO) {
+        try {
+            gallerySettingsRepository.importJson(payload.settings)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            notifySettings(R.string.settings_import_failed)
+            return@withContext false
+        }
+        notifySettings(R.string.settings_import_done)
+            val dao = runtime.value?.database?.libraryDao() ?: return@withContext true
             val targets = payload.favorites.mapNotNull { record ->
                 val exact = dao.media(record.volumeName, record.mediaStoreId)
                     ?.takeIf { it.matchesBackupRecord(record, requireIdentityConfidence = true) }
@@ -2163,7 +2677,7 @@ class GalleryViewModel @Inject constructor(
                 resolved?.takeUnless(MediaItemEntity::isFavorite)?.toActionTarget()
             }.distinctBy(MediaActionTarget::key)
             if (targets.isNotEmpty()) withContext(Dispatchers.Main) { beginFavoriteImport(targets) }
-        }
+        true
     }
 
     init {
@@ -2203,7 +2717,8 @@ class GalleryViewModel @Inject constructor(
         if (mlScheduler.hasConsent(MlTaskType.ImageLabels)) monitorPetProgress()
         viewModelScope.launch {
             val created = try {
-                withContext(Dispatchers.IO) { createRuntime(application) }
+                // Before anything is shown: a drive taken out while the app was closed must not leave gray tiles.
+                withContext(Dispatchers.IO) { createRuntime(application).also { it.synchronizer.hideDisconnectedVolumes(application) } }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
@@ -2225,6 +2740,7 @@ class GalleryViewModel @Inject constructor(
             }
             runtime.value = created
             observeSearchJournal(created)
+            serverPhotos.start()
             mutablePetIdentityRepository.value = GalleryPetIdentityRepository(created.database,application.contentResolver).also(::observePetIdentityBacklog)
             mutableLocalSharingController.value = GalleryLocalSharingWorker.controller(application,created.database)
             mutableLocalSharingController.value?.reconcile()
@@ -2234,9 +2750,17 @@ class GalleryViewModel @Inject constructor(
             mutableRemoteBackupController.value?.reconcile()
             backupTaskController.reconcile()
             recoverIncompleteBackups()
+            viewModelScope.launch { creationRuns.left.collect { clearSelection() } }
+            viewModelScope.launch { goOnWithVideoExports() }
+            viewModelScope.launch {
+                finishInterruptedPhotoSaves(created)
+                creationRuns.recover { kind, session ->
+                    if (kind == CreationKind.Gif && creationGifSessionId.value == session) clearCreationGif()
+                    if (kind == CreationKind.Collage && creationCollageSessionId.value == session) clearCreationCollage()
+                }
+            }
             viewModelScope.launch(Dispatchers.IO) {
-                created.database.momentDiscoveryDao().observeRevision().distinctUntilChanged()
-                    .debounce(750L).collect {
+                created.moments.changes().debounce(750L).collect {
                         // Database mutations also cover portable restores and local analysis;
                         // they need not wait for a later foreground MediaStore refresh.
                         try { created.moments.generateIfNeeded() }
@@ -2258,7 +2782,8 @@ class GalleryViewModel @Inject constructor(
                 }
             }
             viewModelScope.launch {
-                created.motionKeyFrames.versions().distinctUntilChanged().collect {
+                // The loader just made already reads the current ones; replacing it would load every tile twice.
+                created.motionKeyFrames.versions().distinctUntilChanged().drop(1).collect {
                     val previous = created.thumbnails
                     created.thumbnails = created.thumbnailFactory()
                     thumbnailEpoch.value++
@@ -2267,6 +2792,11 @@ class GalleryViewModel @Inject constructor(
                     mutableCurrentMedia.value?.takeIf { it.kind == MediaKind.Image }?.let { renderViewerMedia(it) }
                     previous.close()
                 }
+            }
+            viewModelScope.launch {
+                mutableEngineState.first { it == LibraryEngineState.Ready }
+                delay(10_000)
+                launchView.pictures.release()
             }
             semanticModelManager = SemanticModelManager(application, created.database).also { manager ->
                 manager.initializeEnabledDefault(
@@ -2291,7 +2821,15 @@ class GalleryViewModel @Inject constructor(
                     reconcileUnobservedChanges = batch.requiresFullVolumeReconciliation,
                 )
             }.also { it.start() }
-            reconcilePendingManualMomentCreate(created)
+            viewModelScope.launch { volumeChanges(application).debounce(500).collect { refreshLibrary() } }
+            // Left by a process that ended inside an undo window: the index still lists them as not trashed.
+            heldTrashJournal.keys().takeIf { it.isNotEmpty() }?.let { left ->
+                viewModelScope.launch {
+                    left.forEach { created.synchronizer.applyRowHint(it) }
+                    heldTrashJournal.remove(left)
+                }
+            }
+            finishInterruptedManualMoment(created)
             refreshLibrary(reconcileUnobservedChanges = true)
             restorePendingCreationVideo(created)
             restorePendingCreationCollage(created)
@@ -2325,7 +2863,9 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun onBackground() {
+        timelineLook.onBackground()
         mlScheduler.onAppBackgrounded()
+        com.librestatic.lightforge.core.ml.ServerPhotoAnalysisWorker.request(getApplication())
         semanticModelManager?.onAppBackgrounded()
         // WorkManager owns durable analysis. These jobs only refresh visible UI and would
         // otherwise poll SharedPreferences/Room while full-library work waits for power.
@@ -2336,27 +2876,99 @@ class GalleryViewModel @Inject constructor(
 
     fun setSearchQuery(value: String) {
         if (value == mutableSearch.value.query) return
+        clearSelectionOfOldResults()
         cancelSearchExecution()
         mutableSearch.value = mutableSearch.value.withEditedQuery(value)
     }
 
-    fun search(value: String = mutableSearch.value.query) {
+    /** The selection bar must never act on photos of a search that is no longer on screen. */
+    private fun clearSelectionOfOldResults() {
+        if (mutableSelection.value != SelectionReducer.clear()) clearSelection()
+    }
+
+    /** Runs a search for [text] picked elsewhere (the viewer's detected text); line breaks become spaces. */
+    fun searchForText(text: String) {
+        val words = text.replace('"', ' ').trim().replace(Regex("\\s+"), " ")
+        if (words.isEmpty()) return
+        // Quoted: a date or filter word in the photo's text is part of the text, not a filter.
+        val query = "\"$words\""
+        setSearchQuery(query)
+        search(query)
+    }
+
+    /** Runs the current search again; a pet collection stays that collection. */
+    fun refreshSearch() = mutableSearch.value.let { search(it.query, it.petCollectionOnly) }
+
+    /**
+     * Opens the Collections tile called [label] in Search. Dogs and Cats list exactly what their tile counts;
+     * for the other tiles that open a search (favourites, QR codes) this is a plain search.
+     */
+    fun openPetCollection(label: String) {
+        setSearchQuery(label)
+        search(label, petCollectionOnly = true)
+    }
+
+    fun search(value: String = mutableSearch.value.query, petCollectionOnly: Boolean = false) {
         val raw = value.trim()
         if (raw.isEmpty()) return
+        if (mutableSearch.value.isAnotherSearch(raw, petCollectionOnly)) clearSelectionOfOldResults()
         val generation = cancelSearchExecution()
-        mutableSearch.value = GallerySearchUiState(query = raw, loading = true, terminal = false)
+        mutableSearch.value = GallerySearchUiState(
+            query = raw, loading = true, terminal = false, petCollectionOnly = petCollectionOnly,
+        )
         searchJob = viewModelScope.launch {
             try {
-                (faceSearchHits(raw) ?: petSearchHits(raw))?.let { hits ->
+                faceSearchHits(raw)?.let { found ->
+                    val hits = if (petCollectionOnly) found else found.withFileNamesFirst(
+                        runtime.value?.database?.libraryDao(), FileNameQuery(raw, prefixes = false),
+                    )
                     if (isCurrentSearch(generation, raw)) {
                         mutableSearch.value = GallerySearchUiState(raw, hits, false, true, false)
+                    }
+                    return@launch
+                }
+                petSearchCursor(raw, petCollectionOnly)?.let { cursor ->
+                    if (!isCurrentSearch(generation, raw)) return@launch
+                    searchCursor = cursor
+                    searchAnnotationFilter = com.librestatic.lightforge.core.data.LibraryAnnotationFilter.None
+                    val page = cursor.nextPage().let { first ->
+                        if (petCollectionOnly) first else first.copy(
+                            hits = first.hits.withFileNamesFirst(
+                                runtime.value?.database?.libraryDao(), FileNameQuery(raw, wholeWords = true),
+                            ),
+                        )
+                    }
+                    if (isCurrentSearch(generation, raw)) {
+                        mutableSearch.value = GallerySearchUiState(
+                            raw, page.hits, terminal = page.isTerminal, petCollectionOnly = petCollectionOnly,
+                        )
                     }
                     return@launch
                 }
                 runtime.value?.database?.let { resolveSearchHemisphere(it) }
                 val repository = AppSearchMediaSearchRepository(getApplication(), parser = searchQueryParser())
                 val parsed = repository.parse(raw)
-                val scope = searchScopeFilter(parsed)
+                var scope = searchScopeFilter(parsed)
+                // The index holds no people: a person's photos come from the library, and narrow any typed words.
+                var personKeys: Set<MediaKey>? = null
+                if (parsed.personIds.isNotEmpty()) {
+                    val people = runtime.value?.database?.let(::PeopleRepository)
+                    val found = personSearchHits(parsed) { id ->
+                        people?.members(id, PersonSearchLimit).orEmpty().map { personHit(raw, it.media, it.membership.similarity.toDouble(), "person") }
+                    }.let { hits -> scope?.invoke(hits) ?: hits }
+                    if (parsed.normalizedTerms.isEmpty()) {
+                        if (isCurrentSearch(generation, raw)) {
+                            mutableSearch.value = GallerySearchUiState(raw, found.withDateReason(parsed), false, true, false)
+                        }
+                        return@launch
+                    }
+                    val keys = found.mapTo(HashSet()) { it.key }
+                    personKeys = keys
+                    val others = scope
+                    scope = { hits -> (others?.invoke(hits) ?: hits).filter { it.key in keys } }
+                }
+                val indexed = if (personKeys == null) parsed else parsed.copy(personIds = emptyList())
+                val scopeFilter = scope
                 val libraryDao = runtime.value?.database?.libraryDao()
                 // Filter-only RAW / selfie queries are listed from the library: the index is capped per page and
                 // post-filtering it would show a handful of a count in the hundreds.
@@ -2365,23 +2977,33 @@ class GalleryViewModel @Inject constructor(
                         libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
                         qrOnly = parsed.hasQr, annotation = com.librestatic.lightforge.core.data.annotationFilterOf(parsed),
                     )
-                } else repository.search(parsed, 100, scope)
+                } else repository.search(indexed, 100, scopeFilter)
                 if (!isCurrentSearch(generation, raw)) {
                     cursor.close()
                     return@launch
                 }
-                searchCursor = cursor
-                val indexPage = cursor.nextPage()
+                val withServers = if (personKeys == null && serversShown.first() && com.librestatic.lightforge.core.data.asksForFavorites(parsed)) {
+                    runtime.value?.serverItems?.favoriteHits(parsed)?.takeIf { it.isNotEmpty() }
+                        ?.let { com.librestatic.lightforge.core.data.ServerFavoritesCursor(cursor, it) }
+                } else null
+                searchCursor = withServers ?: cursor
+                val indexPage = (withServers ?: cursor).nextPage()
                 val annotationFilter = com.librestatic.lightforge.core.data.annotationTextFilterOf(parsed)
                 // Free text also matches the user's tags and descriptions, which the index does not hold.
                 val page = if (libraryDao != null && parsed.normalizedTerms.isNotEmpty()) {
                     val own = com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
                         libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
                         qrOnly = parsed.hasQr, annotation = com.librestatic.lightforge.core.data.annotationTextFilterOf(parsed),
-                    ).nextPage().hits
+                    ).nextPage().hits.filter { personKeys?.contains(it.key) != false }
                     val seen = indexPage.hits.mapTo(HashSet()) { it.key }
                     indexPage.copy(hits = indexPage.hits + own.filter { it.key !in seen })
                 } else indexPage
+                // A city or country, in the app language or in English, also finds the photos taken there.
+                val placeHits = runtime.value?.database?.let { database ->
+                    placePhotoHits(
+                        parsed, GalleryPlacesSource(getApplication(), database), momentTitleGazetteer, placeWording.value.names,
+                    ) { database.libraryDao().media(it.volumeName, it.mediaStoreId) }
+                }.orEmpty().let { hits -> scopeFilter?.invoke(hits) ?: hits }
                 // Filter-only queries such as "favorites" have no text to embed; semantic hits
                 // would add unrelated photos to an exact filter.
                 var semanticUnavailable = false
@@ -2390,8 +3012,9 @@ class GalleryViewModel @Inject constructor(
                     // A recognized date expression is a filter, not part of what the photos should look like.
                     val semanticQuery = if (parsed.dateChip == null) raw else parsed.normalizedTerms.joinToString(" ")
                     semanticSearchEngine?.search(semanticQuery).orEmpty()
-                        .let { hits -> scope?.invoke(hits) ?: hits }
-                        .let { hits -> hits.inDateRange(parsed) }
+                        .let { hits -> scopeFilter?.invoke(hits) ?: hits }
+                        .filter(parsed::acceptsHit)
+                        .let { hits -> withoutRuledOutPets(raw, hits) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Throwable) {
@@ -2401,10 +3024,13 @@ class GalleryViewModel @Inject constructor(
                     emptyList()
                 }
                 searchAnnotationFilter = annotationFilter
+                val fused = fuseSearchHits(page.hits.withPlaceHits(placeHits), semanticHits).withDateReason(parsed)
+                val hits = if (petCollectionOnly) fused
+                    else fused.withFileNamesFirst(libraryDao, fileNameQueryOf(parsed), parsed, scopeFilter)
                 if (isCurrentSearch(generation, raw)) {
                     mutableSearch.value = GallerySearchUiState(
                         raw,
-                        fuseSearchHits(page.hits, semanticHits).withDateReason(parsed).withSearchAnnotationReasons(annotationFilter),
+                        hits.withSearchAnnotationReasons(annotationFilter),
                         false,
                         page.isTerminal,
                         false,
@@ -2415,7 +3041,7 @@ class GalleryViewModel @Inject constructor(
                 throw cancelled
             } catch (_: Throwable) {
                 if (isCurrentSearch(generation, raw)) {
-                    mutableSearch.value = GallerySearchUiState(raw, error = true)
+                    mutableSearch.value = GallerySearchUiState(raw, error = true, petCollectionOnly = petCollectionOnly)
                 }
             }
         }
@@ -2430,6 +3056,7 @@ class GalleryViewModel @Inject constructor(
             clock = java.time.Clock.systemDefaultZone(),
             hemisphere = searchHemisphere ?: hemisphereForRegion(locale.country) ?: Hemisphere.North,
             weekStart = java.time.temporal.WeekFields.of(locale).firstDayOfWeek,
+            language = locale.language,
         )
     }
 
@@ -2449,14 +3076,6 @@ class GalleryViewModel @Inject constructor(
         if (parsed.dateChip == null) this else map {
             it.copy(reasons = SearchMatchReason.merge(it.reasons, listOf(SearchMatchReason(SearchMatchReason.Kind.Date))))
         }
-
-    private fun List<MediaSearchHit>.inDateRange(parsed: ParsedSearchQuery): List<MediaSearchHit> {
-        val from = parsed.fromMillisInclusive
-        val to = parsed.toMillisExclusive
-        return if (from == null && to == null) this else filter {
-            (from == null || it.timelineSortMillis >= from) && (to == null || it.timelineSortMillis < to)
-        }
-    }
 
     /** Combines the filters the index cannot judge itself: `in:`, `type:raw`, `type:selfie` and `has:qr`. */
     private fun searchScopeFilter(parsed: ParsedSearchQuery): (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? {
@@ -2581,55 +3200,72 @@ class GalleryViewModel @Inject constructor(
             .sortedByDescending { (media) -> media.timelineSortMillis }
             .take(200)
             .map { (media, similarity) ->
-                MediaSearchHit(
-                    key = MediaKey(media.volumeName, media.mediaStoreId),
-                    kind = if (media.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) MediaKind.Video else MediaKind.Image,
-                    displayName = media.displayName,
-                    timelineSortMillis = media.timelineSortMillis,
-                    generationModified = media.generationModified,
-                    favorite = media.isFavorite,
-                    debug = SearchRankingDebug(
-                        raw,
-                        "face-${concept.name.lowercase(java.util.Locale.ROOT)}",
-                        similarity,
-                        listOf("faceEmbedding"),
-                    ),
-                    durationMillis = media.durationMillis,
-                    width = media.width,
-                    height = media.height,
-                    reasons = listOf(SearchMatchReason(SearchMatchReason.Kind.Person)),
-                )
+                personHit(raw, media, similarity, "face-${concept.name.lowercase(java.util.Locale.ROOT)}")
             }
     }
 
+    private fun personHit(raw: String, media: MediaItemEntity, similarity: Double, signal: String) = MediaSearchHit(
+        key = MediaKey(media.volumeName, media.mediaStoreId),
+        kind = if (media.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) MediaKind.Video else MediaKind.Image,
+        displayName = media.displayName,
+        timelineSortMillis = media.timelineSortMillis,
+        generationModified = media.generationModified,
+        favorite = media.isFavorite,
+        debug = SearchRankingDebug(raw, signal, similarity, listOf("faceEmbedding")),
+        durationMillis = media.durationMillis,
+        width = media.width,
+        height = media.height,
+        reasons = listOf(SearchMatchReason(SearchMatchReason.Kind.Person)),
+    )
+
     /**
-     * Dog and cat searches read the same Room labels as the pet collection counts, so the
-     * Collections tile and Search always agree. Null falls back to keyword search.
+     * Dog and cat searches read the same labels as the pet collection counts, so the Collections tile and Search
+     * always agree. A typed search also takes the items whose own text says the word; null is any other search.
      */
-    private suspend fun petSearchHits(raw: String): List<MediaSearchHit>? {
-        val type = when (SearchVocabulary.resolve(raw)) {
-            SearchConcept.Dog -> com.librestatic.lightforge.core.ml.PetType.Dog
-            SearchConcept.Cat -> com.librestatic.lightforge.core.ml.PetType.Cat
-            else -> return null
-        }
-        val database = runtime.value?.database ?: return null
-        val media = com.librestatic.lightforge.core.ml.PetCollectionRepository(database).media(type, 200)
-        if (media.isEmpty()) return null
-        return media.map { item ->
-            MediaSearchHit(
-                key = MediaKey(item.volumeName, item.mediaStoreId),
-                kind = if (item.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) MediaKind.Video else MediaKind.Image,
-                displayName = item.displayName,
-                timelineSortMillis = item.timelineSortMillis,
-                generationModified = item.generationModified,
-                favorite = item.isFavorite,
-                debug = SearchRankingDebug(raw, "pet-${type.canonicalLabel}", 1.0, listOf("canonicalLabels")),
-                durationMillis = item.durationMillis,
-                width = item.width,
-                height = item.height,
-                reasons = listOf(SearchMatchReason(SearchMatchReason.Kind.Tag)),
-            )
-        }
+    private suspend fun petSearchCursor(
+        raw: String,
+        collectionOnly: Boolean,
+    ): com.librestatic.lightforge.core.data.PetSearchCursor? {
+        // A Collections tile names the animal in the app language; a typed "chat" may be a conversation.
+        val language = if (collectionOnly) null else java.util.Locale.getDefault().language
+        val label = petLabelOf(SearchVocabulary.petAskedFor(raw, language)) ?: return null
+        val database = runtime.filterNotNull().first().database
+        return com.librestatic.lightforge.core.data.PetSearchCursor(
+            database.libraryDao(), database.annotationDao(), raw, label,
+            words = if (collectionOnly) emptySet() else SearchVocabulary.spellings(raw),
+        )
+    }
+
+    private fun petLabelOf(concept: SearchConcept?): String? = when (concept) {
+        SearchConcept.Dog -> com.librestatic.lightforge.core.ml.PetType.Dog.canonicalLabel
+        SearchConcept.Cat -> com.librestatic.lightforge.core.ml.PetType.Cat.canonicalLabel
+        else -> null
+    }
+
+    /**
+     * Looks are a guess, the pet recogniser is not: in a query that names a pet among other words, the photos
+     * the recogniser already checked without finding that pet are left out of the look-alike [hits]. Those whose own
+     * tags, description, name or text say the word stay: the recogniser can miss a pet the person named.
+     */
+    private suspend fun withoutRuledOutPets(raw: String, hits: List<MediaSearchHit>): List<MediaSearchHit> {
+        val language = java.util.Locale.getDefault().language
+        val pets = SearchVocabulary.petsNamedIn(raw, language)
+        val labels = pets.mapNotNull(::petLabelOf)
+        val database = runtime.value?.database
+        if (hits.isEmpty() || labels.isEmpty() || database == null) return hits
+        val dao = database.libraryDao()
+        val byVolume = hits.groupBy({ it.key.volumeName }, { it.key.mediaStoreId })
+        // "Dog and cat" keeps the photos with either of them.
+        val ruledOut = labels.map { label ->
+            byVolume.flatMap { (volume, ids) ->
+                ids.chunked(500).flatMap { chunk -> dao.idsAnalysedWithoutLabel(volume, chunk, label) }.map { MediaKey(volume, it) }
+            }.toSet()
+        }.reduce { one, other -> one intersect other }
+        val named = com.librestatic.lightforge.core.data.keysSayingAnyOf(
+            pets.flatMapTo(HashSet()) { SearchVocabulary.wordsFor(it, language) },
+            hits.filter { it.key in ruledOut }, dao, database.annotationDao(),
+        )
+        return hits.filterNot { it.key in ruledOut && it.key !in named }
     }
 
     private var searchAnnotationFilter = com.librestatic.lightforge.core.data.LibraryAnnotationFilter.None
@@ -2673,12 +3309,11 @@ class GalleryViewModel @Inject constructor(
 
     fun openSearchHit(hit: MediaSearchHit) {
         viewModelScope.launch {
-            val row = runtime.value?.database?.libraryDao()?.media(hit.key.volumeName, hit.key.mediaStoreId) ?: return@launch
+            val active = runtime.value ?: return@launch
+            val media = if (hit.key.isServer) active.serverItems.shown(hit.key.mediaStoreId)?.toTimelineMedia()
+                else active.database.libraryDao().media(hit.key.volumeName, hit.key.mediaStoreId)?.toTimelineMedia()
             openMedia(
-                TimelineMedia(
-                    hit.key, hit.kind, row.generationModified, row.timelineSortMillis, row.width, row.height,
-                    row.durationMillis, row.dateExpiresSeconds?.times(1_000), row.isFavorite, row.isTrashed,
-                ),
+                media ?: return@launch,
                 MediaQuery(scope = MediaQuery.Scope.Search(mutableSearch.value.query.trim().lowercase())),
             )
         }
@@ -2924,7 +3559,7 @@ class GalleryViewModel @Inject constructor(
         viewModelScope.launch {
             val repo = runtime.value?.database?.let(::PeopleRepository) ?: return@launch
             val members = repo.members(clusterId, personMemberLimit).map {
-                PersonMemberCardUi(MediaKey(it.media.volumeName, it.media.mediaStoreId), it.membership.faceOrdinal)
+                personMemberCard(it.media, it.membership.faceOrdinal)
             }
             if (mutableSelectedPerson.value?.clusterId == clusterId) mutableSelectedPersonMembers.value = members
         }
@@ -2932,11 +3567,13 @@ class GalleryViewModel @Inject constructor(
 
     fun openMediaByKey(key: MediaKey, sourceQuery: MediaQuery = MediaQuery()) {
         viewModelScope.launch {
+            if (key.isServer) {
+                runtime.value?.serverItems?.shown(key.mediaStoreId)?.let { openMedia(it.toTimelineMedia(), sourceQuery) }
+                return@launch
+            }
             val row = runtime.value?.database?.libraryDao()?.media(key.volumeName, key.mediaStoreId) ?: return@launch
             if (!row.isAccessible || row.isTrashed) return@launch
-            openMedia(TimelineMedia(key, if (row.mediaType == 3) MediaKind.Video else MediaKind.Image,
-                row.generationModified, row.timelineSortMillis, row.width, row.height, row.durationMillis,
-                row.dateExpiresSeconds?.times(1000), row.isFavorite, row.isTrashed), sourceQuery)
+            openMedia(row.toTimelineMedia(), sourceQuery)
         }
     }
 
@@ -3023,11 +3660,9 @@ class GalleryViewModel @Inject constructor(
                         keep = group.recommendedKeep,
                         memberCount = group.memberCount,
                         recoverableBytes = group.recoverableBytes,
-                        memberFolders = members.mapNotNull { key ->
-                            dao.media(key.volumeName, key.mediaStoreId)
-                                ?.let { cleanupFolderLabel(it.relativePath, it.bucketDisplayName) }
-                                ?.let { key to it }
-                        }.toMap(),
+                        memberFolders = cleanupCopyLabels(
+                            members.mapNotNull { key -> dao.media(key.volumeName, key.mediaStoreId)?.let { key to it } },
+                        ),
                     )
                 },
                 duplicateGroupCount = summary.exactGroupCount,
@@ -3350,7 +3985,7 @@ class GalleryViewModel @Inject constructor(
         val repo = runtime.value?.database?.let(::PeopleRepository) ?: return
         val state = repo.meState() ?: run { mutableMe.value = null; return }
         val matches = repo.meMatches().map {
-            PersonMemberCardUi(MediaKey(it.media.volumeName, it.media.mediaStoreId), it.match.faceOrdinal)
+            personMemberCard(it.media, it.match.faceOrdinal)
         }
         mutableMe.value = LocalMeUiState(state.referenceCount, state.isReady, state.matchCount, matches)
     }
@@ -3425,7 +4060,7 @@ class GalleryViewModel @Inject constructor(
             revalidateExternalGrant()
             return true
         }
-        val mime = runCatching { getApplication<Application>().contentResolver.getType(uri) }.getOrNull() ?: intent.type
+        val mime = runCatching { getApplication<Application>().contentResolver.libraryType(uri) }.getOrNull() ?: intent.type
         val kind = when {
             mime?.startsWith("image/") == true -> MediaKind.Image
             mime?.startsWith("video/") == true -> MediaKind.Video
@@ -3507,8 +4142,14 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    fun selectAlbum(key: AlbumKey, filter: AlbumMediaFilter, sort: AlbumSort) {
-        albumRequest.value = AlbumRequest(key, filter, sort)
+    /** Pairs each request with the shuffle it shows; only a random order starts over when the shuffle changes. */
+    private fun <T> Flow<T>.withShuffle(sort: (T) -> AlbumSort): Flow<Pair<T, Long>> =
+        combine(this, AlbumShuffle.seed) { request, seed -> request to if (sort(request) == AlbumSort.Random) seed else 0L }
+            .distinctUntilChanged()
+
+    /** [reopen] when the person opens the album, so that it starts at its top with nothing from before. */
+    fun selectAlbum(key: AlbumKey, filter: AlbumMediaFilter, sort: AlbumSort, reopen: Boolean = false) {
+        albumListings.show(AlbumRequest(key, filter, sort), reopen)
     }
 
     /** The filter and sort remembered for [key], or the defaults when the user never changed them. */
@@ -3526,10 +4167,38 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    fun selectAlbum(album: AlbumSummary, filter: AlbumMediaFilter, sort: AlbumSort) {
-        mutableSelectedAlbum.value = album
-        selectAlbum(album.key, filter, sort)
+    /** How the photos of [key] are divided by date; by days until the user says something else. */
+    fun albumGrouping(key: AlbumKey): Flow<PhotosGrouping> =
+        gallerySettingsRepository.settings
+            .map { settings ->
+                val kept = settings.operations.folderViewOptions[AlbumViewPrefs.groupingKeyOf(key)]
+                PhotosGrouping.entries.firstOrNull { it.name == kept } ?: PhotosGrouping.Day
+            }
+            .distinctUntilChanged()
+
+    fun saveAlbumGrouping(key: AlbumKey, grouping: PhotosGrouping) {
+        viewModelScope.launch {
+            gallerySettingsRepository.update { settings ->
+                val map = settings.operations.folderViewOptions + (AlbumViewPrefs.groupingKeyOf(key) to grouping.name)
+                settings.copy(operations = settings.operations.copy(folderViewOptions = map))
+            }
+        }
     }
+
+    /** The albums and folders of the device, once the library is open. */
+    internal val albumRepository: Flow<GalleryAlbumRepository> get() = runtime.filterNotNull().map { it.albums }
+
+    fun selectAlbum(album: AlbumSummary, filter: AlbumMediaFilter, sort: AlbumSort, reopen: Boolean = false) {
+        albumReturnsToCleanup = false
+        // The listing first: nothing may draw the new title over the photos of the album before.
+        selectAlbum(album.key, filter, sort, reopen)
+        mutableSelectedAlbum.value = album.withLiveCount(openAlbumCount.value)
+    }
+
+    /** True while the open album was reached from Free up space, so Back goes there instead of Collections. */
+    var albumReturnsToCleanup: Boolean
+        get() = savedStateHandle[AlbumFromCleanupKey] ?: false
+        set(value) { savedStateHandle[AlbumFromCleanupKey] = value }
 
     /** Closes the album shown in the Collections list-detail pane, which then shows its placeholder. */
     fun clearAlbum() {
@@ -3544,8 +4213,10 @@ class GalleryViewModel @Inject constructor(
         filter: AlbumMediaFilter = AlbumMediaFilter.All,
         sort: AlbumSort = AlbumSort.NewestFirst,
     ): Flow<PagingData<TimelineMedia>> =
-        runtime.filterNotNull()
-            .flatMapLatest { it.albums.mediaInFolder(volumeName, relativePath, includeSubfolders, filter, sort) }
+        runtime.filterNotNull().withShuffle { sort }
+            .flatMapLatest { (active, seed) ->
+                active.albums.mediaInFolder(volumeName, relativePath, includeSubfolders, filter, sort, seed, jumping = true)
+            }
             .withoutPending(pendingLibraryRemovals) { it.key }
 
     /** Opens the viewer over a device folder, so swiping stays inside that folder (and its subfolders when asked) in the order the grid shows. */
@@ -3612,11 +4283,21 @@ class GalleryViewModel @Inject constructor(
 
     /** Idempotent selection mutation used by drag gestures and accessibility actions. */
     fun setMediaSelected(media: TimelineMedia, selected: Boolean) {
-        if (media.stack != null && selected) {
-            selectTimelineStack(media)
-            return
-        }
+        // Audio among the photos has a list of its own to be selected in, without any action for photos.
+        if (media.key.isAudio) return
+        val stack = media.stack
+        if (stack != null) setStackSelected(media, stack, selected) else setPhotoSelected(media, selected)
+    }
+
+    /** How many selected items are on the device and how many on a server. */
+    internal val selectionPlaces: kotlinx.coroutines.flow.StateFlow<SelectionPlaces> =
+        combine(mutableSelection, mutableSelectionCount, selectedOnServers) { selected, count, servers -> selected.places(count, servers) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, SelectionPlaces())
+
+    private fun setPhotoSelected(media: TimelineMedia, selected: Boolean) {
         val before = mutableSelection.value
+        // A list of the device alone was selected.
+        if (!media.key.isOnDevice && before is SelectionSpec.QueryAll) return
         val wasSelected = SelectionReducer.isSelected(before, media.key)
         if (wasSelected == selected) return
         val updated = SelectionReducer.setSelected(before, media.key, selected)
@@ -3624,10 +4305,10 @@ class GalleryViewModel @Inject constructor(
         mutableSelection.value = updated
         when (updated) {
             is SelectionSpec.Explicit -> {
-                if (SelectionReducer.isSelected(updated, media.key)) {
+                if (SelectionReducer.isSelected(updated, media.key) && media.key.isOnDevice) {
                     explicitTargets[media.key] = MediaActionTarget(media.key, media.kind)
                 } else explicitTargets.remove(media.key)
-                mutableSelectionCount.value = explicitTargets.size.toLong()
+                mutableSelectionCount.value = updated.keys.size.toLong()
             }
             is SelectionSpec.QueryAll -> {
                 explicitTargets.clear()
@@ -3635,44 +4316,105 @@ class GalleryViewModel @Inject constructor(
                     mutableSelectionCount.value + if (selected) 1 else -1
                 ).coerceAtLeast(0)
             }
+            is SelectionSpec.Everywhere -> {
+                explicitTargets.clear()
+                val change = if (selected) 1 else -1
+                if (media.key.isServer) selectedOnServers.value = (selectedOnServers.value + change).coerceAtLeast(0)
+                mutableSelectionCount.value = (mutableSelectionCount.value + change).coerceAtLeast(0)
+            }
         }
         saveCreationState()
-        if (updated is SelectionSpec.QueryAll) refreshSelectionCount()
+        if (updated !is SelectionSpec.Explicit) refreshSelectionCount()
+    }
+
+    /** The rest of a stack goes next to its [cover], not behind whatever was picked while it was being read. */
+    private fun addStackPhotos(cover: TimelineMedia, members: List<TimelineMedia>) {
+        val before = mutableSelection.value as? SelectionSpec.Explicit
+            ?: return members.forEach { setPhotoSelected(it, true) }
+        val updated = SelectionReducer.insertAfter(before, cover.key, members.map { it.key })
+        val byKey = members.associateBy { it.key }
+        val targets = updated.keys.mapNotNull { key ->
+            explicitTargets[key] ?: byKey[key]?.let { MediaActionTarget(it.key, it.kind) }
+        }
+        selectionRevision++
+        explicitTargets.clear()
+        targets.forEach { explicitTargets[it.key] = it }
+        mutableSelection.value = updated
+        mutableSelectionCount.value = updated.keys.size.toLong()
+        saveCreationState()
+    }
+
+    /** Which stack each photo is in, to number the tiles of Photos while selecting. */
+    val stackOfPhotos: kotlinx.coroutines.flow.StateFlow<Map<MediaKey, String>> by lazy {
+        photoStackRepository.filterNotNull().flatMapLatest { it.stackOfPhotos() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
 
     /** A late count cannot revive Clear or overwrite a new selection of the same query (ABA). */
     private fun refreshSelectionCount() {
-        val selected = mutableSelection.value as? SelectionSpec.QueryAll ?: return
+        val selected = mutableSelection.value
+        val device = when (selected) {
+            is SelectionSpec.Explicit -> return
+            is SelectionSpec.QueryAll -> selected
+            is SelectionSpec.Everywhere -> selected.device
+        }
         val revision = selectionRevision
         val active = runtime.value ?: return
         viewModelScope.launch {
             try {
-                val count = active.selectionTargets.count(selected.querySnapshot)
+                val count = active.selectionTargets.count(device.querySnapshot)
+                val servers = if (selected is SelectionSpec.Everywhere) withContext(Dispatchers.IO) { active.serverItems.countOf(device.querySnapshot) } else 0
                 if (selectionRevision == revision && mutableSelection.value == selected && runtime.value === active) {
-                    mutableSelectionCount.value = SelectionReducer.count(selected, count)
-                    saveCreationState()
+                    val remaining = SelectionReducer.count(selected, count, servers)
+                    // With everything deselected by hand the query must go too: left behind with a zero count
+                    // it kept matching, so every new photo showed up already selected.
+                    if (remaining <= 0) clearSelection() else {
+                        selectedOnServers.value = remaining - SelectionReducer.count(device, count)
+                        mutableSelectionCount.value = remaining
+                        saveCreationState()
+                    }
                 }
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) { /* Retain query; unavailable storage must not crash task restoration. */ }
         }
     }
 
-    private var timelineStackSelectionJob: Job? = null
+    private val timelineStackJobs = HashMap<String, Job>()
 
-    private fun selectTimelineStack(media: TimelineMedia) {
-        val stack = media.stack ?: return
+    /** The photos behind each stack selected in Photos, so letting go of one takes them all at once. */
+    private val selectedStackMembers = HashMap<String, List<TimelineMedia>>()
+
+    private fun cancelStackSelection() {
+        timelineStackJobs.values.forEach { it.cancel() }
+        timelineStackJobs.clear()
+        selectedStackMembers.clear()
+    }
+
+    /**
+     * A stack stays one tile while selecting and stands for all its photos. The tile answers at once; the
+     * other photos follow when they are read. Each stack has its own job, so dragging over several, or going
+     * on to pick other photos, never drops one.
+     */
+    private fun setStackSelected(media: TimelineMedia, stack: com.librestatic.lightforge.core.model.TimelineStack, selected: Boolean) {
+        if (SelectionReducer.isSelected(mutableSelection.value, media.key) == selected) return
+        timelineStackJobs.remove(stack.id)?.cancel()
+        setPhotoSelected(media, selected)
+        val known = selectedStackMembers.remove(stack.id)
+        if (!selected && known != null) {
+            known.forEach { setPhotoSelected(it, false) }
+            return
+        }
         val active = runtime.value ?: return
-        val before = mutableSelection.value
         val library = gallerySettings.value.library
-        timelineStackSelectionJob?.cancel()
-        timelineStackSelectionJob = viewModelScope.launch {
+        timelineStackJobs[stack.id] = viewModelScope.launch {
             try {
                 val members = active.timeline.selectStack(stack, library)
-                // Never resurrect selection after Clear, a different selection, or changed filters.
-                if (mutableSelection.value != before || gallerySettings.value.library != library) return@launch
-                members.forEach { setMediaSelected(it, true) }
+                if (selected) addStackPhotos(media, members) else members.forEach { setPhotoSelected(it, false) }
+                if (selected) selectedStackMembers[stack.id] = members
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {
+                // Never act on part of a stack that looks selected as a whole.
+                if (selected) setPhotoSelected(media, false)
                 mutableShareError.emit(getApplication<Application>().getString(
                     com.librestatic.lightforge.feature.photos.R.string.timeline_stack_changed))
             }
@@ -3682,7 +4424,7 @@ class GalleryViewModel @Inject constructor(
     fun clearSelection() {
         // A denied confirmation's retry belongs to the selection that asked for it.
         dismissCancelledSystemAction()
-        timelineStackSelectionJob?.cancel()
+        cancelStackSelection()
         selectionRevision++
         mutableSelection.value = SelectionReducer.clear()
         explicitTargets.clear()
@@ -3690,8 +4432,33 @@ class GalleryViewModel @Inject constructor(
         saveCreationState()
     }
 
+    /** After something was done to the files of the device: what is on a server was not touched and stays selected. */
+    private fun clearDeviceSelection() {
+        val selected = mutableSelection.value
+        if (selected !is SelectionSpec.Everywhere) return keepSelected(selected.onServersOnly())
+        val revision = selectionRevision
+        viewModelScope.launch {
+            val shown = try {
+                withContext(Dispatchers.IO) { runtime.value?.serverItems?.keysOf(selected.device.querySnapshot) }.orEmpty()
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (failure: Exception) {
+                Log.w(LibraryLogTag, "Could not read what is selected on servers", failure)
+                emptyList()
+            }
+            if (selectionRevision == revision) keepSelected(selected.onServersOnly(shown))
+        }
+    }
+
+    private fun keepSelected(left: SelectionSpec.Explicit) {
+        clearSelection()
+        if (left.keys.isEmpty()) return
+        mutableSelection.value = left
+        mutableSelectionCount.value = left.keys.size.toLong()
+        saveCreationState()
+    }
+
     fun selectAllAlbum(album: AlbumSummary, filter: AlbumMediaFilter, sort: AlbumSort) {
-        timelineStackSelectionJob?.cancel()
+        cancelStackSelection()
         val query = albumQuery(album.key, filter, sort)
         val selected = SelectionSpec.queryAll(query)
         selectionRevision++
@@ -3704,25 +4471,94 @@ class GalleryViewModel @Inject constructor(
 
     fun selectAllTimeline() = selectAll(currentLibraryQuery())
 
+    /** Selects every result of the current search, reading the pages the grid has not reached yet. */
+    fun selectAllSearchHits() {
+        cancelStackSelection()
+        val revision = ++selectionRevision
+        val generation = searchGeneration
+        viewModelScope.launch {
+            repeat(MaxSearchPagesToSelect) {
+                val state = mutableSearch.value
+                if (state.terminal || state.error || searchCursor == null || generation != searchGeneration) return@repeat
+                loadMoreSearch()
+                searchJob?.join()
+            }
+            // Another selection, a Clear or another search made meanwhile wins.
+            if (revision != selectionRevision || generation != searchGeneration) return@launch
+            val targets = mutableSearch.value.hits.map { MediaActionTarget(it.key, it.kind) }
+            if (targets.isEmpty()) return@launch
+            selectionRevision++
+            explicitTargets.clear()
+            targets.onThisDevice().forEach { explicitTargets[it.key] = it }
+            mutableSelection.value = SelectionSpec.explicit(targets.map { it.key })
+            mutableSelectionCount.value = targets.size.toLong()
+            saveCreationState()
+        }
+    }
+
     /** The timeline query narrowed to one local day, so it covers the whole day, not just loaded pages. */
     private fun dayQuery(epochDay: Long): MediaQuery {
         val (from, to) = localDayRangeMillis(epochDay)
         return currentLibraryQuery().copy(fromTimelineMillisInclusive = from, toTimelineMillisExclusive = to)
     }
 
-    /** Selects every item of the local day [epochDay] under the current filters (resolved lazily like select all). */
-    fun selectDay(epochDay: Long) = selectAll(dayQuery(epochDay))
+    /** Selects the items the local day [epochDay] has now, under the current filters. Later arrivals stay out. */
+    fun selectDay(epochDay: Long) {
+        viewModelScope.launch { selectDayNow(epochDay) }
+    }
 
-    /** The keys of every item of the local day [epochDay], paged from the selection source. */
-    suspend fun keysForDay(epochDay: Long): List<MediaKey> = withContext(Dispatchers.IO) {
+    /** Selects the day and shares it, cleaning the location first when [sanitized]. */
+    fun shareDay(epochDay: Long, sanitized: Boolean) {
+        viewModelScope.launch {
+            // Only what is here can be shared from here.
+            if (!selectDayNow(epochDay, servers = false)) return@launch
+            if (sanitized) sanitizedSelectionShare() else shareSelectionOriginals()
+        }
+    }
+
+    /**
+     * An explicit selection, not a query: a day query also marked the photos of every other day on screen
+     * and any photo taken afterwards. Returns false when nothing was selected.
+     */
+    private suspend fun selectDayNow(epochDay: Long, servers: Boolean = true): Boolean {
+        cancelStackSelection()
+        val revision = ++selectionRevision
+        val targets = dayTargets(epochDay)
+        val onServers = if (servers) serverKeys(dayQuery(epochDay)) else emptyList()
+        // A newer selection or a Clear made while the day was being read wins.
+        if (targets.isEmpty() && onServers.isEmpty() || revision != selectionRevision) return false
+        selectionRevision++
+        explicitTargets.clear()
+        targets.forEach { explicitTargets[it.key] = it }
+        mutableSelection.value = SelectionSpec.explicit(targets.map { it.key } + onServers)
+        mutableSelectionCount.value = targets.size.toLong() + onServers.size
+        saveCreationState()
+        return true
+    }
+
+    /** The photos of servers in a list that shows them; none when Photos shows no collection. */
+    private suspend fun serverKeys(query: MediaQuery): List<MediaKey> = withContext(Dispatchers.IO) {
+        val items = runtime.value?.serverItems ?: return@withContext emptyList()
+        if (items.belongIn(query) && serversShown.first()) items.keysOf(query) else emptyList()
+    }
+
+    /** The photos of the day that a memory accepts: no videos, nothing hidden from memories, up to its limit. */
+    suspend fun memoryPhotosForDay(epochDay: Long): List<MediaKey> = withContext(Dispatchers.IO) {
+        val active = runtime.value ?: return@withContext emptyList()
+        com.librestatic.lightforge.core.data.ManualMomentRepository(active.database)
+            .eligible(dayTargets(epochDay).filter { it.kind == MediaKind.Image }.map { it.key })
+    }
+
+    /** Every item of the local day [epochDay], paged from the selection source. */
+    private suspend fun dayTargets(epochDay: Long): List<MediaActionTarget> = withContext(Dispatchers.IO) {
         val active = runtime.value ?: return@withContext emptyList()
         val query = dayQuery(epochDay)
-        val resolved = mutableListOf<MediaKey>()
+        val resolved = mutableListOf<MediaActionTarget>()
         var after: MediaKey? = null
         while (true) {
             val page = active.selectionTargets.page(query, after, 500)
             if (page.isEmpty()) break
-            resolved += page.map { it.key }
+            resolved += page
             after = page.last().key
             if (page.size < 500) break
         }
@@ -3738,8 +4574,10 @@ class GalleryViewModel @Inject constructor(
     )
 
     private fun selectAll(query: MediaQuery) {
-        timelineStackSelectionJob?.cancel()
-        val selected = SelectionSpec.queryAll(query)
+        cancelStackSelection()
+        val servers = serversShown.replayCache.lastOrNull() == true && runtime.value?.serverItems?.belongIn(query) == true
+        val selected = SelectionReducer.selectAll(query, servers)
+        selectedOnServers.value = 0
         selectionRevision++
         mutableSelection.value = selected
         explicitTargets.clear()
@@ -3751,11 +4589,11 @@ class GalleryViewModel @Inject constructor(
     fun beginSelectionSystemAction(action: MediaAction) {
         when (val selected = mutableSelection.value) {
             is SelectionSpec.Explicit -> {
-                val targets = selected.keys.mapNotNull(explicitTargets::get)
-                if (targets.isEmpty()) return
-                beginTargetsAction(targets, action)
+                val targets = explicitTargets.requestFor(selected) ?: return
+                beginTargetsAction(targets, action, canWaitForUndo = true)
             }
             is SelectionSpec.QueryAll -> beginQueryAction(selected, action)
+            is SelectionSpec.Everywhere -> beginQueryAction(selected.device, action)
         }
     }
 
@@ -3766,6 +4604,17 @@ class GalleryViewModel @Inject constructor(
      */
     fun toggleSelectionFavorite() {
         val selected = mutableSelection.value
+        if (selected is SelectionSpec.Everywhere) {
+            val onlyServers = selectionPlaces.value.onDevice == 0
+            val revision = selectionRevision
+            viewModelScope.launch {
+                val keys = selected.onServersOnly(serverKeys(selected.device.querySnapshot)).keys
+                withContext(Dispatchers.IO) { runtime.value?.marks?.setServerFavorite(keys, true) }
+                if (selectionRevision != revision) return@launch
+                if (onlyServers) clearSelection() else beginSelectionSystemAction(MediaAction.Favorite(true))
+            }
+            return
+        }
         if (selected !is SelectionSpec.Explicit) {
             beginSelectionSystemAction(MediaAction.Favorite(true))
             return
@@ -3773,11 +4622,22 @@ class GalleryViewModel @Inject constructor(
         val keys = selected.keys.toList()
         val revision = selectionRevision
         viewModelScope.launch {
-            val dao = runtime.value?.database?.libraryDao()
+            val active = runtime.value
+            val dao = active?.database?.libraryDao()
+            val (onServers, onDevice) = keys.partition { it.isServer }
             val allFavorite = dao != null && keys.isNotEmpty() && withContext(Dispatchers.IO) {
-                keys.all { dao.media(it.volumeName, it.mediaStoreId)?.isFavorite == true }
+                onDevice.all { dao.media(it.volumeName, it.mediaStoreId)?.isFavorite == true } &&
+                    onServers.all { active.serverItems.isFavorite(it.mediaStoreId).first() }
             }
             if (selectionRevision != revision) return@launch
+            if (active != null && onServers.isNotEmpty()) {
+                withContext(Dispatchers.IO) { active.marks.setServerFavorite(onServers, !allFavorite) }
+                if (selectionRevision != revision) return@launch
+                if (onDevice.isEmpty()) {
+                    clearSelection()
+                    return@launch
+                }
+            }
             beginSelectionSystemAction(MediaAction.Favorite(!allFavorite))
         }
     }
@@ -3796,6 +4656,29 @@ class GalleryViewModel @Inject constructor(
         MediaAction.Trash(false),
     )
 
+    fun setMemoryCardHidden(highlight: GalleryHighlight, hidden: Boolean) {
+        viewModelScope.launch {
+            gallerySettingsRepository.setMemoryCardHidden(highlight.hideKey(ZoneId.systemDefault()), hidden)
+        }
+    }
+
+    val hiddenMemoryCards get() = gallerySettingsRepository.hiddenMemoryCards
+
+    /** Returns what was hidden, for Undo. */
+    suspend fun showHiddenMemoryCards(): Set<String> = gallerySettingsRepository.clearHiddenMemoryCards()
+
+    fun hideMemoryCards(entries: Set<String>) {
+        viewModelScope.launch { gallerySettingsRepository.hideMemoryCards(entries) }
+    }
+
+    fun setShowMemories(shown: Boolean) =
+        updateGallerySettings { it.copy(thumbnails = it.thumbnails.copy(showMemories = shown)) }
+
+    /** For the shortcut and the widget, which open a memory also while the cards are off. */
+    internal suspend fun onThisDayMemory(): GalleryHighlight? =
+        runtime.filterNotNull().first().highlights.highlights(ZoneId.systemDefault()).first()
+            .firstOrNull { it.kind == com.librestatic.lightforge.core.data.GalleryHighlightKind.YearsAgo }
+
     fun openHighlight(highlight: GalleryHighlight) {
         mutableSelectedHighlight.value = highlight
     }
@@ -3808,6 +4691,7 @@ class GalleryViewModel @Inject constructor(
     fun openArchiveMedia(media: TimelineMedia) = openMedia(
         media,
         MediaQuery(archiveMode = MediaQuery.ArchiveMode.Only, grouping = MediaQuery.Grouping.None),
+        servers = true,
     )
 
     fun openTrashMedia(media: TimelineMedia) = openMedia(
@@ -3826,19 +4710,24 @@ class GalleryViewModel @Inject constructor(
         viewModelScope.launch {
             val active = runtime.value ?: return@launch
             withContext(Dispatchers.IO) {
+                suspend fun archiveAll(all: SelectionSpec.QueryAll) {
+                    var after: MediaKey? = null
+                    while (true) {
+                        val page = active.selectionTargets.page(all.querySnapshot, after, 500)
+                        if (page.isEmpty()) break
+                        // Select-all records deselected items only as exclusions.
+                        val keys = page.map { it.key }.filterNot { it in all.exclusions }
+                        if (keys.isNotEmpty()) active.archive.setArchived(keys, archived)
+                        after = page.last().key
+                        if (page.size < 500) break
+                    }
+                }
                 when (selected) {
-                    is SelectionSpec.Explicit -> active.archive.setArchived(selected.keys, archived)
-                    is SelectionSpec.QueryAll -> {
-                        var after: MediaKey? = null
-                        while (true) {
-                            val page = active.selectionTargets.page(selected.querySnapshot, after, 500)
-                            if (page.isEmpty()) break
-                            // Select-all records deselected items only as exclusions.
-                            val keys = page.map { it.key }.filterNot { it in selected.exclusions }
-                            if (keys.isNotEmpty()) active.archive.setArchived(keys, archived)
-                            after = page.last().key
-                            if (page.size < 500) break
-                        }
+                    is SelectionSpec.Explicit -> active.marks.setArchived(selected.keys, archived)
+                    is SelectionSpec.QueryAll -> archiveAll(selected)
+                    is SelectionSpec.Everywhere -> {
+                        active.marks.setArchived(selected.onServersOnly(serverKeys(selected.device.querySnapshot)).keys, archived)
+                        archiveAll(selected.device)
                     }
                 }
                 active.activity.record(
@@ -3855,7 +4744,7 @@ class GalleryViewModel @Inject constructor(
     fun setMediaArchived(media: TimelineMedia, archived: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             runtime.value?.let { active ->
-                active.archive.setArchived(listOf(media.key), archived)
+                active.marks.setArchived(listOf(media.key), archived)
                 active.activity.record(
                     if (archived) GalleryActivityType.Archived else GalleryActivityType.Unarchived,
                     1,
@@ -3866,14 +4755,25 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun isArchived(media: TimelineMedia): Flow<Boolean> = runtime.filterNotNull()
-        .flatMapLatest { it.archive.isArchived(media.key) }
+        .flatMapLatest { it.marks.isArchived(media.key) }
+
+    /** Android does not know the photos of servers: being a favourite is kept in the app, and the server is not told. */
+    fun setServerMediaFavorite(media: TimelineMedia, favorite: Boolean) {
+        if (!media.key.isServer) return
+        viewModelScope.launch(Dispatchers.IO) {
+            runtime.value?.marks?.setServerFavorite(listOf(media.key), favorite)
+        }
+    }
 
     /**
      * Live favorite flag of [media]. The viewer's [TimelineMedia] is a snapshot taken when it opened,
      * so after a favorite toggle only the database row reflects the new state.
      */
     fun isFavorite(media: TimelineMedia): Flow<Boolean> = runtime.filterNotNull()
-        .flatMapLatest { it.database.libraryDao().observeIsFavorite(media.key.volumeName, media.key.mediaStoreId) }
+        .flatMapLatest {
+            if (media.key.isServer) it.serverItems.isFavorite(media.key.mediaStoreId)
+            else it.database.libraryDao().observeIsFavorite(media.key.volumeName, media.key.mediaStoreId)
+        }
         .map { it ?: media.isFavorite }
 
     private val mutableAlbumRename = MutableStateFlow<AlbumRenameState?>(null)
@@ -3949,14 +4849,24 @@ class GalleryViewModel @Inject constructor(
     }
 
     /** Reports whether the album was created; a duplicate or invalid name fails instead of crashing. */
-    fun createVirtualAlbum(name: String, onResult: (Boolean) -> Unit = {}) {
+    /** Creates an empty album and hands it back ready to open, or null when it could not be created. */
+    fun createVirtualAlbum(name: String, onResult: (AlbumSummary?) -> Unit) {
         viewModelScope.launch {
             val created = try {
-                runtime.value?.albums?.createVirtualAlbum(name) != null
+                runtime.value?.albums?.createVirtualAlbum(name)?.let { id ->
+                    AlbumSummary(
+                        key = AlbumKey.Virtual(id),
+                        name = name.trim().replace(Regex("\\s+"), " "),
+                        itemCount = 0,
+                        latestSortMillis = null,
+                        cover = null,
+                        availability = com.librestatic.lightforge.core.model.AlbumAvailability.Available,
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                false
+                null
             }
             onResult(created)
         }
@@ -4037,21 +4947,13 @@ class GalleryViewModel @Inject constructor(
                 }
             }
             when (selected) {
-                is SelectionSpec.Explicit -> selected.keys.chunked(500).forEach { chunk ->
+                is SelectionSpec.Explicit -> selected.keys.keysOnThisDevice().chunked(500).forEach { chunk ->
                     active.albums.addToVirtualAlbum(albumId, chunk)
                 }
-                is SelectionSpec.QueryAll -> {
-                    var after: MediaKey? = null
-                    while (true) {
-                        val page = active.selectionTargets.page(selected.querySnapshot, after, 500)
-                        if (page.isEmpty()) break
-                        after = page.last().key
-                        val keys = page.map(MediaActionTarget::key).filterNot(selected.exclusions::contains)
-                        if (keys.isNotEmpty()) active.albums.addToVirtualAlbum(albumId, keys)
-                    }
-                }
+                is SelectionSpec.QueryAll, is SelectionSpec.Everywhere ->
+                    selectedKeys(selected).chunked(500).forEach { active.albums.addToVirtualAlbum(albumId, it) }
             }
-            withContext(Dispatchers.Main) { clearSelection() }
+            withContext(Dispatchers.Main) { clearDeviceSelection() }
         }
     }
 
@@ -4081,7 +4983,9 @@ class GalleryViewModel @Inject constructor(
     internal val virtualCropPrompt = mutableVirtualCropPrompt.asStateFlow()
     private var virtualCropJob: Job? = null
 
-    private suspend fun shareOriginals(candidates: List<ShareCandidate>) {
+    private suspend fun shareOriginals(requested: List<ShareCandidate>) {
+        val candidates = requested.filter { it.target.key.isOnDevice }
+        if (candidates.isEmpty()) return
         val crops = virtualCropsToWarnAbout(candidates)
         if (crops.isEmpty()) emitOriginalShare(candidates)
         else mutableVirtualCropPrompt.value = VirtualCropSharePrompt(candidates, crops)
@@ -4167,15 +5071,16 @@ class GalleryViewModel @Inject constructor(
      * a share), otherwise just that item. Null when the selection is over the share limit.
      */
     internal suspend fun dragOutTargets(key: MediaKey, kind: MediaKind, selected: Boolean): List<MediaActionTarget>? {
-        val own = MediaActionTarget(key, kind)
+        val own = MediaActionTarget(key, kind).takeIf { key.isOnDevice } ?: return null
         if (!selected) return listOf(own)
         val targets = selectionShareTargets() ?: return null
         return if (targets.any { it.key == key }) targets else listOf(own)
     }
 
     /** Explicit keys, or a select-all query resolved page by page; null when empty or over the share limit. */
-    private suspend fun selectionShareTargets(): List<MediaActionTarget>? {
-        val targets = when (val selected = mutableSelection.value) {
+    private suspend fun selectionShareTargets(selected: SelectionSpec = mutableSelection.value): List<MediaActionTarget>? {
+        val targets = when (selected) {
+            is SelectionSpec.Everywhere -> return selectionShareTargets(selected.device)
             is SelectionSpec.Explicit -> selected.keys.mapNotNull(explicitTargets::get)
             is SelectionSpec.QueryAll -> withContext(Dispatchers.IO) {
                 val active = runtime.value ?: return@withContext emptyList()
@@ -4291,6 +5196,9 @@ class GalleryViewModel @Inject constructor(
         viewerSnapshotJob = viewModelScope.launch {
             try {
                 val snapshot = withContext(Dispatchers.IO) {
+                    if (media.key.isServer) {
+                        return@withContext active.serverItems.shown(media.key)?.toTimelineMedia()?.restoreSnapshot(query)
+                    }
                     val row = active.database.libraryDao().media(media.key.volumeName, media.key.mediaStoreId)
                         ?: return@withContext null
                     val actual = com.librestatic.lightforge.core.mediastore.MediaStoreReader(getApplication<Application>().contentResolver)
@@ -4321,6 +5229,10 @@ class GalleryViewModel @Inject constructor(
         val permission = access.value
         try {
             val media = withContext(Dispatchers.IO) {
+                if (snapshot.key.isServer) {
+                    return@withContext active.serverItems.shown(snapshot.key)?.toTimelineMedia()
+                        ?.takeIf { it.restoreSnapshot(snapshot.query) == snapshot }
+                }
                 val row = active.database.libraryDao().media(snapshot.key.volumeName, snapshot.key.mediaStoreId)
                     ?: return@withContext null
                 val actual = com.librestatic.lightforge.core.mediastore.MediaStoreReader(getApplication<Application>().contentResolver)
@@ -4337,6 +5249,7 @@ class GalleryViewModel @Inject constructor(
             if (pendingRestoredViewer !== snapshot || runtime.value !== active || permission != access.value) return
             if (media != null) {
                 viewerQuery = snapshot.query
+                viewerHasServers = snapshot.key.isServer || snapshot.query == currentLibraryQuery() || snapshot.query.archiveMode == MediaQuery.ArchiveMode.Only
                 mutableCurrentMedia.value = media
                 mutableViewerRestoreSnapshot.value = snapshot
                 mutableViewerRecovered.value = true
@@ -4354,12 +5267,17 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    fun openMedia(media: TimelineMedia, sourceQuery: MediaQuery = MediaQuery()) {
+    /** Whether the photos of servers are among the ones that the viewer goes through. */
+    private var viewerHasServers = false
+
+    /** With [servers] the list it was opened from has them too, when Photos shows any. */
+    fun openMedia(media: TimelineMedia, sourceQuery: MediaQuery = MediaQuery(), servers: Boolean = false) {
         viewerQuery = sourceQuery
+        viewerHasServers = servers
         selectViewerMedia(media, forceWindowReload = true)
     }
 
-    fun openTimelineMedia(media: TimelineMedia) = openMedia(media, currentLibraryQuery())
+    fun openTimelineMedia(media: TimelineMedia) = openMedia(media, currentLibraryQuery(), servers = true)
 
     fun openAlbumMedia(
         media: TimelineMedia,
@@ -4371,9 +5289,11 @@ class GalleryViewModel @Inject constructor(
     /** Removes items that were trashed or deleted from the current search results. */
     private fun dropFromSearchHits(keys: Set<MediaKey>) {
         if (keys.isEmpty()) return
-        mutableSearch.value = mutableSearch.value.let { state ->
-            if (state.hits.none { it.key in keys }) state else state.copy(hits = state.hits.filterNot { it.key in keys })
-        }
+        val state = mutableSearch.value
+        if (state.hits.none { it.key in keys }) return
+        val left = state.hits.filterNot { it.key in keys }
+        searchHitsBeforeTrash = left to state.hits
+        mutableSearch.value = state.copy(hits = left)
     }
 
     /** Keys trashed from the viewer, hidden from its window until the library sync drops them. */
@@ -4385,7 +5305,11 @@ class GalleryViewModel @Inject constructor(
         dropFromSearchHits(setOf(trashed))
         mutableViewerState.value = mutableViewerState.value.let { viewer ->
             val items = viewer.items.filterNot { it.key == trashed }
-            viewer.copy(items = items, currentIndex = viewer.currentIndex.coerceAtMost((items.size - 1).coerceAtLeast(0)))
+            viewer.copy(
+                items = items,
+                currentIndex = viewer.currentIndex.coerceAtMost((items.size - 1).coerceAtLeast(0)),
+                stacks = viewer.stacks.mapNotNull { it.without(setOf(trashed)) },
+            )
         }
         selectViewerMedia(neighbour, forceWindowReload = true)
     }
@@ -4398,6 +5322,11 @@ class GalleryViewModel @Inject constructor(
 
     /** Rendering a new cover does not open a closed viewer or replace process recovery ownership. */
     private fun renderViewerMedia(media: TimelineMedia, forceWindowReload: Boolean = false) {
+        if (runtime.value == null) viewModelScope.launch {
+            // Opened from the saved view before the library: it renders as soon as the library is there.
+            runtime.filterNotNull().first()
+            if (mutableCurrentMedia.value?.key == media.key) renderViewerMedia(media, forceWindowReload)
+        }
         val previousViewer = mutableViewerState.value
         val existingIndex = previousViewer.items.indexOfFirst { it.key == media.key }
         val nearPreviousEdge = existingIndex in 0 until ViewerWindowRefreshThreshold && previousViewer.hasPrevious
@@ -4417,10 +5346,18 @@ class GalleryViewModel @Inject constructor(
         val adjacentPreview = mutableAdjacentPhotoStates.value[media.key]
         mutablePhotoState.value = adjacentPreview
         photoJob?.cancel()
-        if (media.kind == MediaKind.Image) {
-            val active = runtime.value ?: return
+        // The viewer brings the ones of servers by itself, by the rules of each network.
+        if (media.kind == MediaKind.Image && !media.key.isServer) {
+            val active = runtime.value ?: run {
+                launchView.pictures.get(media.key)?.let { mutablePhotoState.value = PhotoLoadState.Thumbnail(it) }
+                return
+            }
             val cachedThumbnail = (adjacentPreview?.drawable as? BitmapDrawable)?.bitmap
                 ?: active.thumbnails.bestCached(media.key, media.generationModified)
+            // Shown from the first frame; waiting for the pipeline opened every photo on a black screen.
+            if (adjacentPreview == null && cachedThumbnail != null) {
+                mutablePhotoState.value = PhotoLoadState.Thumbnail(cachedThumbnail)
+            }
             photoJob = viewModelScope.launch {
                 PhotoViewerPipeline(active.decoder).load(
                     withContext(Dispatchers.IO) { motionDisplayUri(active, media) },
@@ -4436,20 +5373,27 @@ class GalleryViewModel @Inject constructor(
             }
         }
         preloadViewerNeighbors()
-        if (!reloadWindow) return
+        if (reloadWindow) reloadViewerWindow(media)
+    }
+
+    /** Re-reads the items around [media] without touching the photo on screen. */
+    private fun reloadViewerWindow(media: TimelineMedia) {
         viewerWindowJob?.cancel()
         viewerWindowJob = viewModelScope.launch {
             val active = runtime.value ?: return@launch
             val items: List<TimelineMedia>
             val hasPrevious: Boolean
             val hasNext: Boolean
+            var stacks = emptyList<ViewerStack>()
             if (viewerQuery.scope is MediaQuery.Scope.Search) {
                 var hits = mutableSearch.value.hits
                 var anchorIndex = hits.indexOfFirst { it.key == media.key }
                 if (anchorIndex >= hits.size - ViewerWindowRefreshThreshold && !mutableSearch.value.terminal) {
                     val cursor = searchCursor
                     if (cursor != null) runCatching { cursor.nextPage() }.onSuccess { page ->
-                        hits = (hits + page.hits).distinctBy { "${it.key.volumeName}:${it.key.mediaStoreId}" }
+                        // Another search started, or the grid added its own page, while this one was read.
+                        if (searchCursor !== cursor) return@onSuccess
+                        hits = (mutableSearch.value.hits + page.hits).distinctBy { "${it.key.volumeName}:${it.key.mediaStoreId}" }
                         mutableSearch.value = mutableSearch.value.copy(
                             hits = hits,
                             terminal = page.isTerminal,
@@ -4461,24 +5405,23 @@ class GalleryViewModel @Inject constructor(
                 val from = (anchorIndex - ViewerWindowRadius).coerceAtLeast(0)
                 val to = (anchorIndex + ViewerWindowRadius + 1).coerceAtMost(hits.size)
                 items = if (anchorIndex < 0) listOf(media) else hits.subList(from, to).mapNotNull { hit ->
-                    active.database.libraryDao().media(hit.key.volumeName, hit.key.mediaStoreId)?.let { row ->
-                        TimelineMedia(
-                            hit.key, hit.kind, row.generationModified, row.timelineSortMillis,
-                            row.width, row.height, row.durationMillis,
-                            row.dateExpiresSeconds?.times(1_000), row.isFavorite, row.isTrashed,
-                        )
-                    }
+                    if (hit.key.isServer) active.serverItems.shown(hit.key.mediaStoreId)?.toTimelineMedia()
+                    else active.database.libraryDao().media(hit.key.volumeName, hit.key.mediaStoreId)?.toTimelineMedia()
                 }
                 hasPrevious = anchorIndex > ViewerWindowRadius
                 hasNext = anchorIndex >= 0 && (to < hits.size || !mutableSearch.value.terminal)
             } else {
-                val window = active.viewerMedia.window(viewerQuery, media, ViewerWindowRadius)
+                val servers = viewerHasServers && serversShown.first()
+                val window = if (viewerQuery.foldsStacks) active.viewerMedia.stackedWindow(viewerQuery, media, ViewerWindowRadius, servers = servers)
+                    else active.viewerMedia.window(viewerQuery, media, ViewerWindowRadius, servers = servers)
                 items = window.items
+                stacks = window.stacks
                 hasPrevious = window.hasPrevious
                 hasNext = window.hasNext
             }
             viewerTrashedKeys.retainAll { trashed -> items.any { it.key == trashed } }
-            val visibleItems = items.filterNot { it.key in viewerTrashedKeys }.distinctBy { it.key }
+            val hidden = pendingLibraryRemovals.value - media.key
+            val visibleItems = items.filterNot { it.key in viewerTrashedKeys || it.key in hidden }.distinctBy { it.key }
             val currentIndex = visibleItems.indexOfFirst { it.key == media.key }.let { if (it < 0) 0 else it }
             mutableViewerState.value = ViewerUiState(
                 items = visibleItems.ifEmpty { listOf(media) },
@@ -4486,6 +5429,7 @@ class GalleryViewModel @Inject constructor(
                 hasPrevious = hasPrevious,
                 hasNext = hasNext,
                 isLoading = false,
+                stacks = stacks.mapNotNull { it.without(viewerTrashedKeys + hidden) },
             )
             preloadViewerNeighbors()
         }
@@ -4508,7 +5452,7 @@ class GalleryViewModel @Inject constructor(
             maxSourcePixels = policy.maxSourcePixels,
             safeBudgetBytes = policy.safeBudgetBytes(),
             backgroundPreloadEnabled = policy.extraRows > 0,
-        )
+        ).filterNot { it.key.isServer }
         val plannedKeys = planned.mapTo(mutableSetOf()) { it.key }
         mutableAdjacentPhotoStates.value = mutableAdjacentPhotoStates.value.filterKeys(plannedKeys::contains)
         if (planned.isEmpty()) return
@@ -4553,6 +5497,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     private fun openPhotoEditor(source: EditorMediaSource) {
+        if (!photoCanBeEdited(source.displayName, source.mimeType, null)) return
         photoEditorJob?.cancel()
         photoAutoEnhancementJob?.cancel()
         photoAutoEnhancementGeneration++
@@ -4562,18 +5507,19 @@ class GalleryViewModel @Inject constructor(
         mutablePhotoEditorOpening.value = true
         photoEditorJob = viewModelScope.launch {
             try {
-            val active = runtime.value ?: return@launch
-            photoRecipeDiscardJob?.join()
+            val active = runtime.value ?: run {
+                refusePhotoEditor(generation, source.libraryMedia, IllegalStateException("the library is not open"))
+                return@launch
+            }
+            source.libraryMedia?.let { photoRecipeDiscardJobs[it.key]?.join() }
             if (generation != photoEditorOpenGeneration) return@launch
             val libraryMedia = source.libraryMedia
             val entry = if (libraryMedia != null) withContext(Dispatchers.IO) {
-                active.database.withTransaction {
-                    val dao = active.database.editRecipeDao()
-                    val id = EditRecipe.forSource(libraryMedia.key, libraryMedia.generationModified).recipeId
-                    dao.load(id)?.let { it to requireNotNull(dao.recipe(id)).updatedAtMillis }
-                }
+                // One query, so no write transaction: opening never waits for whoever is writing the library.
+                active.database.editRecipeDao()
+                    .stored(EditRecipe.forSource(libraryMedia.key, libraryMedia.generationModified).recipeId)
             } else null
-            val initial = entry?.first ?: if (libraryMedia != null)
+            val initial = entry?.recipe ?: if (libraryMedia != null)
                 EditRecipe.forSource(libraryMedia.key, libraryMedia.generationModified)
             else EditRecipe.ephemeral(source.stableId.hashCode().toUInt().toString(16))
             val storedMedia = libraryMedia?.let { media -> withContext(Dispatchers.IO) {
@@ -4594,8 +5540,8 @@ class GalleryViewModel @Inject constructor(
             mutablePhotoEditor.value = PhotoEditorSession(
                 source = source,
                 history = EditHistory.initial(initial),
-                entryRecipe = entry?.first,
-                entryRecipeUpdatedAtMillis = entry?.second ?: 0,
+                entryRecipe = entry?.recipe,
+                entryRecipeUpdatedAtMillis = entry?.updatedAtMillis ?: 0,
                 content = PhotoEditorContentState(
                     isRendering = true,
                     isAutoEnhancementAnalyzing = !isRaw,
@@ -4611,16 +5557,55 @@ class GalleryViewModel @Inject constructor(
             )
             startPhotoGradeWorker()
             renderPhotoEditorPreview(active, source, initial)
+            // The photo could not be read and the editor was left.
+            if (generation != photoEditorOpenGeneration) return@launch
             if (isRaw && stagedRaw != null) {
                 startRawPreviewWorker(source, stagedRaw)
                 mutablePhotoEditor.value?.content?.rawSettings?.takeIf { it != rawSettings }?.let {
                     enqueueRawPreview(it, initial, final = true)
                 }
             }
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (failure: Exception) {
+                refusePhotoEditor(generation, source.libraryMedia, failure)
             } finally {
                 if (generation == photoEditorOpenGeneration) mutablePhotoEditorOpening.value = false
             }
         }
+    }
+
+    private fun photoPreviewFailed(session: PhotoEditorSession, failure: Throwable) {
+        Log.w(EditorOpeningTag, "Photo could not be read", failure)
+        val outcome = unreadablePhoto(
+            hasPreview = session.content.preview != null,
+            hasEdits = session.history.present.operations.isNotEmpty(),
+        )
+        if (outcome == UnreadablePhoto.Leave) {
+            closePhotoEditor()
+            editorRefusalChannel.trySend(
+                EditorRefused(video = false, retry = session.source.libraryMedia?.takeIf { photoRetryCanHelp(failure) }),
+            )
+        } else {
+            mutablePhotoEditor.value = session.copy(
+                content = session.content.copy(
+                    isRendering = false,
+                    isAutoEnhancementAnalyzing = false,
+                    statusMessage = if (outcome == UnreadablePhoto.KeepEdits) {
+                        getApplication<Application>().getString(R.string.editor_photo_unreadable_kept)
+                    } else {
+                        photoEditorString(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_preview_unavailable)
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun refusePhotoEditor(generation: Long, listed: TimelineMedia?, failure: Exception) {
+        Log.w(EditorOpeningTag, "Photo editor did not open", failure)
+        // With the editor already on screen there is nothing to leave.
+        if (generation != photoEditorOpenGeneration || mutablePhotoEditor.value != null) return
+        mutablePhotoEditorOpening.value = false
+        editorRefusalChannel.trySend(EditorRefused(video = false, retry = listed))
     }
 
     fun previewPhotoTone(tone: EditOperation.Tone) {
@@ -5204,95 +6189,397 @@ class GalleryViewModel @Inject constructor(
 
     fun savePhotoEditorCopy() {
         val session = mutablePhotoEditor.value ?: return
-        if (session.content.isExporting) return
-        mutablePhotoEditor.value = session.copy(content = session.content.copy(isExporting = true, statusMessage = null))
-        photoEditorJob?.cancel()
-        photoEditorJob = viewModelScope.launch {
-            val active = runtime.value ?: return@launch
-            val storedMime = withContext(Dispatchers.IO) {
-                session.source.libraryMedia?.let { media ->
-                    active.database.libraryDao().media(media.key.volumeName, media.key.mediaStoreId)?.mimeType
-                } ?: session.source.mimeType
-            }
-            val outputMime = if (session.content.isRaw) {
-                if (session.content.rawOutputFormat == RawOutputFormat.JpegSrgb) "image/jpeg" else "image/tiff"
-            } else imageExportMime(storedMime)
-            val extension = if (outputMime == "image/tiff") "tif" else
-                MimeTypeMap.getSingleton().getExtensionFromMimeType(outputMime) ?: "jpg"
-            val temp = java.io.File(getApplication<Application>().cacheDir, "photo-edit-${System.nanoTime()}.$extension")
-            val transformedRaw = java.io.File(getApplication<Application>().cacheDir, "photo-edit-geometry-${System.nanoTime()}.jpg")
-            try {
-                if (session.content.isRaw) {
-                    val geometryRecipe = session.history.present.copy(
-                        operations = session.history.present.operations.filterNot { it is EditOperation.RawDevelop },
-                    )
-                    if (session.content.rawOutputFormat == RawOutputFormat.Tiff16Srgb && !geometryRecipe.isIdentity) {
-                        updatePhotoExportFailure(getApplication<Application>().getString(
-                            com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_tiff_geometry_unsupported,
-                        ))
-                        return@launch
-                    }
-                    when (val result = RawDeveloper(
-                        getApplication<Application>().contentResolver,
-                        java.io.File(getApplication<Application>().cacheDir, "raw-scratch"),
-                    ).export(session.source.uri, session.content.rawSettings, session.content.rawOutputFormat, temp)) {
-                        is RawExportOutcome.Completed -> if (geometryRecipe.isIdentity) {
-                            publishPhotoResult(result.file, result.mimeType, extension, emptyList())
-                        } else when (val transformed = photoRenderer.export(
-                            Uri.fromFile(result.file), geometryRecipe, transformedRaw, preserveMetadata = true,
-                        )) {
-                            is PhotoExportOutcome.Completed -> publishPhotoResult(
-                                transformed.file, transformed.mimeType ?: "image/jpeg", "jpg",
-                                transformed.warnings, transformed.missingLookId,
-                            )
-                            is PhotoExportOutcome.Failure -> updatePhotoExportFailure(photoExportFailureMessage(transformed))
-                        }
-                        is RawExportOutcome.Failure -> updatePhotoExportFailure(rawExportFailureMessage(result))
-                    }
-                } else if (session.eraseMarks.isNotEmpty()) {
-                    val erased = renderExperimentalPhotoSource(session, transformedRaw) ?: return@launch
-                    val format = when (outputMime) {
-                        "image/png" -> Bitmap.CompressFormat.PNG
-                        "image/webp" -> Bitmap.CompressFormat.WEBP_LOSSY
-                        else -> Bitmap.CompressFormat.JPEG
-                    }
-                    val erasedWidth = erased.width
-                    val erasedHeight = erased.height
-                    try {
-                        withContext(Dispatchers.IO) { temp.outputStream().use { erased.compress(format, 95, it) } }
-                    } finally {
-                        erased.recycle()
-                    }
-                    // Same capture EXIF as a normal save copy; the pixels are already upright.
-                    photoRenderer
-                        .copyCaptureMetadata(session.source.uri, temp, erasedWidth, erasedHeight)
-                    publishPhotoResult(temp, outputMime, extension, emptyList())
-                } else when (val result = photoRenderer.export(
-                    session.source.uri, session.history.present, temp, preserveMetadata = true,
-                )) {
-                    is PhotoExportOutcome.Completed -> publishPhotoResult(
-                        result.file, result.mimeType ?: outputMime, extension, result.warnings,
-                        result.missingLookId,
-                    )
-                    is PhotoExportOutcome.Failure -> updatePhotoExportFailure(photoExportFailureMessage(result))
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                mutablePhotoEditor.value = mutablePhotoEditor.value?.copy(
-                    content = mutablePhotoEditor.value!!.content.copy(
-                        isExporting = false,
-                        statusMessage = getApplication<Application>().getString(
-                            com.librestatic.lightforge.feature.videoeditor.R.string.video_editor_save_failed,
-                        ),
-                    ),
-                )
-            } finally {
-                temp.delete()
-                transformedRaw.delete()
-            }
+        if (session.content.isExporting || session.content.preview == null) return
+        // Without access to photo locations the system hands over the photo with its location removed, and the copy
+        // would lose it without a word.
+        if (session.source.libraryMedia != null) locationAccessGate.run(::startPhotoEditorSave) else startPhotoEditorSave()
+    }
+
+    private val editedCopyPlacement by lazy {
+        EditedCopyPlacement(getApplication<Application>().contentResolver, { runtime.value?.database }) { key ->
+            runtime.value?.synchronizer?.applyRowHint(key)
         }
     }
+
+    /** The one notice that a copy of [session] was saved without its location, or null when there is nothing to tell. */
+    private suspend fun savedWithoutLocationNotice(session: PhotoEditorSession): String? {
+        if (session.source.libraryMedia == null) return null
+        val withheld = withContext(Dispatchers.IO) {
+            com.librestatic.lightforge.core.mediastore.EditedCopyFacts
+                .isLocationWithheld(getApplication<Application>().contentResolver, session.source.uri)
+        }
+        if (!withheld || !locationAccessGate.takeRefusalNotice()) return null
+        return photoEditorString(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_saved_without_location)
+    }
+
+    private fun startPhotoEditorSave() = startPhotoSave(clipSeed = null)
+
+    /** One "Save copy", from the tap until the copy is in the library. It does not depend on the editor's screen. */
+    private class PhotoSaveRun(
+        val id: Long,
+        /** Only what the save reads: the recipe, the source and the RAW settings. No bitmaps outlive the editor. */
+        val session: PhotoEditorSession,
+        val clipSeed: PhotoPoint?,
+        val preview: Bitmap?,
+        /** The photo is in the library, so the copy can be finished without the editor. */
+        val media: TimelineMedia?,
+        var inpainting: InpaintingSession?,
+    ) {
+        /** [media], or the library's photo another app asked to edit: with it the copy can be finished after a restart. */
+        var kept: TimelineMedia? = media
+        var inBackground = false
+        /** The copy exists: the editor is about to open it, too late to leave. */
+        var published = false
+        var progress = EditorSaveProgress(EditorSaveStage.Preparing)
+    }
+
+    private fun startPhotoSave(clipSeed: PhotoPoint?) {
+        val session = mutablePhotoEditor.value ?: return
+        if (session.content.isExporting) return
+        // An external edit answers the app that asked for it, so it has to end on screen.
+        val media = session.source.libraryMedia?.takeIf { mutableExternalMedia.value == null }
+        val run = PhotoSaveRun(
+            id = nextPendingEditorSaveId.getAndIncrement(),
+            session = session.copy(
+                content = PhotoEditorContentState(
+                    isRaw = session.content.isRaw,
+                    rawSettings = session.content.rawSettings,
+                    rawOutputFormat = session.content.rawOutputFormat,
+                ),
+            ),
+            clipSeed = clipSeed,
+            preview = (session.content.subjectClipPreview.takeIf { clipSeed != null } ?: session.content.gradedPreview
+                ?: session.content.erasePreview ?: session.content.preview)?.let(::pendingSavePreview),
+            media = media,
+            // Handed over with the save: closing the editor must not close it halfway.
+            inpainting = photoInpainting.also { photoInpainting = null },
+        )
+        photoEditorJob?.cancel()
+        photoExperimentalJob?.cancel()
+        photoSaveOnScreen = run
+        mutablePhotoEditor.value = session.copy(
+            content = session.content.copy(
+                isExporting = true,
+                saveProgress = run.progress,
+                canSaveInBackground = media != null,
+                isExperimentalProcessing = false,
+                statusMessage = null,
+            ),
+        )
+        if (media != null && gallerySettings.value.operations.saveEditsInBackground) continuePhotoSaveInBackground()
+        runPhotoSaveToEnd(run)
+    }
+
+    /**
+     * Closes the editor and leaves its save running: a placeholder tile in Photos shows the editor's last preview and
+     * the progress until the real copy replaces it.
+     */
+    fun continuePhotoSaveInBackground() {
+        val run = photoSaveOnScreen ?: return
+        if (run.published || run.media == null) return
+        photoSaveOnScreen = null
+        run.inBackground = true
+        showPendingEditorSave(run)
+        // Back to where the person was, normally the viewer on the original.
+        closePhotoEditor()
+        mutableEditorCopyOpened.tryEmit(Unit)
+    }
+
+    private fun showPendingEditorSave(run: PhotoSaveRun) {
+        val media = run.media ?: return
+        mutablePendingEditorSaves.update { it + PendingEditorSave(run.id, media.key, run.preview?.asImageBitmap(), run.progress) }
+    }
+
+    /** Picks up the copies that were being made when the app was closed; see [PendingPhotoSaves]. */
+    private suspend fun finishInterruptedPhotoSaves(active: GalleryRuntime) {
+        val unfinished = pendingPhotoSaves.unfinished() ?: return
+        pendingWork.sweep(setOf(PendingWorkKind.Photo), unfinished.mapTo(HashSet()) { PendingWorkKind.Photo.key(it.id) })
+        photoSaveMaker.sweepHidden(unfinished.mapTo(HashSet()) { it.id }, before = processStartMillis())
+        // One at a time: several at once could run the phone out of memory again.
+        unfinished.forEach { if (!pendingWork.isStopped(PendingWorkKind.Photo.key(it.id))) finishPhotoSave(it, active) }
+    }
+
+    private suspend fun finishPhotoSave(saved: InterruptedPhotoSave, active: GalleryRuntime) {
+        val key = PendingWorkKind.Photo.key(saved.id)
+        val problem = withContext(Dispatchers.IO) { sourceProblem(getApplication(), saved.uri) }
+        val order = saved.order
+        if (problem != null || order == null) {
+            photoSaveMaker.deleteHidden(saved.id)
+            pendingWork.stop(StoppedWork(key, PendingWorkKind.Photo, problem ?: com.librestatic.lightforge.core.model.work.WorkFailure.Unknown))
+            return
+        }
+        val media = withContext(Dispatchers.IO) {
+            runCatching { active.database.libraryDao().media(saved.source.volumeName, saved.source.mediaStoreId)?.toTimelineMedia() }.getOrNull()
+        }
+        if (media == null) {
+            // The photo is there but the library has not caught up with it. The next launch tries again.
+            Log.i(EditorSaveLogTag, "Copy ${saved.id} waits: its original is not in the library yet")
+            return
+        }
+        val run = PhotoSaveRun(
+            id = saved.id,
+            session = PhotoEditorSession(
+                source = EditorMediaSource(
+                    uriString = saved.uri.toString(), kind = media.kind, libraryMedia = media,
+                    displayName = media.displayName, width = media.width, height = media.height,
+                ),
+                history = EditHistory.initial(order.recipe),
+                content = PhotoEditorContentState(
+                    isRaw = order.isRaw,
+                    rawSettings = selectedRawSettings(order.recipe),
+                    rawOutputFormat = order.rawFormat,
+                ),
+                eraseMarks = order.eraseMarks,
+                eraseGeometry = order.eraseGeometry,
+            ),
+            clipSeed = order.clipSeed,
+            preview = saved.preview,
+            media = media,
+            inpainting = null,
+        )
+        run.inBackground = true
+        showPendingEditorSave(run)
+        runPhotoSaveToEnd(run, resumed = saved).join()
+    }
+
+    /** Gives the queue back the videos that were being made when the app was closed, and clears what belongs to none. */
+    private suspend fun goOnWithVideoExports() {
+        quickVideoSaves.handOver(videoExportStore)
+        val waiting = videoExportStore.jobs.value.filter {
+            it.status != VideoExportJobStatus.Completed && it.status != VideoExportJobStatus.Cancelled
+        }
+        withContext(Dispatchers.IO) {
+            val running = listOfNotNull(quickVideoSaveKey)
+            pendingWork.sweep(setOf(PendingWorkKind.Video), waiting.mapTo(HashSet()) { PendingWorkKind.Video.key(it.id) } + running)
+            sweepScratch(getApplication<Application>().cacheDir, processStartMillis())
+        }
+        videoExportMaker.sweepHidden(waiting)
+        videoExportStore.reconcile()
+    }
+
+    internal fun retryStoppedWork(work: StoppedWork) {
+        when (work.kind) {
+            PendingWorkKind.Photo -> work.id.toLongOrNull()?.let(::retryPhotoSave)
+            PendingWorkKind.Video -> {
+                pendingWork.retry(work.key)
+                videoExportStore.retry(work.id)
+            }
+            PendingWorkKind.Gif, PendingWorkKind.Collage, PendingWorkKind.MemoryVideo -> work.id.toLongOrNull()?.let(creationRuns::retry)
+        }
+    }
+
+    internal fun discardStoppedWork(work: StoppedWork) {
+        when (work.kind) {
+            PendingWorkKind.Photo -> work.id.toLongOrNull()?.let(::discardPhotoSave)
+            PendingWorkKind.Video -> {
+                videoExportStore.forget(work.id)
+                pendingWork.forget(work.key)
+            }
+            PendingWorkKind.Gif, PendingWorkKind.Collage, PendingWorkKind.MemoryVideo -> work.id.toLongOrNull()?.let(creationRuns::discard)
+        }
+    }
+
+    /** Another try for a copy that could not be made. */
+    internal fun retryPhotoSave(id: Long) {
+        viewModelScope.launch {
+            val saved = pendingPhotoSaves.unfinished()?.firstOrNull { it.id == id } ?: return@launch
+            val active = runtime.value ?: return@launch
+            pendingWork.retry(PendingWorkKind.Photo.key(id))
+            finishPhotoSave(saved, active)
+        }
+    }
+
+    internal fun discardPhotoSave(id: Long) {
+        viewModelScope.launch {
+            pendingPhotoSaves.remove(id)
+            photoSaveMaker.deleteHidden(id)
+            pendingWork.forget(PendingWorkKind.Photo.key(id))
+        }
+    }
+
+    /**
+     * Makes the copy of [run] and tells the person how it went, on the editor while it is on screen or on the
+     * placeholder tile after it was left in the background. The job belongs to the ViewModel, not to the editor. If
+     * the app is closed first, the note in [pendingPhotoSaves] and the finished parts in [pendingWork] stay, and the
+     * next launch goes on from there.
+     */
+    private fun runPhotoSaveToEnd(run: PhotoSaveRun, resumed: InterruptedPhotoSave? = null): Job = viewModelScope.launch {
+        val throttle = SaveProgressThrottle()
+        val media = run.media
+        val kept = media ?: withContext(Dispatchers.IO) { libraryPhotoOf(run.session.source.uri) }.also { run.kept = it }
+        val key = PendingWorkKind.Photo.key(run.id)
+        val report: (EditorSaveProgress) -> Unit = { progress ->
+            if (throttle.accept(progress)) {
+                run.progress = progress
+                if (run.inBackground) updatePendingEditorSave(run.id) { it.copy(progress = progress) }
+                else mutablePhotoEditor.update { current ->
+                    current?.copy(content = current.content.copy(saveProgress = progress))
+                }
+            }
+        }
+        try {
+            val job = photoSaveJob(run, resumed)
+            val saved = if (kept == null) photoSaveMaker.make(job, null, report) else pendingWork.run(key) {
+                if (resumed == null) pendingPhotoSaves.add(run.id, kept.key, job.uri, job.orderText, run.preview)
+                // Another window of the app can have finished it while this one waited its turn.
+                else if (!pendingPhotoSaves.contains(run.id)) return@run null
+                photoSaveMaker.make(job, { pendingWork.partial(key, it) }, report).also {
+                    run.published = true
+                    // First of all: from here on, starting again would make a second copy.
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        pendingPhotoSaves.remove(run.id)
+                        pendingWork.forget(key)
+                    }
+                }
+            }
+            if (saved == null) return@launch
+            run.published = true
+            if (run.inBackground && media != null) {
+                finishBackgroundPhotoSave(run, media, saved.copy)
+            } else {
+                // The editor stays up, now saying "Adding it to your photos", until finishEditorCopy swaps it
+                // for the viewer on the new copy in one step.
+                finishEditorCopy(saved.copy, MediaKind.Image)
+                savedWithoutLocationNotice(run.session)?.let { mutableEditorCopyNotice.emit(it) }
+            }
+            photoSaveNotices(saved.made).takeIf { it.isNotEmpty() }?.let { mutableEditorCopyNotice.emit(it.joinToString("\n")) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            Log.w(EditorSaveLogTag, "Saving the edited copy failed", failure)
+            if (!run.published) photoSaveFailed(run, failure)
+        } finally {
+            if (photoSaveOnScreen === run) photoSaveOnScreen = null
+            run.inpainting?.close()
+            if (run.inBackground && !run.published) removePendingEditorSave(run.id)
+        }
+    }
+
+    /**
+     * The library's entry for a photo that another app sent here to be opened or edited. Null for what only that app
+     * has: the permission to read it ends when this app is closed, so nobody could go on with its copy.
+     */
+    private suspend fun libraryPhotoOf(uri: Uri): TimelineMedia? = try {
+        if (uri.authority != MediaStore.AUTHORITY) null else {
+            val volume = getApplication<Application>().contentResolver
+                .query(uri, arrayOf(MediaStore.MediaColumns.VOLUME_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            volume?.let { runtime.value?.database?.libraryDao()?.media(it, ContentUris.parseId(uri))?.toTimelineMedia() }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (unreadable: Exception) {
+        Log.i(EditorSaveLogTag, "The photo is not one of the library", unreadable)
+        null
+    }
+
+    /** On screen the edit is still open, so a message is enough. In the background the copy waits for the person. */
+    private suspend fun photoSaveFailed(run: PhotoSaveRun, failure: Throwable) {
+        if (photoSaveOnScreen === run) photoSaveOnScreen = null
+        val key = PendingWorkKind.Photo.key(run.id)
+        if (run.inBackground) {
+            photoSaveMaker.deleteHidden(run.id)
+            pendingWork.stop(key, PendingWorkKind.Photo, failure)
+            return
+        }
+        if (run.kept != null) {
+            pendingPhotoSaves.remove(run.id)
+            pendingWork.forget(key)
+        }
+        updatePhotoExportFailure(workFailureText(getApplication(), stoppedWork(key, PendingWorkKind.Photo, failure)))
+    }
+
+    private suspend fun photoSaveJob(run: PhotoSaveRun, resumed: InterruptedPhotoSave?): PhotoSaveJob {
+        val session = run.session
+        val order = resumed?.order ?: PhotoSaveOrder(
+            recipe = session.history.present.let { recipe -> run.kept?.let { recipe.copy(source = it.key) } ?: recipe },
+            isRaw = session.content.isRaw,
+            rawFormat = session.content.rawOutputFormat,
+            eraseMarks = session.eraseMarks,
+            eraseGeometry = session.eraseGeometry,
+            clipSeed = run.clipSeed,
+        )
+        val storedMime = withContext(Dispatchers.IO) {
+            session.source.libraryMedia?.let { media ->
+                runtime.value?.database?.libraryDao()?.media(media.key.volumeName, media.key.mediaStoreId)?.mimeType
+            } ?: session.source.mimeType
+        }
+        return PhotoSaveJob(
+            id = run.id, uri = session.source.uri, order = order,
+            orderText = resumed?.orderText ?: PhotoSaveOrderCodec.encode(order),
+            mimeType = imageExportMime(storedMime),
+            pixels = session.source.width.toLong() * session.source.height,
+            inpainting = run.inpainting,
+        )
+    }
+
+    private fun photoSaveNotices(made: FinishedPhoto): List<String> = made.warnings.distinct().map { warning ->
+        photoEditorString(
+            when (warning) {
+                PhotoExportWarning.FullResolutionPng ->
+                    com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_warning_png
+                PhotoExportWarning.HdrMetadataNotCopied ->
+                    com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_warning_hdr_metadata
+            },
+        )
+    } + listOfNotNull(made.missingLookId?.let {
+        photoEditorString(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_missing)
+    })
+
+    private suspend fun finishBackgroundPhotoSave(run: PhotoSaveRun, media: TimelineMedia, copy: PublishedCopy) {
+        val copyKey = MediaKey(MediaStore.getVolumeName(copy.uri), ContentUris.parseId(copy.uri))
+        val place = editedCopyPlacement.placeFor(copy.uri, media)
+        updatePendingEditorSave(run.id) {
+            it.copy(
+                completedKey = copyKey,
+                completedSortMillis = place,
+                progress = EditorSaveProgress(EditorSaveStage.AddingToLibrary),
+            )
+        }
+        try {
+            // Before the refresh, which can take long: a copy left on today meanwhile would
+            // count there, and stay there if the app is closed.
+            val placed = place == null || editedCopyPlacement.move(copyKey, media, place)
+            refreshLibrary()
+            if (place != null && !placed) editedCopyPlacement.move(copyKey, media, place)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            Log.w(EditorSaveLogTag, "Refreshing the library after a background save failed", failure)
+        }
+        // The tile leaves in the same pass that the real row shows up; this only covers a row that
+        // never reaches the grid (filtered out, far off screen). Counted from the end of the refresh,
+        // which can take longer than this on a large library.
+        viewModelScope.launch { delay(PendingEditorSaveFallbackMillis); removePendingEditorSave(run.id) }
+        mutableEditorCopyNotice.emit(
+            savedWithoutLocationNotice(run.session)
+                ?: photoEditorString(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_background_saved),
+        )
+    }
+
+    private fun updatePendingEditorSave(id: Long, change: (PendingEditorSave) -> PendingEditorSave) {
+        mutablePendingEditorSaves.update { saves -> saves.map { if (it.id == id) change(it) else it } }
+    }
+
+    private fun removePendingEditorSave(id: Long) {
+        mutablePendingEditorSaves.update { saves -> saves.filterNot { it.id == id } }
+    }
+
+    /** A small copy of the editor's picture for the placeholder tile; never the editor's own bitmap, which it recycles. */
+    private fun pendingSavePreview(source: Bitmap): Bitmap? = runCatching {
+        if (source.isRecycled) return null
+        val software = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
+        val scale = (PendingSavePreviewPx.toFloat() / maxOf(software.width, software.height)).coerceAtMost(1f)
+        val scaled = Bitmap.createScaledBitmap(
+            software,
+            (software.width * scale).roundToInt().coerceAtLeast(1),
+            (software.height * scale).roundToInt().coerceAtLeast(1),
+            true,
+        )
+        if (scaled === source) source.copy(Bitmap.Config.ARGB_8888, false) else scaled.also {
+            if (software !== source && software !== it) software.recycle()
+        }
+    }.getOrNull()
 
     /** Experimental object eraser: erases the preview copy only; Save copy re-applies the dabs at full size. */
     fun applyObjectErase(points: List<PhotoPoint>) {
@@ -5468,107 +6755,10 @@ class GalleryViewModel @Inject constructor(
 
     /** Saves the subject cut-out as a new PNG with transparency; the original is never modified. */
     fun saveSubjectClip() {
-        val session = mutablePhotoEditor.value ?: return
-        val seed = session.content.subjectClipSeed ?: return
-        if (session.content.isExporting || session.content.isRaw) return
-        mutablePhotoEditor.value = session.copy(content = session.content.copy(isExporting = true, statusMessage = null))
-        photoEditorJob?.cancel()
-        photoEditorJob = viewModelScope.launch {
-            val cache = getApplication<Application>().cacheDir
-            val rendered = java.io.File(cache, "photo-clip-render-${System.nanoTime()}")
-            val temp = java.io.File(cache, "photo-clip-${System.nanoTime()}.png")
-            try {
-                val bitmap = renderExperimentalPhotoSource(session, rendered) ?: return@launch
-                val clip = try {
-                    withContext(Dispatchers.Default) {
-                        val clipper = SubjectClipper()
-                        val full = clipper.clipSubject(
-                            bitmap,
-                            seedX = (seed.x * bitmap.width).toInt(),
-                            seedY = (seed.y * bitmap.height).toInt(),
-                        )
-                        if (full.isEmpty) full else clipper.cropToSubject(full)
-                    }
-                } finally {
-                    bitmap.recycle()
-                }
-                if (clip.isEmpty) {
-                    clip.bitmap.recycle()
-                    updatePhotoExportFailure(getApplication<Application>().getString(
-                        com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_clip_no_subject,
-                    ))
-                    return@launch
-                }
-                try {
-                    withContext(Dispatchers.IO) {
-                        temp.outputStream().use { clip.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    }
-                } finally {
-                    clip.bitmap.recycle()
-                }
-                publishPhotoResult(temp, "image/png", "png", emptyList())
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                updatePhotoExportFailure(getApplication<Application>().getString(
-                    com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_error_save,
-                ))
-            } finally {
-                rendered.delete()
-                temp.delete()
-            }
-        }
-    }
-
-    /**
-     * Renders the recipe upright at full size and applies the experimental eraser dabs. Returns
-     * null after reporting a failure; sources past the single-bitmap budget are refused.
-     */
-    private suspend fun renderExperimentalPhotoSource(
-        session: PhotoEditorSession,
-        rendered: java.io.File,
-    ): Bitmap? {
-        val renderer = photoRenderer
-        val bounds = renderer.bounds(session.source.uri)
-        if (bounds.width.toLong() * bounds.height.toLong() > EXPERIMENTAL_PHOTO_MAX_PIXELS) {
-            updatePhotoExportFailure(getApplication<Application>().getString(
-                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_experimental_too_large,
-            ))
-            return null
-        }
-        // A full-frame crop forces a decoded, EXIF-upright render even for an unedited photo.
-        val recipe = session.history.present.let {
-            if (it.isIdentity) it.copy(operations = listOf(EditOperation.Crop(0, 0, 1_000, 1_000))) else it
-        }
-        return when (val result = renderer.export(session.source.uri, recipe, rendered)) {
-            is PhotoExportOutcome.Failure -> {
-                updatePhotoExportFailure(photoExportFailureMessage(result))
-                null
-            }
-            is PhotoExportOutcome.Completed -> {
-                val decoded = withContext(Dispatchers.IO) {
-                    BitmapFactory.decodeFile(
-                        result.file.path,
-                        BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 },
-                    )
-                }
-                if (decoded == null) {
-                    updatePhotoExportFailure(getApplication<Application>().getString(
-                        com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_error_decode,
-                    ))
-                    return null
-                }
-                if (session.eraseMarks.isEmpty()) return decoded
-                try {
-                    photoInpaintingSession().erase(
-                        decoded,
-                        eraseRegionsFor(editedEraseMarks(session), decoded.width, decoded.height),
-                    ).bitmap
-                } finally {
-                    decoded.recycle()
-                }
-            }
-        }
+        val content = mutablePhotoEditor.value?.content ?: return
+        val seed = content.subjectClipSeed ?: return
+        if (content.isExporting || content.isRaw) return
+        startPhotoSave(clipSeed = seed)
     }
 
     /**
@@ -5630,64 +6820,9 @@ class GalleryViewModel @Inject constructor(
         content?.subjectClipPreview?.recycle()
     }
 
-    private suspend fun publishPhotoResult(
-        file: java.io.File,
-        mimeType: String,
-        fallbackExtension: String,
-        warnings: List<PhotoExportWarning>,
-        missingLookId: String? = null,
-    ) {
-        val publishedExtension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: fallbackExtension
-        val published = PendingMediaWriter(getApplication<Application>().contentResolver).publishFile(
-            file,
-            MediaWriteSpec(
-                MediaStore.VOLUME_EXTERNAL_PRIMARY, MediaKind.Image,
-                "Lightforge-edited-${System.currentTimeMillis()}.$publishedExtension",
-                mimeType, "Pictures/Lightforge",
-            ),
-        )
-        finishEditorCopy(published, MediaKind.Image)
-        val notices = warnings.distinct().map { warning ->
-            getApplication<Application>().getString(
-                when (warning) {
-                    PhotoExportWarning.FullResolutionPng ->
-                        com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_warning_png
-                    PhotoExportWarning.HdrMetadataNotCopied ->
-                        com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_warning_hdr_metadata
-                },
-            )
-        } + listOfNotNull(missingLookId?.let {
-            photoEditorString(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_missing)
-        })
-        if (notices.isNotEmpty()) mutableEditorCopyNotice.emit(notices.joinToString("\n"))
-    }
-
-    private fun photoExportFailureMessage(failure: PhotoExportOutcome.Failure): String =
-        getApplication<Application>().getString(
-            when (failure.kind) {
-                PhotoExportFailureKind.DecodeFailed -> com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_error_decode
-                PhotoExportFailureKind.Failed -> com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_error_save
-            },
-        )
-
-    private fun rawExportFailureMessage(failure: RawExportOutcome.Failure): String {
-        val resources = getApplication<Application>().resources
-        return when (failure.kind) {
-            RawExportFailureKind.InsufficientStorage -> resources.getQuantityString(
-                com.librestatic.lightforge.feature.photoeditor.R.plurals.photo_editor_error_raw_storage,
-                failure.requiredMegabytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                failure.requiredMegabytes,
-            )
-            RawExportFailureKind.TooLargeForJpeg ->
-                resources.getString(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_error_raw_too_large)
-            RawExportFailureKind.RenderFailed ->
-                resources.getString(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_error_raw_render)
-        }
-    }
-
     private fun updatePhotoExportFailure(reason: String) {
         mutablePhotoEditor.value = mutablePhotoEditor.value?.copy(
-            content = mutablePhotoEditor.value!!.content.copy(isExporting = false, statusMessage = reason),
+            content = mutablePhotoEditor.value!!.content.copy(isExporting = false, saveProgress = null, statusMessage = reason),
         )
     }
 
@@ -5706,9 +6841,10 @@ class GalleryViewModel @Inject constructor(
         photoExperimentalJob?.cancel()
         releasePhotoInpainting()
         recycleExperimentalPreviews(session?.content)
-        if (session?.source?.libraryMedia != null) {
-            val previousDiscard = photoRecipeDiscardJob
-            photoRecipeDiscardJob = viewModelScope.launch {
+        val discarded = session?.source?.libraryMedia
+        if (discarded != null) {
+            val previousDiscard = photoRecipeDiscardJobs[discarded.key]
+            photoRecipeDiscardJobs[discarded.key] = viewModelScope.launch {
                 previousDiscard?.join()
                 pendingRecipeWrite?.join()
                 restorePhotoRecipeEntry(session)
@@ -5924,17 +7060,11 @@ class GalleryViewModel @Inject constructor(
                 )
             } else photoRenderer
                 .renderPreview(source.uri, baseRecipe, 1_600)
+        } catch (cancelled: CancellationException) { throw cancelled
         } catch (failure: Throwable) {
             val current = mutablePhotoEditor.value
-            if (current?.history?.present?.revision == recipe.revision) {
-                mutablePhotoEditor.value = current.copy(
-                    content = current.content.copy(
-                        isRendering = false,
-                        statusMessage = getApplication<Application>().getString(
-                            com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_preview_unavailable,
-                        ),
-                    ),
-                )
+            if (current?.source?.stableId == source.stableId && current.history.present.revision == recipe.revision) {
+                photoPreviewFailed(current, failure)
             }
             return
         }
@@ -6050,15 +7180,10 @@ class GalleryViewModel @Inject constructor(
         val nextPending = exportedRecipe.takeIf { job.isActive }
         val statusMessage = when (job.status) {
             VideoExportJobStatus.Queued -> getApplication<Application>().getString(R.string.video_export_queued)
-            VideoExportJobStatus.Completed -> getApplication<Application>().getString(
-                if (job.usedSoftwareCodec || job.usedEncoderFallback) {
-                    com.librestatic.lightforge.feature.videoeditor.R.string.video_editor_encoder_fallback
-                } else com.librestatic.lightforge.feature.videoeditor.R.string.video_editor_copy_saved,
-            )
-            VideoExportJobStatus.Failed -> job.error
-                ?: getApplication<Application>().getString(R.string.video_export_failed)
-            VideoExportJobStatus.Cancelled ->
-                getApplication<Application>().getString(R.string.video_export_cancelled)
+            // The app announces how the export ended on every screen, this one included: saying it here too showed
+            // two notices at once.
+            VideoExportJobStatus.Completed, VideoExportJobStatus.Failed, VideoExportJobStatus.Cancelled ->
+                content.statusMessage.takeIf { !content.isExporting }
             VideoExportJobStatus.Running -> null
         }
         return copy(
@@ -6076,6 +7201,16 @@ class GalleryViewModel @Inject constructor(
         )
     }
 
+    /** The picture already on screen, to keep it there while an editor gets ready. */
+    internal fun editorOpeningPicture(): android.graphics.Bitmap? = mutableCurrentMedia.value?.let { media ->
+        val onScreen = if (media.kind != MediaKind.Image) null else when (val state = mutablePhotoState.value) {
+            is PhotoLoadState.Ready -> (state.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+            is PhotoLoadState.Thumbnail -> state.bitmap
+            else -> null
+        }
+        onScreen ?: runtime.value?.thumbnails?.bestCached(media.key, media.generationModified)
+    }
+
     fun openVideoEditor(media: TimelineMedia) {
         if (media.kind != MediaKind.Video) return
         mutableCurrentMedia.value = media
@@ -6087,7 +7222,12 @@ class GalleryViewModel @Inject constructor(
         ))
     }
 
-    private fun openVideoEditor(source: EditorMediaSource, restoring: VideoEditorDraftRestore? = null) {
+    private fun openVideoEditor(opened: EditorMediaSource, restoring: VideoEditorDraftRestore? = null) {
+        var source = opened
+        val listed = opened.libraryMedia
+        // A tap, in the library or from another app, gets the notice. A restored draft is kept, unless its file is gone.
+        val notify = restoring == null
+        var freshProof: ViewerRestoreSnapshot? = null
         val externalRestoring = restoring as? ExternalVideoEditorRestoreSnapshot
         val libraryRestoring = restoring as? VideoEditorRestoreSnapshot
         externalVideoAccessJob?.cancel()
@@ -6106,28 +7246,68 @@ class GalleryViewModel @Inject constructor(
         mutableVideoEditorSessionId.value = sessionId
         mutableVideoEditor.value = null
         saveCreationState()
-        val pendingDiscard = videoRecipeDiscardJob
+        val pendingDiscard = listed?.let { videoRecipeDiscardJobs[it.key] }
         val sourceQuery = libraryRestoring?.source?.query ?: viewerQuery
         mutableVideoEditorOpening.value = true
         videoEditorJob = viewModelScope.launch {
             try {
                 pendingDiscard?.join()
                 if (generation != videoEditorOpenGeneration) return@launch
-                val active = runtime.value ?: return@launch
+                val active = runtime.value ?: run {
+                    if (notify) refuseVideoEditor(generation, listed, "the library is not open", canRetry = true)
+                    return@launch
+                }
                 val permission = access.value
-                val recoverySource = source.libraryMedia?.let { media -> withContext(Dispatchers.IO) {
+                if (notify && listed != null) {
+                    // A fresh open uses the file as it is now, however far behind the list or the library are.
+                    when (val decision = withContext(Dispatchers.IO) { videoAsItIsNow(listed) }) {
+                        is VideoToEdit.Refused -> {
+                            refuseVideoEditor(generation, listed, decision.reason, decision.canRetry, decision.noLength)
+                            return@launch
+                        }
+                        is VideoToEdit.Ready -> {
+                            if (generation != videoEditorOpenGeneration) return@launch
+                            val media = decision.media
+                            if (media != listed) {
+                                mutableCurrentMedia.value = media
+                                captureViewerRecovery(media)
+                                source = source.copy(
+                                    libraryMedia = media, durationMillis = media.durationMillis,
+                                    width = media.width, height = media.height,
+                                )
+                            }
+                            freshProof = ViewerRestoreSnapshot(
+                                media.key, MediaKind.Video, media.generationModified, decision.generationAdded,
+                                false, sourceQuery,
+                            )
+                        }
+                    }
+                }
+                // Restoring after process death stays strict: the draft belongs to exactly that file.
+                val recoverySource = freshProof ?: source.libraryMedia?.let { media -> withContext(Dispatchers.IO) {
                     val row = active.database.libraryDao().media(media.key.volumeName, media.key.mediaStoreId)
                         ?: return@withContext null
                     val actual = com.librestatic.lightforge.core.mediastore.MediaStoreReader(getApplication<Application>().contentResolver)
                         .readOne(media.key) ?: return@withContext null
-                    if (!row.isAccessible || row.mediaType != 3 || actual.kind != MediaKind.Video || actual.isTrashed ||
-                        row.isTrashed || actual.key != media.key || row.generationModified != media.generationModified ||
-                        row.generationModified != actual.generationModified || row.generationAdded != actual.generationAdded ||
-                        actual.durationMillis != source.durationMillis || source.durationMillis <= 0) return@withContext null
+                    if (!videoIsAsListed(
+                            media, row.isAccessible, row.mediaType == 3, row.isTrashed, row.generationModified,
+                            row.generationAdded, actual, videoDurationMillis(media, actual) ?: 0, source.durationMillis,
+                        )
+                    ) return@withContext null
                     ViewerRestoreSnapshot(media.key, MediaKind.Video, actual.generationModified, actual.generationAdded, false, sourceQuery)
                 } }
-                if (source.libraryMedia != null && recoverySource == null) return@launch
-                if (libraryRestoring != null && (recoverySource != libraryRestoring.source || source.durationMillis != libraryRestoring.durationMillis)) return@launch
+                if (source.libraryMedia != null && recoverySource == null) {
+                    if (listed != null && withContext(Dispatchers.IO) { isGone(listed.key) }) {
+                        refuseVideoEditor(generation, null, "the draft's file is gone", canRetry = false)
+                        return@launch
+                    }
+                    Log.w(EditorOpeningTag, "Video draft not restored: the file changed or is not in the library")
+                    return@launch
+                }
+                if (libraryRestoring != null && (recoverySource != libraryRestoring.source || source.durationMillis != libraryRestoring.durationMillis)) {
+                    Log.w(EditorOpeningTag, "Video draft not restored: the file is not the one it was made for")
+                    return@launch
+                }
                 val externalProof = if (source.libraryMedia != null) null else externalRestoring?.source
                     ?: withContext(Dispatchers.IO) {
                         val fingerprint = externalVideoFingerprint {
@@ -6268,16 +7448,73 @@ class GalleryViewModel @Inject constructor(
                     canUseExternalVideoSource(requireNotNull(mutableVideoEditor.value))
                     captureVideoEditorRecovery()
                     loadVideoOutputSource(sessionId, source.uri)
+                } else if (notify && generation == videoEditorOpenGeneration) {
+                    refuseVideoEditor(generation, listed, "the library or its access changed while opening", canRetry = true)
                 }
             } catch (cancelled: CancellationException) { throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                Log.w(EditorOpeningTag, "Video editor did not open (restoring=${restoring != null})", failure)
                 // Preserve a source-bound unavailable draft and Back; never substitute a default recipe.
+                if (notify) refuseVideoEditor(generation, listed, failure.javaClass.simpleName, canRetry = true)
             } finally {
                 if (generation == videoEditorOpenGeneration) {
                     mutableVideoEditorOpening.value = false
                 }
             }
         }
+    }
+
+    /** The video whose length the last try could not get: trying once more is enough. */
+    private var videoWithoutLength: MediaKey? = null
+
+    /** Null when the file could not be read, 0 when it was and says no length. */
+    private fun videoDurationMillis(
+        media: TimelineMedia,
+        actual: com.librestatic.lightforge.core.mediastore.MediaStoreRecord,
+    ): Long? = actual.durationMillis.takeIf { it > 0 } ?: runCatching {
+        // A recording can be listed before MediaStore knows how long it is; the file itself already says.
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(getApplication<Application>(), mediaUri(media))
+            retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0
+        } finally {
+            retriever.release()
+        }
+    }.onFailure { Log.w(EditorOpeningTag, "Could not read the video's length", it) }.getOrNull()
+
+    /** Whether the system no longer has this file. A read that fails says nothing, so it is not "gone". */
+    private fun isGone(key: MediaKey): Boolean = runCatching {
+        com.librestatic.lightforge.core.mediastore.MediaStoreReader(getApplication<Application>().contentResolver)
+            .readOne(key) == null
+    }.getOrDefault(false)
+
+    private fun videoAsItIsNow(listed: TimelineMedia): VideoToEdit {
+        val actual = com.librestatic.lightforge.core.mediastore.MediaStoreReader(getApplication<Application>().contentResolver)
+            .readOne(listed.key)
+        val decision = videoToEdit(
+            listed,
+            actual,
+            actual?.let { videoDurationMillis(listed, it) },
+            lengthFailedBefore = videoWithoutLength == listed.key,
+        )
+        videoWithoutLength = listed.key.takeIf { (decision as? VideoToEdit.Refused)?.noLength == true }
+        return decision
+    }
+
+    private fun refuseVideoEditor(
+        generation: Long,
+        listed: TimelineMedia?,
+        reason: String,
+        canRetry: Boolean,
+        noLength: Boolean = false,
+    ) {
+        if (generation != videoEditorOpenGeneration) return
+        Log.w(EditorOpeningTag, "Video editor refused: $reason")
+        videoEditorSnapshot = null
+        mutableVideoEditorSessionId.value = null
+        mutableVideoEditorOpening.value = false
+        saveCreationState()
+        editorRefusalChannel.trySend(EditorRefused(video = true, retry = listed?.takeIf { canRetry }, noLength = noLength))
     }
 
     fun setVideoTrim(startMillis: Long, endMillis: Long) {
@@ -6438,7 +7675,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun cancelQuickSlowMotionSave() {
-        slowMotionSaveJob?.cancel()
+        slowMotionSaveJob?.cancel(QuickSaveCancelled())
     }
 
     fun saveQuickSlowMotionClip(media: TimelineMedia, startMillis: Long, endMillis: Long) {
@@ -6451,6 +7688,10 @@ class GalleryViewModel @Inject constructor(
         saveQuickSlowMotionClip(media.uri, media.durationMillis, startMillis, endMillis)
     }
 
+    /** Of a video of a server, from its complete file at [input]: making a clip takes longer than a connection may last. */
+    fun saveServerSlowMotionClip(input: Uri, durationMillis: Long, startMillis: Long, endMillis: Long) =
+        saveQuickSlowMotionClip(input, durationMillis, startMillis, endMillis)
+
     /** [durationMillis] may be 0 for external providers that do not report it; then only the start is clamped. */
     private fun saveQuickSlowMotionClip(input: Uri, durationMillis: Long, startMillis: Long, endMillis: Long) {
         val safeStart = if (durationMillis > 0L) {
@@ -6461,63 +7702,57 @@ class GalleryViewModel @Inject constructor(
         val safeEnd = if (durationMillis > 0L) endMillis.coerceAtMost(durationMillis) else endMillis
         if (safeEnd <= safeStart || slowMotionSaveJob?.isActive == true) return
         slowMotionSaveJob = viewModelScope.launch {
-            val temp = java.io.File(getApplication<Application>().cacheDir, "instant-slow-${System.nanoTime()}.mp4")
+            val segment = SlowMotionSegment(startMillis = safeStart, endMillis = safeEnd, speed = 0.25f)
+            val clip = newVideoExportJob(
+                input,
+                VideoEditRecipe(startMillis = safeStart, endMillis = safeEnd, slowMotionSegments = listOf(segment)),
+                VideoExportMaker.SlowMotionName,
+            )
+            val noteId = nextPendingEditorSaveId.getAndIncrement()
+            val key = PendingWorkKind.Video.key(clip.id)
+            quickVideoSaveKey = key
             mutableQuickSlowMotionSave.value = mutableQuickSlowMotionSave.value.copy(progress = 0f)
+            suspend fun forget() = withContext(kotlinx.coroutines.NonCancellable) {
+                quickVideoSaves.remove(noteId)
+                pendingWork.forget(key)
+            }
             try {
-                val segment = SlowMotionSegment(
-                    startMillis = safeStart,
-                    endMillis = safeEnd,
-                    speed = 0.25f,
-                )
-                Media3VideoExporter(
-                    getApplication<Application>(),
-                    gallerySettings.value.playback.frameInterpolationEngine.toInterpolationEngine(),
-                ).export(
-                    VideoExportRequest(
-                        input = input,
-                        output = temp,
-                        recipe = VideoEditRecipe(
-                            startMillis = safeStart,
-                            endMillis = safeEnd,
-                            slowMotionSegments = listOf(segment),
-                        ),
-                        onProgress = { progress ->
-                            progress.fraction?.let { fraction ->
-                                mutableQuickSlowMotionSave.value = mutableQuickSlowMotionSave.value.copy(progress = fraction)
-                            }
-                        },
-                    ),
-                )
-                val published = PendingMediaWriter(getApplication<Application>().contentResolver).publishFile(
-                    temp,
-                    MediaWriteSpec(
-                        MediaStore.VOLUME_EXTERNAL_PRIMARY,
-                        MediaKind.Video,
-                        "Lightforge-slow-motion-${System.currentTimeMillis()}.mp4",
-                        "video/mp4",
-                        "Movies/Lightforge",
-                    ),
-                )
+                quickVideoSaves.add(noteId, clip)
+                pendingWork.run(key) {
+                    videoExportMaker.make(clip, onProgress = { progress ->
+                        progress.fraction?.let { fraction ->
+                            mutableQuickSlowMotionSave.value = mutableQuickSlowMotionSave.value.copy(progress = fraction)
+                        }
+                    })
+                    forget()
+                }
                 mutableQuickSlowMotionSave.value = QuickSlowMotionSaveState(
                     completionGeneration = mutableQuickSlowMotionSave.value.completionGeneration + 1,
                 )
                 refreshLibrary()
             } catch (cancelled: CancellationException) {
                 mutableQuickSlowMotionSave.value = mutableQuickSlowMotionSave.value.copy(progress = null)
+                // Closing the screen is not the person's wish: the next launch goes on with it.
+                if (cancelled is QuickSaveCancelled) {
+                    videoExportMaker.deleteHidden(clip)
+                    forget()
+                }
                 throw cancelled
             } catch (failure: Throwable) {
                 android.util.Log.e("LightforgeSlowMotion", "Quick slow-motion export failed", failure)
                 mutableQuickSlowMotionSave.value = mutableQuickSlowMotionSave.value.copy(progress = null)
-                mutableShareError.emit(
-                    getApplication<Application>().getString(
-                        com.librestatic.lightforge.feature.viewer.R.string.viewer_slow_motion_save_failed,
-                    ),
-                )
+                // It waits with the other videos that could not be made.
+                val stopped = stoppedWork(key, PendingWorkKind.Video, failure)
+                videoExportStore.addFailed(clip, workFailureText(getApplication(), stopped))
+                quickVideoSaves.remove(noteId)
+                pendingWork.stop(stopped)
             } finally {
-                temp.delete()
+                quickVideoSaveKey = null
             }
         }
     }
+
+    private class QuickSaveCancelled : CancellationException("The person cancelled the clip")
 
     fun setVideoOriginalVolume(volume: Float) {
         val session = mutableVideoEditor.value ?: return
@@ -7135,6 +8370,15 @@ class GalleryViewModel @Inject constructor(
             pendingRestoredVideoEditor = null
             mutableVideoEditorOpening.value = false
             saveCreationState()
+            // A draft whose file is gone can never come back: leave it and say so instead of holding an empty page.
+            if (runtime.value === active) {
+                val generation = videoEditorOpenGeneration
+                viewModelScope.launch {
+                    if (withContext(Dispatchers.IO) { isGone(snapshot.source.key) }) {
+                        refuseVideoEditor(generation, null, "the draft's file is gone", canRetry = false)
+                    }
+                }
+            }
             return
         }
         openVideoEditor(EditorMediaSource(
@@ -7257,8 +8501,8 @@ class GalleryViewModel @Inject constructor(
         videoEditHistory.clear()
         val libraryMedia = session?.source?.libraryMedia
         if (libraryMedia != null) {
-            val previousDiscard = videoRecipeDiscardJob
-            videoRecipeDiscardJob = viewModelScope.launch {
+            val previousDiscard = videoRecipeDiscardJobs[libraryMedia.key]
+            videoRecipeDiscardJobs[libraryMedia.key] = viewModelScope.launch {
                 previousDiscard?.join()
                 pendingRecipeWrite?.join()
                 val active = runtime.value ?: return@launch
@@ -7273,6 +8517,11 @@ class GalleryViewModel @Inject constructor(
         mutableVideoEditor.value = null
     }
 
+    /**
+     * Ends a foreground save. The editor stays on screen, blocked and showing progress, until the library has
+     * refreshed and the new copy is resolved; only then is it closed and the viewer opened on the copy in one step,
+     * so there is no flash of the old screen and no late jump.
+     */
     private suspend fun finishEditorCopy(copy: PublishedCopy, kind: MediaKind) {
         val photoSession = mutablePhotoEditor.value
         val videoSession = mutableVideoEditor.value
@@ -7281,33 +8530,38 @@ class GalleryViewModel @Inject constructor(
         photoRecipeJob = null
         pendingPhotoRecipe?.cancel()
         pendingPhotoRecipe?.join()
-        photoRecipeDiscardJob?.join()
+        photoRecipeDiscardJobs.values.toList().joinAll()
         if (photoSession != null) restorePhotoRecipeEntry(photoSession)
         withContext(Dispatchers.IO) {
             videoSession?.source?.libraryMedia?.let { media -> active?.database?.colorEditDao()
                 ?.deleteVideoRecipes(media.key.volumeName, media.key.mediaStoreId) }
         }
-        photoSession?.content?.preview?.recycle()
-        photoSession?.content?.originalPreview
-            ?.takeIf { it !== photoSession.content.preview }
-            ?.recycle()
-        photoSession?.content?.cropSourcePreview
-            ?.takeIf { it !== photoSession.content.preview && it !== photoSession.content.originalPreview }
-            ?.recycle()
         photoExperimentalJob?.cancel()
         releasePhotoInpainting()
-        recycleExperimentalPreviews(photoSession?.content)
-        mutablePhotoEditor.value = null
-        mutableVideoEditor.value = null
-        externalVideoAccessJob?.cancel()
-        pendingRestoredExternalVideoEditor = null
-        externalVideoEditorSnapshot = null
-        pendingRestoredVideoEditor = null
-        videoEditorSnapshot = null
-        mutableVideoEditorSessionId.value = null
-        saveCreationState()
+        val source = photoSession?.source?.libraryMedia?.takeIf { mutableExternalMedia.value?.editMode != true }
+        val place = source?.let { editedCopyPlacement.placeFor(copy.uri, it) }
+        val copyKey = MediaKey(MediaStore.getVolumeName(copy.uri), ContentUris.parseId(copy.uri))
+        // Read while the library catches up, so the viewer opens on the copy and not on a loading screen.
+        val picture = if (kind == MediaKind.Image && mutableExternalMedia.value?.editMode != true && active != null) {
+            viewModelScope.async { readyViewerPhoto(active, copy.uri) }
+        } else null
+        val placed = source == null || place == null || editedCopyPlacement.move(copyKey, source, place)
         refreshLibrary()
-        mutableExternalMedia.value?.let { external ->
+        if (source != null && place != null && !placed) editedCopyPlacement.move(copyKey, source, place)
+        val external = mutableExternalMedia.value
+        val published = if (external?.editMode == true) null else publishedTimelineMedia(copy.uri, kind)
+        val media = if (place != null) published?.copy(timelineSortMillis = place) else published
+        val ready = picture?.await()
+        if (media != null && active != null) {
+            // The strip under the photo asks for this one.
+            try { active.thumbnails.load(ThumbnailRequest(media.key, media.generationModified, 320, 320)) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { }
+            if (ready != null) mutableAdjacentPhotoStates.update { it + (media.key to ready) }
+        }
+        releaseFinishedEditor(photoSession)
+        saveCreationState()
+        if (external != null) {
             if (external.editMode) {
                 mutableExternalSaved.emit(copy.uri)
                 return
@@ -7315,9 +8569,32 @@ class GalleryViewModel @Inject constructor(
             mutableExternalMedia.value = null
             mutableExternalPhotoState.value = null
         }
-        val media = publishedTimelineMedia(copy.uri, kind)
         if (media != null) openMedia(media)
         mutableEditorCopyOpened.emit(Unit)
+    }
+
+    /** The photo as the viewer shows it, or null when it cannot be read; the viewer then says so itself. */
+    private suspend fun readyViewerPhoto(active: GalleryRuntime, uri: Uri): PhotoLoadState.Ready? =
+        PhotoViewerPipeline(active.decoder).load(uri, 1_440, 3_120).filterIsInstance<PhotoLoadState.Ready>().firstOrNull()
+
+    /** Drops the editor state and frees its pictures, after the screen no longer needs them. */
+    private fun releaseFinishedEditor(photoSession: PhotoEditorSession?) {
+        mutablePhotoEditor.value = null
+        mutableVideoEditor.value = null
+        photoSession?.content?.preview?.recycle()
+        photoSession?.content?.originalPreview
+            ?.takeIf { it !== photoSession.content.preview }
+            ?.recycle()
+        photoSession?.content?.cropSourcePreview
+            ?.takeIf { it !== photoSession.content.preview && it !== photoSession.content.originalPreview }
+            ?.recycle()
+        recycleExperimentalPreviews(photoSession?.content)
+        externalVideoAccessJob?.cancel()
+        pendingRestoredExternalVideoEditor = null
+        externalVideoEditorSnapshot = null
+        pendingRestoredVideoEditor = null
+        videoEditorSnapshot = null
+        mutableVideoEditorSessionId.value = null
     }
 
     private suspend fun publishedTimelineMedia(uri: Uri, kind: MediaKind): TimelineMedia? =
@@ -7341,7 +8618,8 @@ class GalleryViewModel @Inject constructor(
                     key = MediaKey(MediaStore.getVolumeName(uri), cursor.getLong(0)),
                     kind = kind,
                     generationModified = cursor.getLong(1),
-                    timelineSortMillis = cursor.getLong(2).takeIf { it > 0 } ?: dateAddedSeconds * 1_000,
+                    timelineSortMillis = cursor.getLong(2).takeIf { it > 0 }
+                        ?: com.librestatic.lightforge.core.database.undatedPlaceMillis(dateAddedSeconds, cursor.getLong(9)),
                     width = cursor.getInt(4),
                     height = cursor.getInt(5),
                     durationMillis = cursor.getLong(6),
@@ -7397,7 +8675,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun loadDetails() {
-        val media = mutableCurrentMedia.value ?: return
+        val media = mutableCurrentMedia.value?.takeUnless { it.key.isServer } ?: return
         val active = runtime.value ?: return
         detailsJob?.cancel()
         detailsJob = viewModelScope.launch {
@@ -7427,6 +8705,10 @@ class GalleryViewModel @Inject constructor(
             mutableDetectedText.value = text
         }
     }
+
+    /** Of a file that is not in the library; null before the library is open. [video] is closed here. */
+    suspend fun fileDetails(address: Uri, mimeType: String?, video: android.media.MediaDataSource?): com.librestatic.lightforge.core.data.FileDetails? =
+        runtime.value?.metadata?.fileDetails(address, mimeType, video)
 
     fun sanitizedShare(media: TimelineMedia) {
         viewModelScope.launch {
@@ -7464,7 +8746,10 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun beginSystemAction(media: TimelineMedia, action: MediaAction) {
-        beginTargetsAction(listOf(MediaActionTarget(media.key, media.kind)), action)
+        beginTargetsAction(
+            listOf(MediaActionTarget(media.key, media.kind)), action,
+            canWaitForUndo = viewerQuery.scope.hidesTrashedAtOnce(),
+        )
     }
 
     fun beginSystemAction(media: List<TimelineMedia>, action: MediaAction) {
@@ -7476,20 +8761,30 @@ class GalleryViewModel @Inject constructor(
 
     fun requestRename(media: TimelineMedia, displayName: String) {
         val safeName = ScopedMediaOperations.validateDisplayName(displayName)
-        if (advancedStatus.status.value.active) {
-            // A sibling rename needs no confirmation; anything it refuses continues with the write request.
-            viewModelScope.launch {
-                if (advancedOperations.renameSibling(media.key, safeName)) {
-                    mutableCurrentMedia.update { current ->
-                        if (current?.key == media.key) current.copy(displayName = safeName) else current
+        viewModelScope.launch {
+            // A name that another file has is said at once, before the person is asked to allow the change.
+            val free =
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        ScopedMediaOperations.requireFreeName(
+                            getApplication<Application>().contentResolver, MediaActionTarget(media.key, media.kind), safeName,
+                        )
                     }
-                } else {
-                    requestRenameWrite(media, safeName)
                 }
+            val failure = free.exceptionOrNull()
+            if (failure is java.nio.file.FileAlreadyExistsException) {
+                mutableShareError.emit(getApplication<Application>().getString(writeFailureMessage(failure)))
+                return@launch
             }
-            return
+            // A sibling rename needs no confirmation; anything it refuses continues with the write request.
+            if (advancedStatus.status.value.active && advancedOperations.renameSibling(media.key, safeName)) {
+                mutableCurrentMedia.update { current ->
+                    if (current?.key == media.key) current.copy(displayName = safeName) else current
+                }
+            } else {
+                requestRenameWrite(media, safeName)
+            }
         }
-        requestRenameWrite(media, safeName)
     }
 
     private fun requestRenameWrite(media: TimelineMedia, safeName: String) {
@@ -7507,7 +8802,7 @@ class GalleryViewModel @Inject constructor(
             com.librestatic.lightforge.core.mediastore.DateEditJournal(java.io.File(getApplication<Application>().filesDir, "date-edit")),
         ),
         consent = object : DateEditConsent {
-            override fun requestWrite(targets: List<MediaActionTarget>) = beginTargetsAction(targets, MediaAction.Write)
+            override fun requestWrite(targets: List<MediaActionTarget>) { beginTargetsAction(targets, MediaAction.Write) }
             override fun abandon() = abandonSystemAction()
         },
         zone = { java.time.ZoneId.systemDefault() },
@@ -7529,7 +8824,8 @@ class GalleryViewModel @Inject constructor(
             locationAllowed = { access.value.unredactedLocation },
             resolve = { lat, lon ->
                 momentTitleGazetteer.reverseGeocode(lat, lon)?.let { found ->
-                    com.librestatic.lightforge.core.search.ResolvedPlace(found.city.name, found.city.country, found.city.lat, found.city.lon, found.distanceKm)
+                    val names = placeWording.value.names
+                    com.librestatic.lightforge.core.search.ResolvedPlace(names.city(found.city), names.country(found.city), found.city.lat, found.city.lon, found.distanceKm)
                 }
             },
         ),
@@ -7538,7 +8834,7 @@ class GalleryViewModel @Inject constructor(
             com.librestatic.lightforge.core.mediastore.GeoEditJournal(java.io.File(getApplication<Application>().filesDir, "geo-edit")),
         ),
         consent = object : GeoEditConsent {
-            override fun requestWrite(targets: List<MediaActionTarget>) = beginTargetsAction(targets, MediaAction.Write)
+            override fun requestWrite(targets: List<MediaActionTarget>) { beginTargetsAction(targets, MediaAction.Write) }
             override fun abandon() = abandonSystemAction()
         },
         clock = System::currentTimeMillis,
@@ -7549,9 +8845,9 @@ class GalleryViewModel @Inject constructor(
     ).also { it.discardIfOrphaned(consentActive = mutableSystemAction.value != null) }
 
     /** The whole selection, including select-all selections that span the query. */
-    private suspend fun selectionActionTargets(): List<MediaActionTarget> {
-        val selected = mutableSelection.value
+    private suspend fun selectionActionTargets(selected: SelectionSpec = mutableSelection.value): List<MediaActionTarget> {
         return when (selected) {
+            is SelectionSpec.Everywhere -> selectionActionTargets(selected.device)
             is SelectionSpec.Explicit -> selected.keys.mapNotNull(explicitTargets::get)
             is SelectionSpec.QueryAll -> {
                 val source = runtime.value?.selectionTargets
@@ -7589,7 +8885,7 @@ class GalleryViewModel @Inject constructor(
             com.librestatic.lightforge.core.mediastore.XmpEditJournal(java.io.File(getApplication<Application>().filesDir, "xmp-edit")),
         ),
         consent = object : DateEditConsent {
-            override fun requestWrite(targets: List<MediaActionTarget>) = beginTargetsAction(targets, MediaAction.Write)
+            override fun requestWrite(targets: List<MediaActionTarget>) { beginTargetsAction(targets, MediaAction.Write) }
             override fun abandon() = abandonSystemAction()
         },
         clock = System::currentTimeMillis,
@@ -7611,9 +8907,11 @@ class GalleryViewModel @Inject constructor(
         scope = viewModelScope,
         resolver = { getApplication<Application>().contentResolver },
         advanced = { advancedStorage.takeIf { advancedStatus.status.value.active } },
-        existingNames = { volume, path ->
-            runtime.value?.database?.libraryDao()?.displayNamesInFolder(volume, path).orEmpty().toSet()
-        },
+        existingNames = folderNameReader(
+            resolver = { getApplication<Application>().contentResolver },
+            pathOf = { volume, path, name -> advancedStorage.absolutePathOf(volume, path, name) },
+            indexed = { volume, path -> runtime.value?.database?.libraryDao()?.displayNamesInFolder(volume, path).orEmpty() },
+        )::takenNames,
         loadSources = { keys ->
             val dao = runtime.value?.database?.libraryDao()
             keys.mapNotNull { key ->
@@ -7655,7 +8953,7 @@ class GalleryViewModel @Inject constructor(
     fun openBatchRename(only: MediaKey? = null) {
         viewModelScope.launch {
             if (metadataEditBlocked()) return@launch
-            val keys = only?.let(::listOf) ?: selectedKeys()
+            val keys = only?.let { listOf(it).keysOnThisDevice() } ?: selectedKeys()
             if (keys.isNotEmpty()) batchRename.open(keys)
         }
     }
@@ -7669,12 +8967,15 @@ class GalleryViewModel @Inject constructor(
         viewModelScope.launch {
             // One write flow at a time: another batch, a path move or a system request owns the consent.
             if (metadataEditBlocked() || pendingWriteMutation != null ||
-                pendingPathMove != null || mutableSystemAction.value != null
-            ) return@launch
+                pendingPathMove != null || systemActionBlocksNewWrite(mutableSystemAction.value)
+            ) {
+                mutableSettingsNotice.tryEmit(getApplication<Application>().getString(R.string.batch_rename_busy))
+                return@launch
+            }
             val id = begin() ?: return@launch
             if (batchRename.advancedActive) batchRename.applyAdvanced()
             else beginTargetsAction(batchRename.beginScopedConsent(), MediaAction.Write)
-            if (id != 0L) clearSelection()
+            if (id != 0L) clearDeviceSelection()
         }
     }
     /** Asks for ACCESS_MEDIA_LOCATION (once) before a file-rewriting edit; shown by [LocationAccessLauncher]. */
@@ -7687,14 +8988,16 @@ class GalleryViewModel @Inject constructor(
     private fun metadataEditBlocked() = dateEdit.handlesWrite || geoEdit.handlesWrite || batchRename.handlesWrite || xmpWrite.handlesWrite
 
     /** Opens the date sheet for [targets] (selection bar and viewer). */
-    fun openDateEdit(targets: List<MediaActionTarget>) {
-        if (metadataEditBlocked()) return
+    fun openDateEdit(requested: List<MediaActionTarget>) {
+        val targets = requested.onThisDevice()
+        if (metadataEditBlocked() || (targets.isEmpty() && requested.isNotEmpty())) return
         locationAccessGate.run { if (!metadataEditBlocked()) dateEdit.open(targets) }
     }
 
     /** Opens the location picker for [targets] (selection bar and viewer). */
-    fun openGeoEdit(targets: List<MediaActionTarget>) {
-        if (metadataEditBlocked()) return
+    fun openGeoEdit(requested: List<MediaActionTarget>) {
+        val targets = requested.onThisDevice()
+        if (metadataEditBlocked() || (targets.isEmpty() && requested.isNotEmpty())) return
         locationAccessGate.run { if (!metadataEditBlocked()) geoEdit.open(targets) }
     }
 
@@ -7729,12 +9032,36 @@ class GalleryViewModel @Inject constructor(
      * counting a file that is no longer on disk.
      */
     init {
+        // Photos of a stack moved to the trash together leave the viewer as soon as the move is approved.
+        viewModelScope.launch {
+            pendingLibraryRemovals.collect { hidden ->
+                if (hidden.isNotEmpty()) launch(Dispatchers.IO) { folderViews.drop(hidden) }
+                if (hidden.isNotEmpty() && viewerQuery.foldsStacks) mutableViewerState.update { it.withoutHidden(hidden) }
+            }
+        }
+        // A folder that stops being shown, hidden by this app or another, or emptied, keeps nothing.
+        viewModelScope.launch {
+            runtime.filterNotNull()
+                .flatMapLatest { it.database.libraryDao().physicalAlbumOptions() }
+                .map { rows -> rows.mapTo(HashSet()) { it.volumeName to it.bucketId } }
+                .distinctUntilChanged()
+                .collect { folders -> withContext(Dispatchers.IO) { folderViews.retainFolders(folders) } }
+        }
+        // The same when what is to be hidden changes.
+        viewModelScope.launch {
+            gallerySettingsRepository.settings
+                .map { Triple(it.library, it.operations.advancedShowHidden, it.operations.showEvenIfHidden) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { withContext(Dispatchers.IO) { folderViews.clear() } }
+        }
         viewModelScope.launch {
             verifiedMove.state
                 .map { retiredMoveRow(it.entry) }
                 .distinctUntilChanged()
                 .filterNotNull()
                 .collect { key ->
+                    forgetSaved(setOf(key))
                     runtime.value?.synchronizer?.applyRowHint(key)
                     refreshWidget()
                 }
@@ -7892,7 +9219,7 @@ class GalleryViewModel @Inject constructor(
             val keys = selectedKeys()
             if (keys.isEmpty()) return@launch
             val (done, failed) = advancedOperations.hideByName(keys)
-            if (done > 0) clearSelection()
+            if (done > 0) clearDeviceSelection()
             advancedEventChannel.send(AdvancedOpEvent.Hidden(done, failed))
         }
     }
@@ -7923,8 +9250,9 @@ class GalleryViewModel @Inject constructor(
     }
 
     /** The keys of the ticked files; with a select-all query they are resolved page by page. */
-    private suspend fun selectedKeys(): List<MediaKey> = when (val selected = mutableSelection.value) {
-        is SelectionSpec.Explicit -> selected.keys.toList()
+    private suspend fun selectedKeys(selected: SelectionSpec = mutableSelection.value): List<MediaKey> = when (selected) {
+        is SelectionSpec.Everywhere -> selectedKeys(selected.device)
+        is SelectionSpec.Explicit -> selected.keys.keysOnThisDevice()
         is SelectionSpec.QueryAll -> withContext(Dispatchers.IO) {
             val active = runtime.value ?: return@withContext emptyList()
             val resolved = mutableListOf<MediaKey>()
@@ -7998,7 +9326,7 @@ class GalleryViewModel @Inject constructor(
                 beginTargetsAction(copied.map { MediaActionTarget(it.key, it.kind) }, MediaAction.Delete)
             }
             val result = treeTransferResult(purpose, request.keys.size, copied, request.keys.size - copied.size)
-            if (result.succeeded > 0 || result.awaitingDelete.isNotEmpty()) clearSelection()
+            if (result.succeeded > 0 || result.awaitingDelete.isNotEmpty()) clearDeviceSelection()
             advancedEventChannel.send(AdvancedOpEvent.Transfer(result))
         }
     }
@@ -8011,7 +9339,7 @@ class GalleryViewModel @Inject constructor(
     fun dropOnFolder(payload: ExplorerDragPayload, destination: FolderLocation) {
         if (destination.volumeName == null || payload.isEmpty) return
         viewModelScope.launch {
-            val keys = (payload.files + if (payload.withSelectedFiles) selectedKeys() else emptyList()).distinct()
+            val keys = (payload.files.keysOnThisDevice() + if (payload.withSelectedFiles) selectedKeys() else emptyList()).distinct()
             val request = when {
                 payload.folders.isEmpty() -> keys.takeIf { it.isNotEmpty() }?.let { FolderPickRequest.Items(PickPurpose.Move, it) }
                 payload.folders.size == 1 && keys.isEmpty() -> FolderPickRequest.Folder(payload.folders.single())
@@ -8072,7 +9400,7 @@ class GalleryViewModel @Inject constructor(
         } finally {
             mutableTransferProgress.value = null
         }
-        if (result.succeeded > 0) clearSelection()
+        if (result.succeeded > 0) clearDeviceSelection()
         advancedEventChannel.send(AdvancedOpEvent.Transfer(result))
     }
 
@@ -8081,7 +9409,10 @@ class GalleryViewModel @Inject constructor(
     }
 
     /** A same-volume move waiting for the system's write approval; saved so a process death keeps it. */
-    private data class PendingPathMove(val volumeName: String, val relativePath: String, val total: Int, val skipped: Int) : java.io.Serializable
+    private data class PendingPathMove(
+        val volumeName: String, val relativePath: String, val total: Int, val skipped: Int,
+        val refused: MediaKind? = null,
+    ) : java.io.Serializable
 
     private var pendingPathMove: PendingPathMove? = savedStateHandle[PathMoveStateKey]
     private var pathMoveMoved = 0
@@ -8108,7 +9439,9 @@ class GalleryViewModel @Inject constructor(
             }
             pathMoveMoved = 0
             pathMoveFailed = 0
-            val pending = PendingPathMove(target.volumeName, path, sources.size, staying.size)
+            val pending = PendingPathMove(
+                target.volumeName, path, sources.size, staying.size, refusedKind(path, moving.map { it.kind }),
+            )
             pendingPathMove = pending
             savedStateHandle[PathMoveStateKey] = pending
             beginTargetsAction(moving.map { MediaActionTarget(it.key, it.kind) }, MediaAction.Write)
@@ -8129,8 +9462,12 @@ class GalleryViewModel @Inject constructor(
         if (purpose == TransferPurpose.Move && copied.isNotEmpty()) {
             beginTargetsAction(copied.map { MediaActionTarget(it.key, it.kind) }, MediaAction.Delete)
         }
-        if (result.succeeded > 0 || result.awaitingDelete.isNotEmpty()) clearSelection()
-        advancedEventChannel.send(AdvancedOpEvent.Transfer(result))
+        if (result.succeeded > 0 || result.awaitingDelete.isNotEmpty()) clearDeviceSelection()
+        advancedEventChannel.send(
+            AdvancedOpEvent.Transfer(
+                if (result.failed > 0) result.copy(refused = refusedKind(path, sources.map { it.kind })) else result,
+            ),
+        )
     }
 
     /** The write approval for a same-volume move arrived: point the approved rows at the destination folder. */
@@ -8151,11 +9488,12 @@ class GalleryViewModel @Inject constructor(
         val result = TransferResult(
             TransferPurpose.Move, pending.total, moved = pathMoveMoved, skipped = pending.skipped,
             failed = pending.total - pending.skipped - pathMoveMoved,
+            refused = pending.refused.takeIf { pathMoveMoved < pending.total - pending.skipped },
         )
         if (pathMoveMoved > 0) {
             runtime.value?.synchronizer?.reconcileFolder(pending.volumeName, pending.relativePath)
             refreshLibrary()
-            clearSelection()
+            clearDeviceSelection()
         }
         advancedEventChannel.send(AdvancedOpEvent.Transfer(result))
     }
@@ -8252,16 +9590,45 @@ class GalleryViewModel @Inject constructor(
             }.onStart { emit(emptyList()) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private fun beginTargetsAction(targets: List<MediaActionTarget>, action: MediaAction) {
+    /**
+     * [canWaitForUndo]: the lists behind a move to trash hide the items at once, so the index may
+     * wait until the undo window ends. Returns false when the action did not start.
+     */
+    private fun beginTargetsAction(
+        requested: List<MediaActionTarget>,
+        action: MediaAction,
+        canWaitForUndo: Boolean = false,
+    ): Boolean {
+        val targets = requested.onThisDevice()
+        if (targets.isEmpty() && requested.isNotEmpty()) return false
+        // One system request at a time: a second one would overwrite the first request's id in the
+        // UI and its result would be lost. The duplicate tap is ignored, not queued.
+        if (action is MediaAction.Trash && systemRequestInFlight(currentSystemCoordinator?.snapshot?.value)) return false
+        if (action.removes()) forgetSaved(targets.mapTo(HashSet()) { it.key })
+        trashCanWaitForUndo = canWaitForUndo && targets.size <= MediaActionReducer.MaxChunkSize
+        trashSplitsStack = if (trashCanWaitForUndo && action == MediaAction.Trash(true)) {
+            val keys = targets.mapTo(HashSet()) { it.key }
+            viewModelScope.async {
+                try {
+                    photoStackRepository.value?.leavesPartOfAStack(keys) == true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w(LibraryLogTag, "Could not check the stacks of a move to trash", failure)
+                    true
+                }
+            }
+        } else null
         if (targets.size > MediaActionReducer.MaxChunkSize) {
             // Hand-picked selections can outgrow one system request; stage them in bounded chunks.
             viewModelScope.launch { beginChunkedTargetsAction(targets, action) }
-            return
+            return true
         }
         val sizedInitial = MediaActionReducer.start(action, targets.size.toLong())
         val coordinator = coordinator(sizedInitial)
         currentSystemCoordinator = coordinator
         mutableActionLaunches.tryEmit(coordinator.stageChunk(targets))
+        return true
     }
 
     /**
@@ -8318,6 +9685,19 @@ class GalleryViewModel @Inject constructor(
                 com.librestatic.lightforge.core.mediastore.MediaActionPhase.AwaitingSystem)?.targets.orEmpty()
             val approvedAction = coordinator.snapshot.value.progress.action
             val removedKeys = approvedTargets.mapTo(HashSet()) { it.key }
+            // Also here: the app can have been started again between the question and the answer.
+            if (approved && approvedAction.removes()) forgetSaved(removedKeys)
+            else if (approvedAction.removes() || approvedAction == MediaAction.Trash(false)) allowSaved(removedKeys)
+            // Before anything suspends, so a sync running right now does not record the trash either.
+            val held = approved && approvedAction == MediaAction.Trash(true) && trashCanWaitForUndo &&
+                bulkCursor == null && favoriteImportCursor == null &&
+                // Known by now unless the system answered at once. The index has to pick the stack's new photo.
+                trashSplitsStack?.await() != true
+            if (held) holdTrash(removedKeys)
+            // An undo that was allowed is read below with the other changes; a refused one leaves the items in the trash.
+            val undone = if (approvedAction == MediaAction.Trash(false)) {
+                if (approved) releaseHeldTrash(removedKeys) else { settleHeldTrash(removedKeys); emptySet() }
+            } else emptySet()
             // Read before the rows change, so the parents are known once the files are gone.
             val emptiedParents = if (approved && ((approvedAction is MediaAction.Trash && approvedAction.enabled) || approvedAction == MediaAction.Delete)) {
                 advancedOperations.parentsOf(removedKeys.toList())
@@ -8329,7 +9709,7 @@ class GalleryViewModel @Inject constructor(
                 removals.forEach { pending -> pending.update { it + removedKeys } }
                 if (pendingLibraryRemovals in removals) dropFromSearchHits(removedKeys)
                 // A single request is the whole action; chunked ones keep the selection that drives them.
-                if (bulkCursor == null && favoriteImportCursor == null) clearSelection()
+                if (bulkCursor == null && favoriteImportCursor == null) clearDeviceSelection()
             }
             val snapshot = coordinator.onSystemResult(requestId, approved)
             val writeOwner = if (approvedAction == MediaAction.Write) writeConsentOwner() else null
@@ -8340,12 +9720,29 @@ class GalleryViewModel @Inject constructor(
             } else if (approved && approvedAction == MediaAction.Write) {
                 if (pendingPathMove != null) applyPathMove(approvedTargets) else applyPendingWriteMutation(approvedTargets.singleOrNull())
             }
-            if (approved) approvedTargets.forEach { runtime.value?.synchronizer?.applyRowHint(it.key) }
+            // The row hints run beside the undo offer: the system already approved, so the snackbar
+            // must not wait for the database. An undo tapped meanwhile joins this job first.
+            // A held move to trash has none: the index hears about it when the undo window ends.
+            val rowHints = if (approved && !held) viewModelScope.launch {
+                runtime.value?.synchronizer?.applyRowHints(approvedTargets.map { it.key })
+                if (undone.isNotEmpty()) heldTrashJournal.remove(undone)
+                // An item the index had already recorded as trashed is back only now.
+                if (approvedAction == MediaAction.Trash(false)) showUndoneTrashInViewer()
+            } else null
             if (approved && approvedAction == MediaAction.Trash(true)) {
+                trashHintsJob = rowHints
                 // Folder clean-up waits for the undo window; the controller runs it afterwards.
                 trashUndo.onChunkApproved(approvedAction, approvedTargets, emptiedParents)
-            } else if (emptiedParents.isNotEmpty()) advancedOperations.deleteEmptyParents(emptiedParents)
-            if (removals.isNotEmpty() && removedKeys.isNotEmpty()) releasePendingRemovals(removals, removedKeys)
+                if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) trashUndo.onActionFinished()
+                // No undo on offer, so nothing would end the wait later.
+                if (held && trashUndo.offer.value?.targets?.any { it.key in removedKeys } != true) settleHeldTrash(removedKeys)
+            }
+            rowHints?.join()
+            if (!(approved && approvedAction == MediaAction.Trash(true)) && emptiedParents.isNotEmpty()) {
+                advancedOperations.deleteEmptyParents(emptiedParents)
+            }
+            // Held items stay hidden until settleHeldTrash; an undo shows them again.
+            if (removals.isNotEmpty() && removedKeys.isNotEmpty() && !held) releasePendingRemovals(removals, removedKeys)
             if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.ReadyForChunk) {
                 when {
                     bulkCursor != null -> stageNextBulkChunk()
@@ -8353,7 +9750,11 @@ class GalleryViewModel @Inject constructor(
                 }
                 // Nothing left to stage: the batch has seen every chunk the system will grant.
                 if (approvedAction == MediaAction.Write && bulkCursor == null && favoriteImportCursor == null) {
-                    writeConsentOwner()?.onActionComplete()
+                    if (writeOwner != null) {
+                        writeOwner.onActionComplete()
+                        // The batch is over: its leftover consent state must not block the next write.
+                        abandonSystemAction()
+                    } else writeConsentOwner()?.onActionComplete()
                 }
             } else if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) {
                 if (approvedAction == MediaAction.Write) writeConsentOwner()?.onActionComplete()
@@ -8375,7 +9776,8 @@ class GalleryViewModel @Inject constructor(
                 }
                 val action = completedProgress.action
                 if ((action is MediaAction.Trash && action.enabled) || action == MediaAction.Delete) refreshWidget()
-                clearSelection()
+                // The heart was set on both sides, so it is done with all of them.
+                if (action is MediaAction.Favorite) clearSelection() else clearDeviceSelection()
                 bulkCursor = null
                 savedStateHandle[BulkStateKey] = null
                 favoriteImportCursor = null
@@ -8385,6 +9787,8 @@ class GalleryViewModel @Inject constructor(
     }
 
     /** The grids an approved action takes its targets out of: trash leaves the library, restore leaves the trash. */
+    private fun MediaAction.removes(): Boolean = this == MediaAction.Delete || this == MediaAction.Trash(true)
+
     private fun pendingRemovalsFor(action: MediaAction): List<MutableStateFlow<Set<MediaKey>>> = when (action) {
         is MediaAction.Trash -> listOf(if (action.enabled) pendingLibraryRemovals else pendingTrashRemovals)
         MediaAction.Delete -> listOf(pendingLibraryRemovals, pendingTrashRemovals)
@@ -8415,10 +9819,17 @@ class GalleryViewModel @Inject constructor(
             withContext(Dispatchers.IO) {
                 val resolver = getApplication<Application>().contentResolver
                 when (mutation) {
-                    is PendingWriteMutation.Rename -> ScopedMediaOperations.rename(resolver, authorizedTarget, mutation.displayName)
+                    is PendingWriteMutation.Rename -> {
+                        // Another file may have taken the name while the person was asked to allow the change.
+                        ScopedMediaOperations.requireFreeName(resolver, authorizedTarget, mutation.displayName)
+                        ScopedMediaOperations.rename(resolver, authorizedTarget, mutation.displayName)
+                    }
                 }
             }
-        }.onFailure { mutableShareError.emit(getApplication<Application>().getString(R.string.media_change_failed)) }
+        }.onFailure {
+            android.util.Log.w("GalleryViewModel", "The change was not made: ${it.javaClass.simpleName}")
+            mutableShareError.emit(getApplication<Application>().getString(writeFailureMessage(it)))
+        }
     }
 
     /** The viewer header reads the open item's snapshot, which the library sync replaces only later. */
@@ -8449,7 +9860,15 @@ class GalleryViewModel @Inject constructor(
         launchVideoFrameSave(source.libraryMedia?.takeIf { !it.isHiddenOverlay }, source, positionMs)
     }
 
-    private fun launchVideoFrameSave(media: TimelineMedia?, editorSource: EditorMediaSource?, positionMs: Long) {
+    /** Same as [saveVideoFrame] for a video of a server; the picture goes to Pictures/Lightforge on this device. */
+    fun saveServerVideoFrame(source: VideoFrameSource, positionMs: Long) = launchVideoFrameSave(null, null, positionMs, source)
+
+    private fun launchVideoFrameSave(
+        media: TimelineMedia?,
+        editorSource: EditorMediaSource?,
+        positionMs: Long,
+        given: VideoFrameSource? = null,
+    ) {
         if (videoFrameJob?.isActive == true) return
         videoFrameJob = viewModelScope.launch {
             val application = getApplication<Application>()
@@ -8459,6 +9878,7 @@ class GalleryViewModel @Inject constructor(
                     withContext(Dispatchers.IO) { database?.libraryDao()?.media(it.key.volumeName, it.key.mediaStoreId) }
                 }
                 val source = when {
+                    given != null -> given
                     media != null && row != null -> VideoFrameSource(
                         uri = mediaUri(media),
                         displayName = row.displayName ?: media.displayName ?: "video",
@@ -8536,6 +9956,7 @@ class GalleryViewModel @Inject constructor(
                     TimelineMedia(target.key, target.kind, 0L, 0L, 0, 0, 0L)
                 }
                 is SelectionSpec.QueryAll -> walk(selected.querySnapshot).filterNot { it.key in selected.exclusions }
+                is SelectionSpec.Everywhere -> walk(selected.device.querySnapshot).filterNot { it.key in selected.device.exclusions }
             }
         }
     }
@@ -8592,6 +10013,35 @@ class GalleryViewModel @Inject constructor(
     private suspend fun refreshLibrary(
         reconcileUnobservedChanges: Boolean = false,
         invalidateViews: Boolean = false,
+    ) {
+        // Audio has its own permission: it neither waits for photos and videos nor holds them up.
+        runtime.value?.let(::syncAudio)
+        refreshVisualLibrary(reconcileUnobservedChanges, invalidateViews)
+    }
+
+    private fun syncAudio(active: GalleryRuntime) {
+        viewModelScope.launch {
+            try {
+                val result = active.audio.sync()
+                (result as? com.librestatic.lightforge.core.data.AudioSyncResult.Complete)?.failures?.forEach { (volume, failure) ->
+                    Log.w(LibraryLogTag, "Reading the audio of $volume failed", failure)
+                }
+                removeLostAudio(
+                    com.librestatic.lightforge.feature.viewer.AppAudioPlayer.get(getApplication<Application>()),
+                    active.database.audioDao()::item,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // The next refresh tries again; photos and videos do not depend on it.
+                Log.w(LibraryLogTag, "Audio sync failed", failure)
+            }
+        }
+    }
+
+    private suspend fun refreshVisualLibrary(
+        reconcileUnobservedChanges: Boolean,
+        invalidateViews: Boolean,
     ): Unit = refreshMutex.withLock {
         val active = runtime.value ?: return@withLock
         if (access.value.images == com.librestatic.lightforge.core.model.GrantLevel.None &&
@@ -8610,7 +10060,9 @@ class GalleryViewModel @Inject constructor(
             var requiresSearchRebuild = false
             var changedItems = 0L
             val completed = withContext(Dispatchers.IO) {
-                for (volume in active.generations.snapshot()) {
+                val volumes = active.generations.snapshot()
+                changedItems += active.synchronizer.hideDisconnectedVolumes(volumes.mapTo(HashSet()) { it.volumeName })
+                for (volume in volumes) try {
                     when (val result = active.synchronizer.sync(volume, reconcileUnobservedChanges)) {
                         IncrementalSyncResult.NeedsInitialScan -> {
                             scanVolume(active, volume, "initial scan"); requiresSearchRebuild = true
@@ -8622,15 +10074,22 @@ class GalleryViewModel @Inject constructor(
                         is IncrementalSyncResult.PausedPermission -> return@withContext false
                         else -> Unit
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    // A drive pulled out while it was being read is not a failure of the library.
+                    val connected = connectedVolumeNames(getApplication())
+                    if (connected.isEmpty() || volume.volumeName in connected) throw failure
+                    changedItems += active.synchronizer.hideDisconnectedVolumes(connected)
                 }
                 true
             }
             // Scans, reconciliations, explicit refreshes and the first pass of a runtime reload
             // the timeline and album counts themselves, so a Room notification missed while the
             // first page loaded mid-scan cannot leave the newest days out (V-06).
-            if (completed && (requiresSearchRebuild || reconcileUnobservedChanges || invalidateViews ||
-                    changedItems > 0 || verifiedRuntime !== active)
-            ) {
+            // A reconcile pass that changed nothing leaves the views as they are.
+            val firstPass = verifiedRuntime !== active
+            if (completed && (requiresSearchRebuild || invalidateViews || changedItems > 0 || firstPass)) {
                 verifiedRuntime = active
                 Log.i(LibraryLogTag, "Invalidating timeline and collections (changed=$changedItems)")
                 active.timeline.invalidate()
@@ -8638,7 +10097,13 @@ class GalleryViewModel @Inject constructor(
             }
             if (completed) mutableEngineState.value = LibraryEngineState.Ready
             if (completed) startMediaDetails(active)
-            if (completed && (requiresSearchRebuild || reconcileUnobservedChanges || changedItems > 0)) burstStackSync.requestSync()
+            if (completed && (requiresSearchRebuild || reconcileUnobservedChanges || changedItems > 0)) {
+                burstStackSync.requestSync()
+            }
+            // New or changed photos need duplicates, text, labels and faces too. The system also announces
+            // changes that touch no photo; asking for every analysis then only wakes the app for nothing.
+            if (completed && (requiresSearchRebuild || firstPass || changedItems > 0)) mlScheduler.onLibraryChanged()
+            else if (completed) mlScheduler.resumeLabelRechecks(active.database)
             // The timeline is already usable, so failing maintenance is logged instead of
             // replacing it with the library error screen; the next refresh retries.
             if (completed) try { withContext(Dispatchers.IO) {
@@ -8738,13 +10203,16 @@ class GalleryViewModel @Inject constructor(
     private fun createRuntime(context: Context): GalleryRuntime {
         val database = GalleryDatabaseFactory.open(context)
         val reader = MediaStoreReader(context.contentResolver)
-        val store = RoomMediaIndexStore(database.libraryDao())
+        val generations = MediaStoreGenerationProbe(context)
+        val store = com.librestatic.lightforge.core.data.HeldTrashIndexStore(RoomMediaIndexStore(database.libraryDao()))
         val maxCache = context.getSystemService(ActivityManager::class.java).memoryClass
             .toLong().times(1024 * 1024).div(8)
             .coerceIn(16L * 1024 * 1024, 64L * 1024 * 1024)
         val decoder = NativeImageDecoder(context)
         val motionKeyFrames = com.librestatic.lightforge.core.data.MotionKeyFrameRepository(context, database)
-        val thumbnailFactory = { motionThumbnailLoader(context, decoder, maxCache, motionKeyFrames) }
+        val thumbnailFactory = { motionThumbnailLoader(context, decoder, maxCache, motionKeyFrames, launchView.pictures, servers = { serverPhotos.loader }) }
+        val archive = GalleryArchiveRepository(database)
+        val serverItems = ServerItemsRepository(database)
         return GalleryRuntime(
             database = database,
             timeline = GalleryTimelineRepository(database),
@@ -8755,8 +10223,18 @@ class GalleryViewModel @Inject constructor(
                     advancedStorage.absolutePathOf(volume, relativePath, displayName)
                         ?.let { path -> java.io.File(path).exists() } == true
                 },
+                volumeConnected = { volume -> connectedVolumeNames(context).let { it.isEmpty() || volume in it } },
             ),
-            generations = MediaStoreGenerationProbe(context),
+            indexStore = store,
+            generations = generations,
+            audio = com.librestatic.lightforge.core.data.AudioSynchronizer(
+                source = com.librestatic.lightforge.core.mediastore.AudioStoreReader(context.contentResolver),
+                dao = database.audioDao(),
+                canReadAudio = {
+                    permissions.revalidateAudio() == com.librestatic.lightforge.core.model.GrantLevel.Full
+                },
+                volumes = generations::snapshot,
+            ),
             thumbnails = thumbnailFactory(),
             motionKeyFrames = motionKeyFrames,
             thumbnailFactory = thumbnailFactory,
@@ -8764,7 +10242,9 @@ class GalleryViewModel @Inject constructor(
             decoder = decoder,
             albums = GalleryAlbumRepository(database),
             trash = GalleryTrashRepository(database),
-            archive = GalleryArchiveRepository(database),
+            archive = archive,
+            serverItems = serverItems,
+            marks = LibraryMarks(archive, serverItems),
             activity = GalleryActivityRepository(database),
             highlights = GalleryHighlightsRepository(database),
             queryMedia = GalleryQueryMediaRepository(database),
@@ -8776,6 +10256,7 @@ class GalleryViewModel @Inject constructor(
             mediaProber = com.librestatic.lightforge.core.data.PendingMediaProber(
                 com.librestatic.lightforge.core.data.RoomPendingProbeStore(database.libraryDao()),
                 com.librestatic.lightforge.core.mediastore.MediaFileProber(context.contentResolver),
+                volumeConnected = { volume -> connectedVolumeNames(context).let { it.isEmpty() || volume in it } },
             ),
         )
     }
@@ -8790,7 +10271,7 @@ class GalleryViewModel @Inject constructor(
     )
 
     private fun TimelineMedia.uri(): Uri = ContentUris.withAppendedId(
-        when (kind) {
+        when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(key.volumeName, key.mediaStoreId, kind)) {
             MediaKind.Image -> MediaStore.Images.Media.getContentUri(key.volumeName)
             MediaKind.Video -> MediaStore.Video.Media.getContentUri(key.volumeName)
         },
@@ -8798,7 +10279,7 @@ class GalleryViewModel @Inject constructor(
     )
 
     private fun MediaActionTarget.uri(): Uri = ContentUris.withAppendedId(
-        when (kind) {
+        when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(key.volumeName, key.mediaStoreId, kind)) {
             MediaKind.Image -> MediaStore.Images.Media.getContentUri(key.volumeName)
             MediaKind.Video -> MediaStore.Video.Media.getContentUri(key.volumeName)
         },
@@ -8827,9 +10308,14 @@ class GalleryViewModel @Inject constructor(
         sort = if (sort.ascending) MediaQuery.Sort.OldestFirst else MediaQuery.Sort.NewestFirst,
         sortField = when (sort) {
             AlbumSort.NameAscending, AlbumSort.NameDescending -> MediaQuery.SortField.Name
+            AlbumSort.NameExactAscending, AlbumSort.NameExactDescending -> MediaQuery.SortField.NameExact
+            AlbumSort.PathAscending, AlbumSort.PathDescending -> MediaQuery.SortField.Path
             AlbumSort.SizeAscending, AlbumSort.SizeDescending -> MediaQuery.SortField.Size
             AlbumSort.NewestFirst, AlbumSort.OldestFirst -> MediaQuery.SortField.DateTaken
+            AlbumSort.ModifiedNewest, AlbumSort.ModifiedOldest -> MediaQuery.SortField.DateModified
+            AlbumSort.Random -> MediaQuery.SortField.Random
         },
+        shuffleSeed = if (sort == AlbumSort.Random) AlbumShuffle.seed.value else 0,
         grouping = MediaQuery.Grouping.None,
         archiveMode = MediaQuery.ArchiveMode.Include,
     )
@@ -8858,8 +10344,12 @@ class GalleryViewModel @Inject constructor(
                 com.librestatic.lightforge.core.preferences.LibrarySort.DateTaken -> MediaQuery.SortField.DateTaken
                 com.librestatic.lightforge.core.preferences.LibrarySort.DateModified -> MediaQuery.SortField.DateModified
                 com.librestatic.lightforge.core.preferences.LibrarySort.Name -> MediaQuery.SortField.Name
+                com.librestatic.lightforge.core.preferences.LibrarySort.NameExact -> MediaQuery.SortField.NameExact
+                com.librestatic.lightforge.core.preferences.LibrarySort.Path -> MediaQuery.SortField.Path
+                com.librestatic.lightforge.core.preferences.LibrarySort.Random -> MediaQuery.SortField.Random
                 com.librestatic.lightforge.core.preferences.LibrarySort.Size -> MediaQuery.SortField.Size
             },
+            shuffleSeed = library.shuffleSeed,
             grouping = when (library.grouping) {
                 com.librestatic.lightforge.core.preferences.LibraryGrouping.Day -> MediaQuery.Grouping.Day
                 com.librestatic.lightforge.core.preferences.LibraryGrouping.Month -> MediaQuery.Grouping.Month
@@ -9099,18 +10589,6 @@ class GalleryViewModel @Inject constructor(
         getApplication<Application>().contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
     }.getOrDefault(false)
 
-    private fun MediaItemEntity.toFavoriteBackupRecord() = FavoriteBackupRecord(
-        volumeName = volumeName,
-        mediaStoreId = mediaStoreId,
-        mediaKind = if (mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) "video" else "image",
-        displayName = displayName,
-        mimeType = mimeType,
-        sizeBytes = sizeBytes,
-        dateTakenMillis = dateTakenMillis,
-        dateModifiedSeconds = dateModifiedSeconds,
-        relativePath = relativePath,
-    )
-
     private fun MediaItemEntity.matchesBackupRecord(
         record: FavoriteBackupRecord,
         requireIdentityConfidence: Boolean,
@@ -9132,7 +10610,6 @@ class GalleryViewModel @Inject constructor(
         kind = if (mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) MediaKind.Video else MediaKind.Image,
     )
 
-    private data class AlbumRequest(val key: AlbumKey, val filter: AlbumMediaFilter, val sort: AlbumSort)
 
     private data class BulkCursor(
         val selection: SelectionSpec.QueryAll,
@@ -9179,6 +10656,7 @@ class GalleryViewModel @Inject constructor(
         const val CreationStateKey = "local_creation_ui_v1"
         const val SelectedMomentStateKey = "selected_moment_id"
         const val ActionStateKey = "media_action_state"
+        const val AlbumFromCleanupKey = "album_opened_from_cleanup"
         const val WidgetRefreshDebounceMillis = 1_500L
         const val PendingRemovalReleaseDelayMillis = 2_000L
         const val BulkStateKey = "bulk_action_state"
@@ -9192,6 +10670,7 @@ class GalleryViewModel @Inject constructor(
         const val AnnotationEraserRadius = 0.028f
         const val PersonMemberPageSize = 200
         const val PetIdentityEtaSamples = 500
+        const val PersonSearchLimit = 10_000
         const val CleanupGroupLimit = 50
         const val CleanupStorageFolderLimit = 5
         const val CleanupPreviewLimit = 30

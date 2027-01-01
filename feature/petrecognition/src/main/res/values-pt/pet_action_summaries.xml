@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pet_download_summary">Baixa uma vez os modelos de reconhecimento no dispositivo</string>
-    <string name="pet_import_summary">Carrega um pacote de modelos que você já verificou, sem baixar</string>
-    <string name="pet_enable_summary">Ativa o reconhecimento de animais com os modelos instalados</string>
-    <string name="pet_analyze_summary">Procura gatos e cães nas fotos deste dispositivo</string>
-    <string name="pet_reason_models_missing">Transfira primeiro os modelos</string>
+    <string name="pet_download_summary">Baixe uma única vez os arquivos de que o reconhecimento de pets precisa</string>
+    <string name="pet_import_summary">Use um arquivo que você já tem em vez de baixar</string>
+    <string name="pet_enable_summary">Comece a reconhecer seus pets nas fotos</string>
+    <string name="pet_analyze_summary">Encontre gatos e cães nas fotos deste dispositivo</string>
+    <string name="pet_reason_models_missing">Baixe primeiro os arquivos</string>
     <string name="pet_reason_analysis_running">A análise já está em execução</string>
     <string name="pet_reason_busy">Aguarde a conclusão da tarefa atual</string>
 </resources>

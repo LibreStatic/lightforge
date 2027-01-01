@@ -30,8 +30,9 @@ constexpr uint64_t kMaxPixels = 128ull * 1000 * 1000;
 // Above this many target pixels the box filter reads from a full-size RGBA buffer instead of
 // accumulating while libjxl streams pixels (accumulators cost 16 bytes per target pixel).
 constexpr uint64_t kMaxAccumulatedPixels = 4ull * 1000 * 1000;
-// Threads only pay off on larger images; thumbnails are decoded in parallel by the callers.
 constexpr uint64_t kMaxAnimationPixels = 16ull * 1000 * 1000;
+// Threads only pay off on larger images. The DC pass uses them too: libjxl still renders it at full
+// size, which is most of the cost of a thumbnail.
 constexpr uint64_t kThreadedMinPixels = 2ull * 1000 * 1000;
 
 JxlPixelFormat Rgba8() { return JxlPixelFormat{4, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 0}; }
@@ -333,7 +334,7 @@ int DecodeToRgba(const uint8_t* data, size_t size, uint8_t* out, uint32_t out_wi
         RequestSrgbOutput(d, basic);
 
         direct = out_width == src_w && out_height == src_h;
-        if (px >= kThreadedMinPixels && !options.preview_only) {
+        if (px >= kThreadedMinPixels) {
           unsigned n = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
           if (n > 1) {
             runner.reset(JxlThreadParallelRunnerCreate(nullptr, n));

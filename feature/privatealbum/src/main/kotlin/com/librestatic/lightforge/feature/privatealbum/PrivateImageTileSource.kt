@@ -16,7 +16,9 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import androidx.exifinterface.media.ExifInterface
+import java.io.BufferedInputStream
 import java.io.IOException
+import java.io.InputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,7 +51,7 @@ internal class PrivateImageTileSource(context: Context, private val source: Priv
     init {
         requireIoThread()
         ensureValid()
-        require(source.metadata.plaintextBytes > 0) { "Empty private image" }
+        require(source.metadata.plaintextBytes in 1..MAX_ENCODED_BYTES) { "Unsupported private image size" }
         worker = HandlerThread("private-image-${source.metadata.mediaId}").apply { start() }
         var opened: ParcelFileDescriptor? = null
         var created: BitmapRegionDecoder? = null
@@ -93,9 +95,14 @@ internal class PrivateImageTileSource(context: Context, private val source: Priv
                 .takeIf { it in 1..8 } ?: ExifInterface.ORIENTATION_NORMAL
             Os.lseek(proxy.fileDescriptor, 0L, OsConstants.SEEK_SET)
             @Suppress("DEPRECATION")
-            val regionDecoder = BitmapRegionDecoder.newInstance(proxy.fileDescriptor, false)
+            val content = SourceInputStream(source) { closed.get() || !source.valid.value }
+            // From a stream the decoder keeps its own copy in memory. From the descriptor it maps the
+            // file, and a read refused while it decodes (closing or locking) kills the whole process.
+            val regionDecoder = BitmapRegionDecoder.newInstance(BufferedInputStream(content, READ_BYTES), false)
                 ?: throw IOException("Unsupported private image")
             created = regionDecoder
+            // The platform swallows stream errors and would accept a cut image.
+            content.failure?.let { throw it }
             rawWidth = regionDecoder.width
             rawHeight = regionDecoder.height
             if (rawWidth <= 0 || rawHeight <= 0) throw IOException("Invalid private image dimensions")
@@ -194,7 +201,37 @@ internal class PrivateImageTileSource(context: Context, private val source: Priv
         if (closed.get() || !source.valid.value) throw IOException("Private image source was revoked")
     }
 
+    private class SourceInputStream(private val source: PrivateViewerSource, private val revoked: () -> Boolean) : InputStream() {
+        private var position = 0L
+        var failure: IOException? = null
+            private set
+
+        override fun read(): Int {
+            val one = ByteArray(1)
+            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (length == 0) return 0
+            val remaining = source.metadata.plaintextBytes - position
+            if (remaining <= 0) return -1
+            try {
+                if (revoked()) throw IOException("Private image source was revoked")
+                val count = source.readAt(position, buffer, offset, minOf(length.toLong(), remaining).toInt())
+                if (count <= 0) throw IOException("Private image ended early")
+                position += count
+                return count
+            } catch (error: Exception) {
+                throw (error as? IOException ?: IOException("Private image read failed", error)).also { failure = it }
+            }
+        }
+    }
+
     private companion object {
+        /** The encoded image is held in memory while it is on screen. */
+        const val MAX_ENCODED_BYTES = 512L * 1024 * 1024
+        /** The most the source returns at once; smaller reads would decrypt the same block again. */
+        const val READ_BYTES = 64 * 1024
         const val MAX_SAMPLE = 1 shl 20
         const val MAX_TILE_PIXELS = 4_194_304L
         const val CLOSE_WAIT_MS = 2_000L

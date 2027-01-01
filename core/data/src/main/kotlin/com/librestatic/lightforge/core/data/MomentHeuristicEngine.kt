@@ -196,7 +196,9 @@ private val ScreenshotOrScanToken = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-internal fun MediaItemEntity.isScreenshotLike(): Boolean =
-    sequenceOf(bucketDisplayName, relativePath, displayName).filterNotNull().any {
+internal fun MediaItemEntity.isScreenshotLike(): Boolean = isScreenshotOrScan(bucketDisplayName, relativePath, displayName)
+
+internal fun isScreenshotOrScan(vararg names: String?): Boolean =
+    names.asSequence().filterNotNull().any {
         ScreenshotOrScanToken.containsMatchIn(it)
     }

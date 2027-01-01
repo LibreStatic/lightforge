@@ -5,6 +5,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.view.SurfaceView
 import androidx.media3.common.Effect
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.dp
@@ -17,20 +18,27 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipe
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalMediaDragOutProvider
+import com.librestatic.lightforge.core.designsystem.MediaDragOutProvider
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.RecognizedLine
+import com.librestatic.lightforge.core.model.RecognizedText
+import com.librestatic.lightforge.core.model.RecognizedWord
 import com.librestatic.lightforge.core.model.ViewerMedia
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
@@ -337,7 +345,99 @@ class ViewerGesturesDeviceTest {
         controller.close()
     }
 
-    @Test fun filmstripScrubsAndCanCollapseAndReopen() {
+    @Test fun filmstripFramesOpenAndCloseInPlace() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val videoFile = File(context.cacheDir, "viewer-filmstrip-motion-h264.mp4")
+        context.assets.open("h264.mp4").use { input -> videoFile.outputStream().use(input::copyTo) }
+        val item = video(9)
+        val items = listOf(video(7), video(8), item, video(11), video(12))
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine)
+        controller.select(Uri.fromFile(videoFile))
+        engine.listener?.onReady(10_000L, false)
+        // The strip only moves when the system animations are on, and test devices usually turn them off.
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .use { it.readBytes().decodeToString().trim() }
+        val scales = listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
+        val previousScales = scales.associateWith { shell("settings get global $it") }
+        try {
+            scales.forEach { shell("settings put global $it 1") }
+            compose.setContent {
+                LightforgeTheme {
+                    ViewerContent(
+                        media = item,
+                        mediaItems = items,
+                        photoState = null,
+                        videoController = controller,
+                        thumbnailLoader = thumbnails,
+                        isFavorite = false,
+                        onBack = {},
+                        onToggleFavorite = {},
+                        onShare = {},
+                        onShareSanitized = {},
+                        onDetails = {},
+                        onEdit = {},
+                        onRename = {},
+                        onCopy = {},
+                        onMove = {},
+                        onOpenWith = {},
+                        onSetAs = {},
+                        onPrint = {},
+                        onRepairDate = {},
+                        onTrash = {},
+                        onSelectMedia = {},
+                        videoScrubbingMode = VideoScrubbingMode.Filmstrip,
+                    )
+                }
+            }
+            val frames = compose.onNode(hasTestTag(VIDEO_FRAME_SCRUBBER_TEST_TAG))
+            val thumbnail = compose.onNode(hasContentDescription(viewerThumbnailDescription(context.resources, item)) and androidx.compose.ui.test.isSelected())
+            compose.waitForIdle()
+            // Closed until the person asks for the frames.
+            frames.assertDoesNotExist()
+            val screenCenter = compose.onRoot().fetchSemanticsNode().boundsInRoot.center.x
+            assertEquals(screenCenter, thumbnail.fetchSemanticsNode().boundsInRoot.center.x, 2f)
+            engine.lastSeek = 5_000L
+            compose.waitUntil(2_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("0:05")).fetchSemanticsNodes().isNotEmpty() }
+            val closedWidth = thumbnail.fetchSemanticsNode().boundsInRoot.width
+            compose.mainClock.autoAdvance = false
+
+            // Half way through the video, the middle of the frames is under the line all along.
+            fun widthsWhileMoving(node: androidx.compose.ui.test.SemanticsNodeInteraction): List<Float> = (1..5).map {
+                compose.mainClock.advanceTimeBy(48)
+                val bounds = node.fetchSemanticsNode().layoutInfo.coordinates.let { coordinates ->
+                    val start = coordinates.positionInRoot().x
+                    start to coordinates.size.width.toFloat()
+                }
+                assertEquals("The frames move aside", screenCenter, bounds.first + bounds.second / 2f, 2f)
+                bounds.second
+            }
+
+            thumbnail.performClick()
+            val opening = widthsWhileMoving(frames)
+            assertEquals(opening.sorted(), opening)
+            assertTrue("$opening", opening.distinct().size >= 4 && opening.first() >= closedWidth)
+            compose.mainClock.advanceTimeBy(400)
+            val openWidth = frames.fetchSemanticsNode().size.width.toFloat()
+            assertEquals(closedWidth * filmstripFrameCount(10_000L), openWidth, 6f)
+
+            frames.performClick()
+            val closing = widthsWhileMoving(thumbnail)
+            assertEquals(closing.sortedDescending(), closing)
+            assertTrue("$closing", closing.distinct().size >= 4 && closing.first() < openWidth)
+            compose.mainClock.advanceTimeBy(400)
+            frames.assertDoesNotExist()
+            assertEquals(closedWidth, thumbnail.fetchSemanticsNode().boundsInRoot.width, 1f)
+        } finally {
+            compose.mainClock.autoAdvance = true
+            previousScales.forEach { (name, value) -> shell(if (value == "null") "settings delete global $name" else "settings put global $name $value") }
+            controller.close()
+            videoFile.delete()
+        }
+    }
+
+    @Test fun filmstripScrubsUnderTheFixedLineAndCanCloseAndReopen() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val videoFile = File(context.cacheDir, "viewer-filmstrip-h264.mp4")
         context.assets.open("h264.mp4").use { input -> videoFile.outputStream().use(input::copyTo) }
@@ -375,23 +475,49 @@ class ViewerGesturesDeviceTest {
             }
         }
 
-        compose.onNode(hasTestTag(VIDEO_FRAME_SCRUBBER_TEST_TAG)).performTouchInput {
-            swipe(
-                start = androidx.compose.ui.geometry.Offset(width * 0.15f, height * 0.7f),
-                end = androidx.compose.ui.geometry.Offset(width * 0.75f, height * 0.7f),
-                durationMillis = 400,
-            )
+        val frames = compose.onNode(hasTestTag(VIDEO_FRAME_SCRUBBER_TEST_TAG))
+        val thumbnail = compose.onNode(hasContentDescription(viewerThumbnailDescription(context.resources, item)))
+        fun left() = frames.fetchSemanticsNode().layoutInfo.coordinates.positionInRoot().x
+        frames.assertDoesNotExist()
+        thumbnail.performClick()
+        // The strip is one row of the bottom bar; it once grew to the whole screen.
+        frames.assertHeightIsEqualTo(54.dp)
+        val center = compose.onRoot().fetchSemanticsNode().boundsInRoot.center.x
+        // At the start of the video, its first frame begins at the centre.
+        assertEquals(center, left(), 2f)
+
+        // Moving the frames to the left goes forward, by the distance they move.
+        frames.performTouchInput {
+            swipe(start = Offset(width * 0.4f, centerY), end = Offset(width * 0.1f, centerY), durationMillis = 1_500)
         }
+        // Letting go counts as the end only after a short pause, as a fling may follow.
+        compose.waitUntil(5_000) { engine.scrubbingModeChanges.lastOrNull() == false }
         compose.waitForIdle()
         assertEquals(listOf(true, false), engine.scrubbingModeChanges)
         assertTrue(engine.seekPositions.size > 1)
         assertTrue(engine.events.indexOf("scrubbing:true") < engine.events.indexOf("seek"))
-        assertTrue(engine.lastSeek > 5_000L)
+        assertEquals(engine.seekPositions.sorted(), engine.seekPositions)
+        assertTrue("\${engine.lastSeek}", engine.lastSeek in 1_000L..9_999L)
+        val width = frames.fetchSemanticsNode().size.width
+        assertEquals(center - width * engine.lastSeek / 10_000f, left(), 3f)
 
-        compose.onNode(hasContentDescription(context.getString(R.string.viewer_close_video_timeline))).performClick()
-        compose.onNode(hasTestTag(VIDEO_FRAME_SCRUBBER_TEST_TAG)).assertDoesNotExist()
-        compose.onNode(hasContentDescription(viewerThumbnailDescription(context.resources, item))).performClick()
-        compose.onNode(hasTestTag(VIDEO_FRAME_SCRUBBER_TEST_TAG)).assertExists()
+        // A hard fling stops at the end of the video.
+        repeat(3) {
+            compose.onRoot().performTouchInput {
+                val y = frames.fetchSemanticsNode().boundsInRoot.center.y
+                swipe(start = Offset(centerX + 100f, y), end = Offset(centerX - 200f, y), durationMillis = 60)
+            }
+            compose.waitUntil(5_000) { engine.scrubbingModeChanges.last() == false }
+            compose.waitForIdle()
+        }
+        assertEquals(10_000L, engine.lastSeek)
+        assertEquals(center - width, left(), 3f)
+        assertEquals(false, engine.scrubbingModeChanges.last())
+
+        compose.onRoot().performTouchInput { click(Offset(centerX - 30f, frames.fetchSemanticsNode().boundsInRoot.center.y)) }
+        frames.assertDoesNotExist()
+        thumbnail.performClick()
+        frames.assertExists()
 
         controller.close()
         videoFile.delete()
@@ -571,6 +697,77 @@ class ViewerGesturesDeviceTest {
         compose.waitForIdle()
         assertEquals(listOf(1_000L, 2_000L), engine.seekPositions)
         controller.close()
+    }
+
+    /** Dragging out to other apps is on, as in the app: turning it off mid-gesture must not cancel the selection. */
+    @Test fun holdingAWordAndDraggingExtendsTheSelectionUntilRelease() {
+        val item = media(1)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val photo = PhotoLoadState.Ready(
+            drawable = BitmapDrawable(context.resources, bitmap),
+            isAnimated = false,
+            supportsDeepZoom = false,
+            deepZoomUnavailableReason = null,
+        )
+        val text = RecognizedText(
+            listOf(
+                RecognizedLine(listOf(RecognizedWord("first", 0.2f, 0.30f, 0.4f, 0.35f, 0))),
+                RecognizedLine(listOf(RecognizedWord("second", 0.2f, 0.45f, 0.4f, 0.50f, 1))),
+                RecognizedLine(listOf(RecognizedWord("third", 0.2f, 0.60f, 0.4f, 0.65f, 2))),
+            ),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalMediaDragOutProvider provides MediaDragOutProvider { _, _, _ -> null }) {
+                LightforgeTheme {
+                    ViewerContent(
+                        media = item,
+                        mediaItems = listOf(item),
+                        photoState = photo,
+                        videoController = null,
+                        thumbnailLoader = thumbnails,
+                        isFavorite = false,
+                        onBack = {},
+                        onToggleFavorite = {},
+                        onShare = {},
+                        onShareSanitized = {},
+                        onDetails = {},
+                        onEdit = {},
+                        onRename = {},
+                        onCopy = {},
+                        onMove = {},
+                        onOpenWith = {},
+                        onSetAs = {},
+                        onPrint = {},
+                        onRepairDate = {},
+                        onTrash = {},
+                        onSelectMedia = {},
+                        textRecognizer = { text },
+                    )
+                }
+            }
+        }
+        // The square photo is as wide as the window and centred in it.
+        fun androidx.compose.ui.test.TouchInjectionScope.photoPoint(y: Float) =
+            Offset(width * 0.3f, height / 2f + width * (y - 0.5f))
+        val selectAll = context.getString(R.string.viewer_text_select_all)
+
+        compose.onRoot().performTouchInput { down(photoPoint(0.32f)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitUntil { compose.onAllNodes(hasTestTag("viewerTextSelection")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        for (step in 1..6) {
+            compose.onRoot().performTouchInput { moveTo(photoPoint(0.32f + 0.05f * step)) }
+            compose.waitForIdle()
+        }
+        // The actions stay out of the way until the finger lifts.
+        compose.onAllNodes(hasTestTag("viewerTextToolbar")).assertCountEquals(0)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasTestTag("viewerTextToolbar")).assertCountEquals(1)
+        // "Select all" is only offered while some text is left out.
+        compose.onAllNodes(androidx.compose.ui.test.hasText(selectAll)).assertCountEquals(0)
     }
 
     private fun androidx.compose.ui.test.TouchInjectionScope.zonePoint(fraction: Float) =

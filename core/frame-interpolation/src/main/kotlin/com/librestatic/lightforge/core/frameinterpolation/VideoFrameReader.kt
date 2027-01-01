@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaDataSource
 import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -49,7 +50,23 @@ class VideoFrameReader(
      * A decoder that honours the request is detected from its output format either way.
      */
     private val decoderToneMapping: Boolean = false,
+    /**
+     * The video itself, for one whose address is served by this same process: opening that address here could leave the
+     * process waiting for itself. The reader closes it.
+     */
+    private val own: MediaDataSource? = null,
 ) : Closeable {
+    /** What the decoder and the retriever get: each one closes its source when it ends, and the other still reads. */
+    private val shared = own?.let { source ->
+        object : MediaDataSource() {
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) = source.readAt(position, buffer, offset, size)
+
+            override fun getSize() = source.size
+
+            override fun close() = Unit
+        }
+    }
+
     private val retriever = MediaMetadataRetriever()
     private val rotation: Int
     val durationMillis: Long
@@ -77,11 +94,18 @@ class VideoFrameReader(
     private var fallbackCursorMillis = 0L
 
     init {
-        retriever.setDataSource(context, uri)
-        rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
-            ?.toIntOrNull()?.let { ((it % 360) + 360) % 360 } ?: 0
-        durationMillis = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-            ?.toLongOrNull()?.coerceAtLeast(1L) ?: error("Video duration is unavailable")
+        try {
+            shared?.let(retriever::setDataSource) ?: retriever.setDataSource(context, uri)
+            rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                ?.toIntOrNull()?.let { ((it % 360) + 360) % 360 } ?: 0
+            durationMillis = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()?.coerceAtLeast(1L) ?: error("Video duration is unavailable")
+        } catch (failure: Throwable) {
+            // Nobody gets this reader, so nobody else can close it: a server keeps the connection until then.
+            retriever.release()
+            own?.close()
+            throw failure
+        }
         try {
             openExtractor(context, uri)
             startNextDecoder()
@@ -159,11 +183,12 @@ class VideoFrameReader(
         extractor?.release()
         extractor = null
         retriever.release()
+        own?.close()
     }
 
     private fun openExtractor(context: Context, uri: Uri) {
         val extractor = MediaExtractor().also { this.extractor = it }
-        extractor.setDataSource(context, uri, null)
+        shared?.let(extractor::setDataSource) ?: extractor.setDataSource(context, uri, null)
         val track = (0 until extractor.trackCount).firstOrNull { index ->
             extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
         } ?: error("No video track")

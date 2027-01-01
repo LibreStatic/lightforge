@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_background">Im Hintergrund fortsetzen</string>
+    <string name="memory_video_leave_title">Diese Seite verlassen?</string>
+    <string name="memory_video_leaving_background">Du kannst die Seite verlassen: Es geht weiter, und wir sagen dir Bescheid, wenn es fertig ist.</string>
+    <string name="video_export_background">Im Hintergrund</string>
+    <string name="video_export_background_hint">Du kannst die App weiter verwenden. Das Video erscheint unter Fotos, sobald es fertig ist.</string>
+</resources>

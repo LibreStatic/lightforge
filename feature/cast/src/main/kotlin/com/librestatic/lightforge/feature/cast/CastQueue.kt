@@ -19,6 +19,8 @@ data class CastItem(
     val durationMs: Long? = null,
     /** What the TV shows as the item's title (localized, generic); never the file name. Null falls back to a plain word. */
     val tvTitle: String? = null,
+    /** Only for an item of a server; it ends with the cast. */
+    val permit: ServerCastPermit? = null,
 )
 
 data class QueueState(val items: List<CastItem> = emptyList(), val index: Int = 0) {

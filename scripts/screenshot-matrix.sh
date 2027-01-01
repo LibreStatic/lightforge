@@ -4,8 +4,8 @@
 #   scripts/screenshot-matrix.sh [--core | --all | <PreviewName>...] [--variants a,b,...] [--resume]
 #
 # Output: build/screenshot-matrix/<preview>/<variant>.png and build/screenshot-matrix/index.html.
-# Sequential by design: one driver (Gradle + Robolectric) at a time, variant-outer so the server is
-# restarted once per variant and the previews switch with `reset`. Not committed; see
+# Sequential by design: one driver (Gradle + Robolectric) at a time, started once; variants switch
+# with `variant` and previews with `reset`, so nothing is rebuilt in between. Not committed; see
 # tools/compose-driver/README.md ("Screenshot matrix script").
 set -euo pipefail
 
@@ -21,7 +21,7 @@ CORE=(
     SmartAlbumsHomePreview RemoteBackupPreview VideoSpeedControlsPreview SearchInitialPreview
 )
 
-# name|compose-driver start options. Qualifiers layer over the default 412x915dp phone; Arabic with
+# name|compose-driver start/variant options. Qualifiers layer over the default 412x915dp phone; Arabic with
 # ldrtl is the RTL probe; night follows the locale/direction in canonical order.
 declare -A FLAGS=(
     [light-fs10-ltr]=""
@@ -81,6 +81,23 @@ wait_for_memory() {
 
 trap '"$DRIVER" stop >/dev/null 2>&1 || true' EXIT
 
+# Shows preview $1 under variant $2 on the running server, starting one when there is none or it
+# stopped answering.
+started="" current=""
+show() {
+    local p="$1" variant="$2"
+    if [[ -n "$started" ]]; then
+        if [[ "$current" != "$variant" ]]; then
+            # shellcheck disable=SC2086
+            if "$DRIVER" variant ${FLAGS[$variant]} >/dev/null 2>&1; then current="$variant"; else started=""; fi
+        fi
+        [[ -n "$started" ]] && "$DRIVER" reset "$p" >/dev/null 2>&1 && return 0
+    fi
+    # shellcheck disable=SC2086
+    "$DRIVER" start "$p" ${FLAGS[$variant]} >/dev/null 2>&1 || { started=""; return 1; }
+    started=1 current="$variant"
+}
+
 mkdir -p "$OUT"
 failed=()
 for variant in "${variants[@]}"; do
@@ -91,16 +108,9 @@ for variant in "${variants[@]}"; do
     ((${#pending[@]})) || continue
     echo "== $variant (${#pending[@]} previews)"
     wait_for_memory
-    started=""
     for p in "${pending[@]}"; do
         mkdir -p "$OUT/$p"
-        if [[ -n "$started" ]] && "$DRIVER" reset "$p" >/dev/null 2>&1; then
-            :
-        else
-            # shellcheck disable=SC2086
-            "$DRIVER" start "$p" ${FLAGS[$variant]} >/dev/null 2>&1 || { failed+=("$p/$variant: start"); started=""; continue; }
-            started=1
-        fi
+        show "$p" "$variant" || { failed+=("$p/$variant: start"); continue; }
         "$DRIVER" idle >/dev/null 2>&1 || true
         if "$DRIVER" shot "matrix-tmp" >/dev/null 2>&1; then
             mv "$ROOT/build/compose-driver/screenshots/matrix-tmp.png" "$OUT/$p/$variant.png"
@@ -109,7 +119,6 @@ for variant in "${variants[@]}"; do
             failed+=("$p/$variant: shot"); started=""
         fi
     done
-    "$DRIVER" stop >/dev/null
 done
 
 # Contact sheet from whatever is on disk, so partial and resumed runs still render.

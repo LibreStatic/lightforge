@@ -46,9 +46,15 @@ internal fun normalizeDetectedText(raw: String?): String? {
     return cleaned.takeIf { text -> text.count(Char::isLetterOrDigit) >= MinDetectedTextChars }
 }
 
-/** Stored text wins once the index processed the photo, even when it found none; only an unindexed photo is read here. */
+/**
+ * Stored text wins when it holds something worth showing. A missing or blank result is not trusted (the index
+ * reads a downscaled thumbnail and can miss text), so the decoded photo is read instead.
+ */
 internal suspend fun resolveDetectedText(stored: String?, scan: suspend () -> String?): String? =
-    if (stored != null) normalizeDetectedText(stored) else normalizeDetectedText(scan())
+    normalizeDetectedText(stored) ?: normalizeDetectedText(scan())
+
+/** Whether the stored text is enough, so the viewer can skip the settle delay and the read. */
+internal fun hasUsableStoredText(stored: String?): Boolean = normalizeDetectedText(stored) != null
 
 /**
  * The text of the photo on screen: the indexed text when the background index has it, otherwise a read
@@ -76,7 +82,7 @@ internal fun rememberViewerDetectedText(
                 null
             }
         }
-        if (stored == null) delay(TextScanSettleMillis)
+        if (!hasUsableStoredText(stored)) delay(TextScanSettleMillis)
         text = try {
             resolveDetectedText(stored) { recognizer?.invoke(recognitionBitmap(ready.drawable))?.plainText() }
         } catch (cancelled: CancellationException) {

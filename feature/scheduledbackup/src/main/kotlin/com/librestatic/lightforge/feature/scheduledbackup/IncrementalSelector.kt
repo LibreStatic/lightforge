@@ -13,6 +13,8 @@ data class BackupCandidate(
     val mime: String?,
     /** MediaStore media type (1 image, 3 video); picks the content URI when opening. */
     val mediaType: Int = 0,
+    /** Date of the file on the phone; it travels in the name, to give it back with the photo. 0 when unknown. */
+    val modifiedSeconds: Long = 0,
 )
 
 fun BackupCandidate.ledgerKey(): String =
@@ -53,7 +55,8 @@ private const val MAX_NAME = 240
  * keeps its "LF-" name (remote files are never replaced or deleted), this one gets "LFL-".
  */
 fun remoteName(candidate: BackupCandidate, withLocation: Boolean = false): String {
-    val prefix = "${if (withLocation) "LFL" else "LF"}-${candidate.mediaStoreId}-${candidate.generationModified}-"
+    val date = ServerCopy.dateInName(candidate.modifiedSeconds)?.let { "$it-" }.orEmpty()
+    val prefix = "${if (withLocation) "LFL" else "LF"}-${candidate.mediaStoreId}-${candidate.generationModified}-$date"
     val raw = candidate.displayName.orEmpty()
     val dot = raw.lastIndexOf('.')
     val rawExt = if (dot > 0 && dot < raw.length - 1) raw.substring(dot) else ""

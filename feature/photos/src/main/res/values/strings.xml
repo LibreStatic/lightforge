@@ -9,7 +9,8 @@
     <string name="library_error_title">Library unavailable</string>
     <string name="library_error_body">Your files are safe. Try opening the gallery again.</string>
     <string name="library_loading_title">Preparing your library</string>
-    <string name="library_loading_body">Photos already indexed remain available while local indexing continues.</string>
+    <string name="photos_opening">Loading your photos</string>
+    <string name="library_loading_body">Photos that are already ready stay available while the rest of your library is prepared.</string>
     <string name="permission_title">Allow photo and video access</string>
     <string name="permission_body">Allow access to your photos and videos. You can change this later in system settings.</string>
     <string name="grant_access_action">Choose access</string>
@@ -18,9 +19,10 @@
     <string name="open_settings">Open settings</string>
     <string name="change_grid_density">Change grid density</string>
     <string name="photos_create">Create</string><string name="photos_updates">Updates</string>
-    <string name="library_ready_detail">All your photos and videos are indexed</string>
+    <string name="library_ready_detail">All your photos and videos are ready</string>
     <string name="library_ready_dismiss">Got it</string>
     <string name="library_ready_status">Library ready</string>
+    <string name="library_status_details">Show details</string>
     <string name="scrubber_handle_description">Timeline scrubber</string>
     <string name="scrubber_today">Today</string>
     <string name="scrubber_yesterday">Yesterday</string>
@@ -47,6 +49,7 @@
     <string name="photos_filter_videos">Videos</string>
     <string name="photos_filter_animated">Animated</string>
     <string name="photos_filter_raw">RAW</string>
+    <string name="photos_filter_audio">Audio</string>
     <string name="photos_sort_current">Sort: %1$s</string>
     <string name="photos_sort_newest">Newest first</string>
     <string name="photos_sort_oldest">Oldest first</string>
@@ -66,8 +69,8 @@
     <string name="timeline_day_create_memory">Create memory from day</string>
     <string name="timeline_menu_select_all">Select all</string>
     <plurals name="library_summary">
-        <item quantity="one">%d item on this device</item>
-        <item quantity="other">%d items on this device</item>
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
     </plurals>
     <plurals name="timeline_group_count">
         <item quantity="one">%d item</item>
@@ -100,5 +103,8 @@
         <item quantity="one">about %1$d h</item>
         <item quantity="other">about %1$d h</item>
     </plurals>
-    <string name="photos_updates_attention">Updates, interrupted saves need attention</string>
+    <string name="timeline_pending_save_description">Saving your edited copy</string>
+    <string name="photos_updates_access">Photo access is off.</string>
+    <string name="photos_updates_library_error">Your library couldn’t be opened.</string>
+    <string name="photos_updates_interrupted">Some saves were interrupted.</string>
 </resources>

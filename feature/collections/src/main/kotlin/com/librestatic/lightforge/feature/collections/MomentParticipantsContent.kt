@@ -2,6 +2,7 @@ package com.librestatic.lightforge.feature.collections
 
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
+import com.librestatic.lightforge.core.designsystem.BrokenMediaIcon
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import android.graphics.Bitmap
@@ -283,16 +284,19 @@ internal fun participantThumbnailRequest(person: PersonCardUi, generation: Long?
 @Composable
 private fun ParticipantThumbnail(person: PersonCardUi, generation: Long?, loader: ThumbnailLoader?) {
     var bitmap by remember(person.clusterId, person.coverKey, generation, loader) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(person.clusterId, person.coverKey, generation, loader) { mutableStateOf(false) }
     LaunchedEffect(person.clusterId, person.coverKey, generation, loader) {
         val request = participantThumbnailRequest(person, generation) ?: return@LaunchedEffect
         if (loader != null) try { bitmap = loader.load(request) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { bitmap = null }
+        catch (_: Exception) { failed = true }
     }
     val image = bitmap
     if (image != null) Image(image.asImageBitmap(), null, Modifier.size(56.dp), contentScale = ContentScale.Crop)
     else Surface(Modifier.size(56.dp), color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface, shape = MaterialTheme.shapes.small) {
-        Box(contentAlignment = Alignment.Center) { Icon(GalleryIconUser, contentDescription = null) }
+        Box(contentAlignment = Alignment.Center) {
+            if (failed) BrokenMediaIcon(isVideo = false) else Icon(GalleryIconUser, contentDescription = null)
+        }
     }
 }

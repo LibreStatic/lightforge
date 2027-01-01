@@ -5,10 +5,13 @@ import android.graphics.Bitmap
 import android.os.CancellationSignal
 import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
-import com.google.ai.edge.litert.Environment
 import com.google.ai.edge.litert.TensorBuffer
 import com.google.ai.edge.litert.TensorType
 import com.google.android.gms.tasks.Tasks
+import com.librestatic.lightforge.core.ml.AnimalBox
+import com.librestatic.lightforge.core.ml.AnimalBoxDecoder
+import com.librestatic.lightforge.core.ml.AnimalSpecies
+import com.librestatic.lightforge.core.ml.LiteRtEnvironments
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeler
 import com.google.mlkit.vision.label.ImageLabeling
@@ -35,7 +38,7 @@ class PetRecognitionEngine(context: Context, models: PetModelFiles, signal: Canc
     init {
         try {
             models.verify(signal) // Untrusted/corrupt bytes never reach a native parser.
-            val environment = Environment.create(context.applicationContext).also { resources += it }
+            val environment = LiteRtEnvironments.shared(context)
             detector = CompiledModel.create(models.detector.absolutePath, CompiledModel.Options(Accelerator.CPU), environment).also { resources += it }
             recognition = CompiledModel.create(models.recognition.absolutePath, CompiledModel.Options(Accelerator.CPU), environment).also { resources += it }
             fun checkTensor(model: CompiledModel, name: String, dimensions: List<Int>, isInput: Boolean) {
@@ -64,19 +67,8 @@ class PetRecognitionEngine(context: Context, models: PetModelFiles, signal: Canc
     @Synchronized
     fun analyze(bitmap: Bitmap, signal: CancellationSignal = CancellationSignal()): List<PetAnalyzedObservation> {
         check(!closed); signal.throwIfCanceled()
-        val scaled = Bitmap.createScaledBitmap(bitmap, 320, 320, true)
-        try {
-            val pixels = IntArray(320 * 320)
-            scaled.getPixels(pixels, 0, 320, 0, 0, 320, 320)
-            val input = FloatArray(pixels.size * 3)
-            pixels.forEachIndexed { i, p ->
-                input[i * 3] = (((p ushr 16) and 255) - 127.5f) / 127.5f
-                input[i * 3 + 1] = (((p ushr 8) and 255) - 127.5f) / 127.5f
-                input[i * 3 + 2] = ((p and 255) - 127.5f) / 127.5f
-            }
-            detectorInput.writeFloat(input)
-            detector.run(mapOf("images" to detectorInput), mapOf("output_0" to detectorBoxes, "output_1" to detectorScores), "serving_default")
-        } finally { if (scaled !== bitmap) scaled.recycle() }
+        detectorInput.writeFloat(AnimalBoxDecoder.input(bitmap))
+        detector.run(mapOf("images" to detectorInput), mapOf("output_0" to detectorBoxes, "output_1" to detectorScores), "serving_default")
         signal.throwIfCanceled()
         return PetDetectionDecoder.decode(detectorBoxes.readFloat(), detectorScores.readFloat()).map { detected ->
             signal.throwIfCanceled()
@@ -85,11 +77,12 @@ class PetRecognitionEngine(context: Context, models: PetModelFiles, signal: Canc
                 val labels = Tasks.await(labeler.process(InputImage.fromBitmap(crop, 0)), 30, TimeUnit.SECONDS)
                 signal.throwIfCanceled()
                 fun score(name: String) = labels.filter { it.text.equals(name, ignoreCase = true) }.maxOfOrNull { it.confidence } ?: 0f
-                val cat = score("Cat"); val dog = score("Dog")
-                val classified = if (cat >= dog) PetSpecies.Cat else PetSpecies.Dog
-                val species = if (maxOf(cat, dog) >= 0.7f && kotlin.math.abs(cat - dog) >= 0.2f &&
-                    classified == detected.species && kotlin.math.abs(detected.catScore - detected.dogScore) >= 0.1f) classified
-                    else PetSpecies.Uncertain
+                val box = AnimalBox(detected.box.region(), detected.catScore, detected.dogScore)
+                val species = when (AnimalSpecies.isCat(box, score("Cat"), score("Dog"))) {
+                    true -> PetSpecies.Cat
+                    false -> PetSpecies.Dog
+                    null -> PetSpecies.Uncertain
+                }
                 PetAnalyzedObservation(UUID.randomUUID().toString(), detected.box, species, detected.score, embedCrop(crop, signal))
             } finally { if (crop !== bitmap) crop.recycle() }
         }

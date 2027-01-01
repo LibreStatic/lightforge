@@ -40,12 +40,15 @@ import com.librestatic.lightforge.core.data.MemoriesFilter
 import com.librestatic.lightforge.core.data.MomentRepository
 import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.MomentSummaryRow
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
 import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
+import com.librestatic.lightforge.core.designsystem.GalleryNoticePage
 import com.librestatic.lightforge.core.designsystem.GalleryScrims
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
@@ -116,7 +119,13 @@ fun MemoriesBrowserContent(
                     icon = GalleryIcons.AutoAwesome,
                     hero = true,
                     modifier = Modifier.fillMaxWidth().weight(1f).testTag("memories-browser-empty"),
-                ) else key(filter) {
+                ) else if (groups.all { it.itemCount == 0 }) GalleryNoticePage(Modifier.fillMaxWidth().weight(1f), PaddingValues(16.dp)) {
+                    if (failed.isNotEmpty()) MemoriesError { failed.forEach { it.retry() } }
+                    else {
+                        GalleryIndeterminateProgressIndicator(Modifier.fillMaxWidth().testTag("memories-browser-loading"))
+                        Text(stringResource(R.string.memories_browser_loading))
+                    }
+                } else key(filter) {
                     LazyVerticalGrid(
                         columns = PairedColumns,
                         modifier = Modifier.fillMaxWidth().weight(1f).testTag("memories-browser-list"),
@@ -286,19 +295,22 @@ private fun MemoryBrowserCover(key: MediaKey?, repository: MomentRepository, loa
         media
             ?.takeIf { it.isAccessible && !it.isTrashed }
             ?.let { ThumbnailRequest(checkNotNull(key), it.generationModified, pixels, pixels) }
-    val image by
-        produceState<Bitmap?>(null, request, loader) {
-            value = null
+    val picture by
+        produceState(MediaTilePicture(null), request, loader) {
+            value = MediaTilePicture(null)
             try {
-                value = request?.let { loader?.load(it) }
+                value = MediaTilePicture(request?.let { loader?.load(it) })
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+                value = MediaTilePicture(null, failed = true)
+            }
         }
+    val image = picture.bitmap
     // Without a photo the card is as dark as its scrim, so the white title stays readable, and the icon keeps clear of it.
     Box(if (image == null) modifier.background(GalleryScrims.Label) else modifier, contentAlignment = BiasAlignment(0f, -0.6f)) {
         image?.let {
             Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } ?: Icon(GalleryIcons.Image, null, Modifier.size(28.dp), tint = GalleryScrims.Content)
+        } ?: if (picture.failed) BrokenMediaPlate(isVideo = false) else Icon(GalleryIcons.Image, null, Modifier.size(28.dp), tint = GalleryScrims.Content)
     }
 }

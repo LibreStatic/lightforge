@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.photoeditor
 
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -26,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -62,7 +69,17 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
     val selected = controller.selected
     var textEdit by remember { mutableStateOf<TextEdit?>(null) }
 
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm), modifier = Modifier.testTag("photo-draw-tools")) {
+    // A tool picked from the editor's search may sit past the right edge (the emoji one is last): bring it into view.
+    val toolsState = rememberLazyListState()
+    LaunchedEffect(tool) {
+        val index = PhotoDrawTool.entries.indexOf(tool)
+        if (index >= 0 && toolsState.layoutInfo.visibleItemsInfo.none { it.index == index }) toolsState.animateScrollToItem(index)
+    }
+    LazyRow(
+        state = toolsState,
+        horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
+        modifier = Modifier.sidewaysFade(toolsState).testTag("photo-draw-tools"),
+    ) {
         items(PhotoDrawTool.entries) { entry ->
             PhotoToolTile(
                 icon = entry.icon,
@@ -74,8 +91,7 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
         }
     }
 
-    DrawLayerRow(controller, layers, selected, onEditText = { layer -> textEdit = TextEdit(layer.id, layer.text) })
-
+    // What the tool adds goes right under it: below the layers it could be out of view, as if the tool did nothing.
     when (tool) {
         PhotoDrawTool.Text -> DrawActionRow(
             icon = GalleryIcons.TextFields,
@@ -92,16 +108,18 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
             onClick = {
                 controller.pickImage?.invoke { picked ->
                     val frame = controller.frame ?: return@invoke
-                    imageLayer(picked.uri, picked.width, picked.height, controller.center(), frame.sourceWidth, frame.sourceHeight)
+                    imageLayer(picked.uri, picked.width, picked.height, cascadedCenter(controller.center(), controller.layers), frame.sourceWidth, frame.sourceHeight)
                         ?.let(controller::add)
                 }
             },
         )
         PhotoDrawTool.Emoji -> DrawEmojiStickers { emoji ->
-            if (controller.frame != null) controller.add(stickerLayer(emoji, controller.center()))
+            if (controller.frame != null) controller.add(stickerLayer(emoji, cascadedCenter(controller.center(), controller.layers)))
         }
         else -> Unit
     }
+
+    DrawLayerRow(controller, layers, selected, onEditText = { layer -> textEdit = TextEdit(layer.id, layer.text) })
 
     val style = controller.shownStyle
     val colorTarget = tool.hasColor || selected is DrawLayer.Stroke || selected is DrawLayer.Shape || selected is DrawLayer.Text
@@ -110,8 +128,10 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
     }
     val widthTarget = tool.hasStrokeWidth || selected is DrawLayer.Stroke || selected is DrawLayer.Shape ||
         (selected as? DrawLayer.Redact)?.region is RedactRegion.Brush
-    if (widthTarget) {
+    val opacityTarget = tool.hasOpacity || selected is DrawLayer.Stroke || selected is DrawLayer.Shape || selected is DrawLayer.Image
+    val widthSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
         EditorAdjustmentSlider(
+            modifier = sliderModifier,
             label = stringResource(R.string.photo_editor_draw_width),
             value = style.strokeWidth.coerceIn(DrawStrokeWidthRange),
             onValueChange = { controller.updateStyle(style.copy(strokeWidth = it), final = false) },
@@ -122,9 +142,9 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
             testTag = "photo-draw-width",
         )
     }
-    val opacityTarget = tool.hasOpacity || selected is DrawLayer.Stroke || selected is DrawLayer.Shape || selected is DrawLayer.Image
-    if (opacityTarget) {
+    val opacitySlider: @Composable (Modifier) -> Unit = { sliderModifier ->
         EditorAdjustmentSlider(
+            modifier = sliderModifier,
             label = stringResource(R.string.photo_editor_draw_opacity),
             value = style.opacity,
             onValueChange = { controller.updateStyle(style.copy(opacity = it), final = false) },
@@ -134,6 +154,25 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
             displayValue = { "${(it * 100).roundToInt()}%" },
             testTag = "photo-draw-opacity",
         )
+    }
+    if (widthTarget && opacityTarget) {
+        BoxWithConstraints {
+            // Side by side when each keeps a usable length at the current text size.
+            if (maxWidth / LocalDensity.current.fontScale >= 300.dp) {
+                Row(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Lg)) {
+                    widthSlider(Modifier.weight(1f))
+                    opacitySlider(Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(GallerySpacing.Md)) {
+                    widthSlider(Modifier)
+                    opacitySlider(Modifier)
+                }
+            }
+        }
+    } else {
+        if (widthTarget) widthSlider(Modifier)
+        if (opacityTarget) opacitySlider(Modifier)
     }
     if (tool.isRedact || selected is DrawLayer.Redact) {
         EditorAdjustmentSlider(
@@ -189,7 +228,7 @@ internal fun PhotoDrawControls(controller: PhotoDrawController) {
                 textEdit = null
                 val existing = layers.firstOrNull { it.id == edit.layerId } as? DrawLayer.Text
                 when {
-                    existing == null -> textLayer(text, controller.state.style, controller.center())?.let(controller::add)
+                    existing == null -> textLayer(text, controller.state.style, cascadedCenter(controller.center(), controller.layers))?.let(controller::add)
                     text.isBlank() -> controller.deleteSelected()
                     else -> controller.commit(layers.replacing(existing.copy(text = text.trim('\n', ' ').take(DrawLayer.MaxTextLength))))
                 }
@@ -215,12 +254,45 @@ private fun DrawLayerRow(
     onEditText: (DrawLayer.Text) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (layers.isEmpty()) stringResource(R.string.photo_editor_draw_no_layers)
-            else stringResource(R.string.photo_editor_draw_layers, layers.size),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.weight(1f),
-        )
+        if (layers.isEmpty()) {
+            // A small tonal plate so the empty layer list reads as a placeholder, not a stray label.
+            Surface(
+                modifier = Modifier.padding(end = GallerySpacing.Sm).size(32.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) { Icon(GalleryIcons.Layers, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            }
+        }
+        if (layers.isEmpty()) {
+            Text(
+                stringResource(R.string.photo_editor_draw_no_layers),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            val layersState = rememberLazyListState()
+            LazyRow(
+                state = layersState,
+                horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f).sidewaysFade(layersState).testTag("photo-draw-layers"),
+            ) {
+                item { Text(stringResource(R.string.photo_editor_draw_layers, layers.size), style = MaterialTheme.typography.labelLarge) }
+                // Topmost first, like the layer list of any editor.
+                items(layers.asReversed(), key = { it.id }) { layer ->
+                    FilterChip(
+                        selected = layer.id == selected?.id,
+                        onClick = { controller.select(if (layer.id == selected?.id) null else layer.id) },
+                        label = { Text(layerLabel(layer), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp)) },
+                        leadingIcon = { Icon(layerIcon(layer), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("photo-draw-layer-${layer.id}"),
+                    )
+                }
+            }
+        }
         if (selected is DrawLayer.Text) {
             IconButton(onClick = { onEditText(selected) }, modifier = Modifier.testTag("photo-draw-edit-text")) {
                 Icon(GalleryIcons.Edit, contentDescription = stringResource(R.string.photo_editor_draw_edit_text))
@@ -231,7 +303,8 @@ private fun DrawLayerRow(
                 Icon(GalleryIcons.Trash, contentDescription = stringResource(R.string.photo_editor_draw_delete_layer))
             }
         }
-        if (layers.isNotEmpty()) {
+        // Its place is for the selected layer's own actions while there is one.
+        if (layers.isNotEmpty() && selected == null) {
             TextButton(
                 onClick = {
                     controller.select(null)
@@ -239,20 +312,6 @@ private fun DrawLayerRow(
                 },
                 modifier = Modifier.testTag("photo-draw-clear-all"),
             ) { Text(stringResource(R.string.photo_editor_draw_clear_all)) }
-        }
-    }
-    if (layers.isNotEmpty()) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm), modifier = Modifier.testTag("photo-draw-layers")) {
-            // Topmost first, like the layer list of any editor.
-            items(layers.asReversed(), key = { it.id }) { layer ->
-                FilterChip(
-                    selected = layer.id == selected?.id,
-                    onClick = { controller.select(if (layer.id == selected?.id) null else layer.id) },
-                    label = { Text(layerLabel(layer), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp)) },
-                    leadingIcon = { Icon(layerIcon(layer), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier.testTag("photo-draw-layer-${layer.id}"),
-                )
-            }
         }
     }
 }
@@ -294,7 +353,8 @@ private fun layerIcon(layer: DrawLayer) = when (layer) {
 
 @Composable
 private fun DrawColorRow(selectedArgb: Int, onSelect: (Int) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm), modifier = Modifier.testTag("photo-draw-colors")) {
+    val colorsState = rememberLazyListState()
+    LazyRow(state = colorsState, horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm), modifier = Modifier.sidewaysFade(colorsState).testTag("photo-draw-colors")) {
         items(PhotoDrawPalette.size) { index ->
             val argb = PhotoDrawPalette[index]
             val color = Color(argb)

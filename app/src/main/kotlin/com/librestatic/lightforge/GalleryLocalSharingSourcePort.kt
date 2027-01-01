@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.mediastore.libraryType
 import android.content.Context
 import android.content.Intent
 import android.media.ExifInterface
@@ -56,7 +57,7 @@ internal class GalleryLocalSharingSourcePort(context: Context) : LocalSharingSou
             checkCurrent()
             val uri = Uri.parse(raw)
             require(uri.scheme == "content")
-            val mime = requireNotNull(resolver.getType(uri))
+            val mime = requireNotNull(resolver.libraryType(uri))
             val kind = when {
                 mime.startsWith("image/") -> MediaKind.Image
                 mime.startsWith("video/") -> MediaKind.Video

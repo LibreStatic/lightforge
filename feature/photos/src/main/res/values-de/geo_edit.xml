@@ -15,11 +15,11 @@
     <string name="geo_edit_result_changed">Standort festgelegt: %d</string>
     <string name="geo_edit_result_restored">Wiederhergestellt: %d</string>
     <string name="geo_edit_result_removed">Standort entfernt: %d</string>
-    <string name="geo_edit_result_index_only">Nur in Lightforge: %d</string>
-    <string name="geo_edit_result_unsupported">Übersprungen, Format nicht unterstützt: %d</string>
-    <string name="geo_edit_result_read_only">Übersprungen, schreibgeschützt: %d</string>
-    <string name="geo_edit_result_io_error">Übersprungen, Schreiben nicht möglich: %d</string>
-    <string name="geo_edit_result_location_access">Übersprungen, Standortzugriff ist nötig, um den Standort zu erhalten: %d</string>
+    <string name="geo_edit_result_index_only">Nur in Lightforge gespeichert: %d</string>
+    <string name="geo_edit_result_unsupported">Übersprungen, Dateityp kann keinen Standort speichern: %d</string>
+    <string name="geo_edit_result_read_only">Übersprungen, Datei kann nicht bearbeitet werden: %d</string>
+    <string name="geo_edit_result_io_error">Übersprungen, konnte nicht gespeichert werden: %d</string>
+    <string name="geo_edit_result_location_access">Übersprungen, die Standortberechtigung wird benötigt, um ihren Standort zu behalten: %d</string>
     <string name="geo_edit_result_not_changed">Nicht geändert: %d</string>
     <string name="geo_edit_result_none">Es wurden keine Standorte geändert</string>
     <plurals name="geo_edit_confirm_items">

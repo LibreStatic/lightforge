@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_player_open">Open the player</string>
+    <string name="audio_player_play">Play</string>
+    <string name="audio_player_pause">Pause</string>
+    <string name="audio_player_next">Next</string>
+    <string name="audio_player_previous">Previous</string>
+    <string name="audio_player_close">Stop and close the player</string>
+    <string name="audio_player_failed">This file can\'t be played</string>
+    <string name="audio_player_skipped">Skipped “%1$s”: it can\'t be played</string>
+</resources>

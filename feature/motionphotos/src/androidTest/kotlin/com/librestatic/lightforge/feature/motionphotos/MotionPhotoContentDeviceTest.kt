@@ -111,7 +111,7 @@ class MotionPhotoContentDeviceTest {
                         .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
                         .first()
                         .text
-                text != context.getString(R.string.motion_time, 0L, fixtureDuration / 1000)
+                text != context.getString(R.string.motion_time, 0.0, fixtureDuration / 1_000_000.0)
             }
             click("motion-play")
             click("motion-frame-4")
@@ -125,7 +125,7 @@ class MotionPhotoContentDeviceTest {
                 .onNodeWithTag("motion-key-frame")
                 .performScrollTo()
                 .assertTextEquals(
-                    context.getString(R.string.motion_selected_key, expectedKeyTime / 1000)
+                    context.getString(R.string.motion_selected_key, expectedKeyTime / 1_000_000.0)
                 )
             click("motion-reset-key-frame")
             compose.waitUntil(10_000) { keyFrame == null }

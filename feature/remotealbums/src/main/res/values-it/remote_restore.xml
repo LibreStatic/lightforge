@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_restore_title">Ripristina server e album</string>
+    <string name="remote_restore_no_secrets">Il file non contiene password né chiavi. Le inserirai dopo.</string>
+    <string name="remote_restore_allow_everywhere">Consenti modifiche su tutti i server</string>
+    <string name="remote_restore_allow">Consenti modifiche su questo server</string>
+    <string name="remote_restore_allow_what">L’app potrà rinominare, spostare ed eliminare lì.</string>
+    <string name="remote_restore_address">%1$s, utente %2$s</string>
+    <string name="remote_restore_albums">Album: %1$s</string>
+    <string name="remote_restore_joined">Hai già questo server. I suoi album si uniscono ai tuoi.</string>
+    <string name="remote_restore_unprotected">Non protetto: la password e i file viaggiano senza protezione.</string>
+    <string name="remote_restore_confirm">Ripristina</string>
+    <string name="remote_restore_done">Ripristino terminato</string>
+    <string name="remote_restore_added">Server aggiunti: %1$d. Album aggiunti: %2$d.</string>
+    <string name="remote_restore_close">Chiudi</string>
+    <string name="remote_restore_check">Da controllare</string>
+    <string name="remote_restore_a_server">Un server senza nome</string>
+    <string name="remote_restore_an_album">Un album senza nome</string>
+    <string name="remote_restore_general">Impostazioni generali</string>
+    <string name="remote_restore_note_damaged">Non è stato possibile leggere una parte dei server nel file.</string>
+    <string name="remote_restore_note_damaged_server">%1$s: nel file questo server è danneggiato o incompleto. Aggiungilo di nuovo da Raccolte.</string>
+    <string name="remote_restore_note_damaged_album">%1$s: nel file questo album è danneggiato o incompleto. Aggiungi di nuovo la sua cartella.</string>
+    <string name="remote_restore_note_unknown_server">%1$s: questa versione dell’app non conosce questo tipo di server. Aggiorna l’app e ripristina di nuovo.</string>
+    <string name="remote_restore_note_unknown_option">%1$s: un’opzione del file qui non è nota. Si usa quella abituale.</string>
+    <string name="remote_restore_note_no_server">%1$s: il suo server non è stato ripristinato, quindi l’album è stato escluso.</string>
+    <string name="remote_restore_note_outside">%1$s: la cartella è fuori dalla cartella del server così come è impostata qui. Aggiungila di nuovo da quel server.</string>
+    <string name="remote_restore_note_server_here">%1$s: hai già questo server, quindi non è stato aggiunto di nuovo.</string>
+    <string name="remote_restore_note_album_here">%1$s: questa cartella è già un album qui.</string>
+    <string name="remote_restore_note_identity">%1$s: il file ha un’altra identità per questo server. Si mantiene quella di questo telefono.</string>
+    <string name="remote_restore_note_not_added">%1$s: non è stato possibile aggiungere il server. Rimuovine uno che non usi e ripristina di nuovo.</string>
+    <string name="remote_restore_note_password">%1$s: inserisci la password. Apri il server per farlo.</string>
+    <string name="remote_restore_note_key">%1$s: scegli il suo file di chiave. Apri il server per farlo.</string>
+    <string name="remote_restore_check_missing">La cartella non è più sul server</string>
+    <string name="remote_restore_check_denied">Nessun accesso alla cartella</string>
+    <string name="remote_restore_check_no_answer">Il server non risponde</string>
+    <string name="remote_restore_check_password">Inserisci la password</string>
+    <string name="remote_restore_secret_for">%1$s, utente %2$s</string>
+    <string name="remote_restore_choose_key">Scegli il file della chiave</string>
+    <string name="remote_restore_password">Password</string>
+    <string name="remote_restore_passphrase">Frase della chiave (se presente)</string>
+    <string name="remote_restore_save">Salva</string>
+    <string name="remote_restore_later">Più tardi</string>
+    <plurals name="remote_restore_note_many_servers">
+        <item quantity="one">%d server oltre il limite è stato escluso.</item>
+        <item quantity="many">%d server oltre il limite sono stati esclusi.</item>
+        <item quantity="other">%d server oltre il limite sono stati esclusi.</item>
+    </plurals>
+    <plurals name="remote_restore_note_many_albums">
+        <item quantity="one">%d album oltre il limite è stato escluso.</item>
+        <item quantity="many">%d album oltre il limite sono stati esclusi.</item>
+        <item quantity="other">%d album oltre il limite sono stati esclusi.</item>
+    </plurals>
+    <plurals name="remote_restore_note_not_saved">
+        <item quantity="one">%d server o album non è entrato nel backup.</item>
+        <item quantity="many">%d server o album non sono entrati nel backup.</item>
+        <item quantity="other">%d server o album non sono entrati nel backup.</item>
+    </plurals>
+</resources>

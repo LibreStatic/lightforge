@@ -1,0 +1,22 @@
+<resources>
+    <string name="repair_title">Diese Datei ist beschädigt, lässt sich aber vielleicht retten</string>
+    <string name="repair_hint">Wähle ein abspielbares Video mit derselben Kamera und denselben Einstellungen. Das Original bleibt unverändert.</string>
+    <string name="repair_choose">Anderes Video wählen</string>
+    <string name="repair_failed">Das hat nicht geklappt. Versuche eine andere Aufnahme derselben Kamera.</string>
+    <string name="repair_working">Video wird wiederhergestellt…</string>
+    <string name="repair_save">Kopie speichern</string>
+    <string name="repair_saved">Kopie in Movies/Lightforge gespeichert.</string>
+    <string name="repair_save_failed">Speichern fehlgeschlagen. Prüfe den freien Speicherplatz und versuche es erneut.</string>
+    <string name="repair_temporary">Vorläufige Reparatur</string>
+    <string name="repair_silent">Vorläufige Reparatur ohne Ton. Prüfe das Bild.</string>
+    <string name="repair_change">Anderes Video testen</string>
+    <string name="repair_check">Ist das Bild in Ordnung?</string>
+    <string name="repair_check_hint">Prüfe diese Bilder vor dem Speichern. Wenn du den Player beim Speichern verlässt, wird der Kopiervorgang abgebrochen.</string>
+    <string name="repair_warning">Einige Bilder wirken leer oder fast einfarbig. Falls das Bild fehlerhaft ist, versuche eine andere Aufnahme.</string>
+    <string name="repair_unchecked">Einige Bilder konnten nicht geprüft werden. Spiele das Video vor dem Speichern ab.</string>
+    <string name="repair_connection">Das Video konnte nicht vom Server gelesen werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="repair_retry">Erneut versuchen</string>
+    <string name="repair_space">Zu wenig Speicherplatz. Gib Speicherplatz frei und versuche es erneut.</string>
+    <string name="repair_saving">Kopie wird gespeichert… Wenn du den Player verlässt, wird der Vorgang abgebrochen.</string>
+    <string name="repair_review">Bild prüfen</string>
+</resources>

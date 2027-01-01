@@ -21,6 +21,8 @@ APACHE_PREFIXES = (
     "com.google.j2objc",
     "com.squareup.okhttp3",
     "com.squareup.okio",
+    "commons-io",
+    "commons-net",
     "jakarta.inject",
     "javax.inject",
     "org.jetbrains",
@@ -118,6 +120,14 @@ BUNDLED_COMPONENTS = (
         "licenseTextAsset": "licenses/SFace-Apache-2.0.txt",
     },
     {
+        "group": "com.google.mediapipe",
+        "name": "efficientdet_lite0",
+        "version": "float32-1",
+        "licenseId": "Apache-2.0",
+        "licenseName": "Apache License 2.0",
+        "licenseTextAsset": "licenses/Apache-2.0.txt",
+    },
+    {
         "group": "com.google.fonts",
         "name": "noto-sans-serif",
         "version": "2.015",
@@ -155,7 +165,7 @@ def license_for(group: str, name: str) -> dict[str, str]:
         group == "com.google.android.gms" and "mlkit" in name
     ):
         return ML_KIT
-    if group in ("com.google.android.gms", "com.google.android.odml"):
+    if group in ("com.google.android.gms", "com.google.android.libraries.identity.googleid", "com.google.android.odml"):
         return ANDROID_SDK
     if group == "org.maplibre.gl" and name == "android-sdk-opengl":
         return {"licenseId": "BSD-2-Clause", "licenseName": "MapLibre Native and bundled notices", "licenseTextAsset": "licenses/MapLibre-Android-Notices.txt"}

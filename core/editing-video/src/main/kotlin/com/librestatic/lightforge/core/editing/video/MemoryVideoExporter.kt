@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -26,7 +27,9 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.librestatic.lightforge.core.model.work.PartialWork
 import java.io.File
+import java.io.FileNotFoundException
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -36,7 +39,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 
 /** URI plus the indexed generation: replacing an original must never silently change a video. */
 data class MemoryVideoSource(
@@ -76,68 +78,123 @@ data class MemoryVideoProgress(val phase: MemoryVideoPhase, val percent: Int? = 
 /**
  * Bounded 720p still-image snapshots + local Media3 H.264/AAC composition. Originals are read only.
  * A failing/missing/changed source aborts the entire job, never silently dropping a requested
- * frame. Every temporary file and pending MediaStore row is owned by this operation and rolled back
- * on error.
+ * frame. [render] keeps every finished step (the snapshot of each photo, stretches of about ten
+ * seconds, the sound) in the directory it is given, so that a run that is cut short goes on from
+ * them. [export] makes and publishes a video in one run: its temporary files and its pending
+ * MediaStore row are rolled back on error.
  */
 @UnstableApi
 class MemoryVideoExporter(private val context: Context) {
     private val resolver = context.contentResolver
 
+    /** Makes the video in [partial], whose signature must cover the request, and returns the kept file. */
+    suspend fun render(
+        request: MemoryVideoRequest,
+        partial: PartialWork,
+        ensureSpace: (Long) -> Unit = {},
+        onProgress: (MemoryVideoProgress) -> Unit = {},
+    ): File =
+        withContext(Dispatchers.IO) {
+            val job = currentCoroutineContext()
+            partial.finished(ResultPart)?.let { return@withContext it }
+            val alreadyWritten = partial.directory.listFiles().orEmpty().sumOf { it.length() }
+            val needed = 2 * request.durationMillis * BytesPerMilli + request.sources.size * SnapshotBytes
+            ensureSpace((needed - alreadyWritten).coerceAtLeast(0L))
+            val frames =
+                request.sources.mapIndexed { index, source ->
+                    onProgress(MemoryVideoProgress(MemoryVideoPhase.Preparing, index * 100 / request.sources.size))
+                    job.ensureActive()
+                    // A kept snapshot is the photo as it was when the video was asked for.
+                    partial.part("frame-$index.jpg") { file ->
+                        verifyGeneration(source)
+                        snapshot(source.uri, file)
+                        verifyGeneration(source)
+                    }
+                }
+            val music = request.music?.let { uri -> partial.part("music") { file -> copyMusic(uri, file) } }
+            val draft = partial.draft(ResultPart)
+            try {
+                encodeInStretches(request, partial, frames, music, draft, onProgress)
+            } catch (differ: Mp4PartsDifferException) {
+                Log.w(Tag, "The stretches do not fit together: making the video in one go", differ)
+                encode(request.secondsPerPhoto, frames, music, request.durationMillis, partial.draft(ResultPart)) { percent ->
+                    onProgress(MemoryVideoProgress(MemoryVideoPhase.Encoding, percent))
+                }
+            }
+            job.ensureActive()
+            validate(draft, request.durationMillis, music != null)
+            partial.complete(ResultPart, draft)
+        }
+
+    private suspend fun encodeInStretches(
+        request: MemoryVideoRequest,
+        partial: PartialWork,
+        frames: List<File>,
+        music: File?,
+        output: File,
+        onProgress: (MemoryVideoProgress) -> Unit,
+    ) {
+        val perStretch = (StretchSeconds / request.secondsPerPhoto).coerceAtLeast(1)
+        val stretches = frames.chunked(perStretch)
+        val sound =
+            music?.let {
+                val name = "sound.mp4"
+                val file = partial.finished(name) ?: partial.draft(name).let { draft ->
+                    encode(request.secondsPerPhoto, emptyList(), music, request.durationMillis, draft) {}
+                    partial.complete(name, draft)
+                }
+                Mp4Part(file, 0L)
+            }
+        val pictures =
+            stretches.mapIndexed { index, photos ->
+                val name = "video-$index.mp4"
+                val done = index * perStretch * 100 / frames.size
+                onProgress(MemoryVideoProgress(MemoryVideoPhase.Encoding, done))
+                val file = partial.finished(name) ?: partial.draft(name).let { draft ->
+                    val length = photos.size * request.secondsPerPhoto * 1_000L
+                    encode(request.secondsPerPhoto, photos, null, length, draft) { percent ->
+                        onProgress(
+                            MemoryVideoProgress(MemoryVideoPhase.Encoding, done + (percent ?: 0) * photos.size / frames.size)
+                        )
+                    }
+                    partial.complete(name, draft)
+                }
+                Mp4Part(file, index * perStretch * request.secondsPerPhoto * 1_000_000L)
+            }
+        val job = currentCoroutineContext()
+        Mp4Joiner.join(pictures, sound, output) { job.ensureActive() }
+    }
+
+    private suspend fun copyMusic(uri: Uri, file: File) {
+        val job = currentCoroutineContext()
+        resolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var size = 0L
+                while (true) {
+                    job.ensureActive()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    size += read
+                    check(size <= 128L * 1024 * 1024) { "Music exceeds local export limit" }
+                    output.write(buffer, 0, read)
+                }
+            }
+        } ?: throw FileNotFoundException("Music is no longer accessible")
+        check(hasTrack(file, "audio/")) { "Selected file has no audio track" }
+    }
+
     suspend fun export(
         request: MemoryVideoRequest,
         onProgress: (MemoryVideoProgress) -> Unit = {},
     ): Uri =
-        withTimeout(300_000) {
             withContext(Dispatchers.IO) {
                 val job = currentCoroutineContext()
-                val dir = File(context.cacheDir, "memory-video-${UUID.randomUUID()}")
-                check(dir.mkdir())
+                val dir = File(context.cacheDir, "$ScratchPrefix${UUID.randomUUID()}")
                 var pending: Uri? = null
                 var committed = false
                 try {
-                    val frames =
-                        request.sources.mapIndexed { index, source ->
-                            job.ensureActive()
-                            onProgress(
-                                MemoryVideoProgress(
-                                    MemoryVideoPhase.Preparing,
-                                    index * 100 / request.sources.size,
-                                )
-                            )
-                            verifyGeneration(source)
-                            val file = File(dir, "frame-$index.jpg")
-                            snapshot(source.uri, file)
-                            verifyGeneration(source)
-                            file
-                        }
-                    val music =
-                        request.music?.let { uri ->
-                            File(dir, "music").also { file ->
-                                resolver.openInputStream(uri)?.use { input ->
-                                    file.outputStream().use { output ->
-                                        val buffer = ByteArray(64 * 1024)
-                                        var size = 0L
-                                        while (true) {
-                                            job.ensureActive()
-                                            val read = input.read(buffer)
-                                            if (read < 0) break
-                                            size += read
-                                            check(size <= 128L * 1024 * 1024) {
-                                                "Music exceeds local export limit"
-                                            }
-                                            output.write(buffer, 0, read)
-                                        }
-                                    }
-                                } ?: error("Music is no longer accessible")
-                                check(hasTrack(file, "audio/")) {
-                                    "Selected file has no audio track"
-                                }
-                            }
-                        }
-                    val output = File(dir, "result.mp4")
-                    encode(request, frames, music, output, onProgress)
-                    job.ensureActive()
-                    validate(output, request.durationMillis, music != null)
+                    val output = render(request, PartialWork.open(dir, "one run"), onProgress = onProgress)
                     onProgress(MemoryVideoProgress(MemoryVideoPhase.Publishing))
                     val collection =
                         MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -195,7 +252,6 @@ class MemoryVideoExporter(private val context: Context) {
                     }
                 }
             }
-        }
 
     private fun verifyGeneration(source: MemoryVideoSource) {
         if (source.expectedGeneration == null && source.expectedGenerationAdded == null) return
@@ -204,11 +260,12 @@ class MemoryVideoExporter(private val context: Context) {
             arrayOf(MediaStore.MediaColumns.GENERATION_MODIFIED, MediaStore.MediaColumns.GENERATION_ADDED),
             null, null, null,
         )?.use {
-            check(it.moveToFirst() &&
+            if (!it.moveToFirst()) throw FileNotFoundException("Photo was removed")
+            check(
                 (source.expectedGeneration == null || it.getLong(0) == source.expectedGeneration) &&
                 (source.expectedGenerationAdded == null || it.getLong(1) == source.expectedGenerationAdded)
             ) { "Photo changed or access was removed" }
-        } ?: error("Photo access was removed")
+        } ?: throw FileNotFoundException("Photo access was removed")
     }
 
     private fun snapshot(uri: Uri, destination: File) {
@@ -250,22 +307,27 @@ class MemoryVideoExporter(private val context: Context) {
         }
     }
 
+    /** [frames] one after the other, [music] repeated for as long as [lengthMillis], or both. */
     private suspend fun encode(
-        request: MemoryVideoRequest,
+        secondsPerPhoto: Int,
         frames: List<File>,
         music: File?,
+        lengthMillis: Long,
         output: File,
-        onProgress: (MemoryVideoProgress) -> Unit,
+        onPercent: (Int?) -> Unit,
     ) =
         withContext(Dispatchers.Main.immediate) {
-            val video = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
+            val main =
+                if (frames.isEmpty()) {
+                    EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO)).addGap(lengthMillis * 1_000L)
+                } else EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
             frames.forEach { frame ->
-                video.addItem(
+                main.addItem(
                     EditedMediaItem.Builder(
                             MediaItem.Builder()
                                 .setUri(Uri.fromFile(frame))
                                 .setMimeType("image/jpeg")
-                                .setImageDurationMs(request.secondsPerPhoto * 1_000L)
+                                .setImageDurationMs(secondsPerPhoto * 1_000L)
                                 .build()
                         )
                         .setFrameRate(30)
@@ -273,7 +335,7 @@ class MemoryVideoExporter(private val context: Context) {
                         .build()
                 )
             }
-            val sequences = mutableListOf(video.build())
+            val sequences = mutableListOf(main.build())
             music?.let {
                 sequences +=
                     EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
@@ -328,7 +390,7 @@ class MemoryVideoExporter(private val context: Context) {
                                     )
                                         holder.progress
                                     else null
-                                onProgress(MemoryVideoProgress(MemoryVideoPhase.Encoding, percent))
+                                onPercent(percent)
                                 handler.postDelayed(this, 250)
                             }
                         }
@@ -390,5 +452,20 @@ class MemoryVideoExporter(private val context: Context) {
         } finally {
             retriever.release()
         }
+    }
+
+    companion object {
+        /** Start of the names in the cache directory of what [export] leaves if it is killed. */
+        const val ScratchPrefix = "memory-video-"
+
+        private const val Tag = "MemoryVideoExporter"
+        private const val ResultPart = "result.mp4"
+
+        /** Length of a stretch: what is made again, at worst, after a kill. */
+        private const val StretchSeconds = 10
+
+        /** Upper bounds of what 720p video with sound and one snapshot take. */
+        private const val BytesPerMilli = 700L
+        private const val SnapshotBytes = 500_000L
     }
 }

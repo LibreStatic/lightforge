@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_mode_all_folders">Todas las carpetas</string>
+    <string name="remote_saving_full">El teléfono está casi lleno</string>
+    <string name="remote_saving_full_detail">Ya no se guardan fotos ni miniaturas aquí. Las que ya estaban guardadas se siguen viendo y las demás se abren desde el servidor.</string>
+    <string name="remote_saving_small">Guardando fotos pequeñas · %1$,d de %2$,d</string>
+    <string name="remote_saving_no_limit">Sin límite</string>
+    <string name="remote_saving_floor_help">Se deja de guardar mientras al teléfono le quede alrededor de 1 GB libre o menos. Lo que abras se sigue viendo.</string>
+    <string name="remote_saving_used">%1$s en uso</string>
+    <string name="remote_saving_thumbnails">Miniaturas: %1$s</string>
+    <string name="remote_saving_photos">Fotos completas: %1$s</string>
+    <string name="remote_saving_videos">Comienzos de videos: %1$s</string>
+    <string name="remote_saving_small_count">Fotos pequeñas guardadas: %1$,d</string>
+    <string name="remote_net_roaming">Datos móviles en roaming</string>
+    <string name="remote_net_photos">Descargar completas las fotos en pantalla</string>
+    <string name="remote_net_photos_help">También las que están justo arriba y abajo</string>
+    <string name="remote_net_small">Descargar las fotos pequeñas</string>
+    <string name="remote_net_small_help">De menos de 100 KB. Todas las de la carpeta abierta, o las de todo el álbum en «Todos los archivos».</string>
+    <string name="remote_net_videos">Descargar el comienzo de los videos en pantalla</string>
+    <string name="remote_net_videos_help">Los primeros 5 segundos, para que se reproduzcan al instante</string>
+    <string name="remote_net_size">Foto más grande que se descarga sola</string>
+    <string name="remote_net_nothing">Solo lo que abras</string>
+    <string name="remote_net_sum_thumbnails">miniaturas</string>
+    <string name="remote_net_sum_photos">fotos de hasta %1$s</string>
+    <string name="remote_net_sum_small">fotos pequeñas</string>
+    <string name="remote_net_sum_videos">comienzos de videos</string>
+    <string name="remote_net_by_itself">Por su cuenta: %1$s</string>
+    <string name="remote_saving_levels_help">Todas las carpetas dentro de la abierta. Si el servidor tiene muchas, puede tardar bastante y usar más datos.</string>
+    <string name="remote_mode_files_short">Archivos</string>
+    <string name="remote_mode_folders_short">Subcarpetas</string>
+</resources>

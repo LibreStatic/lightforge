@@ -7,6 +7,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -101,6 +103,18 @@ class ZoomPanStateTest {
         assertEquals(1_000f * FLING_TIME_CONSTANT_SECONDS, travel, 1f)
         // Exponential: travel scales linearly with release velocity, unlike constant deceleration.
         assertEquals(travel * 10f, ZoomPanState.FLING_DECAY.calculateTargetValue(0f, 10_000f), 10f)
+    }
+
+    @Test
+    fun flingSurvivesAGestureFrameStillWaitingToRun() = runZoomPanTest {
+        val zoom = state()
+        zoom.applyGesture(Offset(50f, 50f), Offset(50f, 50f), Offset.Zero, 8f, 1f, 8f)
+        // A quick flick: the last move is only queued when the finger lifts.
+        coroutineScope {
+            launch { zoom.applyGesture(Offset(50f, 50f), Offset(50f, 50f), Offset(10f, 0f), 1f, 1f, 8f) }
+            zoom.fling(Offset(400f, 0f), this)
+        }
+        assertEquals(10f + 400f * FLING_TIME_CONSTANT_SECONDS, zoom.offsetX.value, 5f)
     }
 
     @Test

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pending_work_photo_title">No se guardó tu foto</string>
+    <string name="pending_work_video_title">No se guardó tu video</string>
+    <string name="pending_work_gif_title">No se creó tu GIF</string>
+    <string name="pending_work_collage_title">No se creó tu collage</string>
+    <string name="pending_work_memory_title">No se creó tu video de recuerdos</string>
+    <string name="pending_work_no_space">No hay suficiente espacio libre. Libera unos %1$s e inténtalo de nuevo.</string>
+    <string name="pending_work_no_space_unknown">No hay suficiente espacio libre. Borra algo que no necesites e inténtalo de nuevo.</string>
+    <string name="pending_work_no_memory">Tu teléfono se quedó sin memoria. Cierra otras aplicaciones e inténtalo de nuevo.</string>
+    <string name="pending_work_original_missing">No se encuentra el original. Si está en la papelera o en una tarjeta de memoria que sacaste, recupéralo e inténtalo de nuevo.</string>
+    <string name="pending_work_photo_missing">No se encuentra una de las fotos. Si está en la papelera o en una tarjeta de memoria que sacaste, recupérala e inténtalo de nuevo.</string>
+    <string name="pending_work_photo_changed">Una de las fotos cambió desde que la elegiste. Inténtalo de nuevo para usarla como está ahora.</string>
+    <string name="pending_work_music_missing">No se encuentra la música que elegiste. Recupera la canción e inténtalo de nuevo.</string>
+    <string name="pending_work_original_damaged">No se puede leer el original. Comprueba que se abra e inténtalo de nuevo.</string>
+    <string name="pending_work_no_access">Lightforge no tiene permiso para abrir el original. Permite el acceso a tus fotos y videos en los ajustes del teléfono e inténtalo de nuevo.</string>
+    <string name="pending_work_keeps_crashing">Lightforge se cerró solo dos veces en el mismo punto. Reinicia el teléfono e inténtalo de nuevo.</string>
+    <string name="pending_work_unsupported">Tu teléfono no puede guardarlo así. Inténtalo de nuevo o edítalo con otros ajustes.</string>
+    <string name="pending_work_unknown">Algo salió mal. Inténtalo de nuevo.</string>
+    <string name="pending_work_retry">Intentar de nuevo</string>
+    <string name="pending_work_discard">Descartar</string>
+    <string name="pending_work_discard_title">¿Descartarlo?</string>
+    <string name="pending_work_discard_text">Se perderá lo que estabas creando. Tus fotos y videos originales quedan como están.</string>
+    <string name="pending_work_keep">Conservar</string>
+</resources>

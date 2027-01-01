@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.feature.places
 
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -12,6 +13,12 @@ data class PlacePhoto(
     val longitude: Double,
     val timelineSortMillis: Long,
     val generation: Long,
+    val kind: MediaKind = MediaKind.Image,
+    val displayName: String? = null,
+    val durationMillis: Long = 0,
+    val isFavorite: Boolean = false,
+    /** The video length has not been read yet. */
+    val detailsPending: Boolean = false,
 )
 
 data class PlaceBounds(val west: Double, val south: Double, val east: Double, val north: Double) {
@@ -45,6 +52,9 @@ interface PlacesSource {
     suspend fun years(): List<Int>
 
     suspend fun query(bounds: PlaceBounds, year: Int?, limit: Int = 2000): PlacesPhotoPage
+
+    /** Every photo with a location, newest first and without the limit of [query]. */
+    suspend fun all(): List<PlacePhoto>
 }
 
 data class PlacePhotoGroup(

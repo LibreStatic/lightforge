@@ -17,6 +17,13 @@ data class MediaLabelRunEntity(
     val completedAtMillis: Long,
 )
 
+/**
+ * Appended to the model version of a photo's label run and labels when they must be made again. The photo is then
+ * pending for every model version, while its present labels keep serving albums, collections and search until the new
+ * ones replace them.
+ */
+const val LabelRecheckSuffix = ":recheck"
+
 @Entity(
     tableName = "media_labels",
     primaryKeys = ["volumeName", "mediaStoreId", "canonicalLabel"],
@@ -103,4 +110,12 @@ data class PetCollectionSummaryRow(
     val dogCoverMediaStoreId: Long?,
     val catCoverVolumeName: String?,
     val catCoverMediaStoreId: Long?,
+)
+
+/** The photos of servers with one kind of pet. */
+data class ServerPetsRow(
+    val canonicalLabel: String,
+    val photos: Long,
+    val newestId: Long,
+    val newestSortMillis: Long,
 )

@@ -75,7 +75,8 @@ internal object ImportSources {
     fun cameraSpec(device: UsbDevice) = ImportSourceSpec.Camera(cameraId(device), cameraLabel(device), device.deviceName)
 
     fun folderSpec(context: Context, treeUri: Uri): ImportSourceSpec.Folder {
-        val name = runCatching {
+        // "DCIM" says nothing about where the photos came from; the name of the card or drive does.
+        val name = ImportDrives.nameForCameraFolder(context, treeUri) ?: runCatching {
             val doc = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
             context.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }

@@ -1,4 +1,4 @@
-<resources><string name="album_untitled">Unbenanntes Album</string><string name="album_volume_unavailable">Speicher nicht verfügbar</string><string name="album_volume_unavailable_body">Speicher erneut verbinden, um das Album anzuzeigen.</string><string name="album_all">Alle</string><string name="album_photos">Fotos</string><string name="album_videos">Videos</string><string name="album_newest">Neueste zuerst</string><string name="album_oldest">Älteste zuerst</string><string name="album_empty">Album ist leer</string><string name="album_empty_body">Hinzugefügte Medien erscheinen hier.</string><string name="album_photo">Foto</string><string name="album_video">Video</string>
+<resources><string name="album_untitled">Unbenanntes Album</string><string name="album_volume_unavailable">Speicher nicht verfügbar</string><string name="album_volume_unavailable_body">Speicher erneut verbinden, um das Album anzuzeigen.</string><string name="album_all">Alle</string><string name="album_photos">Fotos</string><string name="album_videos">Videos</string><string name="album_audio">Audio</string><string name="album_newest">Neueste zuerst</string><string name="album_oldest">Älteste zuerst</string><string name="album_empty">Album ist leer</string><string name="album_empty_body">Hinzugefügte Medien erscheinen hier.</string><string name="album_no_match">Nichts passt zu diesem Filter</string><string name="album_no_match_body">Wähle „Alle“, um das ganze Album zu sehen.</string><string name="album_photo">Foto</string><string name="album_video">Video</string>
     <string name="album_rename">Album umbenennen</string>
     <string name="album_rename_title">Album umbenennen</string>
     <string name="album_rename_body">Nur der Albumname wird geändert. Deine Fotos und Videos bleiben an ihrem Speicherort.</string>
@@ -33,4 +33,7 @@
     <string name="album_cover_action">Cover auswählen</string>
     <string name="album_rename_folder">Ordner umbenennen</string>
     <string name="album_slideshow">Diashow</string>
+    <string name="album_add_photos">Fotos hinzufügen</string>
+    <string name="album_empty_add_body">Wähle die Fotos und Videos aus, die zusammengehören.</string>
+    <string name="album_side_panel_more">Optionen für %1$s</string>
 </resources>

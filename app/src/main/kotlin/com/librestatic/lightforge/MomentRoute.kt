@@ -25,6 +25,7 @@ import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
+import com.librestatic.lightforge.core.model.isOnDevice
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.feature.collections.ManualMomentContent
 import com.librestatic.lightforge.feature.collections.ManualMomentEdits
@@ -85,14 +86,15 @@ internal fun MomentRoute(
         onSave = { scope.launch { viewModel.saveMoment() } },
         onDelete = { viewModel.deleteSelectedMoment(); onBack() },
         cover = cover,
-        onMakeVideo = {
+        // The video takes the photos that are here, so a memory that is all on servers has none to offer.
+        onMakeVideo = if (members.none { it.key.isOnDevice }) null else ({
             scope.launch {
                 val prepared = try { viewModel.prepareSelectedMemoryVideo() }
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { false }
                 if (isCurrent()) onVideo(prepared)
             }
-        },
+        }),
         onMemoryControls = onMemoryControls,
         momentPlaceLabels = momentPlaceLabels,
     )

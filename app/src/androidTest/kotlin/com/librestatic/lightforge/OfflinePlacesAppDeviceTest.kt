@@ -286,6 +286,8 @@ class OfflinePlacesAppDeviceTest {
                             ) == PackageManager.PERMISSION_GRANTED
                         }
                     }
+                    click(By.res("places-options"))
+                    click(By.res("places-open-maps"))
                     click(By.res("places-import"))
                     val doc = By.res("android:id/title").text(mapName)
                     if (!device.wait(Until.hasObject(doc), 1500)) {
@@ -310,7 +312,7 @@ class OfflinePlacesAppDeviceTest {
                     val installed = packs().single { it.getString("id") == id }
                     assertEquals(mapHash, installed.getString("sha"))
                     click(By.res("places-select-$id"))
-                    find(By.res("places-map-ready"), Direction.UP)
+                    assertTrue(device.wait(Until.hasObject(By.res("places-map-ready")), 15000))
                     var rendered = 0
                     waitFor("real-geometry", 30000) {
                         scenario.onActivity { activity ->
@@ -318,9 +320,9 @@ class OfflinePlacesAppDeviceTest {
                                 rendered =
                                     map.queryRenderedFeatures(
                                             RectF(0f, 0f, 4000f, 4000f),
-                                            "water",
-                                            "roads",
-                                            "buildings",
+                                            "detail-water",
+                                            "detail-streets",
+                                            "detail-buildings",
                                         )
                                         .size
                             }
@@ -329,7 +331,7 @@ class OfflinePlacesAppDeviceTest {
                     }
                     capture("regional-render")
                     scenario.recreate()
-                    find(By.res("places-map-ready"), Direction.UP)
+                    assertTrue(device.wait(Until.hasObject(By.res("places-map-ready")), 15000))
                     var restored = 0
                     waitFor("recreated-geometry", 30000) {
                         scenario.onActivity { activity ->
@@ -337,9 +339,9 @@ class OfflinePlacesAppDeviceTest {
                                 restored =
                                     map.queryRenderedFeatures(
                                             RectF(0f, 0f, 4000f, 4000f),
-                                            "water",
-                                            "roads",
-                                            "buildings",
+                                            "detail-water",
+                                            "detail-streets",
+                                            "detail-buildings",
                                         )
                                         .size
                             }
@@ -356,7 +358,8 @@ class OfflinePlacesAppDeviceTest {
                                 null
                         }
                     }
-                    click(By.res("places-location-refresh"), Direction.UP)
+                    click(By.res("places-options"))
+                    click(By.res("places-location-refresh"))
                     waitFor("real-exif-indexed", 60000) {
                         runBlocking {
                             db.libraryDao()
@@ -368,17 +371,15 @@ class OfflinePlacesAppDeviceTest {
                                 } == true
                         }
                     }
-                    click(By.res("places-year-2026"), Direction.UP)
+                    click(By.res("places-year-2026"))
                     waitFor("year-2026-selected") {
                         device.findObject(By.res("places-year-2026"))?.let {
                             it.isChecked || it.isSelected
                         } == true
                     }
-                    // Let the debounced Room/year query finish before looking below the map.
-                    SystemClock.sleep(1000)
-                    capture("year-selected-before-group")
-                    val group = By.res(Pattern.compile("places-group-.*"))
-                    click(group)
+                    device.pressBack()
+                    click(By.res("places-sheet-header"))
+                    capture("year-selected-half")
                     click(By.res("places-photo-external_primary-${ContentUris.parseId(photoUri)}"))
                     waitFor("viewer-open") { !device.hasObject(By.res("places-screen")) }
                     capture("photo-opened")

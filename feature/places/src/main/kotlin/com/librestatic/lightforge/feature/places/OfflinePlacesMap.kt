@@ -24,12 +24,20 @@ data class OfflineMapCamera(val latitude: Double, val longitude: Double, val zoo
 
 /** Styles are generated locally; packages never supply executable style URLs or external assets. */
 object OfflineMapStyle {
+    /**
+     * [photos] seeds the `photos` source with a FeatureCollection from [photos]; [countLabel] false
+     * omits the count text so a lone pin renders plain. City and country labels are in [language],
+     * else English, else the local name.
+     */
     fun json(
         pack: OfflineMapPackage,
         file: File,
         dark: Boolean,
         pinColor: Int,
         pinTextColor: Int,
+        photos: String? = null,
+        countLabel: Boolean = true,
+        language: String = "en",
     ): String {
         val source =
             if (pack.format.name.startsWith("PM")) "pmtiles://file://${file.absolutePath}"
@@ -49,9 +57,11 @@ object OfflineMapStyle {
                         .put("type", "geojson")
                         .put(
                             "data",
-                            JSONObject()
-                                .put("type", "FeatureCollection")
-                                .put("features", JSONArray()),
+                            if (photos != null) JSONObject(photos)
+                            else
+                                JSONObject()
+                                    .put("type", "FeatureCollection")
+                                    .put("features", JSONArray()),
                         ),
                 )
         val layers =
@@ -112,7 +122,10 @@ object OfflineMapStyle {
                         JSONObject()
                             .put(
                                 "text-field",
-                                JSONArray("[\"coalesce\",[\"get\",\"name:en\"],[\"get\",\"name\"]]"),
+                                JSONArray().put("coalesce").apply {
+                                    listOf("name:$language", "name:en", "name").distinct()
+                                        .forEach { put(JSONArray().put("get").put(it)) }
+                                },
                             )
                             .put("text-font", JSONArray().put("Noto Sans Regular"))
                             .put("text-size", 14),
@@ -141,7 +154,8 @@ object OfflineMapStyle {
                         .put("circle-stroke-width", 3),
                 )
         )
-        layers.put(
+        if (countLabel)
+            layers.put(
             JSONObject()
                 .put("id", "photo-count")
                 .put("type", "symbol")
@@ -239,15 +253,16 @@ fun OfflinePlacesMap(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val pinColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
-    val pinTextColor = MaterialTheme.colorScheme.onPrimaryContainer.toArgb()
+    val pinColor = MaterialTheme.colorScheme.primary.toArgb()
+    val pinTextColor = MaterialTheme.colorScheme.onPrimary.toArgb()
     val owner = LocalLifecycleOwner.current
     val cameraCallback by rememberUpdatedState(onCamera)
     val groupCallback by rememberUpdatedState(onGroup)
     val readyCallback by rememberUpdatedState(onReady)
     val failureCallback by rememberUpdatedState(onFailure)
+    val language = rememberPlaceNames().locale.language
     val mapView =
-        remember(pack.id, dark, pinColor, pinTextColor) {
+        remember(pack.id, dark, pinColor, pinTextColor, language) {
             OfflineMapNetworkGuard.install()
             MapLibre.getInstance(context)
             MapView(context).apply { onCreate(null) }
@@ -309,7 +324,7 @@ fun OfflinePlacesMap(
                     m.setStyle(
                         Style.Builder()
                             .fromJson(
-                                OfflineMapStyle.json(pack, file, dark, pinColor, pinTextColor)
+                                OfflineMapStyle.json(pack, file, dark, pinColor, pinTextColor, language = language)
                             )
                     ) { style ->
                         style

@@ -41,7 +41,10 @@ import com.librestatic.lightforge.core.model.MediaKind
 import kotlin.math.roundToInt
 
 /** What a drag out of the app carries: the clip, its DRAG_FLAG_* flags and how many items it holds. */
-class DragOutPayload(val clip: ClipData, val flags: Int, val count: Int)
+class DragOutPayload(val clip: ClipData, val flags: Int, val count: Int) {
+    /** Without its flags other apps never see the drag, so they must not land in `localState`, the second argument. */
+    internal fun transferData() = DragAndDropTransferData(clipData = clip, flags = flags)
+}
 
 /** Resolves the media a drag out of one tile carries; the app provides it through [LocalMediaDragOutProvider]. */
 fun interface MediaDragOutProvider {
@@ -84,8 +87,8 @@ fun dragOutBadgeLabel(count: Int): String? = when {
 
 /**
  * Makes a media tile a drag source for other apps (Files, Gmail, Keep). The tile reads the provider from
- * [LocalMediaDragOutProvider]; without one, or when [enabled] is false, it is left untouched. See
- * [mediaDragOutSource] for the gesture rules; [thumbnail] draws the drag shadow.
+ * [LocalMediaDragOutProvider]; without one it is left untouched. [enabled] may change while a finger is
+ * down. See [mediaDragOutSource] for the gesture rules; [thumbnail] draws the drag shadow.
  */
 @Composable
 fun Modifier.mediaDragOut(
@@ -97,9 +100,10 @@ fun Modifier.mediaDragOut(
     touchAllowed: Boolean = true,
 ): Modifier {
     val provider = LocalMediaDragOutProvider.current
-    if (provider == null || !enabled) return this
+    if (provider == null) return this
     return mediaDragOutSource(
         touchArmed = selected,
+        enabled = enabled,
         touchAllowed = touchAllowed,
         thumbnail = thumbnail,
         payload = { provider.payload(key, kind, selected) },
@@ -109,17 +113,22 @@ fun Modifier.mediaDragOut(
 /**
  * The drag source itself. [payload] is awaited once the gesture arms (so copies without location can be
  * prepared first) and the system drag starts only if the pointer is still down and it returned an item.
+ *
+ * When [enabled] is false the source stays in place and just never arms. Removing it instead would cancel
+ * the gesture in progress on everything inside it, such as a text selection being extended on a photo.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.mediaDragOutSource(
     touchArmed: Boolean,
     thumbnail: Bitmap?,
+    enabled: Boolean = true,
     touchAllowed: Boolean = true,
     payload: suspend () -> DragOutPayload?,
 ): Modifier {
     val currentPayload = rememberUpdatedState(payload)
     val armed = rememberUpdatedState(touchArmed)
+    val active = rememberUpdatedState(enabled)
     val shadowBitmap = rememberUpdatedState(thumbnail)
     var shadowCount by remember { mutableIntStateOf(1) }
     val measurer = rememberTextMeasurer()
@@ -135,7 +144,8 @@ fun Modifier.mediaDragOutSource(
             while (true) {
                 val started = awaitPointerEventScope {
                     val down = awaitFirstDown(requireUnconsumed = true)
-                    val pointer = when (dragOutArming(down.type, armed.value, touchAllowed)) {
+                    val arming = if (active.value) dragOutArming(down.type, armed.value, touchAllowed) else DragOutArming.None
+                    val pointer = when (arming) {
                         DragOutArming.Immediate -> awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                         // Consumed so the grid's drag-select does not also treat this long press as its own.
                         DragOutArming.LongPress -> awaitLongPressOrCancellation(down.id)?.also { it.consume() }
@@ -148,7 +158,7 @@ fun Modifier.mediaDragOutSource(
                 val carried = currentPayload.value() ?: continue
                 shadowCount = carried.count
                 val held = awaitPointerEventScope { currentEvent.changes.any { it.pressed } }
-                if (held) startTransfer(DragAndDropTransferData(carried.clip, carried.flags))
+                if (held) startTransfer(carried.transferData())
             }
         },
     )

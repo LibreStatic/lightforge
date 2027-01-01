@@ -1,3 +1,4 @@
 <resources>
-  <string name="memory_discovery_failed">Les nouveaux souvenirs n’ont pas pu être préparés. Vos histoires enregistrées restent disponibles. Actualisez la bibliothèque pour réessayer.</string>
+  <string name="memory_discovery_failed">Impossible de créer de nouveaux souvenirs. Vos souvenirs enregistrés sont toujours là. Actualisez votre bibliothèque pour réessayer.</string>
+  <string name="memory_saved">Souvenir enregistré</string>
 </resources>

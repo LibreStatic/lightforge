@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_empty_folders_hide">Hide empty folders</string>
+    <string name="remote_empty_folders_hide_help">Leaves out folders with nothing to show in them or in the folders inside. Only folders the app has already looked through are hidden, and nothing is deleted.</string>
+    <plurals name="remote_empty_folders_hidden">
+        <item quantity="one">%,d empty folder is hidden</item>
+        <item quantity="other">%,d empty folders are hidden</item>
+    </plurals>
+    <string name="remote_empty_folders_hidden_body">There are no photos or videos here yet. Nothing was deleted.</string>
+    <string name="remote_empty_folders_show">Show empty folders</string>
+</resources>

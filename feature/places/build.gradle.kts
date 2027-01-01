@@ -32,6 +32,7 @@ dependencies {
     // Driver previews in src/debug (tools/compose-driver); never part of release builds.
     debugImplementation("androidx.compose.ui:ui-tooling-preview")
     implementation(project(":core:model"))
+    implementation(project(":core:search"))
     implementation(project(":core:database"))
     implementation(project(":core:designsystem"))
     implementation(libs.kotlinx.coroutines.core)
@@ -43,6 +44,8 @@ dependencies {
 
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Real org.json for style/metadata tests (the android.jar stub throws in unit tests).
+    testImplementation(libs.org.json)
 
     androidTestImplementation(libs.androidx.test.ext)
     androidTestImplementation(libs.androidx.test.runner)

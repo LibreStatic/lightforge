@@ -4,14 +4,18 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import com.librestatic.lightforge.core.database.GalleryDatabase
+import com.librestatic.lightforge.core.database.PlacesMediaRow
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.feature.places.*
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.withContext
 
 /** Current Room generations plus current Android EXIF permission; never reads live location. */
 @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -35,6 +39,24 @@ internal class GalleryPlacesSource(context: Context, private val database: Galle
         val end=year?.let { LocalDate.of(it+1,1,1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
         val page=dao.snapshot(bounds.south,bounds.north,bounds.west,bounds.east,start,end,limit)
         if (!hasLocationAccess()) return PlacesPhotoPage(emptyList(),0)
-        return PlacesPhotoPage(page.rows.map { PlacePhoto(MediaKey(it.volumeName,it.mediaStoreId),it.latitude,it.longitude,it.timelineSortMillis,it.generationModified) },page.total)
+        return PlacesPhotoPage(page.rows.map { it.toPlacePhoto() },page.total)
+    }
+    override suspend fun all(): List<PlacePhoto> {
+        if (!hasLocationAccess()) return emptyList()
+        val rows=dao.page(-90.0,90.0,-180.0,180.0,null,null,Int.MAX_VALUE)
+        return if (hasLocationAccess()) withContext(Dispatchers.Default) { rows.map { it.toPlacePhoto() } } else emptyList()
     }
 }
+
+internal fun PlacesMediaRow.toPlacePhoto() = PlacePhoto(
+    key = MediaKey(volumeName, mediaStoreId),
+    latitude = latitude,
+    longitude = longitude,
+    timelineSortMillis = timelineSortMillis,
+    generation = generationModified,
+    kind = if (mediaType == 3) MediaKind.Video else MediaKind.Image,
+    displayName = displayName,
+    durationMillis = durationMillis,
+    isFavorite = isFavorite,
+    detailsPending = needsProbe,
+)

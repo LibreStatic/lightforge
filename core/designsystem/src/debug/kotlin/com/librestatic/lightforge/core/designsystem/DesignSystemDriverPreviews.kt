@@ -119,10 +119,12 @@ fun DesignSystemStatesPreview() = Frame {
             onGrant = {},
             modifier = cell,
             settingsLabel = "Open settings",
-            onOpenSettings = {},
-        )
-    }
-}
+                        onOpenSettings = {},
+                    )
+                    // The compact variant for an empty section inside a longer page, sheet or dialog.
+                    GalleryInlineEmpty("Nothing hidden yet. Any of your photos can appear in Memories.", Modifier.width(340.dp), icon = GalleryIcons.VisibilityOff)
+                }
+            }
 
 /** A full-screen empty state with the shape illustration. Driver: `GalleryHeroEmptyStatePreview`. */
 @Preview

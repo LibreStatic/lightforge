@@ -20,21 +20,34 @@ private class FakeSource(
     val items: List<SourceItem>,
     val failOpen: Set<String> = emptySet(),
     val failMidRead: Set<String> = emptySet(),
+    /** The drive goes away in the middle of this item. */
+    val unpluggedDuring: String? = null,
+    /** Opening this item (and every later one) fails because the drive is gone. */
+    val unpluggedAt: String? = null,
+    /** How many more times the system still reports the drive after it is gone. */
+    var noticedAfter: Int = 0,
 ) : ImportSource {
+    private var unplugged = false
+    override fun isConnected() = !unplugged || noticedAfter-- > 0
     override val id = "dev1"
     override val label = "Pixel/8"
     val deleted = mutableListOf<String>()
     override suspend fun list() = items
     override fun open(item: SourceItem): InputStream {
+        if (item.name == unpluggedAt) unplugged = true
+        if (unplugged) throw java.io.FileNotFoundException("no root")
         if (item.name in failOpen) throw IOException("gone")
-        if (item.name in failMidRead) {
+        if (item.name in failMidRead || item.name == unpluggedDuring) {
             return object : InputStream() {
-                override fun read(): Int = throw IOException("unplugged")
+                override fun read(): Int {
+                    if (item.name == unpluggedDuring) unplugged = true
+                    throw IOException("read failed")
+                }
             }
         }
         return ByteArrayInputStream(ByteArray(item.sizeBytes.toInt()) { 1 })
     }
-    override fun thumbnail(item: SourceItem): ByteArray? = null
+    override fun thumbnail(item: SourceItem, sizePx: Int): ByteArray? = null
     override fun delete(item: SourceItem): Boolean { deleted += item.name; return true }
 }
 
@@ -61,7 +74,7 @@ class ImportLedgerTest {
         assertTrue(l.isImported("d", a))
         assertFalse(l.isImported("other", a))
         assertFalse(l.isImported("d", a.copy(sizeBytes = 5)))
-        assertFalse(l.isImported("d", a.copy(dateMillis = 2)))
+        assertFalse(l.isImported("d", a.copy(dateMillis = a.dateMillis + 3_000)))
         assertFalse(l.isImported("d", a.copy(name = "b.jpg")))
     }
 
@@ -153,14 +166,14 @@ class ImportEngineTest {
         val a = item("a.jpg", size = 100)
         val store = MemStore(); val sink = FakeSink()
         val (_, r) = engine(FakeSource(listOf(a)), sink, store) { 10L }.finish(listOf(a))
-        assertEquals(ImportResult.NotEnoughSpace(0, "a.jpg", 100, 10), r)
+        assertEquals(ImportResult.NotEnoughSpace(0, "a.jpg", 100, 10, remaining = 1, remainingBytes = 100), r)
         assertEquals(0, store.ledger.size)
         assertTrue(sink.stored.isEmpty())
     }
 
     @Test fun sourceLostMidwayKeepsFinishedAndSkipsPartial() = runTest {
         val items = listOf(item("a.jpg"), item("b.jpg"), item("c.jpg"))
-        val src = FakeSource(items, failMidRead = setOf("b.jpg")); val store = MemStore()
+        val src = FakeSource(items, unpluggedDuring = "b.jpg"); val store = MemStore()
         val (_, r) = engine(src, FakeSink(), store).finish(items, delete = true)
         assertEquals(ImportResult.SourceLost(1, 2), r)
         assertEquals(1, store.ledger.size)
@@ -174,10 +187,48 @@ class ImportEngineTest {
         assertEquals(listOf("b.jpg", "c.jpg"), sink.stored.map { it.item.name })
     }
 
+    @Test fun aDamagedFileOnAConnectedDriveDoesNotStopTheRest() = runTest {
+        val items = listOf(item("a.jpg"), item("b.jpg"), item("c.jpg"))
+        val src = FakeSource(items, failMidRead = setOf("b.jpg")); val store = MemStore()
+        val (_, r) = engine(src, FakeSink(), store).finish(items, delete = true)
+        assertEquals(ImportResult.Completed(2, listOf("b.jpg"), 2), r)
+        assertFalse(store.ledger.isImported("dev1", items[1]))
+        assertEquals(listOf("a.jpg", "c.jpg"), src.deleted)
+    }
+
+    @Test fun aDriveUnpluggedBetweenFilesStopsTheImport() = runTest {
+        val items = listOf(item("a.jpg"), item("b.jpg"), item("c.jpg"))
+        val store = MemStore()
+        val (_, r) = engine(FakeSource(items, unpluggedAt = "b.jpg"), FakeSink(), store).finish(items)
+        assertEquals(ImportResult.SourceLost(1, 2), r)
+        // Unplugged again right after the next file: the count covers both runs.
+        val (_, again) = engine(FakeSource(items, unpluggedAt = "c.jpg"), FakeSink(), store).finish(items)
+        assertEquals(ImportResult.SourceLost(2, 1), again)
+    }
+
+    @Test fun aLateNoticeOfTheUnpluggedDriveIsStillNotAFinishedImport() = runTest {
+        val items = listOf(item("a.jpg"), item("b.jpg"), item("c.jpg"))
+        val src = FakeSource(items, unpluggedAt = "b.jpg", noticedAfter = 2)
+        val (_, r) = engine(src, FakeSink(), MemStore()).finish(items)
+        assertEquals(ImportResult.SourceLost(1, 2), r)
+    }
+
+    @Test fun anUnpluggedCameraIsNotAnEmptyOne() = runTest {
+        val api = object : MtpApi {
+            override fun objects() = emptyList<MtpObject>()
+            override fun thumbnail(handle: Int): ByteArray? = null
+            override fun importTo(handle: Int, dest: java.io.File) = false
+            override fun delete(handle: Int) = false
+            override fun isConnected() = false
+        }
+        val failure = runCatching { MtpImportSource(api, java.io.File("unused"), "cam", "Cam").list() }.exceptionOrNull()
+        assertTrue(failure is IOException)
+    }
+
     @Test fun openFailureIsNotSourceLostWhenItIsNotAReadError() = runTest {
         val a = item("a.jpg")
         val (_, r) = engine(FakeSource(listOf(a), failOpen = setOf("a.jpg")), FakeSink(), MemStore()).finish(listOf(a))
-        // open() throwing IOException is a plain per-item failure here; reads are what signal loss.
+        // The device is still there, so a file that does not open is a plain per-item failure.
         assertEquals(ImportResult.Completed(0, listOf("a.jpg"), 0), r)
     }
 

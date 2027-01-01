@@ -242,6 +242,8 @@ class PrivatePortableTransfer private constructor(
         currentCoroutineContext().ensureActive()
         val capturedKeyAlias = expectedKeyAlias ?: database.metadataDao().get()?.keyAlias
         val moved = mutableListOf<File>()
+        val recoveryWrapper = PrivateAlbumRecovery.wrapper(database, masterKey)
+        val recovery = mutableListOf<PrivateRecoveryWrapping?>()
         val journal = requireNotNull(journals[restore.directory])
         journal.beforeRename(restore.items.size)
         var committed = false
@@ -252,6 +254,7 @@ class PrivatePortableTransfer private constructor(
                 require(!target.exists() && item.ciphertext.renameTo(target)) { "Private ciphertext publication failed" }
                 moved += target
                 val wrapped = PrivateAlbumCrypto.encryptDataKey(item.dataKey, masterKey)
+                recovery += recoveryWrapper?.invoke(item.dataKey, target.path)
                 PrivateMediaEntity(
                     originalMediaKey = "portable:${restore.archiveSha256}:$index",
                     originalMimeType = item.metadata.mimeType, originalDisplayName = item.metadata.displayName,
@@ -274,7 +277,7 @@ class PrivatePortableTransfer private constructor(
                         }
                         database.portableRestoreDao().commitPortableRestore(
                             PrivateRestoreReceiptEntity(restore.id, restore.archiveSha256, entities.size, System.currentTimeMillis()), entities,
-                        )
+                        ).forEachIndexed { index, id -> PrivateAlbumRecovery.store(database, id, recovery[index]) }
                     }
                     committed = true
                     Result(entities.size, false)

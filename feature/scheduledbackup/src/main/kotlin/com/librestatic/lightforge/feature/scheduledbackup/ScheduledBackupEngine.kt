@@ -50,8 +50,13 @@ class ScheduledBackupEngine(
     private val networkAllowed: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
     private val locationGranted: () -> Boolean = { false },
+    private val history: BackupHistoryStore? = null,
+    private val unfinished: UnfinishedUploads? = null,
+    private val remover: UnfinishedUploadsRemover? = null,
+    private val settings: ServerSettingsUpload? = null,
 ) {
     @Volatile private var cancelRequested = false
+    @Volatile private var pauseRequested = false
     @Volatile private var cancellation: RemoteCancellation? = null
 
     fun cancel() {
@@ -59,14 +64,83 @@ class ScheduledBackupEngine(
         cancellation?.cancel()
     }
 
+    /** Stops like [cancel] but leaves the run marked as paused, to be continued. */
+    fun pause() {
+        pauseRequested = true
+        cancel()
+    }
+
     private class Abort(val outcome: EngineOutcome) : Exception()
 
+    /** [chosen] limits the run to those photos, whatever the schedule copies. */
     suspend fun run(
         schedule: BackupSchedule,
         runAttemptCount: Int,
+        chosen: Set<Long>? = null,
         onProgress: (done: Int, total: Int, currentName: String?) -> Unit = { _, _, _ -> },
     ): EngineOutcome {
+        val outcome = copy(schedule, runAttemptCount, chosen, onProgress)
+        record(outcome)
+        // The others end with a server that does not answer or refuses this phone: the next run cleans up.
+        if (outcome is EngineOutcome.Success || outcome is EngineOutcome.Cancelled) cleanUp(schedule)
+        return outcome
+    }
+
+    /** Takes away what this run or an earlier one, cut short, left half written on the server. */
+    private suspend fun cleanUp(schedule: BackupSchedule) {
+        val names = unfinished?.names.orEmpty()
+        if (names.isEmpty() || remover == null || !networkAllowed()) return
+        val profile = profiles().firstOrNull { it.id == schedule.profileId } ?: return
+        try {
+            unfinished?.remove(remover.remove(profile, names))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Still noted: the next run tries again.
+        }
+    }
+
+    private fun record(outcome: EngineOutcome) {
+        val now = status.status.value
+        val left = (now.progressTotal - now.itemsCopied).coerceAtLeast(0)
+        val run =
+            when (outcome) {
+                is EngineOutcome.Success ->
+                    // A run that found nothing new is not worth a line of its own.
+                    if (outcome.copied == 0 && outcome.failed == 0) return
+                    else
+                        BackupRun(
+                            clock(),
+                            if (outcome.failed == 0) BackupRunEnd.Completed else BackupRunEnd.Partial,
+                            outcome.copied,
+                            outcome.failed,
+                        )
+                // It goes on by itself in a moment.
+                EngineOutcome.Retry -> return
+                EngineOutcome.GiveUp -> BackupRun(clock(), BackupRunEnd.Failed, now.itemsCopied, left)
+                is EngineOutcome.NeedsAttention ->
+                    BackupRun(clock(), BackupRunEnd.NeedsAttention, now.itemsCopied, left, outcome.reason)
+                is EngineOutcome.Cancelled ->
+                    BackupRun(
+                        clock(),
+                        if (pauseRequested) BackupRunEnd.Paused else BackupRunEnd.Cancelled,
+                        outcome.copied,
+                        left,
+                    )
+            }
+        history?.add(run)
+    }
+
+    private suspend fun copy(
+        schedule: BackupSchedule,
+        runAttemptCount: Int,
+        chosen: Set<Long>?,
+        onProgress: (done: Int, total: Int, currentName: String?) -> Unit,
+    ): EngineOutcome {
         cancelRequested = false
+        pauseRequested = false
+        // The counts of the previous run must not be taken for this one if it stops before copying.
+        status.update { it.copy(itemsCopied = 0, itemsFailed = 0, progressDone = 0, progressTotal = 0, startedAt = null, currentName = null) }
         val profile = profiles().firstOrNull { it.id == schedule.profileId }
             ?: return attention(BackupAttentionReason.Unsupported)
         if (!networkAllowed()) return attention(BackupAttentionReason.Permission)
@@ -78,6 +152,8 @@ class ScheduledBackupEngine(
         var failed = 0
         var bytes = 0L
         var finished = false
+        // Connecting can take a while: the screen says that it began.
+        status.update { it.copy(state = BackupRunState.Running, attention = null) }
         try {
             val connection =
                 try {
@@ -85,18 +161,23 @@ class ScheduledBackupEngine(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    if (e is RemoteStorageException) unfinished?.add(e.residualNames)
                     return fail(e, runAttemptCount, token)
                 }
             connection.use { conn ->
-                if (!conn.capabilities.atomicPublish) {
-                    return attention(BackupAttentionReason.Unsupported)
+                unfinished?.add(conn.residualNames)
+                conn.publishingProblem?.let {
+                    return attention(
+                        if (it == RemoteFailure.PERMISSION) BackupAttentionReason.Refused
+                        else BackupAttentionReason.Unsupported
+                    )
                 }
                 val ledger0 = ledgers.load(profile.id)
                 var ledger = ledger0
                 val todo =
                     select(
-                        source.candidates(),
-                        schedule.scope,
+                        source.candidates().filter { chosen == null || it.mediaStoreId in chosen },
+                        if (chosen == null) schedule.scope else BackupScope(BackupScopeKind.All),
                         ledger,
                         status.status.value.lastSuccessAt,
                         locationGranted(),
@@ -111,6 +192,7 @@ class ScheduledBackupEngine(
                         bytesCopied = 0,
                         progressDone = 0,
                         progressTotal = total,
+                        startedAt = clock(),
                     )
                 }
                 try {
@@ -121,6 +203,7 @@ class ScheduledBackupEngine(
                         val withLocation = previous != null && previous.locationStripped
                         val name = remoteName(c, withLocation)
                         onProgress(index, total, name)
+                        status.update { it.copy(currentName = c.displayName) }
                         try {
                             val result = uploadOne(conn, c, name, token, withLocation)
                             if (result.bytes >= 0) {
@@ -181,6 +264,7 @@ class ScheduledBackupEngine(
                     if (cancelRequested) return cancelled(copied, failed, bytes)
                     throw e
                 }
+                sendSettings(conn)
                 val now = clock()
                 status.update {
                     it.copy(
@@ -194,6 +278,7 @@ class ScheduledBackupEngine(
                         pending = failed,
                         progressDone = total,
                         progressTotal = total,
+                        currentName = null,
                     )
                 }
                 finished = true
@@ -204,16 +289,41 @@ class ScheduledBackupEngine(
         } finally {
             cancellation = null
             if (!finished && status.status.value.state == BackupRunState.Running) {
-                // Cancelled or crashed mid-run: restore a non-running state with the partial counts.
-                status.update { it.copy(state = BackupRunState.Idle, lastRunAt = clock()) }
+                // Cancelled or crashed mid-run: restore a non-running state with the partial counts. Never one that
+                // reads as finished.
+                status.update {
+                    it.copy(
+                        state =
+                            when {
+                                pauseRequested -> BackupRunState.Paused
+                                cancelRequested -> BackupRunState.Stopped
+                                else -> BackupRunState.Failed
+                            },
+                        pending = (it.progressTotal - it.itemsCopied).coerceAtLeast(0),
+                        lastRunAt = clock(),
+                        currentName = null,
+                    )
+                }
             }
+        }
+    }
+
+    /** The photos are there whatever happens to this; the next run tries it again. */
+    private suspend fun sendSettings(connection: RemoteConnection) {
+        try {
+            settings?.send(connection, unfinished)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
         }
     }
 
     private fun cancelled(copied: Int, failed: Int, bytes: Long): EngineOutcome {
         status.update {
             it.copy(
-                state = BackupRunState.Idle,
+                state = if (pauseRequested) BackupRunState.Paused else BackupRunState.Stopped,
+                pending = (it.progressTotal - copied).coerceAtLeast(0),
+                currentName = null,
                 lastRunAt = clock(),
                 itemsCopied = copied,
                 itemsFailed = failed,
@@ -244,6 +354,7 @@ class ScheduledBackupEngine(
             val base =
                 it.copy(
                     lastRunAt = clock(),
+                    currentName = null,
                     itemsCopied = copied,
                     itemsFailed = failed,
                     bytesCopied = bytes,
@@ -262,7 +373,11 @@ class ScheduledBackupEngine(
         val outcome =
             when (val kind = classifyFailure(e)) {
                 is FailureKind.NeedsAttention -> EngineOutcome.NeedsAttention(kind.reason)
-                FailureKind.Transient -> EngineOutcome.Retry
+                FailureKind.Transient ->
+                    // Nothing was sent yet, so the place that is wrong is the folder itself.
+                    if (e is RemoteStorageException && e.failure == RemoteFailure.INVALID_PATH)
+                        EngineOutcome.NeedsAttention(BackupAttentionReason.Folder)
+                    else EngineOutcome.Retry
             }
         return finishAborted(outcome, runAttemptCount, 0, 0, 0)
     }
@@ -314,6 +429,7 @@ class ScheduledBackupEngine(
         val staging = ".lightforge-bk-${UUID.randomUUID()}.partial"
         val digest = MessageDigest.getInstance("SHA-256")
         var count = 0L
+        unfinished?.add(listOf(staging))
         input.use { ins ->
             conn.createExclusive(staging).use { out ->
                 val buf = ByteArray(64 * 1024)
@@ -331,6 +447,7 @@ class ScheduledBackupEngine(
         }
         val hex = digest.digest().joinToString("") { "%02x".format(it) }
         conn.publishNoReplace(staging, name, RemoteDigest(count, hex))
+        unfinished?.remove(listOf(staging))
         return UploadResult(count, opened.locationStripped)
     }
 }

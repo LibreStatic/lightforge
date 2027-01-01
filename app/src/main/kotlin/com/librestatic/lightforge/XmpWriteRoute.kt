@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.feature.photos.R as PhotosR
@@ -71,9 +72,9 @@ internal fun XmpConsentDialog(files: Int, skipped: Int, onConfirm: () -> Unit, o
         title = { Text(stringResource(PhotosR.string.xmp_confirm_title)) },
         text = {
             Column {
-                Text(stringResource(PhotosR.string.xmp_confirm_body, files))
+                Text(pluralStringResource(PhotosR.plurals.xmp_confirm_body, files, files))
                 if (skipped > 0) {
-                    Text(stringResource(PhotosR.string.xmp_confirm_skipped, skipped), modifier = Modifier.padding(top = 8.dp))
+                    Text(pluralStringResource(PhotosR.plurals.xmp_confirm_skipped, skipped, skipped), modifier = Modifier.padding(top = 8.dp))
                 }
             }
         },
@@ -87,8 +88,8 @@ internal fun XmpConsentDialog(files: Int, skipped: Int, onConfirm: () -> Unit, o
 @Composable
 private fun xmpOutcomeMessage(outcome: XmpOutcome): String {
     val parts = buildList {
-        val label = if (outcome.kind == XmpOutcomeKind.Undone) PhotosR.string.xmp_result_restored else PhotosR.string.xmp_result_written
-        if (outcome.changed > 0) add(stringResource(label, outcome.changed))
+        val label = if (outcome.kind == XmpOutcomeKind.Undone) PhotosR.plurals.xmp_result_restored else PhotosR.plurals.xmp_result_written
+        if (outcome.changed > 0) add(pluralStringResource(label, outcome.changed, outcome.changed))
         if (outcome.skippedFormat > 0) add(stringResource(PhotosR.string.xmp_result_skipped, outcome.skippedFormat))
         if (outcome.failed > 0) add(stringResource(PhotosR.string.xmp_result_failed, outcome.failed))
     }

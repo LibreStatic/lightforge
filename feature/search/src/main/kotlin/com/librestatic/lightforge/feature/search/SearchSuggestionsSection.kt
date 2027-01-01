@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.search
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,7 +70,8 @@ internal fun SuggestionChipRow(chips: List<SuggestionChip>, icon: ImageVector?, 
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) { chips.forEach { chip(it) } }
     } else {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 16.dp)) {
+        val rowState = rememberLazyListState()
+        LazyRow(Modifier.sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 16.dp)) {
             items(chips) { chip(it) }
         }
     }
@@ -96,7 +99,8 @@ internal fun SuggestionCardRow(cards: List<SuggestionCard>, wrap: Boolean) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) { cards.forEach { entry(it) } }
     } else {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 16.dp)) {
+        val rowState = rememberLazyListState()
+        LazyRow(Modifier.sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 16.dp)) {
             items(cards) { entry(it) }
         }
     }

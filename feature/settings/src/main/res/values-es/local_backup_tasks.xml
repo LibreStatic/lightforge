@@ -1,23 +1,23 @@
 <resources>
     <string name="local_backup_tasks_title">Tareas de copia de seguridad</string>
     <string name="local_backup_task_queued">En cola</string>
-    <string name="local_backup_task_durable_hint">Las tareas continúan fuera de esta pantalla. Pausar conserva las fases completas y los archivos restaurados verificados. Preparar una copia de seguridad reinicia la creación del archivo; un archivo de destino interrumpido se reinicia tras verificarlo. Los archivos privados se conservan hasta quitar su historial.</string>
+    <string name="local_backup_task_durable_hint">Las copias siguen en marcha al salir de esta pantalla. Al pausar se conserva el trabajo ya hecho. Si una copia aún se estaba preparando, esa fase empieza de nuevo. Las copias privadas se quedan hasta que las quites de esta lista.</string>
     <string name="local_backup_tasks_empty">Todavía no hay tareas de copia de seguridad.</string>
     <string name="local_backup_tasks_empty_body">Las copias de seguridad que inicies aparecerán aquí con su progreso.</string>
-    <string name="local_backup_task_action_failed">La acción falló. Revisa el acceso y elige el destino original.</string>
-    <string name="local_backup_task_review_hint">Los archivos y registros modificados o ambiguos se conservan para revisión. No se reemplazan archivos existentes.</string>
-    <string name="local_backup_task_permission_hint">Restablece el acceso al mismo destino y reanuda. Un archivo ausente o inaccesible nunca implica borrarlo.</string>
+    <string name="local_backup_task_action_failed">No funcionó. Comprueba el acceso y elige la misma ubicación que usaste antes.</string>
+    <string name="local_backup_task_review_hint">Los archivos que cambiaron, o de los que la app no está segura, se conservan para que los revises. Los archivos existentes no se reemplazan.</string>
+    <string name="local_backup_task_permission_hint">Vuelve a dar acceso a la misma ubicación y reanuda. Los archivos a los que la app no puede acceder no se consideran borrados.</string>
     <string name="local_backup_task_pause">Pausar</string>
-    <string name="local_backup_task_resume">Reanudar / reintentar</string>
+    <string name="local_backup_task_resume">Reanudar o reintentar</string>
     <string name="local_backup_task_regrant">Restablecer acceso</string>
-    <string name="local_backup_task_inspect">Inspeccionar copia de seguridad</string>
-    <string name="local_backup_task_forget">Quitar historial y archivo privado</string>
-    <string name="local_backup_task_cancel_hint">¿Cancelar esta tarea y retirar sólo sus archivos propios sin modificaciones? Los archivos cambiados se conservan para revisión.</string>
+    <string name="local_backup_task_inspect">Ver copia de seguridad</string>
+    <string name="local_backup_task_forget">Quitar de la lista y borrar la copia privada</string>
+    <string name="local_backup_task_cancel_hint">¿Cancelar esto y quitar solo los archivos que creó y no han cambiado? Los archivos modificados se conservan para que los revises.</string>
     <string name="local_backup_task_keep">Conservar tarea</string>
     <string name="local_backup_task_paused">Pausada</string>
     <string name="local_backup_task_waiting_permission">Esperando acceso</string>
-    <string name="local_backup_task_needs_review">Requiere revisión</string>
-    <string name="local_backup_task_cancelling">Cancelando / limpiando</string>
-    <string name="local_backup_task_completed">Completada y verificada</string>
-    <string name="local_backup_task_corrupt">Tarea ilegible — conservada para revisión</string>
+    <string name="local_backup_task_needs_review">Necesita tu revisión</string>
+    <string name="local_backup_task_cancelling">Cancelando y limpiando</string>
+    <string name="local_backup_task_completed">Terminado y comprobado</string>
+    <string name="local_backup_task_corrupt">No se puede leer esta tarea. Se conservó para que la revises.</string>
 </resources>

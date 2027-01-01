@@ -31,7 +31,7 @@ data class MemoryPersonExclusionEntity(
     val createdAtMillis: Long,
 )
 
-/** Known matches survive analysis deletion but never survive deletion/reuse of the source row. */
+/** Known matches survive analysis deletion but never survive deletion/reuse of the source row: see [AnalysedPhotos]. */
 @Entity(
     tableName = "memory_person_sources",
     primaryKeys = ["ruleId", "volumeName", "mediaStoreId"],
@@ -41,12 +41,6 @@ data class MemoryPersonExclusionEntity(
                 entity = MemoryPersonExclusionEntity::class,
                 parentColumns = ["ruleId"],
                 childColumns = ["ruleId"],
-                onDelete = ForeignKey.CASCADE,
-            ),
-            ForeignKey(
-                entity = MediaItemEntity::class,
-                parentColumns = ["volumeName", "mediaStoreId"],
-                childColumns = ["volumeName", "mediaStoreId"],
                 onDelete = ForeignKey.CASCADE,
             ),
         ],
@@ -101,7 +95,8 @@ interface MemoryExclusionDao {
 
     @Query(
         "INSERT OR IGNORE INTO memory_person_sources (ruleId,volumeName,mediaStoreId) " +
-            MemoryCurrentPersonMatches
+            MemoryCurrentPersonMatches +
+            MemoryServerPersonMatches
     )
     suspend fun captureCurrentPersonMatches()
 }

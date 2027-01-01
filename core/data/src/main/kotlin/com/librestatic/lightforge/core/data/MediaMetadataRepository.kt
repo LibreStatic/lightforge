@@ -2,8 +2,10 @@ package com.librestatic.lightforge.core.data
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.media.MediaDataSource
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.MediaExifEntity
@@ -17,10 +19,21 @@ import com.librestatic.lightforge.core.model.MediaLocation
 import com.librestatic.lightforge.core.model.TechnicalMediaDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.FileNotFoundException
+
+/** What a file says about itself, for a photo or video that is not in the library of the device. */
+data class FileDetails(
+    /** Null when the photo could not be read now, which says nothing about the photo. */
+    val exif: ExifLoadResult?,
+    val technical: TechnicalMediaDetails?,
+)
 
 class MediaMetadataRepository(
     private val resolver: ContentResolver,
@@ -52,7 +65,7 @@ class MediaMetadataRepository(
         val hasValidContainer = try {
             hasValidContainerSignature(media.uri(), media.mimeType)
         } catch (_: FileNotFoundException) {
-            dao.deleteMedia(key.volumeName, key.mediaStoreId)
+            // Reading details must not drop the row; library reconciliation hides it if the file is gone.
             return@withContext ExifLoadResult.MediaUnavailable
         } catch (_: IOException) {
             false
@@ -129,6 +142,48 @@ class MediaMetadataRepository(
         }
     }
 
+    /**
+     * The same details for a file outside the library: the photo at [address], or the video that [video] reads, which is
+     * closed here, also in the middle of a read when the caller goes away. Nothing is saved. What cannot be read is
+     * missing from the result; it never fails.
+     */
+    suspend fun fileDetails(address: Uri, mimeType: String?, video: MediaDataSource? = null): FileDetails = coroutineScope {
+        val reader = TechnicalMetadataReader(resolver)
+        if (video != null) {
+            // Reading waits for the server without looking at the coroutine: closing the source is what ends the wait.
+            val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    video.close()
+                }
+            }
+            try {
+                FileDetails(ExifLoadResult.NotAnImage, withContext(ioDispatcher) { orNull { reader.video(video) } })
+            } finally {
+                closer.cancel()
+            }
+        } else withContext(ioDispatcher) {
+            FileDetails(
+                // The file is the person's own and comes from their server, so its place needs no permission of Android.
+                exif = orNull { readExif(address, locationWasAuthorized = true) }?.let {
+                    ExifLoadResult.Ready(it.entity(MediaKey("file", 0), 0, nowMillis()).details(allowLocation = true), fromCache = false)
+                },
+                technical = orNull { reader.image(address, mimeType, locationAuthorized = true) },
+            )
+        }
+    }
+
+    private inline fun <T : Any> orNull(read: () -> T?): T? =
+        try {
+            read()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("MediaMetadata", "Part of the details of a file could not be read", error)
+            null
+        }
+
     private fun readExif(uri: Uri, locationWasAuthorized: Boolean): ReadExif {
         val exif = resolver.openFileDescriptor(uri, "r")?.use { ExifInterface(it.fileDescriptor) }
             ?: throw IOException("Media is unavailable")
@@ -174,7 +229,7 @@ class MediaMetadataRepository(
     }
 
     private fun MediaItemEntity.uri(): Uri {
-        val collection = if (mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) {
+        val collection = if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(volumeName, mediaStoreId, mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO)) {
             MediaStore.Video.Media.getContentUri(volumeName)
         } else {
             MediaStore.Images.Media.getContentUri(volumeName)

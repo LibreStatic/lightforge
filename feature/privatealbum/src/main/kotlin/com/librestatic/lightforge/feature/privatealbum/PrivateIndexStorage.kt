@@ -26,6 +26,7 @@ internal class PrivateIndexStorage(
     private val database = context.getDatabasePath(name)
     internal val staging = File(database.path + ".encrypting")
 
+    /** Returns what opens the index, see [PrivateIndexConnectionKey]. The caller clears it. */
     fun prepare(): ByteArray = synchronized(processLock) {
         System.loadLibrary("sqlcipher")
         require(name.matches(Regex("[A-Za-z0-9._-]+")) && name != "." && name != "..")
@@ -39,6 +40,7 @@ internal class PrivateIndexStorage(
                 requireRegularOrAbsent(File(database.path + suffix))
                 requireRegularOrAbsent(File(staging.path + suffix))
             }
+            check(!PrivateAlbumStartOver.markerFile(context, name).exists()) { "The previous private album is not deleted yet" }
             val initialization = File(context.noBackupFilesDir, "$name.index-creating")
             requireRegularOrAbsent(initialization)
             if (!database.exists()) {
@@ -56,19 +58,18 @@ internal class PrivateIndexStorage(
                 }
             }
             val plaintext = database.exists() && isPlaintext(database)
-            val key = PrivateIndexKey(context, name).loadOrCreate(!database.exists() || plaintext)
+            val password = PrivateIndexKey(context, name).loadOrCreate(!database.exists() || plaintext)
             try {
                 checkpoint(Stage.KeyDurable)
-                if (initialization.exists()) initialize(key, initialization)
-                if (plaintext) convert(key)
-                else if (database.exists()) {
+                if (plaintext && !initialization.exists()) convert(password)
+                val key = PrivateIndexConnectionKey(context, name).derive(password)
+                try {
+                    if (initialization.exists()) initialize(key, initialization)
                     // Wrong key/corruption must fail before Room (or recovery) creates any state.
-                    open(database, key, SQLiteDatabase.OPEN_READONLY).use { db ->
-                        verifyIntegrity(db)
-                    }
-                }
-                key
-            } catch (failure: Throwable) { key.fill(0); throw failure }
+                    else open(database, key, SQLiteDatabase.OPEN_READONLY).use(::verifyIntegrity)
+                    key
+                } catch (failure: Throwable) { key.fill(0); throw failure }
+            } finally { password.fill(0) }
         } }
     }
 
@@ -78,6 +79,55 @@ internal class PrivateIndexStorage(
         RandomAccessFile(lock, "rw").use { file -> file.channel.lock().use {
             PrivateIndexKey(context, name).protect(authenticatedAlias)
         } }
+    }
+
+    /** Keeps every other opener of this index out, in this process and in others. Not reentrant. */
+    fun <T> exclusively(block: () -> T): T = synchronized(processLock) {
+        System.loadLibrary("sqlcipher")
+        val lock = File(context.noBackupFilesDir, "$name.index-migration.lock")
+        requireRegularOrAbsent(lock)
+        RandomAccessFile(lock, "rw").use { file -> file.channel.lock().use { block() } }
+    }
+
+    /** An index that was not converted yet opens without any key. */
+    fun isEncrypted(): Boolean {
+        requireRegularOrAbsent(database)
+        return database.exists() && !isPlaintext(database)
+    }
+
+    /** Reads which keys protect the media, without Room and without changing the index. */
+    fun readMasterAliases(): PrivateMasterAliases? {
+        listOf("", "-wal", "-shm", "-journal").forEach { requireRegularOrAbsent(File(database.path + it)) }
+        if (!database.exists() || isPlaintext(database)) return null
+        val password = PrivateIndexKey(context, name).loadOrCreate(false)
+        val key = try { PrivateIndexConnectionKey(context, name).derive(password) } finally { password.fill(0) }
+        try {
+            open(database, key, SQLiteDatabase.OPEN_READONLY).use { db ->
+                val master = db.rawQuery("SELECT keyAlias FROM private_album_metadata WHERE id = 0", null)
+                    .use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+                val hasJobs = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='private_key_protection'", null)
+                    .use { it.moveToFirst() }
+                if (!hasJobs) return PrivateMasterAliases(master)
+                return db.rawQuery("SELECT sourceAlias, targetAlias, committed FROM private_key_protection WHERE id = 0", null).use {
+                    if (!it.moveToFirst()) PrivateMasterAliases(master)
+                    else if (it.getInt(2) != 0) PrivateMasterAliases(master, previous = if (it.isNull(0)) null else it.getString(0))
+                    else PrivateMasterAliases(master, pending = it.getString(1))
+                }
+            }
+        } finally { key.fill(0) }
+    }
+
+    /** Only for an album that can never open again. The caller holds [exclusively]. */
+    fun deleteIndex() {
+        val initialization = File(context.noBackupFilesDir, "$name.index-creating")
+        val owned = listOf(".encrypting", ".initializing", "").flatMap { part ->
+            listOf("-wal", "-shm", "-journal", "").map { File(database.path + part + it) }
+        } + initialization + PrivateIndexConnectionKey.file(context, name).let { listOf(it, File(it.path + ".new")) }
+        owned.forEach { file ->
+            requireRegularOrAbsent(file)
+            check(!file.exists() || file.delete()) { "Private index cleanup requires retry" }
+        }
+        database.parentFile?.takeIf(File::isDirectory)?.let(::syncDirectory)
     }
 
     private fun initialize(key: ByteArray, marker: File) {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tap_sides">Toucher les côtés pour changer de photo</string>
+    <string name="settings_tap_sides_summary">Toucher près du bord gauche ou droit de l’écran affiche la photo ou la vidéo précédente ou suivante.</string>
+    <string name="settings_one_to_one_zoom">Deux doubles appuis pour la taille réelle</string>
+    <string name="settings_one_to_one_zoom_summary">Le premier double appui agrandit, le deuxième affiche la photo à sa taille réelle et le troisième revient au départ.</string>
+    <string name="settings_one_finger_zoom">Zoomer avec un doigt</string>
+    <string name="settings_one_finger_zoom_summary">Appuyez deux fois, gardez le doigt posé et déplacez-le vers le haut ou le bas.</string>
+    <string name="settings_video_tap_times">Toucher les temps d’une vidéo pour avancer ou reculer</string>
+    <string name="settings_video_tap_times_summary">Touchez le temps écoulé d’une vidéo pour reculer, ou sa durée totale pour avancer.</string>
+    <string name="settings_video_drag_seek">Glisser sur le côté pour parcourir une vidéo</string>
+    <string name="settings_video_drag_seek_summary">Avec cette option, glisser sur le côté sur une vidéo ne passe pas à une autre. Touchez les côtés de l’écran ou utilisez la bande.</string>
+    <string name="settings_summary_tap_sides">Appuis sur les côtés</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_show_memories">Show memories at the top of Photos</string>
+    <string name="settings_show_memories_summary">Cards with photos from this day in other years, and selfies.</string>
+    <string name="settings_hidden_memories">Show hidden cards again</string>
+    <plurals name="settings_hidden_memories_count">
+        <item quantity="one">%d hidden card</item>
+        <item quantity="other">%d hidden cards</item>
+    </plurals>
+</resources>

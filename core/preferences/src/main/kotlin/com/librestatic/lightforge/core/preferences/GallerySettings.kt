@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.preferences
 
+import com.librestatic.lightforge.core.model.AudioKind
 import java.io.Serializable
 
 data class GallerySettings(
@@ -13,13 +14,16 @@ data class GallerySettings(
     val analysis: AnalysisSettings = AnalysisSettings(),
     val appearance: AppearanceSettings = AppearanceSettings(),
     val slideshow: SlideshowSettings = SlideshowSettings(),
+    val audio: AudioSettings = AudioSettings(),
+    val navigationPanel: NavigationPanelSettings = NavigationPanelSettings(),
 ) {
     companion object {
         const val CurrentSchemaVersion = 5
     }
 }
 
-enum class LibrarySort { DateTaken, DateModified, Name, Size }
+/** [Name] reads numbers by value ("IMG 2" before "IMG 10"); [NameExact] goes character by character. */
+enum class LibrarySort { DateTaken, DateModified, Name, NameExact, Path, Size, Random }
 enum class LibraryFilter { All, Images, Videos, Animated, Raw }
 enum class LibraryGrouping { Day, Month, Year, None }
 enum class FolderSelectionMode { AllExceptExcluded, OnlyIncluded }
@@ -56,6 +60,15 @@ data class LibrarySettings(
     val groupBurstsAutomatically: Boolean = true,
     /** Posts a "Import photos" notification when a camera is plugged in; off by default. */
     val offerImportOnCameraConnect: Boolean = false,
+    /** Which shuffle [LibrarySort.Random] shows, so the order holds until it is chosen again; 0 in every other order. */
+    val shuffleSeed: Long = 0,
+)
+
+/** Orders the library by [sort]; choosing [LibrarySort.Random], even again, shuffles anew. */
+fun LibrarySettings.withSort(sort: LibrarySort, ascending: Boolean = this.ascending): LibrarySettings = copy(
+    sort = sort,
+    ascending = ascending,
+    shuffleSeed = if (sort == LibrarySort.Random) kotlin.random.Random.nextLong(1, Long.MAX_VALUE) else 0,
 )
 
 sealed interface FolderSelectionTarget : Serializable {
@@ -159,7 +172,7 @@ data class PlaybackSettings(
     val viewerHdrPhotos: Boolean = true,
     /** Look around photo spheres by moving the phone (rotation vector sensor); off until the user turns it on. */
     val sphereGyro: Boolean = false,
-    val videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
+    val videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.Filmstrip,
     val frameInterpolationEngine: FrameInterpolationEngine = FrameInterpolationEngine.Automatic,
     /** Speed chosen in the viewer's speed picker; applies to every video until changed. */
     val videoPlaybackSpeed: Float = 1f,
@@ -199,6 +212,38 @@ data class SlideshowSettings(
     companion object {
         /** Seconds each photo stays on screen, shortest first. */
         val IntervalSeconds: List<Int> = listOf(3, 5, 10, 30)
+    }
+}
+
+/** One set of choices for the audio of the device and of the servers. */
+data class AudioSettings(
+    /** Show audio among photos and videos too; off keeps it in its own Audio filter. */
+    val mixIntoLibrary: Boolean = false,
+    /** Tapping an audio file goes on with the rest of its folder; off plays only that file. */
+    val queueFolder: Boolean = true,
+    /** The kinds of audio that are shown; never empty. */
+    val kinds: Set<AudioKind> = AudioKind.Default,
+    /** Copy audio files in backups too. */
+    val includeInBackups: Boolean = false,
+)
+
+/** The side of the window the floating navigation panel sits on. */
+enum class NavigationPanelSide { Right, Left }
+
+/** What the floating navigation panel does while the content is scrolled. */
+enum class NavigationPanelScroll { Hide, Dim, Keep }
+
+/** The floating panel with Photos, Collections, Create and Search. */
+data class NavigationPanelSettings(
+    val side: NavigationPanelSide = NavigationPanelSide.Right,
+    val namesAtStart: Boolean = true,
+    val namesOnChange: Boolean = true,
+    val onScroll: NavigationPanelScroll = NavigationPanelScroll.Hide,
+    val dimWhenIdle: Boolean = true,
+    val idleSeconds: Int = 5,
+) {
+    companion object {
+        val IdleSeconds = listOf(3, 5, 10, 30)
     }
 }
 
@@ -255,6 +300,10 @@ data class GestureSettings(
     val videoSeek: Boolean = true,
     val rotatePhotos: Boolean = true,
     val photoMaxZoom: Float = 8f,
+    /** Open panoramas filling the screen height at their left edge instead of whole. */
+    val panoramasFillScreen: Boolean = false,
+    /** Photo editor: a zoomed photo can be moved past the edges of the screen. Off stops it at its own edges. */
+    val movePhotoPastEdges: Boolean = true,
     val videoMaxZoom: Float = 4f,
     val videoSkipSeconds: Int = 10,
     /** Swipe up from the middle of the viewer to open Details. */
@@ -270,6 +319,16 @@ data class GestureSettings(
     val videoDoubleTapCenter: VideoDoubleTapAction = VideoDoubleTapAction.Zoom,
     val videoDoubleTapRight: VideoDoubleTapAction = VideoDoubleTapAction.SeekForward,
     val videoTwoFingerPlayPause: Boolean = true,
+    /** Tap near the left or right side of the viewer for the previous or next item. */
+    val tapSidesToChange: Boolean = true,
+    /** A second double tap on a photo shows its real size; the third one goes back. */
+    val oneToOneZoom: Boolean = false,
+    /** Double tap, keep the finger down and move it up or down to zoom. */
+    val oneFingerZoom: Boolean = true,
+    /** Tap the times next to the bar of a video to skip back or forward. */
+    val videoTapTimesToSkip: Boolean = true,
+    /** Drag sideways on a video to move through it, instead of changing to another item. */
+    val videoDragToSeek: Boolean = false,
 ) {
     companion object {
         val VideoFastSpeeds: List<Float> = listOf(1.5f, 2f, 3f, 4f)
@@ -291,13 +350,33 @@ data class GestureSettings(
 
 data class ThumbnailSettings(
     val cropToFill: Boolean = true,
+    /** Give the photos the on-device analysis finds most interesting a larger tile in the timeline. */
+    val featurePhotos: Boolean = true,
     val animateMedia: Boolean = false,
     val showVideoDuration: Boolean = true,
     val showFileType: Boolean = true,
     val markFavorites: Boolean = true,
     /** Explicit grid column count ([MinGridColumns]..[MaxGridColumns]), or [AutoGridColumns] to follow the window width. */
     val gridColumns: Int = AutoGridColumns,
+    /**
+     * Every grid except Photos shows the file name and a second line under each tile; off gives them all the
+     * plain look of Photos.
+     */
+    val showTileDetails: Boolean = false,
+    /** Each screen of the device keeps its own count in [gridScreens]; off uses [gridColumns] everywhere. */
+    val gridColumnsPerScreen: Boolean = true,
+    /** The screens the app has been shown on. Device-local: never exported. See [columnsOn]. */
+    val gridScreens: List<GridScreenColumns> = emptyList(),
+    /** How far apart the photos of a grid are. */
+    val spacing: GridSpacing = GridSpacing.Small,
+    /** Round the corners of the photos and folders of a grid. */
+    val roundedCorners: Boolean = false,
+    /** The row of cards with memories at the top of Photos. */
+    val showMemories: Boolean = true,
 )
+
+/** Stored by name. */
+enum class GridSpacing { None, Small, Medium, Large }
 
 /** Sentinel for [ThumbnailSettings.gridColumns]: pick columns from the available width. */
 const val AutoGridColumns = 0
@@ -338,6 +417,11 @@ data class OperationSettings(
     val startScreen: StartScreen = StartScreen.Photos,
     /** Advanced mode: absolute paths of folders the user asked to add to the library even though MediaStore does not index them. */
     val scannedFolders: Set<String> = emptySet(),
+    /**
+     * Photo editor: go back right away on Save copy and let the copy finish in the background, with a placeholder
+     * tile in Photos. Off holds the person on the editor until the copy is ready and shown.
+     */
+    val saveEditsInBackground: Boolean = true,
 )
 
 /** The surface the app opens on. [key] is persisted: never rename it. */

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="document_auto_title">Archivado automático</string>
-    <string name="document_auto_explanation">Los documentos coincidentes salen de Fotos, pero siguen en Documentos y álbumes. Los originales quedan en este dispositivo. Se omiten favoritos y fotos excluidas. Conservar y deshacer se aplican a la versión actual.</string>
+    <string name="document_auto_explanation">Los documentos que coinciden salen de Fotos pero siguen en Documentos y en los álbumes. Los originales se quedan en este dispositivo. Se omiten los favoritos y las fotos excluidas.</string>
     <string name="document_auto_enabled">El archivado automático está activo</string>
     <string name="document_auto_paused">El archivado automático está pausado</string>
     <string name="document_auto_age">Antigüedad de la foto</string>
@@ -10,8 +10,8 @@
     <string name="document_auto_pause">Pausar archivado automático</string>
     <string name="document_auto_undo">Deshacer último lote y pausar</string>
     <string name="document_auto_preview">Fotos para archivar: %1$d</string>
-    <string name="document_auto_future">Confirma este lote y futuras coincidencias. Las comprobaciones locales se ejecutan aproximadamente cada 15 minutos, según Android y la batería. Sin nube ni nuevos análisis.</string>
-    <string name="document_auto_more">Esta vista muestra las primeras 100 coincidencias. Las demás se procesarán en lotes posteriores.</string>
+    <string name="document_auto_future">Confirma este lote y las coincidencias futuras. El teléfono busca nuevas de vez en cuando si la batería lo permite. No se envía nada a internet.</string>
+    <string name="document_auto_more">Esta vista previa muestra las primeras 100 coincidencias. El resto se procesa en tandas posteriores.</string>
     <string name="document_auto_empty">No hay coincidencias ahora. Puedes activar la regla para futuras fotos.</string>
     <string name="document_auto_keep">Conservar en Fotos</string>
     <string name="document_auto_confirm">Archivar y activar regla</string>

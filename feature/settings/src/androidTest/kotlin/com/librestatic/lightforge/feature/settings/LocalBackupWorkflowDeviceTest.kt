@@ -124,7 +124,7 @@ class LocalBackupWorkflowDeviceTest {
                 .onNodeWithText(context.getString(
                     R.string.local_backup_summary,
                     context.resources.getQuantityString(R.plurals.local_backup_originals, 2, 2),
-                    context.resources.getQuantityString(R.plurals.local_backup_bytes, 400003, 400003L),
+                    android.text.format.Formatter.formatShortFileSize(context, 400003L),
                 ))
                 .performScrollTo()
                 .assertIsDisplayed()

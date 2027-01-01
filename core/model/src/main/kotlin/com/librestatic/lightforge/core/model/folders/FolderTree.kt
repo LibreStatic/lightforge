@@ -1,5 +1,17 @@
 package com.librestatic.lightforge.core.model.folders
 
+/** One of the pictures that stand for a folder. */
+data class FolderPicture(val mediaStoreId: Long, val sortMillis: Long) {
+    companion object {
+        const val PerFolder = 3
+
+        /** The newest of all, newest first. */
+        fun newest(pictures: Collection<FolderPicture>): List<FolderPicture> =
+            if (pictures.isEmpty()) emptyList()
+            else pictures.distinct().sortedWith(compareByDescending(FolderPicture::sortMillis).thenByDescending(FolderPicture::mediaStoreId)).take(PerFolder)
+    }
+}
+
 /** Facts about the items stored directly in one folder. */
 data class FolderStats(
     val bucketId: Long?,
@@ -15,6 +27,10 @@ data class FolderStats(
     val isHidden: Boolean = false,
     /** A directory on disk with no media at all; advanced mode only. */
     val isEmptyDirectory: Boolean = false,
+    /** When the last changed item was changed; 0 when unknown. */
+    val maxModifiedMillis: Long = 0,
+    /** Up to [FolderPicture.PerFolder] items that can be shown, newest first. */
+    val newest: List<FolderPicture> = emptyList(),
 )
 
 /** Sums over a folder and everything below it. Dates are null when the subtree has no items. */
@@ -27,6 +43,9 @@ data class FolderTotals(
     val maxSortMillis: Long?,
     val coverMediaStoreId: Long?,
     val isAvailable: Boolean,
+    val maxModifiedMillis: Long? = null,
+    /** As [FolderStats.newest], from the whole subtree. */
+    val newest: List<FolderPicture> = emptyList(),
 ) {
     operator fun plus(other: FolderTotals): FolderTotals {
         val newerIsOther = (other.maxSortMillis ?: Long.MIN_VALUE) > (maxSortMillis ?: Long.MIN_VALUE)
@@ -39,6 +58,8 @@ data class FolderTotals(
             maxSortMillis = listOfNotNull(maxSortMillis, other.maxSortMillis).maxOrNull(),
             coverMediaStoreId = if (newerIsOther || coverMediaStoreId == null) other.coverMediaStoreId ?: coverMediaStoreId else coverMediaStoreId,
             isAvailable = isAvailable || other.isAvailable,
+            maxModifiedMillis = listOfNotNull(maxModifiedMillis, other.maxModifiedMillis).maxOrNull(),
+            newest = FolderPicture.newest(newest + other.newest),
         )
     }
 
@@ -55,6 +76,8 @@ data class FolderTotals(
             maxSortMillis = stats.maxSortMillis.takeIf { stats.directCount > 0 },
             coverMediaStoreId = stats.coverMediaStoreId,
             isAvailable = stats.isAvailable,
+            maxModifiedMillis = stats.maxModifiedMillis.takeIf { it > 0 },
+            newest = stats.newest,
         )
     }
 }

@@ -1,9 +1,10 @@
 package com.librestatic.lightforge.feature.search
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -19,13 +20,13 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -76,26 +77,38 @@ internal fun List<SearchMatchReason>.describe(): String? {
     return stringResource(R.string.search_result_reasons, labels.joinToString())
 }
 
-/** The strongest reason as a small icon on the thumbnail; the label is spoken through the tile's description. */
+/**
+ * Why a result matched, always exactly one line: the text found in the photo around the match when there is
+ * some, or the names of the reasons. Without any reason the line stays empty; the tile
+ * reserves its height either way.
+ */
 @Composable
-internal fun ReasonBadge(kind: Kind, modifier: Modifier = Modifier) {
-    Surface(
-        modifier,
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Icon(kind.icon(), contentDescription = null, Modifier.padding(4.dp).size(14.dp))
+internal fun ReasonLine(reasons: List<SearchMatchReason>, modifier: Modifier = Modifier) {
+    val found = reasons.firstOrNull { it.snippet != null }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val icon = (found ?: reasons.firstOrNull())?.kind?.icon()
+        if (icon == null) Spacer(Modifier.size(14.dp))
+        else Icon(icon, contentDescription = null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(4.dp))
+        val labels = reasons.map { it.kind.label() }
+        Text(
+            // A line that only fits a few words must show the match itself, so little text goes in front of it.
+            if (found != null) highlighted(found.windowed(lead = 4)) else AnnotatedString(labels.joinToString()),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            minLines = 1,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** The OCR text around the match, the matched words in bold on a tertiary container. */
+/** The text of [reason] on one line, the matched words in bold on a tertiary container. */
 @Composable
-internal fun ReasonSnippet(full: SearchMatchReason, modifier: Modifier = Modifier) {
-    val reason = full.windowed()
-    val snippet = reason.snippet ?: return
+private fun highlighted(reason: SearchMatchReason): AnnotatedString {
+    val snippet = reason.snippet.orEmpty()
     val scheme = MaterialTheme.colorScheme
-    val text = buildAnnotatedString {
+    return buildAnnotatedString {
         val oneLine = snippet.replace('\n', ' ')
         var at = 0
         reason.highlights.filter { it.last < oneLine.length }.forEach { range ->
@@ -106,9 +119,5 @@ internal fun ReasonSnippet(full: SearchMatchReason, modifier: Modifier = Modifie
             at = range.last + 1
         }
         append(oneLine.substring(at))
-    }
-    Row(modifier, verticalAlignment = Alignment.Top) {
-        Icon(Kind.Ocr.icon(), contentDescription = null, Modifier.padding(top = 2.dp, end = 4.dp).size(14.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

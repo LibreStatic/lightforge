@@ -1,13 +1,13 @@
 <resources>
     <string name="manual_recovery_committed">Esta recordação já foi salva</string>
-    <string name="manual_recovery_missing">A recordação não foi salva</string>
-    <string name="manual_recovery_conflict">O rascunho é diferente da recordação salva</string>
+    <string name="manual_recovery_missing">Não foi possível salvar a recordação</string>
+    <string name="manual_recovery_conflict">Já existe outra versão salva desta recordação</string>
     <string name="manual_recovery_unavailable">Não foi possível verificar se foi salva</string>
     <string name="manual_recovery_dismiss_info">Suas fotos não serão apagadas</string>
     <string name="manual_recovery_open">Abrir recordação</string>
     <string name="manual_recovery_retry">Salvar agora</string>
     <string name="manual_recovery_check">Tentar de novo</string>
-    <string name="manual_recovery_dismiss">Descartar rascunho</string>
+    <string name="manual_recovery_dismiss">Descartar</string>
     <string name="manual_recovery_later">Mais tarde</string>
     <string name="manual_recovery_untitled">Recordação sem título</string>
     <plurals name="manual_recovery_photo_count"><item quantity="one">%1$d foto</item><item quantity="many">%1$d fotos</item><item quantity="other">%1$d fotos</item></plurals>

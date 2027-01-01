@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_stack_main_photo">Foto principale</string>
+    <string name="photo_stack_options">Cambia la foto principale o modifica la pila</string>
+    <string name="photo_stack_position">Foto %1$d di %2$d</string>
+    <string name="photo_stack_position_main">Foto principale, %1$d di %2$d</string>
+    <string name="photo_stack_set_main">Imposta come principale</string>
+    <string name="photo_stack_keep_only">Conserva questa, elimina le altre</string>
+    <string name="photo_stack_remove">Rimuovi dalla pila</string>
+    <string name="photo_stack_ungroup">Non raggruppare più</string>
+    <string name="photo_stack_select_several">Seleziona più foto</string>
+    <string name="photo_stack_manage">Gestisci le pile</string>
+    <string name="photo_stack_keep_only_body">La foto che stai guardando resta dov’è. Puoi recuperare le altre dal cestino.</string>
+    <string name="photo_stack_keep_only_confirm">Sposta nel cestino</string>
+    <string name="photo_stack_main_changed">Foto principale cambiata</string>
+    <string name="photo_stack_removed">Foto rimossa dalla pila</string>
+    <string name="photo_stack_ungrouped">Le foto non sono più in una pila</string>
+    <string name="photo_stack_view">Visualizza</string>
+    <string name="photo_stack_undo">Annulla</string>
+    <string name="photo_stack_failed">Non ha funzionato. Forse la pila è cambiata. Riprova.</string>
+    <string name="photo_stack_unavailable">Queste foto non sono disponibili al momento.</string>
+    <string name="photo_stack_select_title">Foto in questa pila</string>
+    <plurals name="photo_stack_keep_only_title">
+        <item quantity="one">Spostare %1$d foto nel cestino?</item>
+        <item quantity="many">Spostare %1$d foto nel cestino?</item>
+        <item quantity="other">Spostare %1$d foto nel cestino?</item>
+    </plurals>
+    <plurals name="photo_stack_created">
+        <item quantity="one">%1$d foto impilata</item>
+        <item quantity="many">%1$d foto impilate</item>
+        <item quantity="other">%1$d foto impilate</item>
+    </plurals>
+</resources>

@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.core.model.folders
 
+import com.librestatic.lightforge.core.model.NaturalOrder
+
 private class MutableFolderNode<T>(
     val volumeName: String,
     val relativePath: String?,
@@ -76,30 +78,4 @@ fun normalizeFolderPath(value: String?): String? {
 }
 
 /** Case-insensitive order where digit runs compare numerically: "img2" < "img10". */
-val NaturalNameOrder: Comparator<String> = Comparator { a, b ->
-    var i = 0
-    var j = 0
-    while (i < a.length && j < b.length) {
-        if (a[i].isDigit() && b[j].isDigit()) {
-            var ie = i
-            while (ie < a.length && a[ie].isDigit()) ie++
-            var je = j
-            while (je < b.length && b[je].isDigit()) je++
-            val x = a.substring(i, ie).trimStart('0')
-            val y = b.substring(j, je).trimStart('0')
-            val byLength = x.length.compareTo(y.length)
-            if (byLength != 0) return@Comparator byLength
-            val byDigits = x.compareTo(y)
-            if (byDigits != 0) return@Comparator byDigits
-            i = ie
-            j = je
-        } else {
-            val byChar = a[i].lowercaseChar().compareTo(b[j].lowercaseChar())
-            if (byChar != 0) return@Comparator byChar
-            i++
-            j++
-        }
-    }
-    val rest = (a.length - i).compareTo(b.length - j)
-    if (rest != 0) rest else String.CASE_INSENSITIVE_ORDER.compare(a, b).let { if (it != 0) it else a.compareTo(b) }
-}
+val NaturalNameOrder: Comparator<String> = NaturalOrder.Total

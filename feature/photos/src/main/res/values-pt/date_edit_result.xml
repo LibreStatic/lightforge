@@ -6,11 +6,11 @@
     <string name="date_edit_undo">Desfazer</string>
     <string name="date_edit_result_changed">Alteradas: %d</string>
     <string name="date_edit_result_restored">Restauradas: %d</string>
-    <string name="date_edit_result_index_only">Somente no Lightforge: %d</string>
-    <string name="date_edit_result_unsupported">Ignoradas, formato não compatível: %d</string>
-    <string name="date_edit_result_read_only">Ignoradas, somente leitura: %d</string>
-    <string name="date_edit_result_io_error">Ignoradas, não foi possível gravar: %d</string>
-    <string name="date_edit_result_location_access">Ignoradas, é necessário acesso à localização para mantê-la: %d</string>
+    <string name="date_edit_result_index_only">Alterado apenas no Lightforge: %d</string>
+    <string name="date_edit_result_unsupported">Ignorados, o tipo de arquivo não guarda data: %d</string>
+    <string name="date_edit_result_read_only">Ignorados, o arquivo não pode ser editado: %d</string>
+    <string name="date_edit_result_io_error">Ignorados, não foi possível salvar: %d</string>
+    <string name="date_edit_result_location_access">Ignorados, é preciso a permissão de localização para manter o local deles: %d</string>
     <string name="date_edit_result_not_changed">Não alteradas: %d</string>
     <string name="date_edit_result_none">Nenhuma data foi alterada</string>
 </resources>

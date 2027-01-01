@@ -1,9 +1,12 @@
 package com.librestatic.lightforge.feature.collections
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.Color
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
 import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +37,12 @@ import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorRow
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorState
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaTileFrame
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
+import com.librestatic.lightforge.core.designsystem.mediaTileShape
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.core.designsystem.wholePictureRatio
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.thumbnail.*
 import kotlinx.coroutines.CancellationException
@@ -58,6 +67,8 @@ fun PhotoStacksContent(
     groupBursts: Boolean? = null,
     onGroupBurstsChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Shows a saved stack in the viewer; null opens it on this screen. */
+    onOpenStack: ((String) -> Unit)? = null,
 ) {
     var stackId by rememberSaveable { mutableStateOf(initialStackId) }
     var tab by rememberSaveable { mutableStateOf(0) }
@@ -68,6 +79,8 @@ fun PhotoStacksContent(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
     var confirmDissolve by remember { mutableStateOf(false) }
+    // The stack whose menu in the list asked for a new name or to be taken apart.
+    var menuStack by remember { mutableStateOf<PhotoStackEntity?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
@@ -91,10 +104,15 @@ fun PhotoStacksContent(
         selectedKey = null
         comparing = false
         renaming = false
+        menuStack = null
         error = null
     }
+    fun endComparison() {
+        // With the viewer in charge of single stacks, comparing is all this screen does with one.
+        if (onOpenStack != null && preview == null) home() else comparing = false
+    }
     fun back() {
-        if (comparing) comparing = false
+        if (comparing) endComparison()
         else if (stackId != null || preview != null) home() else onBack()
     }
     BackHandler { back() }
@@ -128,10 +146,11 @@ fun PhotoStacksContent(
         } ?: photos.firstOrNull()
     val selected = photos.firstOrNull { it.key().stackKey() == selectedKey } ?: cover
     LaunchedEffect(comparing) { if (comparing) listState.animateScrollToItem(1) }
-    if (renaming && stack != null) {
-        val current = stack!!
+    val editedStack = menuStack ?: stack
+    if (renaming && editedStack != null) {
+        val current = editedStack
         AlertDialog(
-            onDismissRequest = { renaming = false },
+            onDismissRequest = { renaming = false; menuStack = null },
             title = { Text(stringResource(R.string.stacks_rename)) },
             text = {
                 OutlinedTextField(
@@ -150,6 +169,7 @@ fun PhotoStacksContent(
                         mutate {
                             repository.rename(current.stackId, current.revision, title)
                             renaming = false
+                            menuStack = null
                         }
                     },
                 ) {
@@ -157,16 +177,16 @@ fun PhotoStacksContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { renaming = false }) {
+                TextButton(onClick = { renaming = false; menuStack = null }) {
                     Text(stringResource(R.string.stacks_cancel))
                 }
             },
         )
     }
-    if (confirmDissolve && stack != null) {
-        val current = stack!!
+    if (confirmDissolve && editedStack != null) {
+        val current = editedStack
         AlertDialog(
-            onDismissRequest = { confirmDissolve = false },
+            onDismissRequest = { confirmDissolve = false; menuStack = null },
             title = { Text(stringResource(R.string.stacks_unstack)) },
             text = { Text(stringResource(R.string.stacks_unstack_hint)) },
             confirmButton = {
@@ -185,7 +205,7 @@ fun PhotoStacksContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDissolve = false }) {
+                TextButton(onClick = { confirmDissolve = false; menuStack = null }) {
                     Text(stringResource(R.string.stacks_cancel))
                 }
             },
@@ -224,7 +244,7 @@ fun PhotoStacksContent(
                         IconButton(
                             enabled = photos.size >= 2,
                             onClick = {
-                                comparing = !comparing
+                                if (comparing) endComparison() else comparing = true
                                 zoom = 1f
                             },
                             modifier = Modifier.testTag("stack-compare"),
@@ -389,8 +409,11 @@ fun PhotoStacksContent(
                                 Card(
                                     Modifier.fillMaxWidth()
                                         .clickable {
-                                            stackId = row.stack.stackId
-                                            selectedKey = null
+                                            if (onOpenStack != null) onOpenStack(row.stack.stackId)
+                                            else {
+                                                stackId = row.stack.stackId
+                                                selectedKey = null
+                                            }
                                         }
                                         .testTag("saved-stack-${row.stack.stackId}")
                                 ) {
@@ -433,6 +456,29 @@ fun PhotoStacksContent(
                                                     color = MaterialTheme.colorScheme.primary,
                                                 )
                                         }
+                                        if (onOpenStack != null)
+                                            SavedStackMenu(
+                                                stackId = row.stack.stackId,
+                                                canCompare = row.availableCount >= 2,
+                                                enabled = !busy,
+                                                onCompare = {
+                                                    renaming = false
+                                                    menuStack = null
+                                                    selectedKey = null
+                                                    zoom = 1f
+                                                    stackId = row.stack.stackId
+                                                    comparing = true
+                                                },
+                                                onRename = {
+                                                    title = row.stack.title.orEmpty()
+                                                    menuStack = row.stack
+                                                    renaming = true
+                                                },
+                                                onUnstack = {
+                                                    menuStack = row.stack
+                                                    confirmDissolve = true
+                                                },
+                                            )
                                     }
                                 }
                             }
@@ -570,7 +616,7 @@ fun PhotoStacksContent(
                                     },
                             )
                             TextButton(
-                                onClick = { comparing = false },
+                                onClick = { endComparison() },
                                 modifier = Modifier.fillMaxWidth().testTag("stack-close-compare"),
                             ) {
                                 Text(stringResource(R.string.stacks_close_compare))
@@ -614,46 +660,53 @@ fun PhotoStacksContent(
                                 }
                         }
                     item {
+                        val tiles = LocalThumbnailTileSettings.current
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(if (tiles.showDetails) 8.dp else tiles.gap),
                             modifier = Modifier.testTag("stack-filmstrip"),
                         ) {
                             items(photos, key = { it.key().stackKey() }) { photo ->
                                 val active = photo.key() == selected.key()
                                 val name =
                                     photo.media.displayName ?: stringResource(R.string.stacks_photo)
-                                Surface(
-                                    color =
-                                        if (active) MaterialTheme.colorScheme.secondaryContainer
-                                        else MaterialTheme.colorScheme.surfaceContainer,
-                                    contentColor =
-                                        if (active) MaterialTheme.colorScheme.onSecondaryContainer
-                                        else MaterialTheme.colorScheme.onSurface,
-                                    shape = MaterialTheme.shapes.medium,
+                                val press = rememberMediaTilePress()
+                                var shape by remember(photo.key()) { mutableStateOf<Bitmap?>(null) }
+                                val ratio = wholePictureRatio(shape)
+                                MediaTileFrame(
+                                    title = name,
+                                    pictureRatio = ratio,
+                                    press = press,
+                                    supportingLines = 0,
                                     modifier =
                                         Modifier.width(100.dp)
-                                            .clickable { selectedKey = photo.key().stackKey() }
                                             .testTag("stack-photo-${photo.key().stackKey()}")
-                                            .semantics {
+                                            .clearAndSetSemantics {
                                                 this.selected = active
                                                 contentDescription = name
-                                            },
+                                                role = Role.Button
+                                                onClick { selectedKey = photo.key().stackKey(); true }
+                                            }
+                                            .clickable(press.source, press.indication) { selectedKey = photo.key().stackKey() },
                                 ) {
-                                    Column(Modifier.padding(6.dp)) {
-                                        StackImage(
-                                            photo.key(),
-                                            photo.media.generationModified,
-                                            thumbnailLoader,
-                                            Modifier.size(88.dp),
-                                            160,
+                                    StackImage(
+                                        photo.key(),
+                                        photo.media.generationModified,
+                                        thumbnailLoader,
+                                        Modifier.fillMaxSize(),
+                                        256,
+                                        contentScale = if (tiles.cropToFill) ContentScale.Crop else ContentScale.Fit,
+                                        plate = ratio == null,
+                                        onPicture = { shape = it },
+                                    )
+                                    // Two lines, so one of them stands out whatever the photo is like.
+                                    if (active)
+                                        Box(
+                                            Modifier.fillMaxSize()
+                                                .border(3.dp, MaterialTheme.colorScheme.primary, mediaTileShape())
+                                                .padding(3.dp)
+                                                .border(1.dp, MaterialTheme.colorScheme.onPrimary, mediaTileShape())
                                         )
-                                        Text(
-                                            name,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -666,8 +719,15 @@ fun PhotoStacksContent(
                                     val snapshot = preview!!
                                     val key = selected.key()
                                     mutate {
-                                        stackId = repository.save(snapshot, key)
-                                        preview = null
+                                        val savedId = repository.save(snapshot, key)
+                                        if (onOpenStack != null) {
+                                            home()
+                                            tab = 0
+                                            onOpenStack(savedId)
+                                        } else {
+                                            stackId = savedId
+                                            preview = null
+                                        }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().testTag("stack-save"),
@@ -754,29 +814,37 @@ private fun StackImage(
     modifier: Modifier,
     size: Int,
     zoom: Float = 1f,
+    contentScale: ContentScale = ContentScale.Fit,
+    /** Whether something is behind the picture. */
+    plate: Boolean = true,
+    onPicture: (Bitmap?) -> Unit = {},
 ) {
     val request =
         remember(key, generation, size) {
             key?.let { ThumbnailRequest(it, generation, size, size) }
         }
-    val bitmap by
-        produceState<Bitmap?>(null, request, loader) {
-            value = null
+    val picture by
+        produceState(MediaTilePicture(null), request, loader) {
+            value = MediaTilePicture(null)
             try {
-                value = request?.let { loader?.load(it) }
+                value = MediaTilePicture(request?.let { loader?.load(it) })
+                onPicture(value.bitmap)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+                value = MediaTilePicture(null, failed = true)
+            }
         }
     Surface(
         modifier,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = if (plate) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
-            val image = bitmap
+            val image = picture.bitmap
             if (image == null)
-                Icon(
+                if (picture.failed) BrokenMediaPlate(isVideo = false)
+                else Icon(
                     GalleryIcons.Image,
                     stringResource(R.string.stacks_photo),
                     Modifier.size(24.dp),
@@ -788,7 +856,7 @@ private fun StackImage(
                     Modifier.fillMaxSize()
                         .testTag("stack-image-loaded-${key?.stackKey()}-$size")
                         .graphicsLayer(scaleX = zoom, scaleY = zoom),
-                    contentScale = ContentScale.Fit,
+                    contentScale = contentScale,
                 )
         }
     }

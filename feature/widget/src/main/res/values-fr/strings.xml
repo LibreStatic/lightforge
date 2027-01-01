@@ -18,6 +18,19 @@
     <string name="widget_person_content_description">Photo de %1$s</string>
     <string name="widget_person_preview_caption">Nom de la personne</string>
     <string name="widget_person_config_title">Choisir une personne</string>
-    <string name="widget_person_config_empty_title">Aucune personne nommée pour le moment</string>
-    <string name="widget_person_config_empty_body">Nommez d\'abord une personne dans Personnes, puis ajoutez à nouveau ce widget.</string>
+    <string name="widget_person_config_empty_title">Personne pour le moment</string>
+    <string name="widget_person_config_empty_body">Ouvrez Personnes pour chercher les visages dans vos photos. Revenez ensuite ajouter ce widget.</string>
+    <string name="widget_person_config_open_people">Ouvrir Personnes</string>
+    <string name="widget_person_config_loading_title">Recherche des personnes</string>
+    <string name="widget_person_config_loading_body">Cela ne prend qu\'un instant.</string>
+    <string name="widget_person_config_error_title">Impossible de charger les personnes</string>
+    <string name="widget_person_config_error_body">Vos photos vont bien. Réessayez.</string>
+    <string name="widget_person_config_retry">Réessayer</string>
+    <string name="widget_person_config_close">Fermer</string>
+    <string name="widget_person_config_unnamed">Personne</string>
+    <plurals name="widget_person_config_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="many">%d photos</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
 </resources>

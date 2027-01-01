@@ -225,6 +225,10 @@ object DetailsFormatting {
     /** "26 mm" for the 35 mm equivalent focal length. */
     fun focalLength35(mm: Int?): String? = mm?.takeIf { it > 0 }?.let { "$it mm" }
 
+    /** The non-blank [parts] joined with " · " for summary lines; null when none is left. */
+    fun joinParts(vararg parts: String?): String? =
+        parts.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+
     /** "1.5×"; a ratio of about 1 means no digital zoom was applied, so it is dropped. */
     fun digitalZoom(ratio: Double?, locale: Locale): String? =
         ratio?.takeIf { it.isFinite() && it > 1.05 }?.let { decimal(it, 1, locale) + "×" }

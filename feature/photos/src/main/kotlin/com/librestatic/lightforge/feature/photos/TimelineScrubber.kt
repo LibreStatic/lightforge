@@ -67,6 +67,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
@@ -91,26 +93,29 @@ import java.time.ZoneId
 
 // Sizes measured on Google Photos (phone, 411 dp wide): a 48 dp handle half-tucked into the edge,
 // 26 dp year pills and a 40 dp month bubble whose right edges line up 56 dp from the screen edge.
-private val HandleGripWidth = 56.dp
-private val HandleGripHeight = 72.dp
+internal val HandleGripWidth = 56.dp
+internal val HandleGripHeight = 72.dp
 private val HandleWidth = 36.dp
-private val HandleHeight = 48.dp
-private val LabelEndInset = 64.dp
+internal val HandleHeight = 48.dp
+internal val LabelEndInset = 64.dp
 private val TickMinGap = 30.dp
 private val TrackTopInset = 72.dp
-private val TrackBottomInset = 8.dp
-private val FloatingElevation = 3.dp
-private val GrabbedElevation = 8.dp
+internal val TrackBottomInset = 8.dp
+internal val FloatingElevation = 3.dp
+internal val GrabbedElevation = 8.dp
 
 /** How far a scrub has to turn back before the grid follows; a resting finger trembles less. */
-private val ScrubDeadband = 4.dp
+internal val ScrubDeadband = 4.dp
 
 private const val NewestFraction = 0.0005f
-private const val LingerMillis = 1500L
+internal const val LingerMillis = 1500L
 
 /** How long the finger has to rest before the pointed rows start decoding thumbnails. */
 private const val SettleMillis = 150L
 private const val JumpLandMillis = 1500L
+
+/** Part of a photo by which the rounding of a scrub position can miss the start of a day. */
+private const val DayEdge = 0.02f
 
 /** First and last loaded row of one day in the current page snapshot. */
 private class LoadedDay(val first: Int, var last: Int)
@@ -287,8 +292,17 @@ private class ScrubberController(
         measureRows(loaded, plan)
         val header = day.first - 1
         val hasHeader = header >= 0 && loaded.snapshot[header] is TimelineEntry.DayHeader
-        // A day that shares its row is reached through its header; the grid keeps the day's row in view.
-        if (plan != null && hasHeader && plan.isInPack(header)) return plan.displayOf(header) to 0
+        if (plan != null) {
+            val along = position.fractionInBucket * (day.last - day.first + 1)
+            val tile = day.first + (along + DayEdge).toInt()
+            // At the very start of a day the grid shows its title, not a row already half gone. The fraction is
+            // rounded, so the start can also come as the very end of the day before.
+            val start = if (tile > day.last) day.last + 1 else if (along < DayEdge) header else -1
+            if (start >= 0 && loaded.snapshot.getOrNull(start) is TimelineEntry.DayHeader) return plan.displayOf(start) to 0
+            val shown = tile.coerceAtMost(day.last)
+            val target = plan.scrubTarget(shown, along - (shown - day.first), headerPx, tilePx)
+            return target.display to target.scrollPx
+        }
         val columns = gridColumns()
         val target = scrubberDayTarget(
             fractionInDay = position.fractionInBucket,
@@ -298,10 +312,10 @@ private class ScrubberController(
             rowPx = tilePx,
         )
         val sourceIndex = day.first + target.itemOffset
-        return (plan?.displayOf(sourceIndex) ?: sourceIndex) to target.scrollPx
+        return sourceIndex to target.scrollPx
     }
 
-    /** The base column count; packed spans never change it. */
+    /** The base column count; the spans of the titles never change it. */
     private fun gridColumns(): Int =
         planner.value?.columns ?: ((gridState.layoutInfo.visibleItemsInfo.maxOfOrNull { it.column } ?: 0) + 1)
 
@@ -324,10 +338,10 @@ private class ScrubberController(
         val plan = planner.value.planOf(loaded.snapshot)
         var first = gridState.firstVisibleItemIndex
         if (plan != null) {
-            // The first shown item can be a filler; the next real entry stands for the row.
-            var shown = first
-            while (shown < plan.size && plan.sourceAt(shown) < 0) shown++
-            first = if (shown < plan.size) plan.sourceAt(shown) else first
+            // A row stands for the first day that starts in it, whether its titles are still on screen or not, so
+            // the date never goes back while the grid moves forward.
+            val shown = plan.titleOfRow(first).takeIf { it >= 0 } ?: plan.firstSourceFrom(first)
+            if (shown >= 0) first = shown
         }
         var i = first
         while (i < loaded.dayAt.size && loaded.dayAt[i] == Long.MIN_VALUE && i - first < 8) i++
@@ -367,8 +381,10 @@ internal fun TimelineScrubber(
     onFastScrubChange: (Boolean) -> Unit,
     thumbnailLoader: ThumbnailLoader,
     modifier: Modifier = Modifier,
-    /** Display order of a wide window where short days share rows; null for the plain layout. */
+    /** Where the days that flow one after another are shown; null for the plain layout. */
     planner: TimelinePlanner? = null,
+    /** Extra distance of the date from the top, for a row that covers it. Read while placing. */
+    dateOffsetPx: Density.() -> Int = { 0 },
 ) {
     val scope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
@@ -434,14 +450,13 @@ internal fun TimelineScrubber(
     val travelPx = (trackPx - handleHeightPx).coerceAtLeast(0f)
     val handleOffsetPx = scrubberHandleOffset(handleFraction, travelPx)
     val handleFractionState = rememberUpdatedState(handleFraction)
-    val surface = MaterialTheme.colorScheme.surfaceBright
 
     Box(modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = visible && pillText != null,
             enter = fadeIn() + scaleIn(initialScale = 0.9f),
             exit = fadeOut() + scaleOut(targetScale = 0.9f),
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier.align(Alignment.TopCenter).offset { IntOffset(0, dateOffsetPx()) },
         ) {
             val pickLabel = stringResource(R.string.scrubber_pick_date, pillText.orEmpty())
             Surface(
@@ -541,15 +556,7 @@ internal fun TimelineScrubber(
                         },
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    Surface(
-                        color = surface,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        shape = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50),
-                        shadowElevation = elevation,
-                        modifier = Modifier.size(HandleWidth, HandleHeight),
-                    ) {
-                        HandleArrows()
-                    }
+                    ScrubberHandle(elevation)
                 }
             }
         }
@@ -566,7 +573,7 @@ internal fun TimelineScrubber(
 }
 
 @Composable
-private fun MonthBubble(visible: Boolean, text: String, centerYPx: Float, modifier: Modifier) {
+internal fun MonthBubble(visible: Boolean, text: String, centerYPx: Float, modifier: Modifier) {
     var heightPx by remember { mutableIntStateOf(0) }
     AnimatedVisibility(
         visible = visible,
@@ -591,6 +598,20 @@ private fun MonthBubble(visible: Boolean, text: String, centerYPx: Float, modifi
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
             )
         }
+    }
+}
+
+/** What the finger takes, half tucked into the edge. */
+@Composable
+internal fun ScrubberHandle(elevation: Dp) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceBright,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50),
+        shadowElevation = elevation,
+        modifier = Modifier.size(HandleWidth, HandleHeight),
+    ) {
+        HandleArrows()
     }
 }
 
@@ -626,7 +647,7 @@ private fun HandleArrows() {
 
 /** Separate floating year pills along the track, never a solid panel. */
 @Composable
-private fun YearTicks(ticks: List<TimelineYearTick>, travelPx: Float, handleHeightPx: Float) {
+internal fun YearTicks(ticks: List<TimelineYearTick>, travelPx: Float, handleHeightPx: Float) {
     val density = LocalDensity.current
     val placed = remember(ticks, travelPx) {
         layoutYearTicks(ticks, travelPx, with(density) { TickMinGap.toPx() })

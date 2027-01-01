@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="external_video_access_title">Fuente de video no disponible</string>
-    <string name="external_video_access_body">Antes de retomar la edición, comprueba que sigue siendo el video original y que tienes acceso. Si el permiso caducó, vuelve a abrir el video en su aplicación original y confirma el acceso. Después, vuelve aquí.</string>
-    <string name="external_video_access_draft">Tu borrador se conserva. Volver aquí o recuperar el permiso no reabre el editor automáticamente. Elige Comprobar acceso para verificar el archivo original.</string>
+    <string name="external_video_access_title">Video original no disponible</string>
+    <string name="external_video_access_body">Antes de seguir editando, comprueba que sigue siendo el video original y que la app puede abrirlo. Si el acceso caducó, vuelve a abrir el video en la app de la que vino y regresa aquí.</string>
+    <string name="external_video_access_draft">Tu borrador está guardado. Volver aquí no reabre el editor automáticamente. Toca Comprobar acceso para confirmar que el video original está disponible.</string>
     <string name="external_video_access_retry">Comprobar acceso</string>
     <string name="external_video_access_back">Volver</string>
-    <string name="external_video_access_checking">Comprobando fuente…</string>
-    <string name="external_video_access_source_changed">Esta URI ahora apunta a otro archivo. Tu borrador se conserva. Restaura el video original en esta URI y elige Comprobar acceso, o vuelve atrás.</string>
+    <string name="external_video_access_checking">Comprobando el video…</string>
+    <string name="external_video_access_source_changed">Este enlace ahora lleva a otro video. Tu borrador está guardado. Vuelve a poner el video original donde estaba y toca Comprobar acceso, o regresa.</string>
 </resources>

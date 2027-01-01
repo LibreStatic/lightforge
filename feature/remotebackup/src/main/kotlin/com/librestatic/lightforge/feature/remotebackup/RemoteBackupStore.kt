@@ -40,13 +40,33 @@ internal class RemoteBackupStore(context: Context) {
     fun saveProfile(value: RemoteProfile) =
         synchronized(lock) {
             value.validate()
-            val current = profiles().filterNot { it.id == value.id } + value
+            // One that changes keeps its place: the first of the list is the one that is shown at the start.
+            val known = profiles()
+            val current = if (known.any { it.id == value.id }) known.map { if (it.id == value.id) value else it } else known + value
             require(current.size <= 100)
             write(
                 profileFile,
                 JSONObject()
                     .put("version", 1)
                     .put("profiles", JSONArray().apply { current.forEach { put(profile(it)) } }),
+            )
+        }
+
+    /** Leaves one with the same id as it is: it may have been changed since. */
+    fun addProfile(value: RemoteProfile) =
+        synchronized(lock) { if (profiles().none { it.id == value.id }) saveProfile(value) }
+
+    /** The tasks keep their own copy of the profile, so their history stays readable. */
+    fun deleteProfile(id: String) =
+        synchronized(lock) {
+            write(
+                profileFile,
+                JSONObject()
+                    .put("version", 1)
+                    .put(
+                        "profiles",
+                        JSONArray().apply { profiles().filterNot { it.id == id }.forEach { put(profile(it)) } },
+                    ),
             )
         }
 
@@ -111,6 +131,29 @@ internal class RemoteBackupStore(context: Context) {
                         }
                 }
                 .sortedByDescending { it.createdAt }
+        }
+
+    /**
+     * Gives the identity the person accepted to the saved server, if it still holds the one accepted until then. The
+     * tasks have copies of their own, see [takeIdentityInTasks].
+     */
+    fun takeIdentity(server: RemoteProfile, shown: String) =
+        synchronized(lock) { profiles().forEach { saved -> saved.takingIdentity(server, shown)?.let(::saveProfile) } }
+
+    /**
+     * The same for the copy each unfinished task keeps. One that was waiting for this goes on, and its id is returned to
+     * be scheduled. Each task is written at once, so one cut halfway has either the old identity or the new one.
+     */
+    fun takeIdentityInTasks(server: RemoteProfile, shown: String): List<String> =
+        synchronized(lock) {
+            list()
+                .mapNotNull { task ->
+                    if (task.takingIdentity(server, shown) == null) return@mapNotNull null
+                    val after = update(task.id) { it.takingIdentity(server, shown) ?: it }
+                    after.id.takeIf {
+                        task.status == RemoteBackupStatus.WaitingIdentity && after.status == RemoteBackupStatus.Queued
+                    }
+                }
         }
 
     fun probes(): List<RemoteProfileProbe> =
@@ -247,6 +290,7 @@ internal class RemoteBackupStore(context: Context) {
                 .put("domain", p.domain)
                 .put("authKind", p.authKind.name)
                 .put("trustedHostKey", p.trustedHostKey)
+                .put("tls", p.tls)
 
         private fun profile(j: JSONObject) =
             RemoteProfile(
@@ -261,6 +305,8 @@ internal class RemoteBackupStore(context: Context) {
                     j.getString("domain"),
                     RemoteAuthKind.valueOf(j.getString("authKind")),
                     j.nullString("trustedHostKey"),
+                    // Servers saved before this choice existed always encrypt.
+                    j.optBoolean("tls", true),
                 )
                 .also { it.validate() }
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_stack_main_photo">Main photo</string>
+    <string name="photo_stack_options">Change main photo or edit the stack</string>
+    <string name="photo_stack_position">Photo %1$d of %2$d</string>
+    <string name="photo_stack_position_main">Main photo, %1$d of %2$d</string>
+    <string name="photo_stack_set_main">Set as main photo</string>
+    <string name="photo_stack_keep_only">Keep this one, delete the rest</string>
+    <string name="photo_stack_remove">Remove from stack</string>
+    <string name="photo_stack_ungroup">Unstack all photos</string>
+    <string name="photo_stack_select_several">Select several</string>
+    <string name="photo_stack_manage">Manage stacks</string>
+    <string name="photo_stack_keep_only_body">The photo you are viewing stays where it is. You can get the others back from the trash.</string>
+    <string name="photo_stack_keep_only_confirm">Move to trash</string>
+    <string name="photo_stack_main_changed">Main photo changed</string>
+    <string name="photo_stack_removed">Photo removed from the stack</string>
+    <string name="photo_stack_ungrouped">Photos are no longer stacked</string>
+    <string name="photo_stack_view">View</string>
+    <string name="photo_stack_undo">Undo</string>
+    <string name="photo_stack_failed">That didn’t work. The stack may have changed. Try again.</string>
+    <string name="photo_stack_unavailable">These photos are not available right now.</string>
+    <string name="photo_stack_select_title">Photos in this stack</string>
+    <plurals name="photo_stack_keep_only_title">
+        <item quantity="one">Move %1$d photo to the trash?</item>
+        <item quantity="other">Move %1$d photos to the trash?</item>
+    </plurals>
+    <plurals name="photo_stack_created">
+        <item quantity="one">%1$d photo stacked</item>
+        <item quantity="other">%1$d photos stacked</item>
+    </plurals>
+</resources>

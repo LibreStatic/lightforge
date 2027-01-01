@@ -3,6 +3,7 @@ package com.librestatic.lightforge.core.mediastore
 import android.content.ContentResolver
 import android.media.MediaFormat
 import androidx.annotation.OptIn
+import androidx.media3.common.ParserException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.inspector.MediaExtractorCompat
@@ -16,10 +17,11 @@ import java.io.IOException
  * uses too. Results are cached per row version so rescans do not reopen the same file.
  */
 internal class UnindexedVideoProbe(private val resolver: ContentResolver) {
-    fun complete(record: MediaStoreRecord): MediaStoreRecord {
+    fun complete(record: MediaStoreRecord, onUnreadable: () -> Unit = {}): MediaStoreRecord {
         if (record.kind != MediaKind.Video || !record.needsFileProbe()) return record
         val cacheKey = "${record.key.volumeName}/${record.key.mediaStoreId}@${record.dateModifiedSeconds}"
-        val probed = cache[cacheKey] ?: (probe(record) ?: Probed.Empty).also { cache[cacheKey] = it }
+        // A file that could not be read now (its drive was taken out) may be readable later, so that is not cached.
+        val probed = cache[cacheKey] ?: probe(record)?.also { cache[cacheKey] = it } ?: return record.also { onUnreadable() }
         if (probed === Probed.Empty) return record
         return record.copy(
             durationMillis = record.durationMillis.takeIf { it > 0 } ?: probed.durationMillis,
@@ -29,6 +31,7 @@ internal class UnindexedVideoProbe(private val resolver: ContentResolver) {
     }
 
     @OptIn(UnstableApi::class)
+    /** Null when the file could not be read; [Probed.Empty] when it was and is not a video Media3 knows. */
     private fun probe(record: MediaStoreRecord): Probed? {
         val extractor = MediaExtractorCompat(LegacyExtractorsFactory.create(), FileDataSource.Factory())
         return try {
@@ -49,6 +52,8 @@ internal class UnindexedVideoProbe(private val resolver: ContentResolver) {
                 }
                 Probed((durationUs / 1_000).coerceAtLeast(0), width.coerceAtLeast(0), height.coerceAtLeast(0))
             }
+        } catch (_: ParserException) {
+            Probed.Empty
         } catch (_: IOException) {
             null
         } catch (denied: SecurityException) {

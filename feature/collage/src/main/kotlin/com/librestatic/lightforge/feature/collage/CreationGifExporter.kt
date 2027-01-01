@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.*
 import android.net.Uri
 import android.provider.MediaStore
+import com.librestatic.lightforge.core.model.work.PartialWork
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
@@ -156,8 +158,8 @@ class CreationGifExporter(
         order: List<Int> = request.sources.indices.toList(),
         onProgress: (Int) -> Unit = {},
         onPublished: (Uri) -> Unit = {},
-    ): Uri = withTimeout(180_000) {
-        withContext(Dispatchers.IO) {
+    ): Uri {
+        return withContext(Dispatchers.IO) {
             val sources = request.sources.toList()
             val checkedOrder = order.toList()
             val identities = sources.map { it.identity }
@@ -176,46 +178,10 @@ class CreationGifExporter(
                 return@withContext result
             }
             val job = currentCoroutineContext()
-            val dir = File(context.cacheDir, "creation-gif-${UUID.randomUUID()}")
-            check(dir.mkdir())
-            var bitmap: Bitmap? = null
-            try {
-                val hashes = mutableListOf<String>()
-                var total = 0L
-                val gif = File(dir, "animation.gif")
-                gif.outputStream().use { fileOutput ->
-                    val out = fileOutput.buffered()
-                    GifEncoder.encode(512, 512, orderedSources.size, out, frameAt = { index ->
-                        job.ensureActive()
-                        bitmap?.recycle()
-                        bitmap = null
-                        val source = orderedSources[index]
-                        verify(source)
-                        val snapshot = File(dir, "source")
-                        resolver.openInputStream(source.uri)!!.use { input ->
-                            snapshot.outputStream().use { output ->
-                                val bytes = ByteArray(65536)
-                                var count = 0L
-                                while (true) {
-                                    job.ensureActive()
-                                    val n = input.read(bytes)
-                                    if (n < 0) break
-                                    count += n; total += n
-                                    check(count <= 128L * 1024 * 1024 && total <= 512L * 1024 * 1024)
-                                    output.write(bytes, 0, n)
-                                }
-                            }
-                        }
-                        verify(source)
-                        hashes += snapshot.inputStream().use { sha256(it) { job.ensureActive() } }
-                        bitmap = decodeFrame(snapshot)
-                        snapshot.delete()
-                        onProgress(index * 75 / orderedSources.size)
-                        GifEncoder.GifFrame(bitmap!!, GifFrameTiming.delaysMillis(request.frameTiming, index + 1)[index])
-                    }, checkpoint = { job.ensureActive() })
-                    out.flush(); fileOutput.fd.sync()
-                }
-                bitmap?.recycle(); bitmap = null
+            val work = CreationWork.open(context, sessionId, "gif $WorkFormat $identities $checkedOrder ${request.frameTiming}")
+            run {
+                val gif = renderFrames(work, orderedSources, request.frameTiming, onProgress)
+                val hashes = work.value(HashesKey).orEmpty().split(',')
                 validate(gif, GifFrameTiming.totalMillis(request.frameTiming, orderedSources.size))
                 val outputHash = gif.inputStream().use { sha256(it) { job.ensureActive() } }
                 orderedSources.forEachIndexed { index, source ->
@@ -281,14 +247,81 @@ class CreationGifExporter(
                 val published = requireNotNull(recovered.receipt)
                 publicationJournal.advance(ready, published)
                 CreationGifCommitProbe.afterCommit(context, published)
+                work.clear()
                 onPublished(destination); onProgress(100)
                 destination
-            } finally {
-                bitmap?.recycle()
-                dir.deleteRecursively() // Only this invocation's private rendering scratch directory.
             }
         }
     }
+
+    /** Makes the GIF frame by frame in [work] and leaves the hashes of the photos it used there. */
+    private suspend fun renderFrames(
+        work: PartialWork,
+        sources: List<CreationGifSource>,
+        frameTiming: Int,
+        onProgress: (Int) -> Unit,
+    ): File {
+        val name = "animation.gif"
+        work.finished(name)?.let { if (work.value(HashesKey) != null) return it }
+        val job = currentCoroutineContext()
+        work.growing(name).use { part ->
+            val out = part.output.buffered(BufferBytes)
+            if (part.steps == 0) {
+                GifEncoder.start(512, 512, out)
+                out.flush()
+                part.commit("")
+            }
+            val hashes = part.note.orEmpty().split(',').filter { it.isNotEmpty() }.toMutableList()
+            var total = 0L
+            for (index in hashes.size until sources.size) {
+                job.ensureActive()
+                onProgress(index * 75 / sources.size)
+                val source = sources[index]
+                val snapshot = File(work.directory, "source")
+                verify(source)
+                (resolver.openInputStream(source.uri) ?: throw FileNotFoundException("Source unavailable")).use { input ->
+                    snapshot.outputStream().use { output ->
+                        val bytes = ByteArray(65536)
+                        var count = 0L
+                        while (true) {
+                            job.ensureActive()
+                            val n = input.read(bytes)
+                            if (n < 0) break
+                            count += n; total += n
+                            check(count <= 128L * 1024 * 1024 && total <= 512L * 1024 * 1024)
+                            output.write(bytes, 0, n)
+                        }
+                    }
+                }
+                verify(source)
+                val hash = snapshot.inputStream().use { sha256(it) { job.ensureActive() } }
+                val bitmap = decodeFrame(snapshot)
+                try {
+                    snapshot.delete()
+                    val delay = GifFrameTiming.delaysMillis(frameTiming, index + 1)[index]
+                    GifEncoder.frame(512, 512, GifEncoder.GifFrame(bitmap, delay), out) { job.ensureActive() }
+                } finally {
+                    bitmap.recycle()
+                }
+                out.flush()
+                hashes += hash
+                part.commit(hashes.joinToString(","))
+            }
+            GifEncoder.end(out)
+            work.record(HashesKey, hashes.joinToString(","))
+            return part.finish()
+        }
+    }
+
+    internal suspend fun entryOf(sessionId: String): CreationGifPublicationEntry =
+        withContext(Dispatchers.IO) { publicationJournal.readEntry(sessionId) }
+
+    /** For a publication that never got to write down which gallery entry it created. */
+    internal suspend fun removeUnrecorded(receipt: CreationGifPublicationReceipt) = withContext(Dispatchers.IO) {
+        CreationWork.removeUnrecorded(context, "Lightforge-GIF-${receipt.token}.gif", "Pictures/Lightforge/GIF/")
+    }
+
+    internal suspend fun forgetWork(sessionId: String) = withContext(Dispatchers.IO) { CreationWork.forget(context, sessionId) }
 
     /** Includes corrupt/nonregular entries as known intent; an I/O error is never interpreted as Missing. */
     suspend fun hasPublication(sessionId: String): Boolean = withContext(Dispatchers.IO) {
@@ -588,6 +621,11 @@ class CreationGifExporter(
     }
 
     companion object {
+        private const val HashesKey = "hashes"
+        private const val BufferBytes = 64 * 1_024
+
+        /** Change it when frames made by an older version no longer fit the ones made now. */
+        private const val WorkFormat = 1
         internal fun decodeFrame(file: File): Bitmap {
             val decoded = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

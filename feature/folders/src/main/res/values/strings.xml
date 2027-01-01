@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="folders_internal_storage">Internal storage</string>
+    <string name="folders_on_servers">On your servers</string>
     <string name="folders_files_in_folder">Files in this folder</string>
     <string name="folders_empty_title">No device folders</string>
     <string name="folders_empty_body">Folders with photos and videos will appear here.</string>
@@ -58,8 +59,8 @@
     <string name="folders_photo">Photo</string>
     <string name="folders_revoked_action">Unhide folders</string>
     <plurals name="folders_revoked_notice">
-        <item quantity="one">All files access is off, but %1$d folder is still hidden by Lightforge. Unhide it to see its photos again.</item>
-        <item quantity="other">All files access is off, but %1$d folders are still hidden by Lightforge. Unhide them to see their photos again.</item>
+        <item quantity="one">Permission to manage all files is off, but %1$d folder is still hidden by Lightforge. Unhide it to see its photos again.</item>
+        <item quantity="other">Permission to manage all files is off, but %1$d folders are still hidden by Lightforge. Unhide them to see their photos again.</item>
     </plurals>
     <string name="folders_new_title">New folder</string>
     <string name="folders_new_confirm">Create</string>
@@ -136,8 +137,8 @@
         <item quantity="other">%1$d subfolders</item>
     </plurals>
     <plurals name="folders_delete_other">
-        <item quantity="one">%1$d file is not a photo or video (a document, audio or app data)</item>
-        <item quantity="other">%1$d files are not photos or videos (documents, audio or app data)</item>
+        <item quantity="one">%1$d file is not a photo or video (for example a document or audio file)</item>
+        <item quantity="other">%1$d files are not photos or videos (for example documents or audio files)</item>
     </plurals>
     <plurals name="folders_delete_hidden">
         <item quantity="one">%1$d photo or video is hidden from the gallery</item>
@@ -179,6 +180,7 @@
     <string name="folders_view_files_filter_header">Show files</string>
     <string name="folders_view_files_as_list">Show files as list</string>
     <string name="folders_view_files_as_list_supporting">One file per row with its name, size and date</string>
+    <string name="folders_view_details_supporting">Adds the name, size and date under each file. It applies to every screen with photos, not only to this folder.</string>
     <string name="folders_file_sort_newest">Newest first</string>
     <string name="folders_file_sort_oldest">Oldest first</string>
     <string name="folders_file_sort_name_asc">Name, A to Z</string>
@@ -188,19 +190,21 @@
     <string name="folders_file_filter_all">Photos and videos</string>
     <string name="folders_file_filter_images">Photos only</string>
     <string name="folders_file_filter_videos">Videos only</string>
+    <string name="folders_file_filter_audio">Audio only</string>
+    <string name="folders_audio_in_folder">Audio</string>
     <string name="batch_rename_title">Rename files</string>
     <string name="batch_rename_pattern_label">Name pattern</string>
-    <string name="batch_rename_hint">Tokens: {date}, {time}, {n:3} sequence, {name} original name, {album}. The extension is kept.</string>
+    <string name="batch_rename_hint">Use {date}, {time}, {n:3} for a number, {name} for the original name and {album}. The file ending (like .jpg) is kept.</string>
     <string name="batch_rename_error_unclosedbrace">The pattern has a { without a closing }.</string>
     <string name="batch_rename_error_unmatchedclosingbrace">The pattern has a } without an opening {.</string>
-    <string name="batch_rename_error_unknowntoken">Unknown token. Use date, time, n, name or album.</string>
+    <string name="batch_rename_error_unknowntoken">Unknown code. Use date, time, n, name or album.</string>
     <string name="batch_rename_error_baddateformat">Invalid date or time format.</string>
     <string name="batch_rename_error_badsequence">Invalid sequence. Use {n} or {n:3}.</string>
     <string name="batch_rename_status_suffix">Number added</string>
     <string name="batch_rename_status_invalid">Invalid name</string>
     <string name="batch_rename_status_unchanged">Unchanged</string>
-    <string name="batch_rename_sidecars_renamed">Sidecar files (such as .xmp) are renamed with their photos.</string>
-    <string name="batch_rename_sidecars_untouched">Sidecar files (such as .xmp) are left untouched.</string>
+    <string name="batch_rename_sidecars_renamed">Companion files (such as .xmp) are renamed along with their photos.</string>
+    <string name="batch_rename_sidecars_untouched">Companion files (such as .xmp) are left as they are.</string>
     <string name="batch_rename_progress">Renaming %1$d of %2$d</string>
     <string name="batch_rename_cancel">Cancel</string>
     <string name="batch_rename_preview">Preview</string>
@@ -208,4 +212,6 @@
         <item quantity="one">Rename %1$d file</item>
         <item quantity="other">Rename %1$d files</item>
     </plurals>
+    <string name="folders_stop_showing_in_photos">Stop showing in Photos</string>
+    <string name="folders_on_server">On %1$s</string>
 </resources>

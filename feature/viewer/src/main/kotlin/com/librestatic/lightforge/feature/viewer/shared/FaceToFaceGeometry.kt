@@ -19,6 +19,17 @@ data class FaceToFaceFold(val axis: SplitAxis, val start: Float, val end: Float)
 /** One half of the split window and the clockwise turn that points its content top at the split. */
 data class FaceToFaceHalf(val bounds: Rect, val rotationDegrees: Int)
 
+/** Space, in pixels, that the system keeps for itself along each edge of the window. */
+data class WindowEdges(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+/** The [edges] at the two ends of a half's top bar, as the content's own left and right once turned. */
+fun topBarEnds(rotationDegrees: Int, edges: WindowEdges): Pair<Int, Int> = when (rotationDegrees) {
+    90 -> edges.top to edges.bottom
+    180 -> edges.right to edges.left
+    270 -> edges.bottom to edges.top
+    else -> edges.left to edges.right
+}
+
 /** [first] is the left or top half, [second] the right or bottom one. */
 data class FaceToFaceLayout(val axis: SplitAxis, val first: FaceToFaceHalf, val second: FaceToFaceHalf)
 

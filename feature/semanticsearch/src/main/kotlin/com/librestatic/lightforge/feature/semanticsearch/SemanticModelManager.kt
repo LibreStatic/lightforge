@@ -7,16 +7,19 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.ml.AndroidAnalysisBatteryStateProvider
+import com.librestatic.lightforge.core.ml.LocalAnalysisForegroundState
 import com.librestatic.lightforge.core.ml.ModelDownloadWait
 import com.librestatic.lightforge.core.ml.ModelDownloads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.time.Duration
 import java.util.UUID
 import java.io.Closeable
 import kotlinx.coroutines.cancel
@@ -70,6 +73,8 @@ class SemanticModelManager(
     private val mutableState = MutableStateFlow(snapshot(loadWorkState = false))
     val state: StateFlow<SemanticModelManagerState> = mutableState
 
+    private var indexMonitor: Job? = null
+
     init {
         SemanticModelCatalog.models.forEach { model ->
             scope.launch {
@@ -79,7 +84,11 @@ class SemanticModelManager(
                 }
             }
         }
-        scope.launch { recoverPendingIndex() }
+        scope.launch {
+            recoverPendingIndex()
+            // The app may have been opened before this manager existed.
+            if (LocalAnalysisForegroundState.isForeground()) resumeActiveIndexUpdate()
+        }
     }
 
     fun setEnabled(enabled: Boolean) {
@@ -166,7 +175,7 @@ class SemanticModelManager(
                     val now = System.currentTimeMillis()
                     database.semanticDao().upsertIndex(com.librestatic.lightforge.core.database.SemanticIndexEntity(indexId, model.id, model.version, "building", 0, now, now))
                     work.enqueueUniqueWork(SemanticIndexWorker.uniqueName(indexId), ExistingWorkPolicy.REPLACE,
-                        SemanticIndexWorker.request(modelId, indexId, SemanticIndexMode.FullLibrary))
+                        SemanticIndexWorker.request(modelId, indexId, SemanticIndexMode.FullLibrary, LocalAnalysisForegroundState.waitForNewWork()))
                 }
                 monitorIndexCompletion(indexId)
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -215,7 +224,13 @@ class SemanticModelManager(
 
     fun activeIndexId(): String? = preferences.getString(KeyActiveIndex, null)
 
-    fun scheduleActiveIndexUpdate() {
+    /** Photos arrived or changed: one run soon while the app is open, or at the next charge while it is closed. */
+    fun scheduleActiveIndexUpdate() = updateActiveIndex(ExistingWorkPolicy.KEEP, NewPhotosDelay)
+
+    /** Takes the place of a run left waiting for a charger. */
+    private fun resumeActiveIndexUpdate() = updateActiveIndex(ExistingWorkPolicy.REPLACE, Duration.ZERO)
+
+    private fun updateActiveIndex(policy: ExistingWorkPolicy, delay: Duration) {
         if (!preferences.getBoolean(KeyEnabled, false)) return
         val modelId = preferences.getString(KeyActiveModel, null) ?: return
         val indexId = preferences.getString(KeyActiveIndex, null) ?: return
@@ -223,24 +238,31 @@ class SemanticModelManager(
             modelId,
             indexId,
             SemanticIndexMode.Incremental,
+            LocalAnalysisForegroundState.waitForNewWork(),
+            delay,
         )
-        work.enqueueUniqueWork(SemanticIndexWorker.uniqueName(indexId), ExistingWorkPolicy.KEEP, request)
+        work.enqueueUniqueWork(SemanticIndexWorker.uniqueName(indexId), policy, request)
     }
 
     fun onAppBackgrounded() {
         if (AndroidAnalysisBatteryStateProvider(appContext).current().charging) return
-        preferences.getString(KeyPendingIndex, null)?.let { indexId ->
-            work.cancelUniqueWork(SemanticIndexWorker.uniqueName(indexId))
-        }
+        // Both go on from what is already indexed once a charger is connected.
+        resumePendingIndex()
+        resumeActiveIndexUpdate()
     }
 
     fun onAppForegrounded() {
+        resumePendingIndex()
+        resumeActiveIndexUpdate()
+    }
+
+    private fun resumePendingIndex() {
         val modelId = preferences.getString(KeyPendingModel, null) ?: return
         val indexId = preferences.getString(KeyPendingIndex, null) ?: return
         work.enqueueUniqueWork(
             SemanticIndexWorker.uniqueName(indexId),
             ExistingWorkPolicy.REPLACE,
-            SemanticIndexWorker.request(modelId, indexId, SemanticIndexMode.FullLibrary),
+            SemanticIndexWorker.request(modelId, indexId, SemanticIndexMode.FullLibrary, LocalAnalysisForegroundState.waitForNewWork()),
         )
         monitorIndexCompletion(indexId)
     }
@@ -288,8 +310,9 @@ class SemanticModelManager(
     }
 
     private fun refresh() { scope.launch { mutableState.value = snapshot() } }
-    private fun monitorIndexCompletion(indexId: String) {
-        scope.launch {
+    @Synchronized private fun monitorIndexCompletion(indexId: String) {
+        indexMonitor?.cancel()
+        indexMonitor = scope.launch {
             work.getWorkInfosForUniqueWorkFlow(SemanticIndexWorker.uniqueName(indexId)).first { infos ->
                 infos.isNotEmpty() && infos.all { it.state.isFinished }
             }
@@ -310,8 +333,10 @@ class SemanticModelManager(
             modelId,
             indexId,
             SemanticIndexMode.FullLibrary,
+            LocalAnalysisForegroundState.waitForNewWork(),
         )
-        work.enqueueUniqueWork(SemanticIndexWorker.uniqueName(indexId), ExistingWorkPolicy.KEEP, request)
+        val policy = if (LocalAnalysisForegroundState.isForeground()) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        work.enqueueUniqueWork(SemanticIndexWorker.uniqueName(indexId), policy, request)
         monitorIndexCompletion(indexId)
     }
     private fun cancelPendingIndex() {
@@ -338,6 +363,7 @@ class SemanticModelManager(
         fun isEnabled(context: Context): Boolean =
             context.getSharedPreferences("semantic-model-settings", Context.MODE_PRIVATE).getBoolean(KeyEnabled, false)
 
+        private val NewPhotosDelay: Duration = Duration.ofSeconds(10)
         private const val KeyEnabled = "enabled"
         private const val KeySelectionMode = "selection_mode"
         private const val KeyActiveModel = "active_model"

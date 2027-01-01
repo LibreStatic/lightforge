@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_view_separate">Ordner getrennt von den Fotos</string>
+    <string name="remote_view_folder">Ordner %1$s</string>
+    <!-- The parameter is a time in the past as Android writes it, such as "3 min. ago". -->
+    <string name="remote_view_updated">Aktualisiert: %1$s</string>
+    <string name="remote_view_updated_now">Gerade aktualisiert</string>
+    <string name="remote_view_updating">Wird aktualisiert …</string>
+    <string name="remote_view_reading">Ordner wird gelesen</string>
+    <string name="remote_view_opening">Ordner wird geöffnet</string>
+    <string name="remote_view_nothing_new">Nichts Neues</string>
+    <plurals name="remote_view_new_items">
+        <item quantity="one">%,d neues Element</item>
+        <item quantity="other">%,d neue Elemente</item>
+    </plurals>
+    <plurals name="remote_view_folders">
+        <item quantity="one">%,d Ordner</item>
+        <item quantity="other">%,d Ordner</item>
+    </plurals>
+    <string name="remote_mode_all_files_here">Alle Dateien in diesem Ordner</string>
+    <string name="remote_other_files">Andere Dateien in den Ordnern behalten</string>
+    <string name="remote_other_files_help">Eine Datei mit unklarem Namen behält ihren Platz, während die App nachsieht, was sie ist. Ist sie weder Foto noch Video, verschwindet sie vom Bildschirm. Ist dies aktiviert, bleibt sie mit einem Dokumentsymbol.</string>
+    <string name="remote_other_file">Datei, die weder Foto noch Video ist: %1$s</string>
+    <string name="remote_checking_file">Datei wird geprüft: %1$s</string>
+    <string name="remote_sort_taken_newest">Aufnahmedatum, neueste zuerst</string>
+    <string name="remote_sort_taken_oldest">Aufnahmedatum, älteste zuerst</string>
+    <string name="remote_folder_actions">Aktionen für %1$s</string>
+    <plurals name="remote_folder_arriving">
+        <item quantity="one">Großer Ordner wird gelesen: bisher %1$d Datei.</item>
+        <item quantity="other">Großer Ordner wird gelesen: bisher %1$d Dateien.</item>
+    </plurals>
+    <plurals name="remote_folder_arriving_unsorted">
+        <item quantity="one">Großer Ordner wird gelesen: bisher %1$d Datei. Sie erscheinen, wie der Server sie sendet, und werden am Ende sortiert.</item>
+        <item quantity="other">Großer Ordner wird gelesen: bisher %1$d Dateien. Sie erscheinen, wie der Server sie sendet, und werden am Ende sortiert.</item>
+    </plurals>
+    <string name="remote_together_open">Alle Alben zusammen ansehen</string>
+    <string name="remote_together_title">Alle deine Server</string>
+    <string name="remote_together_settings">Einstellungen für deine Server</string>
+    <plurals name="remote_together_albums">
+        <item quantity="one">%1$d Album auf deinem Server</item>
+        <item quantity="other">%1$d Alben auf deinen Servern</item>
+    </plurals>
+    <string name="remote_audio_only_title">Hier ist nur Audio</string>
+    <string name="remote_audio_only_body">Dieser Ordner enthält keine Fotos oder Videos.</string>
+    <string name="remote_audio_only_action">Audio anzeigen</string>
+    <string name="remote_together_full">Diese Alben haben mehr Fotos und Videos, als auf einmal angezeigt werden können. Du siehst %1$,d.</string>
+    <string name="remote_sort_short_taken">Aufnahmedatum</string>
+    <string name="remote_sort_short_changed">Änderungsdatum</string>
+    <string name="remote_sort_short_size">Größe</string>
+    <string name="remote_sort_short_folder">Ordner</string>
+    <string name="remote_sort_short_random">Zufällig</string>
+</resources>

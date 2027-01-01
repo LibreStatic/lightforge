@@ -5,20 +5,36 @@ import android.content.Context
 import android.graphics.*
 import android.net.Uri
 import android.provider.MediaStore
+import com.librestatic.lightforge.core.model.work.PartialWork
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
 
 class CreationCollagePrepared internal constructor(
     internal val directory: File,
     val sources: List<CreationCollageSource>,
     internal val hashes: List<String>,
+    internal val work: PartialWork,
+    private val onClosed: () -> Unit,
 ) {
+    private val closed = AtomicBoolean()
+
     internal fun snapshot(index: Int) = File(directory, "source-$index")
-    /** This object owns only its newly created UUID directory, never caller source files. */
-    fun close() { directory.deleteRecursively() }
+    /** This object owns only its own directory, never caller source files. */
+    fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        directory.deleteRecursively()
+        onClosed()
+    }
+
+    /** Ends the use of this object and leaves its files for whoever makes the same draft again. */
+    fun keep() {
+        if (closed.compareAndSet(false, true)) onClosed()
+    }
 }
 
 class CreationCollageRender internal constructor(
@@ -36,92 +52,95 @@ class CreationCollageExporter(
 ) {
     private val resolver = context.contentResolver
 
-    suspend fun prepare(sources: List<CreationCollageSource>): CreationCollagePrepared {
-        var ownedDirectory: File? = null
-        var returned = false
-        try {
-            return withTimeout(180_000) {
-        withContext(Dispatchers.IO) {
-            require(CreationCollageTemplate.forCount(sources.size).isNotEmpty())
-            require(sources.map { it.uri }.distinct().size == sources.size)
-            val directory = File(context.cacheDir, "creation-collage-${UUID.randomUUID()}")
-            check(directory.mkdir())
-            ownedDirectory = directory
-            val hashes = mutableListOf<String>()
-            val job = currentCoroutineContext()
-            try {
-                sources.forEachIndexed { index, source ->
-                    job.ensureActive(); verify(source)
-                    val target = File(directory, "source-$index")
-                    resolver.openInputStream(source.uri)?.use { input ->
-                        target.outputStream().use { output ->
-                            val buffer = ByteArray(65536)
-                            var count = 0L
-                            while (true) {
-                                job.ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                count += n; check(count <= MaximumSourceBytes) { "Source exceeds local limit" }
-                                output.write(buffer, 0, n)
-                            }
-                            output.fd.sync()
-                        }
-                    } ?: error("Source unavailable")
-                    verify(source)
-                    hashes += target.inputStream().use { digest(it) { job.ensureActive() } }
-                }
-                CreationCollagePrepared(directory, sources.toList(), hashes).also { revalidate(it) }
-            } catch (failure: Throwable) {
-                directory.deleteRecursively()
-                throw failure
-            }
-        }
-            }.also { returned = true }
-        } finally { if (!returned) ownedDirectory?.deleteRecursively() }
-    }
-
-    suspend fun render(prepared: CreationCollagePrepared, layout: CreationCollageLayout): CreationCollageRender {
-        var ownedOutput: File? = null
+    /**
+     * Copies the photos. With a [sessionId] the copies and the picture made from them are kept if the app is closed, and
+     * found again by the next call for the same draft and photos.
+     */
+    suspend fun prepare(sources: List<CreationCollageSource>, sessionId: String? = null): CreationCollagePrepared {
+        require(CreationCollageTemplate.forCount(sources.size).isNotEmpty())
+        require(sources.map { it.uri }.distinct().size == sources.size)
+        val session = sessionId?.takeIf { CreationWork.take(it) }
+        var opened: PartialWork? = null
         var returned = false
         try {
             return withContext(Dispatchers.IO) {
-        require(layout.order.size == prepared.sources.size)
-        revalidate(prepared)
-        val job = currentCoroutineContext()
-        val output = Bitmap.createBitmap(OutputSize, OutputSize, Bitmap.Config.ARGB_8888)
-        val target = File(prepared.directory, "render-${UUID.randomUUID()}.png")
-        ownedOutput = target
-        var accepted = false
-        try {
-            val canvas = Canvas(output)
-            canvas.drawColor(Color.WHITE)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            layout.template.slots().forEachIndexed { slotIndex, slot ->
-                job.ensureActive()
-                val sourceIndex = layout.order[slotIndex]
-                val bitmap = decode(prepared.snapshot(sourceIndex), OutputSize)
-                try {
-                    drawSlot(canvas, bitmap, slot, layout.crops[sourceIndex], paint)
-                } finally { bitmap.recycle() }
-            }
-            target.outputStream().use { stream ->
-                check(output.compress(Bitmap.CompressFormat.PNG, 100, stream))
-                stream.fd.sync()
-            }
-            prepared.sources.forEach(::verify)
-            job.ensureActive()
-            val hash = target.inputStream().use { digest(it) { job.ensureActive() } }
-            accepted = true
-            CreationCollageRender(prepared, layout, target, hash)
+                val job = currentCoroutineContext()
+                val work = if (session != null) {
+                    CreationWork.open(context, session, "collage $WorkFormat ${sources.map { it.identity }}")
+                } else PartialWork.open(File(context.cacheDir, "creation-collage-${UUID.randomUUID()}"), "one run")
+                opened = work
+                val hashes = sources.mapIndexed { index, source ->
+                    job.ensureActive()
+                    val name = "source-$index"
+                    val kept = work.finished(name)?.let { work.value(name) }
+                    kept ?: copySource(source, work.draft(name)).also { hash ->
+                        work.record(name, hash)
+                        work.complete(name, File(work.directory, name + PartialWork.DraftSuffix))
+                    }
+                }
+                CreationCollagePrepared(work.directory, sources.toList(), hashes, work) { session?.let(CreationWork::giveBack) }
+                    .also { revalidate(it) }
+            }.also { returned = true }
+        } catch (failure: Exception) {
+            // Being cancelled leaves the copies for the next time; photos that changed or are gone make them useless.
+            if (session != null && failure !is CancellationException) opened?.clear()
+            throw failure
         } finally {
-            output.recycle()
-            if (!accepted) target.delete()
+            if (!returned) {
+                if (session == null) opened?.clear() else CreationWork.giveBack(session)
+            }
         }
     }
 
-        .also { returned = true }
-        } finally { if (!returned) ownedOutput?.delete() }
+    private suspend fun copySource(source: CreationCollageSource, target: File): String {
+        val job = currentCoroutineContext()
+        verify(source)
+        (resolver.openInputStream(source.uri) ?: throw FileNotFoundException("Source unavailable")).use { input ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(65536)
+                var count = 0L
+                while (true) {
+                    job.ensureActive()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    count += n; check(count <= MaximumSourceBytes) { "Source exceeds local limit" }
+                    output.write(buffer, 0, n)
+                }
+            }
+        }
+        verify(source)
+        return target.inputStream().use { digest(it) { job.ensureActive() } }
     }
+
+    suspend fun render(prepared: CreationCollagePrepared, layout: CreationCollageLayout): CreationCollageRender =
+        withContext(Dispatchers.IO) {
+            require(layout.order.size == prepared.sources.size)
+            revalidate(prepared)
+            val job = currentCoroutineContext()
+            val name = "render-${PartialWork.sha256(layout.toString()).take(16)}.png"
+            val target = prepared.work.part(name) { file ->
+                val output = Bitmap.createBitmap(OutputSize, OutputSize, Bitmap.Config.ARGB_8888)
+                try {
+                    val canvas = Canvas(output)
+                    canvas.drawColor(Color.WHITE)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    layout.template.slots().forEachIndexed { slotIndex, slot ->
+                        job.ensureActive()
+                        val sourceIndex = layout.order[slotIndex]
+                        val bitmap = decode(prepared.snapshot(sourceIndex), OutputSize)
+                        try {
+                            drawSlot(canvas, bitmap, slot, layout.crops[sourceIndex], paint)
+                        } finally { bitmap.recycle() }
+                    }
+                    file.outputStream().use { stream -> check(output.compress(Bitmap.CompressFormat.PNG, 100, stream)) }
+                } finally {
+                    output.recycle()
+                }
+                prepared.sources.forEach(::verify)
+                job.ensureActive()
+            }
+            CreationCollageRender(prepared, layout, target, target.inputStream().use { digest(it) { job.ensureActive() } })
+        }
 
     suspend fun publish(render: CreationCollageRender, onProgress: (Int) -> Unit = {}, onPublished: (Uri) -> Unit = {}): Uri = withTimeout(180_000) {
         withContext(Dispatchers.IO) {
@@ -183,8 +202,8 @@ class CreationCollageExporter(
         render: CreationCollageRender,
         onProgress: (Int) -> Unit = {},
         onPublished: (Uri) -> Unit = {},
-    ): Uri = withTimeout(180_000) {
-        withContext(Dispatchers.IO) {
+    ): Uri {
+        return withContext(Dispatchers.IO) {
             val existing = publicationJournal.read(sessionId)
             val prepared = render.prepared
             val initial = CreationCollagePublicationReceipt.validatedCopy(CreationCollagePublicationReceipt(
@@ -263,6 +282,16 @@ class CreationCollageExporter(
             destination
         }
     }
+
+    internal suspend fun entryOf(sessionId: String): CreationCollagePublicationEntry =
+        withContext(Dispatchers.IO) { publicationJournal.readEntry(sessionId) }
+
+    /** For a publication that never got to write down which gallery entry it created. */
+    internal suspend fun removeUnrecorded(receipt: CreationCollagePublicationReceipt) = withContext(Dispatchers.IO) {
+        CreationWork.removeUnrecorded(context, "Lightforge-collage-${receipt.token}.png", "Pictures/Lightforge/Collage/")
+    }
+
+    internal suspend fun forgetWork(sessionId: String) = withContext(Dispatchers.IO) { CreationWork.forget(context, sessionId) }
 
     /** Includes corrupt/nonregular entries as known intent; an I/O error is never interpreted as Missing. */
     suspend fun hasPublication(sessionId: String): Boolean = withContext(Dispatchers.IO) {
@@ -562,6 +591,8 @@ class CreationCollageExporter(
 
     companion object {
         const val OutputSize = 2048
+        /** Change it when a picture made by an older version is no longer the one that would be made now. */
+        private const val WorkFormat = 1
         private const val MaximumSourceBytes = 128L * 1024 * 1024
         internal fun decode(file: File, size: Int): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

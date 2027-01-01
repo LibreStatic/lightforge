@@ -23,10 +23,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.InMemoryMediaEditorLayoutStore
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
-import com.librestatic.lightforge.core.designsystem.MediaEditorArrangement
 import com.librestatic.lightforge.core.designsystem.MediaEditorLayoutStore
 import com.librestatic.lightforge.core.designsystem.mediaAspectBucket
 import com.librestatic.lightforge.core.ml.ModelDownloadWait
+import com.librestatic.lightforge.core.model.EditorSaveProgress
+import com.librestatic.lightforge.core.model.EditorSaveStage
 import com.librestatic.lightforge.core.model.RawCameraCrop
 import com.librestatic.lightforge.core.model.RawDevelopmentSettings
 import com.librestatic.lightforge.core.model.RawMetadata
@@ -119,41 +120,27 @@ fun RawCropToolFullSensorPreview() = DriverFrame {
 /** A layout store that forgets everything, so previews never read the device's saved choices. */
 @Composable
 private fun driverLayoutStore(
-    arrangement: MediaEditorArrangement? = null,
     fill: Boolean? = null,
     aspect: Float? = null,
 ): MediaEditorLayoutStore = remember {
     InMemoryMediaEditorLayoutStore().also { store ->
-        val bucket = mediaAspectBucket(aspect)
-        arrangement?.let { store.saveArrangement(bucket, it) }
-        fill?.let { store.saveFill(bucket, it) }
+        fill?.let { store.saveFill(mediaAspectBucket(aspect), it) }
     }
 }
 
-/** Portrait photo with the editor preset to the side-by-side arrangement: the tab row sits under both panes. */
+/** A portrait photo: on a phone the controls float over its lower part. */
 @Preview
 @Composable
-fun PhotoEditorBesidePreview() = DriverFrame {
-    val photo = remember { fakePortraitPhoto() }
-    PhotoEditorContent(
-        state = PhotoEditorContentState(preview = photo, originalPreview = photo, isDirty = true, canUndo = true),
-        layoutStore = driverLayoutStore(MediaEditorArrangement.Beside, aspect = PortraitPhotoAspect),
-        onBack = {},
-        onSaveCopy = {},
-        onApply = {},
-        onUndo = {},
-        onRedo = {},
-    )
-}
+fun PhotoEditorPortraitPreview() = ShapedEditor(900, 1200)
 
-/** Landscape photo with the preview filling its pane (cover-cropped), in the stacked arrangement. */
+/** Landscape photo with the preview filling the whole screen (cover-cropped). */
 @Preview
 @Composable
 fun PhotoEditorFillPreview() = DriverFrame {
     val photo = remember { fakePhoto() }
     PhotoEditorContent(
         state = PhotoEditorContentState(preview = photo, originalPreview = photo, isDirty = true, canUndo = true),
-        layoutStore = driverLayoutStore(MediaEditorArrangement.Stacked, fill = true, aspect = 1200f / 900f),
+        layoutStore = driverLayoutStore(fill = true, aspect = 1200f / 900f),
         onBack = {},
         onSaveCopy = {},
         onApply = {},
@@ -162,13 +149,69 @@ fun PhotoEditorFillPreview() = DriverFrame {
     )
 }
 
-private const val PortraitPhotoAspect = 900f / 1200f
+/** A 16:9 photo: in a narrow window it hugs the top and the controls get the rest. */
+@Preview
+@Composable
+fun PhotoEditorWidePreview() = ShapedEditor(1600, 900)
 
-private fun fakePortraitPhoto(): Bitmap = Bitmap.createBitmap(900, 1200, Bitmap.Config.ARGB_8888).also { bitmap ->
-    val paint = Paint().apply {
-        shader = LinearGradient(0f, 0f, 0f, 1200f, intArrayOf(0xFF1E3A5F.toInt(), 0xFFE07A5F.toInt(), 0xFFF2CC8F.toInt()), null, Shader.TileMode.CLAMP)
-    }
-    Canvas(bitmap).drawRect(0f, 0f, 900f, 1200f, paint)
+/** A 3:1 panorama. */
+@Preview
+@Composable
+fun PhotoEditorPanoramaPreview() = ShapedEditor(1800, 600)
+
+@Preview
+@Composable
+fun PhotoEditorSquarePreview() = ShapedEditor(1000, 1000)
+
+@Preview
+@Composable
+fun PhotoEditorTallPreview() = ShapedEditor(900, 1600)
+
+/** A 16:9 photo already cropped to a square: the crop tool shows all of it. */
+@Preview
+@Composable
+fun PhotoEditorWideCroppedPreview() = ShapedEditor(900, 900, sourceWidth = 1600)
+
+/** A 16:9 photo already cropped to a panorama: the crop tool needs more height than the crop. */
+@Preview
+@Composable
+fun PhotoEditorPanoramaCroppedPreview() = ShapedEditor(1600, 533, sourceHeight = 900)
+
+/** Every tool can be opened from here: the crop tool has its source photo too. */
+@Composable
+private fun ShapedEditor(
+    width: Int,
+    height: Int,
+    sourceWidth: Int = width,
+    sourceHeight: Int = height,
+) = DriverFrame {
+    val photo = remember { measuredPhoto(width, height) }
+    val source = remember { measuredPhoto(sourceWidth, sourceHeight) }
+    PhotoEditorContent(
+        layoutStore = driverLayoutStore(),
+        state = PhotoEditorContentState(preview = photo, originalPreview = photo, cropSourcePreview = source, isDirty = true, canUndo = true),
+        onBack = {},
+        onSaveCopy = {},
+        onApply = {},
+        onUndo = {},
+        onRedo = {},
+        onOpenWith = {},
+    )
+}
+
+/** A gradient with a frame on its very edge and its diagonals, so a cut or an empty band is easy to see. */
+private fun measuredPhoto(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+    val w = width.toFloat()
+    val h = height.toFloat()
+    val canvas = Canvas(bitmap)
+    canvas.drawRect(0f, 0f, w, h, Paint().apply {
+        shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF1E3A5F.toInt(), 0xFFE07A5F.toInt(), 0xFFF2CC8F.toInt()), null, Shader.TileMode.CLAMP)
+    })
+    val line = Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 12f }
+    canvas.drawRect(6f, 6f, w - 6f, h - 6f, line)
+    line.strokeWidth = 3f
+    canvas.drawLine(0f, 0f, w, h, line)
+    canvas.drawLine(w, 0f, 0f, h, line)
 }
 
 @Composable
@@ -356,7 +399,7 @@ fun PhotoCropPreview() = EditorAt(PhotoEditorInitialUi(tool = PhotoEditorTool.Cr
     PhotoEditorContentState(preview = photo, originalPreview = photo, cropSourcePreview = photo)
 }
 
-/** The tool search sheet open over the Adjust tab. */
+/** The tool search open over the Adjust tab. */
 @Preview
 @Composable
 fun PhotoToolSearchPreview() = EditorAt(PhotoEditorInitialUi(tool = PhotoEditorTool.Adjust, searchOpen = true)) { photo ->
@@ -374,4 +417,42 @@ private fun fakePhoto(): Bitmap = Bitmap.createBitmap(1200, 900, Bitmap.Config.A
         shader = LinearGradient(0f, 0f, 0f, 900f, intArrayOf(0xFF1E3A5F.toInt(), 0xFFE07A5F.toInt(), 0xFFF2CC8F.toInt()), null, Shader.TileMode.CLAMP)
     }
     Canvas(bitmap).drawRect(0f, 0f, 1200f, 900f, paint)
+}
+
+/** Save in flight with an exact fraction: determinate ring with the percentage. */
+@Preview
+@Composable
+fun PhotoEditorSavingDeterminatePreview() = DriverFrame {
+    val photo = remember { fakePhoto() }
+    PhotoEditorContent(
+        layoutStore = driverLayoutStore(),
+        state = PhotoEditorContentState(
+            preview = photo, originalPreview = photo, isDirty = true, canUndo = true, isExporting = true,
+            saveProgress = EditorSaveProgress(EditorSaveStage.Saving, 0.42f),
+        ),
+        onBack = {},
+        onSaveCopy = {},
+        onApply = {},
+        onUndo = {},
+        onRedo = {},
+    )
+}
+
+/** Save in flight whose length is unknown (library refresh): indeterminate ring, plus the wait hint after Back. */
+@Preview
+@Composable
+fun PhotoEditorSavingIndeterminatePreview() = DriverFrame {
+    val photo = remember { fakePhoto() }
+    PhotoEditorContent(
+        layoutStore = driverLayoutStore(),
+        state = PhotoEditorContentState(
+            preview = photo, originalPreview = photo, isDirty = true, canUndo = true, isExporting = true,
+            saveProgress = EditorSaveProgress(EditorSaveStage.AddingToLibrary),
+        ),
+        onBack = {},
+        onSaveCopy = {},
+        onApply = {},
+        onUndo = {},
+        onRedo = {},
+    )
 }

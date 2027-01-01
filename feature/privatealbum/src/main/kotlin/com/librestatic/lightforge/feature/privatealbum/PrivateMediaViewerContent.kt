@@ -39,6 +39,7 @@ import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.legacyvideo.LegacyMediaSourceFactory
 import com.librestatic.lightforge.core.legacyvideo.LegacyRenderersFactory
 import com.librestatic.lightforge.core.security.PrivateAlbumCrypto
+import com.librestatic.lightforge.feature.audioplayer.PlayingSound
 import java.util.Locale
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -218,6 +219,7 @@ private fun PrivateViewerPhoto(source: PrivateViewerSource, onFailure: () -> Uni
                     }
                 }
             }, contentAlignment = Alignment.Center) {
+            if (ownedBitmap == null) GalleryIndeterminateProgressIndicator(Modifier.width(160.dp).testTag("private-viewer-photo-loading"))
             ownedBitmap?.let { Image(it.asImageBitmap(), stringResource(R.string.private_viewer_photo),
                 Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
@@ -248,11 +250,16 @@ private fun PrivateViewerVideo(source: PrivateViewerSource, onFailure: () -> Uni
     var aspect by remember(source) { mutableFloatStateOf(
         source.metadata.width.toFloat().coerceAtLeast(1f) / source.metadata.height.coerceAtLeast(1)) }
     var playing by remember(source) { mutableStateOf(false) }
+    var pictureReady by remember(source) { mutableStateOf(false) }
     var position by remember(source) { mutableLongStateOf(0) }
     var duration by remember(source) { mutableLongStateOf(source.metadata.durationMillis.coerceAtLeast(0)) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onRenderedFirstFrame() { pictureReady = true }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+                if (isPlaying) PlayingSound.videoStarted(this) { player.pause() } else PlayingSound.videoStopped(this)
+            }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 val ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height.coerceAtLeast(1)
                 if (ratio.isFinite() && ratio > 0f) aspect = ratio
@@ -268,7 +275,7 @@ private fun PrivateViewerVideo(source: PrivateViewerSource, onFailure: () -> Uni
             player.playWhenReady = false
             player.prepare()
         } catch (_: Exception) { player.pause(); failure() }
-        onDispose { player.removeListener(listener); releasePlayer() }
+        onDispose { player.removeListener(listener); PlayingSound.videoStopped(listener); releasePlayer() }
     }
     DisposableEffect(player, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -296,6 +303,7 @@ private fun PrivateViewerVideo(source: PrivateViewerSource, onFailure: () -> Uni
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { SurfaceView(it).apply { setSecure(true); player.setVideoSurfaceView(this) } },
                 modifier = Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 1f).testTag("private-viewer-video"))
+            if (!pictureReady) GalleryIndeterminateProgressIndicator(Modifier.width(160.dp).testTag("private-viewer-video-loading"))
         }
         Text(stringResource(R.string.private_viewer_time, viewerTime(position), viewerTime(duration)), Modifier.testTag("private-viewer-position"))
         Slider(value = position.coerceAtMost(duration).toFloat(), valueRange = 0f..duration.coerceAtLeast(1).toFloat(),

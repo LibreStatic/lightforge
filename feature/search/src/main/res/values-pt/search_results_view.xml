@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_results_title">Resultados</string>
+    <string name="search_no_dogs">Nenhum cachorro encontrado</string>
+    <string name="search_no_cats">Nenhum gato encontrado</string>
+    <string name="search_no_dogs_yet">Nenhum cachorro encontrado ainda</string>
+    <string name="search_no_cats_yet">Nenhum gato encontrado ainda</string>
+    <string name="search_pets_off_body">Ainda não procuramos cachorros e gatos nas suas fotos. Ative esta opção para encontrá-los; tudo fica neste dispositivo.</string>
+    <string name="search_pets_turn_on">Ativar</string>
+    <string name="search_pets_starting_body">Estamos procurando cachorros e gatos nas suas fotos. Tente de novo daqui a pouco.</string>
+    <string name="search_pets_checking_body">%1$d de %2$d fotos verificadas até agora. As que encontrarmos aparecerão aqui.</string>
+    <string name="search_pets_partial_body">Procuramos cachorros e gatos em %1$d de %2$d fotos.</string>
+    <string name="search_pets_check_all">Verificar todas as fotos</string>
+    <string name="search_pets_done_body">Todas as suas fotos foram verificadas. Se faltar alguma, adicione uma etiqueta e você a encontrará aqui com essa palavra.</string>
+</resources>

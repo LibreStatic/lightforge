@@ -1,0 +1,22 @@
+<resources>
+    <string name="repair_title">Ce fichier est endommagé, mais il est peut-être récupérable</string>
+    <string name="repair_hint">Choisissez une vidéo lisible prise avec le même appareil et les mêmes réglages. L’original reste intact.</string>
+    <string name="repair_choose">Choisir une autre vidéo</string>
+    <string name="repair_failed">Échec de la récupération. Essayez une autre vidéo du même appareil.</string>
+    <string name="repair_working">Récupération en cours…</string>
+    <string name="repair_save">Enregistrer une copie</string>
+    <string name="repair_saved">Copie enregistrée dans Movies/Lightforge.</string>
+    <string name="repair_save_failed">Impossible d’enregistrer la copie. Vérifiez l’espace disponible et réessayez.</string>
+    <string name="repair_temporary">Réparation temporaire</string>
+    <string name="repair_silent">Réparation temporaire sans son. Vérifiez l’image.</string>
+    <string name="repair_change">Essayer une autre vidéo</string>
+    <string name="repair_check">L’image est-elle correcte ?</string>
+    <string name="repair_check_hint">Vérifiez ces images avant d’enregistrer. Quitter le lecteur pendant l’enregistrement annule la copie.</string>
+    <string name="repair_warning">Certaines images semblent vides ou presque unies. Si l’image est mauvaise, essayez une autre vidéo.</string>
+    <string name="repair_unchecked">Certaines images n’ont pas pu être vérifiées. Lisez la vidéo avant d’enregistrer.</string>
+    <string name="repair_connection">Impossible de lire la vidéo sur le serveur. Vérifiez la connexion et réessayez.</string>
+    <string name="repair_retry">Réessayer</string>
+    <string name="repair_space">Espace insuffisant. Libérez de l’espace et réessayez.</string>
+    <string name="repair_saving">Copie en cours… Quitter le lecteur annule la copie.</string>
+    <string name="repair_review">Vérifier l’image</string>
+</resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_stack_main_photo">Foto principal</string>
+    <string name="photo_stack_options">Mudar a foto principal ou editar a pilha</string>
+    <string name="photo_stack_position">Foto %1$d de %2$d</string>
+    <string name="photo_stack_position_main">Foto principal, %1$d de %2$d</string>
+    <string name="photo_stack_set_main">Definir como principal</string>
+    <string name="photo_stack_keep_only">Manter esta, excluir as outras</string>
+    <string name="photo_stack_remove">Remover da pilha</string>
+    <string name="photo_stack_ungroup">Desfazer a pilha</string>
+    <string name="photo_stack_select_several">Selecionar várias</string>
+    <string name="photo_stack_manage">Gerenciar pilhas</string>
+    <string name="photo_stack_keep_only_body">A foto que você está vendo fica onde está. Você pode recuperar as outras na lixeira.</string>
+    <string name="photo_stack_keep_only_confirm">Mover para a lixeira</string>
+    <string name="photo_stack_main_changed">Foto principal alterada</string>
+    <string name="photo_stack_removed">Foto removida da pilha</string>
+    <string name="photo_stack_ungrouped">As fotos não estão mais empilhadas</string>
+    <string name="photo_stack_view">Ver</string>
+    <string name="photo_stack_undo">Desfazer</string>
+    <string name="photo_stack_failed">Não deu certo. A pilha pode ter mudado. Tente de novo.</string>
+    <string name="photo_stack_unavailable">Essas fotos não estão disponíveis agora.</string>
+    <string name="photo_stack_select_title">Fotos desta pilha</string>
+    <plurals name="photo_stack_keep_only_title">
+        <item quantity="one">Mover %1$d foto para a lixeira?</item>
+        <item quantity="many">Mover %1$d fotos para a lixeira?</item>
+        <item quantity="other">Mover %1$d fotos para a lixeira?</item>
+    </plurals>
+    <plurals name="photo_stack_created">
+        <item quantity="one">%1$d foto empilhada</item>
+        <item quantity="many">%1$d fotos empilhadas</item>
+        <item quantity="other">%1$d fotos empilhadas</item>
+    </plurals>
+</resources>

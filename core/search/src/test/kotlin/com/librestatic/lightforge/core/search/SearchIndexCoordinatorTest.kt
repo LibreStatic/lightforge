@@ -104,6 +104,23 @@ class SearchIndexCoordinatorTest {
         assertEquals(3, index.documents.size)
     }
 
+    @Test fun `an update whose save did not finish is retried at the next start`() = runTest {
+        // The index reports a put, flush included, as failed or never returns from it when the app is killed.
+        val index = FakeIndex()
+        index.put(listOf(document(1)))
+        val updated = document(1).copy(ocrText = "new text", canonicalLabels = listOf("beach"))
+        val journal = FakeJournal(eligible = mapOf(1L to updated))
+        journal.dirty(1)
+        index.failNextPut = true
+
+        runCatching { SearchIndexCoordinator(index, emptySource, FakeState(), journal).drain() }
+        assertEquals(1, journal.entries.size)
+
+        assertEquals(1, SearchIndexCoordinator(index, emptySource, FakeState(), journal).drain())
+        assertEquals(updated, index.documents[updated.key])
+        assertTrue(journal.entries.isEmpty())
+    }
+
     @Test fun `empty journal does not touch the index`() = runTest {
         val index = FakeIndex()
         val coordinator = SearchIndexCoordinator(index, emptySource, FakeState(), FakeJournal())

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="remote_storage_title">Copia de seguridad en tu servidor</string>
-    <string name="remote_storage_working">Transfiriendo una copia de seguridad verificada</string>
-    <string name="remote_storage_permission_explanation">Permite el acceso a la red local para conectar con tu servidor SFTP o SMB. No se usa ningún servicio ni cuenta en la nube.</string>
+    <string name="remote_storage_title">Copias en tu servidor</string>
+    <string name="remote_storage_working">Copia de seguridad en tu servidor</string>
+    <string name="remote_storage_permission_explanation">Permite el acceso a tu red local para que la app llegue a tu propio servidor (SFTP o SMB). No se usa ningún servicio ni cuenta externos.</string>
     <string name="remote_storage_permission_allow">Permitir red local</string>
     <string name="remote_storage_permission_settings">Abrir ajustes de la app</string>
     <string name="remote_storage_back">Atrás</string>

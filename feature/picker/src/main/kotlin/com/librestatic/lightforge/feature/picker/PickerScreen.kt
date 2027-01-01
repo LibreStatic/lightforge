@@ -1,14 +1,14 @@
 package com.librestatic.lightforge.feature.picker
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.paging.compose.LazyPagingItems
 import androidx.compose.material3.ButtonDefaults
@@ -34,11 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -54,19 +50,22 @@ import androidx.paging.compose.itemKey
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveButton
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveIconButton
 import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
-import com.librestatic.lightforge.core.designsystem.GalleryShapes
-import com.librestatic.lightforge.core.designsystem.MediaSelectionAffordance
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
-import com.librestatic.lightforge.core.designsystem.MediaSelectionOverlay
-import com.librestatic.lightforge.core.designsystem.MediaTileBadges
-import com.librestatic.lightforge.core.designsystem.VideoDurationBadge
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaGridTile
+import com.librestatic.lightforge.core.designsystem.MediaGridTilePlaceholder
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsOverflow
+import com.librestatic.lightforge.core.designsystem.mediaTileDate
 import com.librestatic.lightforge.core.designsystem.mediaTileDescription
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
+import com.librestatic.lightforge.core.designsystem.videoDurationDescription
 import com.librestatic.lightforge.core.model.GrantLevel
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 
@@ -97,22 +96,17 @@ internal fun PickerScreen(
     val lockedTitle = stringResource(R.string.picker_locked_title)
     val lockedBody = stringResource(R.string.picker_locked_body)
     LaunchedEffect(locked) { if (locked) onUnlock(lockedTitle, lockedBody) }
+    val noAccess = access.images == GrantLevel.None && access.videos == GrantLevel.None
+    val showsGrid = !request.isUnsatisfiable && settings != null && !locked && !noAccess && catalog is PickerCatalogState.Ready
 
     Scaffold(
         topBar = {
             val clearing = multiple && selection.isNotEmpty()
-            GalleryTopAppBar(
+            PickerTopBar(
                 title = title,
-                navigation = {
-                    GalleryExpressiveIconButton(onClick = if (clearing) viewModel::clearSelection else onCancel) {
-                        Icon(
-                            GalleryIcons.Close,
-                            contentDescription = stringResource(
-                                if (clearing) R.string.picker_clear else R.string.picker_cancel,
-                            ),
-                        )
-                    }
-                },
+                clearing = clearing,
+                showsGrid = showsGrid,
+                onClose = if (clearing) viewModel::clearSelection else onCancel,
             )
         },
         bottomBar = {
@@ -135,7 +129,6 @@ internal fun PickerScreen(
         containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
         val fill = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-        val noAccess = access.images == GrantLevel.None && access.videos == GrantLevel.None
         when {
             request.isUnsatisfiable -> PickerMessage(
                 title = stringResource(R.string.picker_unsupported_title),
@@ -194,6 +187,23 @@ internal fun PickerScreen(
     }
 }
 
+/** Close, the title and, over the grid only, the menu with the app-wide "Show details". */
+@Composable
+internal fun PickerTopBar(title: String, clearing: Boolean, showsGrid: Boolean, onClose: () -> Unit) {
+    GalleryTopAppBar(
+        title = title,
+        navigation = {
+            GalleryExpressiveIconButton(onClick = onClose) {
+                Icon(
+                    GalleryIcons.Close,
+                    contentDescription = stringResource(if (clearing) R.string.picker_clear else R.string.picker_cancel),
+                )
+            }
+        },
+        actions = { if (showsGrid) MediaTileDetailsOverflow() },
+    )
+}
+
 private fun PickRequest.titleRes(): Int = when {
     images.accepts && !videos.accepts -> if (allowMultiple) R.string.picker_title_photos else R.string.picker_title_photo
     videos.accepts && !images.accepts -> if (allowMultiple) R.string.picker_title_videos else R.string.picker_title_video
@@ -234,10 +244,15 @@ internal fun PickerMediaGrid(
                 modifier = Modifier.fillMaxSize(),
                 bottomPadding = GallerySpacing.Lg,
                 gridModifier = Modifier.testTag("picker_grid"),
+                details = LocalThumbnailTileSettings.current.showDetails,
             ) { layout ->
                 val sizePx = layout.cellSizePx(density)
                 items(pages.itemCount, key = pages.itemKey { "${it.key.volumeName}:${it.key.mediaStoreId}" }) { index ->
-                    val media = pages[index] ?: return@items
+                    val media = pages[index]
+                    if (media == null) {
+                        MediaGridTilePlaceholder()
+                        return@items
+                    }
                     val order = if (multiple) selection.indexOf(media.key).takeIf { it >= 0 }?.plus(1) else null
                     PickerTile(
                         media = media,
@@ -265,18 +280,33 @@ private fun PickerTile(
     onClick: () -> Unit,
 ) {
     val request = ThumbnailRequest(media.key, media.generationModified, sizePx, sizePx)
-    val bitmap by produceState(loader.cached(request), request, loader) {
-        if (value == null) value = runCatching { loader.load(request) }.getOrNull()
-    }
+    val (bitmap, failed) = rememberMediaTilePicture(loader, request)
+    val date = mediaTileDate(media.dateModifiedSeconds * 1_000L)
+    // The name comes first: the simple view does not show it.
     val description = mediaTileDescription(
-        stringResource(if (media.isVideo) R.string.picker_video else R.string.picker_photo),
+        listOfNotNull(
+            media.displayName?.takeIf { it.isNotBlank() },
+            if (media.isVideo) videoDurationDescription(media.durationMillis) else stringResource(R.string.picker_photo),
+        ).joinToString(", "),
         media.isFavorite,
         media.displayName,
         media.isVideo,
+        supportingText = date,
+        failed = failed,
     )
-    Box(
-        Modifier.fillMaxWidth().aspectRatio(1f)
-            .clip(GalleryShapes.Thumbnail)
+    val press = rememberMediaTilePress()
+    MediaGridTile(
+        press = press,
+        mediaKey = media.key,
+        kind = if (media.isVideo) MediaKind.Video else MediaKind.Image,
+        title = media.displayName.orEmpty(),
+        displayName = media.displayName,
+        isFavorite = media.isFavorite,
+        durationMillis = media.durationMillis,
+        bitmap = bitmap,
+        failed = failed,
+        sizePx = sizePx,
+        modifier = Modifier
             .testTag("picker_media_${media.key.volumeName}_${media.key.mediaStoreId}")
             .clearAndSetSemantics {
                 contentDescription = description
@@ -284,24 +314,13 @@ private fun PickerTile(
                 if (multiple) this.selected = selected
                 onClick { onClick(); true }
             }
-            .clickable(onClick = onClick),
-    ) {
-        val loaded = bitmap
-        if (loaded == null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
-        else Image(loaded.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        MediaTileBadges(
-            isFavorite = media.isFavorite,
-            displayName = media.displayName,
-            isVideo = media.isVideo,
-            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-        )
-        if (media.isVideo) {
-            VideoDurationBadge(media.durationMillis, Modifier.align(Alignment.BottomEnd).padding(6.dp))
-        }
+            .clickable(press.source, press.indication, onClick = onClick),
+        supportingText = date,
+        selected = selected,
+        selectionOrder = order,
         // Multiple selection shows an empty check on every tile, so it reads as a checklist.
-        MediaSelectionAffordance(visible = multiple && !selected)
-        MediaSelectionOverlay(selected, order = order, shape = GalleryShapes.Thumbnail)
-    }
+        selecting = multiple,
+    )
 }
 
 @Composable
@@ -310,10 +329,12 @@ private fun AlbumChips(
     selected: PickerAlbumKey?,
     onSelect: (PickerAlbumKey?) -> Unit,
 ) {
+    val rowState = rememberLazyListState()
     LazyRow(
+        state = rowState,
         contentPadding = PaddingValues(horizontal = GallerySpacing.Lg, vertical = GallerySpacing.Sm),
         horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
-        modifier = Modifier.testTag("picker_albums"),
+        modifier = Modifier.sidewaysFade(rowState).testTag("picker_albums"),
     ) {
         item(key = "all") {
             FilterChip(

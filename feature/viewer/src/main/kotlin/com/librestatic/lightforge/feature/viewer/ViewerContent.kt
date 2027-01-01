@@ -1,11 +1,9 @@
 package com.librestatic.lightforge.feature.viewer
 
-import android.net.Uri
 import android.widget.ImageView
-import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
@@ -13,20 +11,17 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.text.style.TextAlign
 import com.librestatic.lightforge.core.thumbnail.setViewerAnimationRunning
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
@@ -37,12 +32,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.UnfoldLess
-import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -57,9 +48,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,7 +62,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -86,21 +82,19 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import com.librestatic.lightforge.core.designsystem.mediaDragOut
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -123,7 +117,10 @@ import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryMotionEdge
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
 import com.librestatic.lightforge.feature.viewer.shared.AbLoopMarkers
+import com.librestatic.lightforge.feature.viewer.shared.PlaybackSpeedOptions
 import com.librestatic.lightforge.feature.viewer.shared.VideoPlaybackSpeedControl
+import com.librestatic.lightforge.feature.viewer.shared.VideoPlaybackSpeedSheet
+import com.librestatic.lightforge.feature.viewer.shared.VideoTrackPickerSheet
 import com.librestatic.lightforge.feature.viewer.shared.VideoTrackPickerControl
 import com.librestatic.lightforge.feature.viewer.shared.VideoSubtitleOverlay
 import com.librestatic.lightforge.core.designsystem.rememberGalleryReducedMotion
@@ -138,8 +135,7 @@ import com.librestatic.lightforge.core.preferences.GestureSettings
 import com.librestatic.lightforge.core.preferences.VideoScrubbingMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.math.min
 import android.app.Activity
@@ -155,6 +151,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -172,7 +169,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.Brush
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import com.librestatic.lightforge.feature.viewer.textselect.PhotoLayerTransform
 import com.librestatic.lightforge.feature.viewer.qr.QrChip
@@ -189,7 +185,7 @@ import com.librestatic.lightforge.feature.viewer.sphere.ViewerSphereHost
 import com.librestatic.lightforge.feature.viewer.sphere.ViewerSphereSource
 import com.librestatic.lightforge.feature.viewer.sphere.rememberViewerSphere
 import com.librestatic.lightforge.feature.viewer.text.TextChip
-import com.librestatic.lightforge.feature.viewer.text.TextDetectedSheet
+import com.librestatic.lightforge.feature.viewer.text.TextInPhotoPanel
 import com.librestatic.lightforge.feature.viewer.text.ViewerTextSource
 import com.librestatic.lightforge.feature.viewer.text.rememberViewerDetectedText
 import com.librestatic.lightforge.feature.viewer.textselect.TextRecognitionProgress
@@ -297,8 +293,158 @@ fun ViewerContent(
     onEnterPip: (() -> Unit)? = null,
     /** Keep a playing video's audio going (media notification) after the app is left; off for private media. */
     backgroundAudio: Boolean = false,
+    /** The stack of the photo on screen: its photos take the place of the thumbnail strip. */
+    stack: ViewerStackUi? = null,
+    /** What [onCopy] is called for media that is not on this device yet; null keeps "Copy to folder". */
+    downloadLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    ViewerInput(
+        media = media,
+        mediaItems = mediaItems,
+        photoState = photoState,
+        adjacentPhotoStates = adjacentPhotoStates,
+        videoController = videoController,
+        thumbnailLoader = thumbnailLoader,
+        isFavorite = isFavorite,
+        onBack = onBack,
+        onToggleFavorite = onToggleFavorite,
+        onShare = onShare,
+        onShareSanitized = onShareSanitized,
+        onDetails = onDetails,
+        onEdit = onEdit,
+        onRename = onRename,
+        onCopy = onCopy,
+        onMove = onMove,
+        onOpenWith = onOpenWith,
+        onSetAs = onSetAs,
+        onPrint = onPrint,
+        onRepairDate = onRepairDate,
+        onEditLocation = onEditLocation,
+        onTrash = onTrash,
+        onSelectMedia = onSelectMedia,
+        onArchive = onArchive,
+        archiveActionLabel = archiveActionLabel,
+        onMoveToPrivate = onMoveToPrivate,
+        trashActionLabel = trashActionLabel,
+        onDelete = onDelete,
+        deleteActionLabel = deleteActionLabel,
+        onMotionPhoto = onMotionPhoto,
+        motionPhotoLabel = motionPhotoLabel,
+        onContentTap = onContentTap,
+        slowMotionSession = slowMotionSession,
+        onSaveSlowMotionClip = onSaveSlowMotionClip,
+        slowMotionSaveProgress = slowMotionSaveProgress,
+        slowMotionSaveCompletionGeneration = slowMotionSaveCompletionGeneration,
+        onCancelSlowMotionSave = onCancelSlowMotionSave,
+        gestureSettings = gestureSettings,
+        onMuteToggle = onMuteToggle,
+        playbackSpeed = playbackSpeed,
+        onPlaybackSpeedChange = onPlaybackSpeedChange,
+        onAddSubtitleFile = onAddSubtitleFile,
+        videoScrubbingMode = videoScrubbingMode,
+        textRecognizer = textRecognizer,
+        qrSource = qrSource,
+        textSource = textSource,
+        sphereSource = sphereSource,
+        searchMatch = searchMatch,
+        onSearchText = onSearchText,
+        detailsState = detailsState,
+        onSlideshow = onSlideshow,
+        onCast = onCast,
+        onSaveFrame = onSaveFrame,
+        onShowOnOuterDisplay = onShowOnOuterDisplay,
+        onFaceToFace = onFaceToFace,
+        outerDisplayActive = outerDisplayActive,
+        onStopOuterDisplay = onStopOuterDisplay,
+        onPhotoZoomChanged = onPhotoZoomChanged,
+        isInPip = isInPip,
+        viewerHdrPhotos = viewerHdrPhotos,
+        onEnterPip = onEnterPip,
+        backgroundAudio = backgroundAudio,
+        stack = stack,
+        downloadLabel = downloadLabel,
+        modifier = modifier,
+    ).ViewerScreen()
+}
+
+/**
+ * Everything [ViewerContent] receives, in one object. With each value as its own parameter, the screen
+ * needed more than 256 registers and R8 generated code that Android refuses to run (a VerifyError when
+ * the viewer opens, in release builds only). It is a data class so that equal inputs still skip the screen.
+ */
+@Immutable
+private data class ViewerInput(
+    val media: ViewerMedia,
+    val mediaItems: List<ViewerMedia>,
+    val photoState: PhotoLoadState?,
+    val adjacentPhotoStates: Map<MediaKey, PhotoLoadState.Ready>,
+    val videoController: VideoViewerController?,
+    val thumbnailLoader: ThumbnailLoader?,
+    val isFavorite: Boolean,
+    val onBack: () -> Unit,
+    val onToggleFavorite: (() -> Unit)?,
+    val onShare: (() -> Unit)?,
+    val onShareSanitized: (() -> Unit)?,
+    val onDetails: (() -> Unit)?,
+    val onEdit: (() -> Unit)?,
+    val onRename: (() -> Unit)?,
+    val onCopy: (() -> Unit)?,
+    val onMove: (() -> Unit)?,
+    val onOpenWith: (() -> Unit)?,
+    val onSetAs: (() -> Unit)?,
+    val onPrint: (() -> Unit)?,
+    val onRepairDate: (() -> Unit)?,
+    val onEditLocation: (() -> Unit)?,
+    val onTrash: (() -> Unit)?,
+    val onSelectMedia: (ViewerMedia) -> Unit,
+    val onArchive: (() -> Unit)?,
+    val archiveActionLabel: String?,
+    val onMoveToPrivate: (() -> Unit)?,
+    val trashActionLabel: String?,
+    val onDelete: (() -> Unit)?,
+    val deleteActionLabel: String?,
+    val onMotionPhoto: (() -> Unit)?,
+    val motionPhotoLabel: String?,
+    val onContentTap: () -> Unit,
+    val slowMotionSession: HoldSlowMotionSession?,
+    val onSaveSlowMotionClip: (SlowMotionClip) -> Unit,
+    val slowMotionSaveProgress: Float?,
+    val slowMotionSaveCompletionGeneration: Long,
+    val onCancelSlowMotionSave: () -> Unit,
+    val gestureSettings: GestureSettings,
+    val onMuteToggle: (Boolean) -> Unit,
+    val playbackSpeed: Float,
+    val onPlaybackSpeedChange: (Float) -> Unit,
+    val onAddSubtitleFile: (() -> Unit)?,
+    val videoScrubbingMode: VideoScrubbingMode,
+    val textRecognizer: ViewerTextRecognizer?,
+    val qrSource: ViewerQrSource?,
+    val textSource: ViewerTextSource?,
+    val sphereSource: ViewerSphereSource?,
+    val searchMatch: ViewerSearchMatch?,
+    val onSearchText: ((String) -> Unit)?,
+    val detailsState: ViewerDetailsState?,
+    val onSlideshow: (() -> Unit)?,
+    val onCast: (() -> Unit)?,
+    val onSaveFrame: ((positionMs: Long) -> Unit)?,
+    val onShowOnOuterDisplay: (() -> Unit)?,
+    val onFaceToFace: (() -> Unit)?,
+    val outerDisplayActive: Boolean,
+    val onStopOuterDisplay: (() -> Unit)?,
+    val onPhotoZoomChanged: ((SharedZoom) -> Unit)?,
+    val isInPip: Boolean,
+    val viewerHdrPhotos: Boolean,
+    val onEnterPip: (() -> Unit)?,
+    val backgroundAudio: Boolean,
+    val stack: ViewerStackUi?,
+    val downloadLabel: String?,
+    val modifier: Modifier,
+)
+
+/** The viewer itself. A rule in the module's consumer-rules.pro keeps R8 from merging it back into [ViewerContent]. */
+@Composable
+private fun ViewerInput.ViewerScreen() {
     var textSelectionActive by remember(media.viewerId) { mutableStateOf(false) }
     val pipHost = LocalViewerPip.current
     val hostInPip = pipHost?.isInPip?.collectAsStateWithLifecycle()?.value == true
@@ -310,7 +456,13 @@ fun ViewerContent(
         hdrEnabled = viewerHdrPhotos,
         inPip = inPip,
     )
-    var chromeShown by rememberSaveable(media.viewerId) { mutableStateOf(true) }
+    // One for the whole visit: whoever hides the controls goes on from file to file without them.
+    // They stay hidden when Android builds the screen again (a new theme, a new font size), not when something else is opened.
+    val turning = LocalContext.current.findViewerActivity()
+    var chromeShown by rememberSaveable(
+        stateSaver = Saver(save = { shown -> shown || turning?.isChangingConfigurations != true }, restore = { it }),
+    ) { mutableStateOf(true) }
+    val controlsRule = remember { ViewerControlsRule() }
     // Picture-in-picture shows the bare video; the chrome comes back when the window expands.
     val chromeVisible = chromeShown && !inPip
     // The tap handler outlives recompositions, so it reads the live value through this.
@@ -336,6 +488,10 @@ fun ViewerContent(
         delay(PLAY_PAUSE_PULSE_MILLIS)
         playPausePulse = null
     }
+    val repair = LocalRepairActions.current
+    // These tools read the original file independently of the player.
+    val slowMotionSession = this.slowMotionSession.takeUnless { repair?.active == true }
+    val onSaveFrame = this.onSaveFrame.takeUnless { repair?.active == true }
     val slowMotionState by slowMotionSession?.state?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf<HoldSlowMotionState>(HoldSlowMotionState.Idle) }
     var zoomTapGeneration by remember(media.viewerId) { mutableIntStateOf(0) }
@@ -390,54 +546,40 @@ fun ViewerContent(
     }
     val videoState = videoController?.state?.collectAsStateWithLifecycle()?.value
     LaunchedEffect(videoController, playbackSpeed) { videoController?.setChosenSpeed(playbackSpeed) }
-    val videoIsPlaying = (videoState as? VideoViewerState.Ready)?.isPlaying == true
+    val videoWaiting = videoController?.waiting?.collectAsStateWithLifecycle()?.value == true
+    val longServerWait = videoController?.longServerWait?.collectAsStateWithLifecycle(false)?.value == true
+    // One that waits for more of the video is still playing for the person: the button pauses it.
+    val videoIsPlaying = (videoState as? VideoViewerState.Ready)?.let { it.isPlaying || videoWaiting } == true
     val videoDurationMillis = (videoState as? VideoViewerState.Ready)?.durationMillis ?: 0L
     var videoPositionMillis by remember(media.viewerId) { mutableLongStateOf(0L) }
+    var videoSparesServer by remember(media.viewerId) { mutableStateOf(false) }
+    var videoLoadedMillis by remember(media.viewerId) { mutableStateOf<Long?>(null) }
     var videoScrubPositionMillis by remember(media.viewerId) { mutableLongStateOf(0L) }
     var videoScrubbing by remember(media.viewerId) { mutableStateOf(false) }
-    var filmstripExpanded by rememberSaveable(media.viewerId, videoScrubbingMode) {
-        mutableStateOf(videoScrubbingMode == VideoScrubbingMode.Filmstrip)
-    }
+    var filmstripExpanded by rememberSaveable(media.viewerId, videoScrubbingMode) { mutableStateOf(false) }
     var filmstripUnavailable by remember(media.viewerId, media.generationModified) { mutableStateOf(false) }
-    // Video keeps the media unobstructed: its strip starts collapsed and the choice sticks while browsing.
-    var videoStripCollapsed by rememberSaveable { mutableStateOf(true) }
-    val filmstripFrameRequest = (videoState as? VideoViewerState.Ready)?.takeIf {
-        videoScrubbingMode == VideoScrubbingMode.Filmstrip && it.durationMillis > 0L
-    }
-    val videoFramesState by produceState<VideoFramesState>(
-        initialValue = VideoFramesState.Loading,
-        filmstripFrameRequest?.uri,
-        filmstripFrameRequest?.durationMillis,
-        media.generationModified,
-    ) {
-        val request = filmstripFrameRequest
-        if (request == null) {
-            value = VideoFramesState.Loading
-            return@produceState
-        }
-        // Release the previous video's frames instead of showing them while these are extracted.
-        value = VideoFramesState.Loading
-        value = try {
-            val frames = VideoFrameExtractor.extract(context, request.uri, request.durationMillis)
-            if (frames.isEmpty()) VideoFramesState.Unavailable else VideoFramesState.Ready(frames)
-        } catch (failure: Throwable) {
-            if (failure is kotlinx.coroutines.CancellationException) throw failure
-            VideoFramesState.Unavailable
-        }
-    }
-    LaunchedEffect(videoFramesState) {
-        if (videoFramesState == VideoFramesState.Unavailable) filmstripUnavailable = true
-    }
-    val cachedVideoFrames = (videoFramesState as? VideoFramesState.Ready)?.frames
-    DisposableEffect(cachedVideoFrames) {
-        onDispose {
-            cachedVideoFrames.orEmpty().forEach { frame -> if (!frame.isRecycled) frame.recycle() }
-        }
-    }
+    var filmstripStopRequest by remember { mutableIntStateOf(0) }
+    var speedSheetOpen by remember(media.viewerId) { mutableStateOf(false) }
+    var tracksSheetOpen by remember(media.viewerId) { mutableStateOf(false) }
+    // The strip moves through the video and its row holds the controls; without frames the seek bar stands in.
+    val stripSeeksVideo = media.kind == MediaKind.Video && videoController != null &&
+        videoScrubbingMode == VideoScrubbingMode.Filmstrip && !filmstripUnavailable && repair?.active != true
+    val filmstripSource = (videoState as? VideoViewerState.Ready)?.takeIf { stripSeeksVideo && it.durationMillis > 0L }
+    val filmstripFrames = rememberFilmstripFrames(
+        uri = filmstripSource?.uri,
+        durationMillis = filmstripSource?.durationMillis ?: 0L,
+        generation = media.generationModified,
+        opened = filmstripExpanded,
+        mayRead = videoSparesServer,
+        onUnavailable = { filmstripUnavailable = true },
+    )
     LaunchedEffect(videoController, media.viewerId, videoDurationMillis, videoScrubbing) {
         val controller = videoController ?: return@LaunchedEffect
         if (videoDurationMillis <= 0L) return@LaunchedEffect
         while (true) {
+            // In steps, so that the bars are not drawn again for every bit that arrives.
+            videoSparesServer = controller.hasServerToSpare()
+            videoLoadedMillis = controller.loadedMillis()?.let { it / LOADED_STEP_MILLIS * LOADED_STEP_MILLIS }
             if (!videoScrubbing) {
                 videoPositionMillis = controller.currentPositionMillis().coerceIn(0L, videoDurationMillis)
             }
@@ -525,31 +667,44 @@ fun ViewerContent(
         videoScrubbing = false
         chromeInteractionGeneration++
     }
+    /** A tap on one of the times of the video: -1 back, 1 forward. */
+    fun skipFromTime(direction: Int) {
+        val controller = videoController ?: return
+        chromeInteractionGeneration++
+        if (videoScrubbing) {
+            // From where the strip is, not from where it would have stopped.
+            filmstripStopRequest++
+            finishVideoScrub()
+        }
+        val step = gestureSettings.videoSkipSeconds
+        controller.seekBy(direction * step * 1_000L)
+        seekAccumulation = accumulateSeek(seekAccumulation, direction, android.os.SystemClock.uptimeMillis(), step)
+    }
     val displayedVideoPositionMillis = if (videoScrubbing) {
         videoScrubPositionMillis
     } else {
         videoPositionMillis
     }
-    val expandedVideoFilmstrip = (videoState as? VideoViewerState.Ready)
-        ?.takeIf {
-            videoScrubbingMode == VideoScrubbingMode.Filmstrip &&
-                filmstripExpanded &&
-                !filmstripUnavailable &&
-                it.durationMillis > 0L
-        }
-        ?.let { ready ->
-            VideoFilmstripConfig(
-                uri = ready.uri,
-                durationMillis = ready.durationMillis,
-                positionMillis = displayedVideoPositionMillis,
-                framesState = videoFramesState,
-                onScrubStart = ::beginVideoScrub,
-                onScrub = ::seekVideoFromScrubber,
-                onScrubFinished = ::finishVideoScrub,
-                onClose = { filmstripExpanded = false },
-                abLoop = ready.abLoop,
-            )
-        }
+    val filmstripVideo = filmstripSource?.let { ready ->
+        VideoFilmstripConfig(
+            uri = ready.uri,
+            durationMillis = ready.durationMillis,
+            positionMillis = displayedVideoPositionMillis,
+            currentPositionMillis = { videoController?.currentPositionMillis() ?: 0L },
+            isPlaying = videoIsPlaying,
+            isScrubbing = videoScrubbing,
+            frames = filmstripFrames,
+            open = filmstripExpanded,
+            onOpenChange = { open ->
+                chromeInteractionGeneration++
+                filmstripExpanded = open
+            },
+            onScrub = ::seekVideoFromScrubber,
+            onScrubFinished = ::finishVideoScrub,
+            stopRequest = filmstripStopRequest,
+            abLoop = ready.abLoop,
+        )
+    }
     val systemBarsController = remember(activity, view) {
         activity?.window?.let { WindowCompat.getInsetsController(it, view) }
     }
@@ -559,7 +714,7 @@ fun ViewerContent(
         val previousBehavior = controller.systemBarsBehavior
         val previousLightStatusBars = controller.isAppearanceLightStatusBars
         val previousLightNavigationBars = controller.isAppearanceLightNavigationBars
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.systemBarsBehavior = HiddenSystemBarsBehavior
         controller.isAppearanceLightStatusBars = false
         controller.isAppearanceLightNavigationBars = false
         onDispose {
@@ -575,9 +730,23 @@ fun ViewerContent(
             else controller.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
+    // Whoever left the app and comes back finds the controls.
+    DisposableEffect(lifecycleOwner) {
+        var left = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) left = true
+            if (event == Lifecycle.Event.ON_START && left) {
+                left = false
+                chromeShown = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(
         media.viewerId,
         media.kind,
+        videoState is VideoViewerState.Ready,
         videoIsPlaying,
         chromeVisible,
         menuExpanded,
@@ -586,9 +755,9 @@ fun ViewerContent(
     ) {
         if (chromeVisible) chromeAutoHiding = false
         if (media.kind != MediaKind.Video) return@LaunchedEffect
+        if (controlsRule.shows(media.viewerId, ready = videoState is VideoViewerState.Ready, playing = videoIsPlaying)) chromeShown = true
         if (!videoIsPlaying) {
             chromeAutoHiding = false
-            chromeShown = true
             return@LaunchedEffect
         }
         if (chromeVisible && !menuExpanded && windowFocused) {
@@ -603,21 +772,36 @@ fun ViewerContent(
     val selectedIndex = displayedItems.indexOfFirst { it.viewerId == media.viewerId }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = selectedIndex) { displayedItems.size }
     val latestDisplayedItems by rememberUpdatedState(displayedItems)
-    val latestMediaKey by rememberUpdatedState(media.viewerId)
     val latestOnSelectMedia by rememberUpdatedState(onSelectMedia)
-    LaunchedEffect(media.viewerId, selectedIndex) {
-        if (pagerState.currentPage != selectedIndex) pagerState.scrollToPage(selectedIndex)
+    val pageRule = remember { ViewerPageRule(media.viewerId) }
+    LaunchedEffect(media.viewerId, displayedItems) {
+        val shown = pagerState.shownKey(pagerState.currentPage)
+        val listed = shown != null && displayedItems.any { it.viewerId == shown }
+        if (pageRule.moves(media.viewerId, shown, listed)) {
+            if (shown != media.viewerId || pagerState.currentPage != selectedIndex) pagerState.scrollToPage(selectedIndex)
+        } else {
+            // The pages follow their items by themselves unless those went too far in the new list.
+            withFrameNanos {}
+            val place = displayedItems.indexOfFirst { it.viewerId == shown }
+            if (!pagerState.isScrollInProgress && place >= 0 && pagerState.shownKey(pagerState.currentPage).let { it != null && it != shown }) {
+                pagerState.scrollToPage(place)
+            }
+        }
     }
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
-            .filter { !it.second }
-            .map { it.first }
+        // By item and not by number: in another list the same number is another photo.
+        snapshotFlow { if (pagerState.isScrollInProgress) null else pagerState.shownKey(pagerState.settledPage) }
+            .filterNotNull()
             .distinctUntilChanged()
-            .collect { page ->
-                latestDisplayedItems.getOrNull(page)
-                    ?.takeIf { it.viewerId != latestMediaKey }
+            .collect { shown ->
+                latestDisplayedItems.firstOrNull { it.viewerId == shown }
+                    ?.takeIf { pageRule.settled(shown) }
                     ?.let(latestOnSelectMedia)
             }
+    }
+    val onPickMedia: (ViewerMedia) -> Unit = {
+        pageRule.chosen(it.viewerId)
+        latestOnSelectMedia(it)
     }
     val dateLabel = remember(media.timelineSortMillis) {
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(media.timelineSortMillis))
@@ -643,10 +827,15 @@ fun ViewerContent(
     val layoutDirection = LocalLayoutDirection.current
     var viewerSize by remember { mutableStateOf(IntSize.Zero) }
     var topChromeHeightPx by remember { mutableIntStateOf(0) }
+    val photoHeadroom = if (viewerHdrPhotos && LocalConfiguration.current.isScreenHdr) {
+        (photoState as? PhotoLoadState.Ready)?.hdr?.peakHeadroom ?: 1f
+    } else 1f
+    val topScrimAlpha = rememberTopScrimAlpha(media.kind, photoState, contentZoomed, viewerSize, topChromeHeightPx, photoHeadroom)
     // A short landscape window (the razr's outer screen on its side) cannot stack the scrubber,
     // filmstrip and action pill under the media, so they share rows and the pill drops its labels.
     val compactChrome = viewerSize.width > viewerSize.height &&
         with(LocalDensity.current) { viewerSize.height.toDp() } < COMPACT_CHROME_MAX_HEIGHT
+    val topScrimFade = if (compactChrome) 16.dp else 32.dp
     var deleteKeyConfirmVisible by remember(media.viewerId) { mutableStateOf(false) }
     val deleteKeyLabel = when {
         onDelete != null && deleteActionLabel != null -> deleteActionLabel
@@ -725,9 +914,12 @@ fun ViewerContent(
         }
     }
     DisposableEffect(holdController) { onDispose { holdController?.end() } }
+    val sideTaps = rememberViewerSideTaps(pagerState, gestureSettings.tapSidesToChange && !contentZoomed && !textSelectionActive)
+    val fingerZoom = remember { ViewerFingerZoom() }
+    val dragSeeks = gestureSettings.videoDragToSeek && media.kind == MediaKind.Video && videoController != null && videoDurationMillis > 0L
     fun toggleVideoPlayPause() {
         val controller = videoController?.takeIf { media.kind == MediaKind.Video } ?: return
-        val playing = (controller.state.value as? VideoViewerState.Ready)?.isPlaying == true
+        val playing = (controller.state.value as? VideoViewerState.Ready)?.isPlaying == true || controller.waiting.value
         if (playing) controller.pause() else controller.play()
         playPausePulse = PlayPausePulse(playing = !playing, generation = (playPausePulse?.generation ?: 0) + 1)
         chromeInteractionGeneration++
@@ -783,6 +975,8 @@ fun ViewerContent(
                                     bottomExcludedPx = latestBottomExcludedPx,
                                     zoomed = contentZoomed,
                                     textSelecting = textSelectionActive,
+                                    leftFree = !(if (media.kind == MediaKind.Video) gestureSettings.videoBrightness else gestureSettings.photoBrightness),
+                                    rightFree = media.kind != MediaKind.Video || !gestureSettings.videoVolume,
                                 )
                                 mode = viewerDragMode(
                                     eligible = eligible,
@@ -887,10 +1081,13 @@ fun ViewerContent(
 
                         override fun onHoldEnd() { holdController?.end() }
 
-                        override fun resolveTap(zone: ViewerZone, uptimeMillis: Long) =
-                            tapResolution(doubleTapAction(zone), seekAccumulation, uptimeMillis)
+                        override fun resolveTap(position: Offset, zone: ViewerZone, uptimeMillis: Long) =
+                            // Photos have nothing at their sides to double tap for, so the next one comes at once.
+                            if (!isVideo && sideTaps.side(position.x, size.width.toFloat(), density) != 0) ViewerTapResolution.Immediate
+                            else tapResolution(doubleTapAction(zone), seekAccumulation, uptimeMillis)
 
-                        override fun onTap(position: Offset, zone: ViewerZone) {
+                        override fun onTap(position: Offset, zone: ViewerZone, uptimeMillis: Long) {
+                            if (sideTaps.onTap(position.x, size.width.toFloat(), density, uptimeMillis)) return
                             // A tap during the auto-hide fade keeps the chrome instead of hiding it.
                             if (chromeAutoHiding && currentChromeVisible) chromeInteractionGeneration++ else chromeShown = !chromeShown
                             onContentTap()
@@ -902,7 +1099,8 @@ fun ViewerContent(
                         override fun onDoubleTap(position: Offset, zone: ViewerZone, uptimeMillis: Long) {
                             when (doubleTapAction(zone)) {
                                 VideoDoubleTapAction.None -> Unit
-                                VideoDoubleTapAction.Zoom -> { zoomTapPosition = position; zoomTapGeneration++ }
+                                // The media is lifted while the details are open.
+                                VideoDoubleTapAction.Zoom -> { zoomTapPosition = position + Offset(0f, mediaLiftPx); zoomTapGeneration++ }
                                 VideoDoubleTapAction.SeekBack -> seek(-1, uptimeMillis)
                                 VideoDoubleTapAction.SeekForward -> seek(1, uptimeMillis)
                                 VideoDoubleTapAction.PlayPause -> toggleVideoPlayPause()
@@ -910,15 +1108,36 @@ fun ViewerContent(
                         }
 
                         override fun onTwoFingerTap() = toggleVideoPlayPause()
+
+                        override fun canFingerZoom(zone: ViewerZone) =
+                            gestureSettings.oneFingerZoom && doubleTapAction(zone) == VideoDoubleTapAction.Zoom
+
+                        override fun onFingerZoom(focus: Offset, dy: Float) =
+                            fingerZoom.zoomBy(focus + Offset(0f, mediaLiftPx), Offset(size.width / 2f, size.height / 2f), fingerZoomFactor(dy, density))
+
+                        override fun onFingerZoomEnd() = fingerZoom.end(Offset(size.width / 2f, size.height / 2f))
                     })
-                },
+                }
+                .viewerSideTapRun(sideTaps)
+                .viewerDragToSeek(
+                    enabled = dragSeeks && !contentZoomed,
+                    key = media.viewerId,
+                    positionMillis = displayedVideoPositionMillis,
+                    durationMillis = videoDurationMillis,
+                    onSeek = {
+                        seekVideoFromScrubber(it)
+                        gestureFeedback = "${formatVideoTime(it)} / ${formatVideoTime(videoDurationMillis)}"
+                    },
+                    onEnd = { finishVideoScrub(); gestureFeedback = null },
+                ),
         ) {
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = !contentZoomed && !textSelectionActive && holdController?.isActive != true,
+                userScrollEnabled = !contentZoomed && !textSelectionActive && holdController?.isActive != true && !dragSeeks,
                 key = { displayedItems[it].viewerId },
-                modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -mediaLiftPx }
+                modifier = (if (dragSeeks) Modifier.viewerPageActions(sideTaps) else Modifier)
+                    .fillMaxSize().graphicsLayer { translationY = -mediaLiftPx }
                     .onGloballyPositioned { coordinates ->
                         val bounds = coordinates.boundsInWindow()
                         videoBounds = PipRect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
@@ -946,6 +1165,7 @@ fun ViewerContent(
                             zoomTapPosition = zoomTapPosition,
                             zoomTapGeneration = zoomTapGeneration,
                             onZoomedChange = { contentZoomed = it },
+                            fingerZoom = fingerZoom,
                         )
                     } else {
                         // A mouse or stylus drags the photo out to another app while it is not zoomed; touch keeps swipe and zoom.
@@ -974,13 +1194,15 @@ fun ViewerContent(
                                 onTextSelectionActiveChange = { textSelectionActive = it },
                                 onZoomChanged = onPhotoZoomChanged,
                                 qrOutline = selectedQr,
+                                photoSize = IntSize(media.width, media.height),
+                                fingerZoom = fingerZoom,
                             )
                         }
                     }
                 } else {
                     val adjacentPhoto = pageMedia.mediaKey?.let(adjacentPhotoStates::get)
                     if (pageMedia.kind == MediaKind.Image && adjacentPhoto != null) {
-                        AdjacentPhotoSurface(adjacentPhoto)
+                        AdjacentPhotoSurface(adjacentPhoto, gestureSettings.panoramaOpeningZoom())
                     } else {
                         MediaThumbnail(
                             media = pageMedia,
@@ -988,28 +1210,49 @@ fun ViewerContent(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
                             backgroundColor = Color.Black,
+                            panoramaMaxZoom = gestureSettings.panoramaOpeningZoom().takeIf { pageMedia.kind == MediaKind.Image },
                         )
                     }
                 }
             }
         }
         if (media.kind == MediaKind.Video) {
-            ViewerChromeScrim(visible = chromeVisible, modifier = Modifier.graphicsLayer { alpha = chromeAutoHideAlpha })
+            // A video that failed has no picture to dim, and the dimming would grey out what is offered about it.
+            ViewerChromeScrim(visible = chromeVisible && videoState !is VideoViewerState.Failure, modifier = Modifier.graphicsLayer { alpha = chromeAutoHideAlpha })
         }
-        if (media.kind == MediaKind.Video && videoController != null) {
+        // Centred in the space the bars leave free, so it never sits on the scrubber.
+        val centreOffset = { (if (compactChrome) (topChromeHeightPx - bottomChromeHeightPx) / 2f else 0f) - mediaLiftPx }
+        if (media.kind == MediaKind.Video) {
+            VideoWaitingIndicator(videoWaiting, Modifier.align(Alignment.Center).graphicsLayer { translationY = centreOffset() })
+        }
+        if (media.kind == MediaKind.Video && videoController != null && !stripSeeksVideo) {
             VideoPlaybackControl(
+                waiting = videoWaiting,
                 controller = videoController,
                 state = videoState,
                 visible = chromeVisible,
                 onInteraction = { chromeInteractionGeneration++ },
                 modifier = Modifier.align(Alignment.Center).graphicsLayer {
                     alpha = chromeAutoHideAlpha
-                    // Centred in the space the bars leave free, so it never sits on the scrubber.
-                    val barsOffset = if (compactChrome) (topChromeHeightPx - bottomChromeHeightPx) / 2f else 0f
-                    translationY = barsOffset - mediaLiftPx
+                    translationY = centreOffset()
                 },
             )
         }
+        if (media.kind == MediaKind.Video && longServerWait && videoState !is VideoViewerState.Failure && !inPip) {
+            // Its top edge sits just under the 92 dp ring, however many lines the text takes; in a short window it moves
+            // up rather than touch the controls at the bottom.
+            ServerWaitingText(
+                tight = compactChrome,
+                modifier = Modifier.align(Alignment.Center).graphicsLayer {
+                    val under = centreOffset() + size.height / 2f + 56.dp.toPx()
+                    val highest = viewerSize.height / 2f - bottomChromeHeightPx - size.height / 2f
+                    // Never onto the ring, which ends 46 dp under the centre.
+                    val underRing = centreOffset() + size.height / 2f + 46.dp.toPx()
+                    translationY = if (chromeVisible) maxOf(minOf(under, highest), underRing) else under
+                },
+            )
+        }
+        ViewerEndHint(sideTaps.endHint)
         gestureFeedback?.let { feedback ->
             Text(
                 feedback,
@@ -1036,6 +1279,22 @@ fun ViewerContent(
             SeekAccumulationIndicator(seekAccumulation)
             PlayPausePulseIndicator(playPausePulse)
         }
+        // A short window has no room for a row of its own, so the actions join the top bar there.
+        val actionPill = @Composable { pillModifier: Modifier ->
+            ViewerActionPill(
+                onShare = onShare,
+                onEdit = onEdit,
+                onToggleFavorite = onToggleFavorite,
+                isFavorite = isFavorite,
+                // Trash and delete sit in the pill, as in Google Photos, not in the ⋮ menu.
+                onRestore = onTrash.takeIf { trashActionLabel != null },
+                restoreLabel = trashActionLabel,
+                onDelete = deleteKeyAction,
+                deleteLabel = deleteKeyLabel,
+                compact = compactChrome,
+                modifier = pillModifier,
+            )
+        }
         GalleryAnimatedVisibility(
             visible = chromeVisible,
             edge = GalleryMotionEdge.Top,
@@ -1044,9 +1303,9 @@ fun ViewerContent(
             Row(
                 Modifier.fillMaxWidth()
                     .onSizeChanged { topChromeHeightPx = it.height }
-                    .viewerTopScrim()
+                    .viewerTopScrim(alpha = { topScrimAlpha.value }, fade = topScrimFade)
                     .windowInsetsPadding(viewerTopInsets())
-                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = if (compactChrome) 8.dp else 20.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = topScrimFade),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val backLabel = stringResource(R.string.viewer_back)
@@ -1064,6 +1323,7 @@ fun ViewerContent(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (compactChrome) actionPill(Modifier)
                 if (outerDisplayActive && onStopOuterDisplay != null) {
                     SharingIndicator(onStop = onStopOuterDisplay)
                 }
@@ -1111,7 +1371,7 @@ fun ViewerContent(
                             onClick = { menuExpanded = false; action() },
                             icon = GalleryMenuIcons.Print,
                         ) }
-                        onSaveFrame?.takeIf { media.kind == MediaKind.Video && videoController != null }?.let { action ->
+                        onSaveFrame?.takeIf { media.kind == MediaKind.Video && videoController != null && !stripSeeksVideo }?.let { action ->
                             GalleryMenuItem(
                                 text = stringResource(R.string.viewer_save_frame),
                                 onClick = { menuExpanded = false; action(videoController!!.currentPositionMillis()) },
@@ -1119,6 +1379,22 @@ fun ViewerContent(
                                 enabled = videoState is VideoViewerState.Ready && !videoIsPlaying,
                                 testTag = "viewer-save-frame",
                             )
+                        }
+                        filmstripSource?.let { ready ->
+                            GalleryMenuItem(
+                                text = stringResource(R.string.viewer_playback_speed_value, PlaybackSpeedOptions.label(ready.playbackSpeed)),
+                                onClick = { menuExpanded = false; speedSheetOpen = true },
+                                icon = GalleryIcons.Speed,
+                                testTag = "viewer-playback-speed",
+                            )
+                            if (ready.tracks.hasChoice || onAddSubtitleFile != null) {
+                                GalleryMenuItem(
+                                    text = stringResource(R.string.viewer_tracks),
+                                    onClick = { menuExpanded = false; tracksSheetOpen = true },
+                                    icon = GalleryIcons.Subtitles,
+                                    testTag = "viewer-tracks",
+                                )
+                            }
                         }
                         onSlideshow?.let { action -> GalleryMenuItem(
                             text = stringResource(R.string.slideshow_menu),
@@ -1140,7 +1416,7 @@ fun ViewerContent(
                             GalleryMenuDivider()
                         }
                         onRename?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_rename), onClick = { menuExpanded = false; action() }, icon = GalleryIcons.Rename) }
-                        onCopy?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_copy_to), onClick = { menuExpanded = false; action() }, icon = GalleryIcons.ContentCopy) }
+                        onCopy?.let { action -> GalleryMenuItem(text = downloadLabel ?: stringResource(R.string.viewer_copy_to), onClick = { menuExpanded = false; action() }, icon = if (downloadLabel != null) GalleryIcons.Download else GalleryIcons.ContentCopy) }
                         onMove?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_move_to), onClick = { menuExpanded = false; action() }, icon = GalleryIcons.DriveFileMove) }
                         onSetAs?.takeIf { media.kind == MediaKind.Image }?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_set_as), onClick = { menuExpanded = false; action() }, icon = GalleryMenuIcons.SetAsWallpaper) }
                         onOpenWith?.let { action -> GalleryMenuItem(text = stringResource(R.string.viewer_open_with), onClick = { menuExpanded = false; action() }, icon = GalleryIcons.OpenInNew) }
@@ -1163,6 +1439,16 @@ fun ViewerContent(
                 }
             }
         }
+        if (chromeVisible) androidx.compose.foundation.layout.Column(
+            Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = chromeAutoHideAlpha }
+                .padding(top = with(LocalDensity.current) { (topChromeHeightPx.toDp() - topScrimFade).coerceAtLeast(0.dp) } + 4.dp)
+                .padding(horizontal = 16.dp),
+        ) { LocalViewerStatus.current() }
+        MainPhotoChip(
+            visible = chromeVisible && stack != null && stack.stack.main == media.mediaKey && !contentZoomed && !textSelectionActive,
+            modifier = Modifier.align(Alignment.TopCenter)
+                .padding(top = with(LocalDensity.current) { (topChromeHeightPx.toDp() - topScrimFade).coerceAtLeast(0.dp) } + 4.dp),
+        )
         GalleryAnimatedVisibility(
             visible = chromeVisible,
             edge = GalleryMotionEdge.Bottom,
@@ -1186,20 +1472,77 @@ fun ViewerContent(
                     detectedText?.let { TextChip(onClick = { textSheetOpen = true }) }
                     qrCodes.forEach { code -> QrChip(code, onClick = { selectedQr = code }) }
                 }
+                repair?.status?.invoke()
                 val barVisibility = VideoBarVisibility.of(
                     isVideo = media.kind == MediaKind.Video,
                     isPlaying = videoIsPlaying,
                     hasSaveFrame = onSaveFrame != null,
                     videoReady = videoState is VideoViewerState.Ready,
+                    stripSeeks = stripSeeksVideo,
                 )
-                if (media.kind == MediaKind.Video && videoDurationMillis > 0L && videoController != null) {
+                val stripControls = stripSeeksVideo && videoController != null &&
+                    (filmstripSource != null || videoState is VideoViewerState.Loading)
+                if (stripControls) {
+                    FilmstripControls(
+                        positionMillis = displayedVideoPositionMillis,
+                        durationMillis = filmstripSource?.durationMillis ?: media.durationMillis,
+                        loadedMillis = videoLoadedMillis,
+                        isPlaying = videoIsPlaying && !videoScrubbing,
+                        isMuted = filmstripSource?.isMuted == true,
+                        playbackSpeed = filmstripSource?.playbackSpeed ?: playbackSpeed,
+                        loopActive = filmstripSource?.abLoop?.isActive == true,
+                        onPlayPause = {
+                            chromeInteractionGeneration++
+                            if (videoScrubbing) {
+                                // Playing starts from where the strip is, not from where it would have stopped.
+                                filmstripStopRequest++
+                                finishVideoScrub()
+                                videoController.play()
+                            } else if (videoIsPlaying) {
+                                videoController.pause()
+                            } else {
+                                videoController.play()
+                            }
+                        },
+                        onMuteToggle = {
+                            chromeInteractionGeneration++
+                            val mute = filmstripSource?.isMuted != true
+                            if (mute) videoController.mute() else videoController.unmute()
+                            onMuteToggle(mute)
+                        },
+                        onOpenSpeed = { chromeInteractionGeneration++; speedSheetOpen = true },
+                        skipSeconds = gestureSettings.videoSkipSeconds.takeIf { gestureSettings.videoTapTimesToSkip },
+                        onSkip = ::skipFromTime,
+                        onSaveFrame = onSaveFrame?.let { save ->
+                            { chromeInteractionGeneration++; save(videoController.currentPositionMillis()) }
+                        },
+                        saveFrameEnabled = !videoScrubbing,
+                        enabled = filmstripSource != null,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                androidx.compose.animation.AnimatedVisibility(visible = barVisibility.showFilmstrip && stack == null) {
+                    ViewerFilmstrip(
+                        items = displayedItems,
+                        selectedIndex = selectedIndex,
+                        thumbnailLoader = thumbnailLoader,
+                        onSelectMedia = onPickMedia,
+                        video = filmstripVideo,
+                        compact = compactChrome,
+                    )
+                }
+                PhotoStackStrip(stack, media.mediaKey, thumbnailLoader, onPickMedia, compact = compactChrome)
+                // Below the strip, which comes and goes with the playback: the bar has to stay under the finger.
+                if (!stripControls && media.kind == MediaKind.Video && videoDurationMillis > 0L && videoController != null) {
                     VideoScrubberRow(
                         positionMillis = displayedVideoPositionMillis,
                         durationMillis = videoDurationMillis,
-                        showSeekBar = videoScrubbingMode == VideoScrubbingMode.LegacySeekBar || filmstripUnavailable,
+                        loadedMillis = videoLoadedMillis,
                         abLoop = (videoState as? VideoViewerState.Ready)?.abLoop ?: AbLoop.None,
                         onScrub = ::seekVideoFromScrubber,
                         onScrubFinished = ::finishVideoScrub,
+                        skipSeconds = gestureSettings.videoSkipSeconds.takeIf { gestureSettings.videoTapTimesToSkip },
+                        onSkip = ::skipFromTime,
                         muteButton = {
                             VideoPlaybackSpeedControl(
                                 controller = videoController,
@@ -1235,95 +1578,64 @@ fun ViewerContent(
                         },
                     )
                 }
-                val filmstrip = @Composable { stripModifier: Modifier ->
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = barVisibility.showFilmstrip,
-                        modifier = stripModifier,
-                    ) {
-                    ViewerFilmstrip(
-                        items = displayedItems,
-                        selectedIndex = selectedIndex,
-                        thumbnailLoader = thumbnailLoader,
-                        onSelectMedia = onSelectMedia,
-                        expandedVideo = expandedVideoFilmstrip,
-                        onSelectedVideoTap = if (
-                            media.kind == MediaKind.Video &&
-                            videoScrubbingMode == VideoScrubbingMode.Filmstrip &&
-                            !filmstripUnavailable
-                        ) {
-                            { filmstripExpanded = true }
-                        } else null,
-                        collapsed = media.kind == MediaKind.Video && videoStripCollapsed,
-                        onToggleCollapsed = if (media.kind == MediaKind.Video) ({ videoStripCollapsed = !videoStripCollapsed }) else null,
-                        compact = compactChrome,
-                        modifier = Modifier,
-                    )
-                    }
-                }
-                val actionPill = @Composable { pillModifier: Modifier ->
-                    ViewerActionPill(
-                        onShare = onShare,
-                        onEdit = onEdit,
-                        onToggleFavorite = onToggleFavorite,
-                        isFavorite = isFavorite,
-                        // Trash and delete sit in the pill, as in Google Photos, not in the ⋮ menu.
-                        onRestore = onTrash.takeIf { trashActionLabel != null },
-                        restoreLabel = trashActionLabel,
-                        onDelete = deleteKeyAction,
-                        deleteLabel = deleteKeyLabel,
-                        compact = compactChrome,
-                        modifier = pillModifier,
-                    )
-                }
                 if (compactChrome) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.weight(1f)) { filmstrip(Modifier) }
-                        actionPill(Modifier.padding(start = 8.dp, end = 16.dp))
-                    }
+                    Spacer(Modifier.height(4.dp))
                 } else {
-                    filmstrip(Modifier)
                     actionPill(Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
+            }
+        }
+        if (videoController != null && filmstripSource != null) {
+            if (speedSheetOpen) {
+                VideoPlaybackSpeedSheet(
+                    controller = videoController,
+                    ready = filmstripSource,
+                    onPlaybackSpeedChange = onPlaybackSpeedChange,
+                    onDismiss = { speedSheetOpen = false; chromeInteractionGeneration++ },
+                    onEnterPip = enterPip,
+                )
+            }
+            if (tracksSheetOpen) {
+                VideoTrackPickerSheet(
+                    controller = videoController,
+                    ready = filmstripSource,
+                    onAddSubtitleFile = onAddSubtitleFile,
+                    onDismiss = { tracksSheetOpen = false; chromeInteractionGeneration++ },
+                )
             }
         }
         selectedQr?.let { code -> QrCodeSheet(code, onDismiss = { selectedQr = null }) }
         ViewerSphereHost(sphere)
         detectedText?.takeIf { textSheetOpen }?.let { text ->
-            TextDetectedSheet(text, onDismiss = { textSheetOpen = false }, onSearch = onSearchText)
+            TextInPhotoPanel(
+                text,
+                drawable = (photoState as? PhotoLoadState.Ready)?.drawable,
+                recognizer = textRecognizer,
+                onDismiss = { textSheetOpen = false },
+                onSearch = onSearchText,
+            )
         }
     }
 }
 
-internal data class VideoFilmstripConfig(
-    val uri: Uri,
-    val durationMillis: Long,
-    val positionMillis: Long,
-    val framesState: VideoFramesState,
-    val onScrubStart: () -> Unit,
-    val onScrub: (Long) -> Unit,
-    val onScrubFinished: () -> Unit,
-    val onClose: () -> Unit,
-    val abLoop: AbLoop = AbLoop.None,
-)
-
 /**
- * The immersive video row: elapsed time, a thin seek bar, total time and mute. With
- * [showSeekBar] false (the frame filmstrip scrubs instead) only the times and mute remain.
+ * The immersive video row: elapsed time, a thin seek bar, total time and mute.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun VideoScrubberRow(
     positionMillis: Long,
     durationMillis: Long,
-    showSeekBar: Boolean,
     abLoop: AbLoop,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
     muteButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Up to where a video of a server is loaded; null when all of it is here. */
+    loadedMillis: Long? = null,
+    /** How far a tap on the times skips, back on the first and forward on the second; null when it does not. */
+    skipSeconds: Int? = null,
+    onSkip: (Int) -> Unit = {},
 ) {
     if (durationMillis <= 0L) return
     val position = positionMillis.coerceIn(0L, durationMillis)
@@ -1335,317 +1647,136 @@ internal fun VideoScrubberRow(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(formatVideoTime(position), style = timeStyle)
-        if (showSeekBar) {
-            val colors = SliderDefaults.colors(
-                thumbColor = GalleryOverlayTokens.Content,
-                activeTrackColor = GalleryOverlayTokens.Content,
-                inactiveTrackColor = GalleryOverlayTokens.Content.copy(alpha = 0.35f),
-            )
-            val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Slider(
-                value = position.toFloat() / durationMillis.toFloat(),
-                onValueChange = { fraction -> onScrub((durationMillis.toFloat() * fraction).toLong()) },
-                onValueChangeFinished = onScrubFinished,
-                valueRange = 0f..1f,
-                colors = colors,
-                interactionSource = interactionSource,
-                thumb = {
-                    SliderDefaults.Thumb(
-                        interactionSource = interactionSource,
-                        colors = colors,
-                        thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 20.dp),
-                    )
-                },
-                track = { sliderState ->
-                    SliderDefaults.Track(
-                        sliderState = sliderState,
-                        modifier = Modifier.height(4.dp),
-                        colors = colors,
-                        drawStopIndicator = null,
-                        thumbTrackGapSize = 4.dp,
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-                    .heightIn(min = 40.dp)
-                    .testTag(VIDEO_LEGACY_SEEK_BAR_TEST_TAG),
-            )
-            AbLoopMarkers(abLoop, durationMillis)
-            }
-        } else {
-            Text(" / ", style = timeStyle)
+        VideoTimeLabel(formatVideoTime(position), timeStyle, back = true, skipSeconds, onSkip)
+        val colors = SliderDefaults.colors(
+            thumbColor = GalleryOverlayTokens.Content,
+            activeTrackColor = GalleryOverlayTokens.Content,
+            inactiveTrackColor = GalleryOverlayTokens.Content.copy(alpha = 0.35f),
+        )
+        val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        Box(
+            // At the start and at the end the handle reaches past the bar, where the finger would move the photo instead.
+            Modifier.weight(1f)
+                .scrubFromEdges(ScrubberEdge) { fraction -> if (fraction == null) onScrubFinished() else onScrub((durationMillis * fraction).toLong()) }
+                .padding(horizontal = ScrubberEdge),
+            contentAlignment = Alignment.Center,
+        ) {
+        Slider(
+            value = position.toFloat() / durationMillis.toFloat(),
+            onValueChange = { fraction -> onScrub((durationMillis.toFloat() * fraction).toLong()) },
+            onValueChangeFinished = onScrubFinished,
+            valueRange = 0f..1f,
+            colors = colors,
+            interactionSource = interactionSource,
+            thumb = {
+                SliderDefaults.Thumb(
+                    interactionSource = interactionSource,
+                    colors = colors,
+                    thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 20.dp),
+                )
+            },
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    modifier = Modifier.height(4.dp).loadedPart(loadedMillis, durationMillis),
+                    colors = colors,
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 4.dp,
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = 40.dp)
+                .testTag(VIDEO_LEGACY_SEEK_BAR_TEST_TAG),
+        )
+        // The bar alone sets the height; markers that filled the free height would push the row up the screen.
+        AbLoopMarkers(abLoop, durationMillis, Modifier.matchParentSize())
         }
-        Text(formatVideoTime(durationMillis), style = timeStyle)
-        if (!showSeekBar) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        VideoTimeLabel(formatVideoTime(durationMillis), timeStyle, back = false, skipSeconds, onSkip)
         muteButton()
     }
 }
 
+/** A video that waits for more of itself. Around the play button, which stays as it is and can be used. */
 @Composable
-private fun ViewerFilmstrip(
-    items: List<ViewerMedia>,
-    selectedIndex: Int,
-    thumbnailLoader: ThumbnailLoader?,
-    onSelectMedia: (ViewerMedia) -> Unit,
-    expandedVideo: VideoFilmstripConfig? = null,
-    onSelectedVideoTap: (() -> Unit)? = null,
-    collapsed: Boolean = false,
-    onToggleCollapsed: (() -> Unit)? = null,
-    /** Smaller thumbnails for a short window, where the strip shares its row with the action pill. */
-    compact: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    if (items.size <= 1 && expandedVideo == null && onSelectedVideoTap == null) return
-    val selectedSize = if (compact) 52.dp else 66.dp
-    val thumbnailSize = if (compact) 46.dp else 58.dp
-    if (thumbnailLoader == null && expandedVideo == null) return
-    // Only a window around the selection is composed, so a scope of thousands of items costs the
-    // same as a short one; a collapsed (video) strip keeps just the neighbours.
-    val window = stripWindow(items.size, selectedIndex, if (collapsed) 1 else VIEWER_STRIP_RADIUS)
-    val windowItems = if (window.isEmpty()) emptyList() else items.subList(window.first, window.last + 1)
-    val localSelected = (selectedIndex - window.first).coerceIn(0, (windowItems.size - 1).coerceAtLeast(0))
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (localSelected - 2).coerceAtLeast(0))
-    val density = LocalDensity.current
-    var stripCentered by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedIndex, window.first, collapsed) {
-        // Wait for the first layout so the selection can be centred in the real viewport.
-        val viewport = snapshotFlow { listState.layoutInfo.viewportSize.width }.first { it > 0 }
-        val offset = -((viewport - with(density) { selectedSize.roundToPx() }) / 2)
-        if (stripCentered) {
-            listState.animateScrollToItem(localSelected, offset)
-        } else {
-            listState.scrollToItem(localSelected, offset)
-            stripCentered = true
-        }
+internal fun VideoWaitingIndicator(waiting: Boolean, modifier: Modifier = Modifier) {
+    // Not for the moment that any video takes, which would only flicker.
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (waiting) delay(WAITING_DELAY_MILLIS)
+        shown = waiting
     }
-    Row(
-        modifier.widthIn(max = VIEWER_STRIP_MAX_WIDTH).fillMaxWidth().padding(top = if (compact) 0.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-    LazyRow(
-        state = listState,
-        modifier = Modifier.weight(1f),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, if (collapsed) Alignment.CenterHorizontally else Alignment.Start),
-    ) {
-        itemsIndexed(windowItems, key = { _, item -> item.viewerId }) { localIndex, item ->
-            val index = window.first + localIndex
-            val selected = index == selectedIndex
-            // The filmstrip only holds a paged window of the scope, so an "N of M" total would be
-            // misleading (R-05); announce the kind and date, plus selected state, instead.
-            val position = viewerThumbnailDescription(LocalContext.current.resources, item)
-            if (selected && expandedVideo != null) {
-                VideoFrameScrubber(
-                    config = expandedVideo,
-                    modifier = Modifier.width(if (compact) 240.dp else 280.dp).heightIn(min = selectedSize),
-                )
-            } else {
-                Box(
-                    Modifier
-                        .size(if (selected) selectedSize else thumbnailSize)
-                        .then(
-                            if (selected) {
-                                Modifier
-                            } else {
-                                Modifier.border(
-                                    width = 3.dp,
-                                    color = GalleryOverlayTokens.FilmstripHalo,
-                                    shape = RoundedCornerShape(8.dp),
-                                )
-                            },
-                        )
-                        .border(
-                            width = if (selected) 3.dp else 1.dp,
-                            color = if (selected) GalleryOverlayTokens.Content else GalleryOverlayTokens.Content.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(8.dp),
-                        )
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                        .pointerInput(item.viewerId, selected, onSelectedVideoTap) {
-                            detectTapGestures {
-                                if (selected && item.kind == MediaKind.Video && onSelectedVideoTap != null) {
-                                    onSelectedVideoTap()
-                                } else {
-                                    onSelectMedia(item)
-                                }
-                            }
-                        }
-                        .semantics {
-                            contentDescription = position
-                            this.selected = selected
-                            onClick(label = position) {
-                                if (selected && item.kind == MediaKind.Video && onSelectedVideoTap != null) {
-                                    onSelectedVideoTap()
-                                } else {
-                                    onSelectMedia(item)
-                                }
-                                true
-                            }
-                        },
-                ) {
-                    MediaThumbnail(item, thumbnailLoader, Modifier.fillMaxSize())
-                    if (item.kind == MediaKind.Video) {
-                        Box(
-                            Modifier.align(Alignment.Center)
-                                .size(34.dp)
-                                .background(GalleryOverlayTokens.ControlSurface, RoundedCornerShape(17.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                GalleryIcons.Play,
-                                contentDescription = null,
-                                tint = GalleryOverlayTokens.Content,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-    onToggleCollapsed?.let { toggle ->
-        val label = stringResource(if (collapsed) R.string.viewer_show_more_thumbnails else R.string.viewer_show_fewer_thumbnails)
-        ViewerTooltip(label, shortcut = null, above = true) {
-            val visibleLabel = stringResource(if (collapsed) R.string.viewer_thumbnails_more else R.string.viewer_thumbnails_fewer)
-            TextButton(
-                onClick = toggle,
-                modifier = Modifier.padding(end = 4.dp).semantics { contentDescription = label },
-                colors = ButtonDefaults.textButtonColors(contentColor = GalleryOverlayTokens.Content),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-                Icon(
-                    if (collapsed) Icons.Filled.UnfoldMore else Icons.Filled.UnfoldLess,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 90f },
-                )
-                Text(visibleLabel, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
-            }
-        }
-    }
-    }
+    if (!shown || !waiting) return
+    val description = stringResource(R.string.viewer_video_waiting)
+    androidx.compose.material3.CircularProgressIndicator(
+        modifier = modifier.size(92.dp).testTag("viewer-video-waiting").semantics {
+            contentDescription = description
+            liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
+        },
+        color = GalleryOverlayTokens.Content,
+        trackColor = GalleryOverlayTokens.ControlSurface,
+    )
 }
 
-/** Thumbnails composed on each side of the selected one. */
-private const val VIEWER_STRIP_RADIUS = 30
+/** Under the spinner of a video of a server that is taking long. Readable over any picture. */
+@Composable
+private fun ServerWaitingText(modifier: Modifier = Modifier, tight: Boolean = false) {
+    Text(
+        stringResource(R.string.viewer_waiting_for_server),
+        modifier = modifier
+            .padding(horizontal = 24.dp)
+            .background(GalleryOverlayTokens.TimelineSurface, RoundedCornerShape(16.dp))
+            // A short window has just the room between the ring and the controls, even with large text.
+            .padding(horizontal = 12.dp, vertical = if (tight) 0.dp else 6.dp)
+            .testTag("viewer-server-waiting")
+            .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        color = GalleryOverlayTokens.Content,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** Draws under a bar how much of a video of a server is loaded, between what was played and what is missing. */
+internal fun Modifier.loadedPart(loadedMillis: Long?, durationMillis: Long): Modifier =
+    if (loadedMillis == null || durationMillis <= 0) this
+    else drawBehind {
+        val part = (loadedMillis.toFloat() / durationMillis).coerceIn(0f, 1f) * size.width
+        val left = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width - part else 0f
+        drawRoundRect(
+            GalleryOverlayTokens.Content.copy(alpha = 0.45f), Offset(left, 0f),
+            androidx.compose.ui.geometry.Size(part, size.height), androidx.compose.ui.geometry.CornerRadius(size.height / 2),
+        )
+    }
+
+private const val WAITING_DELAY_MILLIS = 300L
+private const val LOADED_STEP_MILLIS = 500L
 
 /** Landscape windows shorter than this get the compact chrome. */
 private val COMPACT_CHROME_MAX_HEIGHT = 480.dp
 
-/** Keeps the strip next to the media on wide windows instead of stretching edge to edge. */
-private val VIEWER_STRIP_MAX_WIDTH = 840.dp
-
-internal sealed interface VideoFramesState {
-    data object Loading : VideoFramesState
-    data class Ready(val frames: List<android.graphics.Bitmap>) : VideoFramesState
-    data object Unavailable : VideoFramesState
-}
-
+/** The small picture of [media], from memory at once or null until it is read. */
 @Composable
-internal fun VideoFrameScrubber(
-    config: VideoFilmstripConfig,
-    modifier: Modifier = Modifier,
-) {
-    val latestConfig by rememberUpdatedState(config)
-    val timelineDescription = stringResource(
-        R.string.viewer_video_timeline_position,
-        formatVideoTime(config.positionMillis),
-        formatVideoTime(config.durationMillis),
-    )
-    val closeDescription = stringResource(R.string.viewer_close_video_timeline)
-    Box(
-        modifier
-            .border(5.dp, GalleryOverlayTokens.FilmstripHalo, RoundedCornerShape(8.dp))
-            .border(3.dp, GalleryOverlayTokens.Content, RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .pointerInput(config.uri, config.durationMillis) {
-                fun seekAt(horizontalPosition: Float) {
-                    val fraction = (horizontalPosition / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    latestConfig.onScrub((latestConfig.durationMillis.toFloat() * fraction).toLong())
-                }
-                detectDragGestures(
-                    onDragStart = { start ->
-                        latestConfig.onScrubStart()
-                        seekAt(start.x)
-                    },
-                    onDragEnd = { latestConfig.onScrubFinished() },
-                    onDragCancel = { latestConfig.onScrubFinished() },
-                ) { change, _ ->
-                    seekAt(change.position.x)
-                    change.consume()
-                }
-            }
-            .semantics {
-                contentDescription = timelineDescription
-                progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = config.positionMillis.toFloat(),
-                    range = 0f..config.durationMillis.toFloat(),
-                )
-                setProgress { target ->
-                    val clamped = target.coerceIn(0f, config.durationMillis.toFloat())
-                    latestConfig.onScrub(clamped.toLong())
-                    true
-                }
-            }
-            .testTag(VIDEO_FRAME_SCRUBBER_TEST_TAG),
+internal fun rememberMediaThumbnail(media: ViewerMedia, thumbnailLoader: ThumbnailLoader?): android.graphics.Bitmap? =
+    rememberMediaPicture(media, thumbnailLoader).bitmap
+
+/** The same, telling a picture that cannot be read from one still being read. */
+@Composable
+internal fun rememberMediaPicture(media: ViewerMedia, thumbnailLoader: ThumbnailLoader?): com.librestatic.lightforge.core.designsystem.MediaTilePicture {
+    val request = remember(media.mediaKey, media.generationModified) {
+        media.mediaKey?.let { ThumbnailRequest(it, media.generationModified, 320, 320) }
+    }
+    val picture by produceState(
+        initialValue = com.librestatic.lightforge.core.designsystem.MediaTilePicture(request?.let { thumbnailLoader?.cached(it) }),
+        media.mediaKey,
+        media.generationModified,
+        thumbnailLoader,
     ) {
-        when (val frames = config.framesState) {
-            VideoFramesState.Loading -> Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                GalleryLoadingIndicator(color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            is VideoFramesState.Ready -> Row(Modifier.fillMaxSize()) {
-                frames.frames.filterNot { it.isRecycled }.forEach { frame ->
-                    Image(
-                        bitmap = frame.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-            }
-            VideoFramesState.Unavailable -> Unit
-        }
-        val fraction = if (config.durationMillis <= 0L) 0f else {
-            config.positionMillis.toFloat() / config.durationMillis.toFloat()
-        }.coerceIn(0f, 1f)
-        Canvas(Modifier.fillMaxSize()) {
-            val x = size.width * fraction
-            val haloWidth = 7.dp.toPx()
-            drawLine(GalleryOverlayTokens.FilmstripHalo, Offset(x, 0f), Offset(x, size.height), strokeWidth = haloWidth)
-            drawLine(GalleryOverlayTokens.Content, Offset(x, 0f), Offset(x, size.height), strokeWidth = 4.dp.toPx())
-        }
-        // The playhead above and the drag mapping are not mirrored in RTL, so the markers aren't either.
-        AbLoopMarkers(config.abLoop, config.durationMillis, trackInset = 0.dp, followLayoutDirection = false)
-        Text(
-            "${formatVideoTime(config.positionMillis)} / ${formatVideoTime(config.durationMillis)}",
-            color = GalleryOverlayTokens.Content,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.TopCenter)
-                .background(GalleryOverlayTokens.TimelineSurface, RoundedCornerShape(10.dp))
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-        )
-        Box(
-            Modifier.align(Alignment.TopEnd).size(48.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            GalleryExpressiveIconButton(
-                onClick = config.onClose,
-                modifier = Modifier.size(48.dp)
-                    .semantics { contentDescription = closeDescription },
-            ) {
-                Box(
-                    Modifier.size(32.dp)
-                        .background(GalleryOverlayTokens.StrongSurface, RoundedCornerShape(16.dp))
-                        .border(1.dp, GalleryOverlayTokens.Border, RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(GalleryIcons.Close, contentDescription = null, tint = GalleryOverlayTokens.Content)
-                }
-            }
+        if (value.bitmap == null && thumbnailLoader != null && request != null) {
+            value = try { value.copy(bitmap = thumbnailLoader.load(request)) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { value.copy(failed = true) }
         }
     }
+    return picture
 }
 
 @Composable
@@ -1655,22 +1786,11 @@ internal fun MediaThumbnail(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     backgroundColor: Color? = null,
+    /** Set to show a panorama the way the viewer opens it (see [widePanoramaPlacement]). */
+    panoramaMaxZoom: Float? = null,
 ) {
     val resolvedBackgroundColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceVariant
-    val request = remember(media.mediaKey, media.generationModified) {
-        media.mediaKey?.let { ThumbnailRequest(it, media.generationModified, 320, 320) }
-    }
-    val bitmap by produceState(
-        initialValue = request?.let { thumbnailLoader?.cached(it) },
-        media.mediaKey,
-        media.generationModified,
-        thumbnailLoader,
-    ) {
-        if (value == null && thumbnailLoader != null && request != null) {
-            value = runCatching { thumbnailLoader.load(request) }.getOrNull()
-        }
-    }
-    val current = bitmap
+    val current = rememberMediaThumbnail(media, thumbnailLoader)
     if (current == null) {
         Box(modifier.background(resolvedBackgroundColor))
     } else {
@@ -1678,13 +1798,15 @@ internal fun MediaThumbnail(
             bitmap = current.asImageBitmap(),
             contentDescription = null,
             contentScale = contentScale,
-            modifier = modifier.background(resolvedBackgroundColor),
+            modifier = modifier.background(resolvedBackgroundColor).then(
+                Modifier.widePanoramaPlacement(current.width, current.height, panoramaMaxZoom),
+            ),
         )
     }
 }
 
 @Composable
-private fun AdjacentPhotoSurface(state: PhotoLoadState.Ready) {
+private fun AdjacentPhotoSurface(state: PhotoLoadState.Ready, panoramaMaxZoom: Float?) {
     AndroidView(
         factory = { context ->
             ImageView(context).apply {
@@ -1693,7 +1815,8 @@ private fun AdjacentPhotoSurface(state: PhotoLoadState.Ready) {
             }
         },
         update = { imageView -> imageView.setImageDrawable(state.drawable) },
-        modifier = Modifier.fillMaxSize().background(Color.Black),
+        modifier = Modifier.fillMaxSize().background(Color.Black)
+            .widePanoramaPlacement(state.drawable.intrinsicWidth, state.drawable.intrinsicHeight, panoramaMaxZoom),
     )
 }
 
@@ -1708,6 +1831,8 @@ private fun PhotoSurface(
     onTextSelectionActiveChange: (Boolean) -> Unit,
     onZoomChanged: ((SharedZoom) -> Unit)? = null,
     qrOutline: QrViewerCode? = null,
+    photoSize: IntSize = IntSize.Zero,
+    fingerZoom: ViewerFingerZoom? = null,
 ) {
     val reducedMotion = rememberGalleryReducedMotion()
     val motionScheme = MaterialTheme.motionScheme
@@ -1726,6 +1851,9 @@ private fun PhotoSurface(
                 (targetState as? PhotoLoadState.Ready)?.thumbnailTransition == PhotoPreviewTransition.Immediate
             if (reducedMotion || immediateThumbnailUpgrade) {
                 EnterTransition.None togetherWith ExitTransition.None
+            } else if (initialState is PhotoLoadState.Thumbnail && targetState is PhotoLoadState.Ready) {
+                // The small picture stays whole under the sharp one: fading both dips to black in between.
+                fadeIn(motionScheme.defaultEffectsSpec()) togetherWith ExitTransition.KeepUntilTransitionsFinished
             } else {
                 fadeIn(motionScheme.defaultEffectsSpec()) togetherWith
                     fadeOut(motionScheme.fastEffectsSpec())
@@ -1743,6 +1871,8 @@ private fun PhotoSurface(
             onTextSelectionActiveChange = onTextSelectionActiveChange,
             onZoomChanged = onZoomChanged,
             qrOutline = qrOutline,
+            photoSize = photoSize,
+            fingerZoom = fingerZoom,
         )
     }
 }
@@ -1758,12 +1888,16 @@ private fun PhotoSurfaceState(
     onTextSelectionActiveChange: (Boolean) -> Unit,
     onZoomChanged: ((SharedZoom) -> Unit)? = null,
     qrOutline: QrViewerCode? = null,
+    /** The size of the file, which the picture on screen may not have. */
+    photoSize: IntSize = IntSize.Zero,
+    fingerZoom: ViewerFingerZoom? = null,
 ) {
     when (state) {
         is PhotoLoadState.Thumbnail -> Image(
             bitmap = state.bitmap.asImageBitmap(),
             contentDescription = stringResource(R.string.viewer_photo_description),
-            modifier = Modifier.fillMaxSize().background(Color.Black),
+            modifier = Modifier.fillMaxSize().background(Color.Black)
+                .widePanoramaPlacement(state.bitmap.width, state.bitmap.height, settings.panoramaOpeningZoom()),
             contentScale = ContentScale.Fit,
         )
         is PhotoLoadState.Ready -> {
@@ -1798,7 +1932,8 @@ private fun PhotoSurfaceState(
                     },
                 )
             }
-            // Panoramas open filled to the screen height at their left edge (see WidePanoramaPolicy).
+            // What a double tap fills a panorama to, and how it opens when the setting asks for it (see WidePanoramaPolicy).
+            val panoramaOpeningZoom = settings.panoramaOpeningZoom()
             val fillScale = WidePanoramaPolicy.fillScale(
                 state.drawable.intrinsicWidth.toFloat(),
                 state.drawable.intrinsicHeight.toFloat(),
@@ -1809,9 +1944,9 @@ private fun PhotoSurfaceState(
             val latestFillScale by rememberUpdatedState(fillScale)
             var panoramaPlaced by remember(state.drawable) { mutableStateOf(false) }
             LaunchedEffect(state.drawable, fillScale) {
-                if (panoramaPlaced || fillScale <= 1f) return@LaunchedEffect
-                panoramaPlaced = true
+                if (panoramaPlaced || fillScale <= 1f || panoramaOpeningZoom == null) return@LaunchedEffect
                 zoom.snapToLeadingEdge(fillScale, settings.photoMaxZoom)
+                panoramaPlaced = true
             }
             val latestOnZoomChanged by rememberUpdatedState(onZoomChanged)
             LaunchedEffect(zoom, state.drawable) {
@@ -1833,11 +1968,19 @@ private fun PhotoSurfaceState(
             LaunchedEffect(zoomTapGeneration) {
                 if (zoomTapGeneration == 0) return@LaunchedEffect
                 val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
-                val target = WidePanoramaPolicy.doubleTapTarget(
-                    zoom.currentScale,
-                    latestFillScale,
-                    minOf(DOUBLE_TAP_ZOOM, settings.photoMaxZoom),
-                )
+                val firstZoom = minOf(DOUBLE_TAP_ZOOM, settings.photoMaxZoom)
+                val target = if (settings.oneToOneZoom) {
+                    val shown = fittedPhotoSize(
+                        containerSize.width.toFloat(), containerSize.height.toFloat(),
+                        state.drawable.intrinsicWidth.toFloat(), state.drawable.intrinsicHeight.toFloat(),
+                    )
+                    val realSize = realSizeScale(
+                        photoSize.width, photoSize.height, maxOf(shown.first, shown.second) * rotationFit.value, settings.photoMaxZoom,
+                    )
+                    doubleTapTargetWithRealSize(zoom.currentScale, if (latestFillScale > 1f) latestFillScale else firstZoom, realSize)
+                } else {
+                    WidePanoramaPolicy.doubleTapTarget(zoom.currentScale, latestFillScale, firstZoom)
+                }
                 if (target == 1f) {
                     // Keep pager locked until the settle-back finishes; an interruption freezes
                     // the scale above identity and the flag must stay consistent with it.
@@ -1848,6 +1991,7 @@ private fun PhotoSurfaceState(
                     zoom.zoomTo(center, target, zoomTapPosition, settings.photoMaxZoom)
                 }
             }
+            fingerZoom?.Follow(zoom, settings.photoMaxZoom, { WidePanoramaPolicy.locksPager(it, latestFillScale) }, onZoomedChange)
             val selection = remember(state.drawable, textRecognizer) {
                 textRecognizer?.let { TextSelectionController(state.drawable, it) }
             }
@@ -1924,13 +2068,18 @@ private fun PhotoSurfaceState(
                             },
                         )
                     }
-                    .graphicsLayer(
-                        scaleX = zoom.scale.value * rotationFit.value,
-                        scaleY = zoom.scale.value * rotationFit.value,
-                        translationX = zoom.offsetX.value,
-                        translationY = zoom.offsetY.value,
-                        rotationZ = rotation.value,
-                    )
+                    .graphicsLayer {
+                        // Until the zoom state is placed, a frame after the first layout, draw it placed already.
+                        if (!panoramaPlaced && panoramaOpeningZoom != null && placeWidePanorama(
+                                state.drawable.intrinsicWidth, state.drawable.intrinsicHeight, panoramaOpeningZoom,
+                            )
+                        ) return@graphicsLayer
+                        scaleX = zoom.scale.value * rotationFit.value
+                        scaleY = zoom.scale.value * rotationFit.value
+                        translationX = zoom.offsetX.value
+                        translationY = zoom.offsetY.value
+                        rotationZ = rotation.value
+                    }
                     .then(
                         if (selection == null) Modifier else Modifier.pointerInput(selection) {
                             detectTextSelectionGestures(
@@ -1977,12 +2126,9 @@ private fun PhotoSurfaceState(
                 onDispose { state.drawable.setViewerAnimationRunning(false) }
             }
         }
-        is PhotoLoadState.Error -> Text(
-            stringResource(R.string.viewer_unsupported),
-            Modifier.padding(24.dp),
-            color = MaterialTheme.colorScheme.error,
-        )
-        else -> GalleryLoadingIndicator(Modifier.padding(24.dp))
+        is PhotoLoadState.Error -> ViewerUnsupportedMedia()
+        // The page forces its own size on its content: without the box the indicator filled the screen.
+        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { GalleryLoadingIndicator(Modifier.size(40.dp)) }
     }
 }
 
@@ -2008,6 +2154,12 @@ internal suspend fun PointerInputScope.detectViewerTransformGestures(
         val velocityTracker = VelocityTracker()
         do {
             val event = awaitPointerEvent()
+            // Feed the tracker from ONE stable pointer so pinch velocity stays sane; when that pointer
+            // lifts we stop feeding rather than jump to another finger's position, which would fabricate
+            // a velocity spike. It is fed from the first touch and with the samples batched in each
+            // event: a quick flick is over in a few frames and needs all of them for its speed.
+            if (trackedPointerId == null) trackedPointerId = event.changes.firstOrNull { it.pressed }?.id
+            event.changes.firstOrNull { it.id == trackedPointerId }?.let(velocityTracker::addPointerInputChange)
             val pressedPointers = event.changes.count { it.pressed }
             val rawZoom = event.calculateZoom()
             val pan = event.calculatePan()
@@ -2033,17 +2185,6 @@ internal suspend fun PointerInputScope.detectViewerTransformGestures(
                     started = true
                     onGestureStart()
                 }
-                // Feed the tracker from ONE stable pointer so pinch velocity stays sane;
-                // when that pointer lifts we stop feeding rather than jump to another
-                // finger's position, which would fabricate a velocity spike.
-                if (trackedPointerId == null) {
-                    trackedPointerId = event.changes.firstOrNull { it.pressed }?.id
-                }
-                event.changes
-                    .firstOrNull { it.id == trackedPointerId && it.pressed }
-                    ?.let { change ->
-                        velocityTracker.addPosition(change.uptimeMillis, change.position)
-                    }
                 if (rawZoom != 1f || gesturePan != Offset.Zero) {
                     // Honor the pinch-zoom setting even while already zoomed: without it a
                     // two-finger gesture contributes pan only, never scale.
@@ -2139,6 +2280,7 @@ private fun VideoSurface(
     zoomTapPosition: Offset,
     zoomTapGeneration: Int,
     onZoomedChange: (Boolean) -> Unit,
+    fingerZoom: ViewerFingerZoom? = null,
     poster: @Composable () -> Unit = {},
 ) {
     // The player is created only once the open transition settles; until then (and until its
@@ -2159,9 +2301,12 @@ private fun VideoSurface(
         }
         return
     }
+    val waiting by controller.waiting.collectAsState()
     val description = stringResource(R.string.viewer_video_description)
     val scope = rememberCoroutineScope()
     var videoContainerSize by remember(controller) { mutableStateOf(IntSize.Zero) }
+    // The video sits in the middle of this; a double tap comes in its measures, a pinch in those of the video.
+    var pageSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val resolvedAspectRatio = (state as? VideoViewerState.Ready)?.aspectRatio ?: aspectRatio
     val zoom = remember(controller) {
@@ -2173,9 +2318,10 @@ private fun VideoSurface(
             },
         )
     }
+    fingerZoom?.Follow(zoom, settings.videoMaxZoom, { it > ZoomPanState.ZOOMED_THRESHOLD }, onZoomedChange)
     LaunchedEffect(zoomTapGeneration) {
         if (zoomTapGeneration == 0) return@LaunchedEffect
-        val center = Offset(videoContainerSize.width / 2f, videoContainerSize.height / 2f)
+        val center = Offset(pageSize.width / 2f, pageSize.height / 2f)
         if (zoom.currentScale > ZoomPanState.ZOOMED_THRESHOLD) {
             // Keep pager locked until the settle-back finishes; an interruption freezes
             // the scale above identity and the flag must stay consistent with it.
@@ -2186,7 +2332,7 @@ private fun VideoSurface(
             zoom.zoomTo(center, minOf(DOUBLE_TAP_ZOOM, settings.videoMaxZoom), zoomTapPosition, settings.videoMaxZoom)
         }
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().onSizeChanged { pageSize = it }, contentAlignment = Alignment.Center) {
         // The factory attaches the surface only once, so a controller swapped in without passing
         // through null (the external viewer opening another file) needs a fresh SurfaceView.
         if (state !is VideoViewerState.Failure) key(controller) {
@@ -2246,14 +2392,12 @@ private fun VideoSurface(
         }
         when (state) {
             is VideoViewerState.Ready -> Unit
-            is VideoViewerState.Failure -> Text(
-                stringResource(R.string.viewer_unsupported),
-                Modifier.padding(24.dp),
-                color = MaterialTheme.colorScheme.error,
-            )
+            is VideoViewerState.Failure -> LocalRepairActions.current?.failure?.invoke()
+                ?: if (state.connectionLost) ViewerServerGone(controller::retry) else ViewerUnsupportedMedia()
             VideoViewerState.Idle,
             is VideoViewerState.Loading,
-            null -> if (slowLoading) GalleryLoadingIndicator()
+            // While it waits to play, the viewer shows it over everything.
+            null -> if (slowLoading && !waiting) GalleryLoadingIndicator()
             VideoViewerState.Released -> Unit
         }
         if ((state as? VideoViewerState.Ready)?.usedSoftwareDecoder == true) {
@@ -2276,10 +2420,12 @@ private fun VideoPlaybackControl(
     controller: VideoViewerController,
     state: VideoViewerState?,
     visible: Boolean,
+    waiting: Boolean,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val current = state as? VideoViewerState.Ready ?: return
+    val playing = current.isPlaying || waiting
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(CHROME_FADE_MILLIS)),
@@ -2287,12 +2433,12 @@ private fun VideoPlaybackControl(
         modifier = modifier,
     ) {
         // One large play/pause target in the middle; mute sits next to the scrubber.
-        val label = stringResource(if (current.isPlaying) R.string.viewer_pause else R.string.viewer_play)
+        val label = stringResource(if (playing) R.string.viewer_pause else R.string.viewer_play)
         ViewerTooltip(label, ViewerShortcutKeys.PlayPause) {
             FilledIconButton(
                 onClick = {
                     onInteraction()
-                    if (current.isPlaying) controller.pause() else controller.play()
+                    if (playing) controller.pause() else controller.play()
                 },
                 shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
                 modifier = Modifier.size(72.dp),
@@ -2302,7 +2448,7 @@ private fun VideoPlaybackControl(
                 ),
             ) {
                 Icon(
-                    imageVector = if (current.isPlaying) GalleryIcons.Pause else GalleryIcons.Play,
+                    imageVector = if (playing) GalleryIcons.Pause else GalleryIcons.Play,
                     contentDescription = label,
                     modifier = Modifier.size(36.dp),
                 )
@@ -2487,7 +2633,7 @@ internal tailrec fun Context.findViewerActivity(): Activity? = when (this) {
     else -> null
 }
 
-private fun formatVideoTime(positionMillis: Long): String {
+internal fun formatVideoTime(positionMillis: Long): String {
     val totalSeconds = (positionMillis.coerceAtLeast(0L) / 1_000L)
     val hours = totalSeconds / 3_600L
     val minutes = (totalSeconds % 3_600L) / 60L
@@ -2519,3 +2665,6 @@ internal fun viewerThumbnailDescription(resources: android.content.res.Resources
         date,
     )
 }
+
+/** The item that the pages have at [page], which is still the one of the list before until they are laid out again. */
+private fun PagerState.shownKey(page: Int): Any? = layoutInfo.visiblePagesInfo.firstOrNull { it.index == page }?.key

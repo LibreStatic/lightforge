@@ -24,6 +24,7 @@ android {
 
 dependencies {
     implementation(project(":core:thumbnail"))
+    implementation(project(":core:model"))
     debugImplementation(project(":core:designsystem"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.exifinterface)
@@ -40,4 +41,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling-preview")
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit4)
+    androidTestImplementation(libs.androidx.test.ext)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.activity.compose)
 }

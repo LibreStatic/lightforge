@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_in_photos">Em Fotos</string>
+    <string name="remote_in_photos_all">Mostrar as pastas de servidores em Fotos</string>
+    <string name="remote_in_photos_all_help">As fotos e os vídeos delas aparecem entre os deste dispositivo, por data. Cada pasta pode ser desativada nos ajustes do seu servidor.</string>
+    <string name="remote_in_photos_on">As fotos e os vídeos dela também estão em Fotos.</string>
+    <string name="remote_in_photos_off">Somente em Coleções.</string>
+    <string name="remote_in_photos_cut">Esta pasta tem mais de %1$s fotos e vídeos, por isso Fotos mostra só uma parte. Para ver tudo, abra a pasta ou adicione uma a uma as pastas que estão dentro dela.</string>
+</resources>

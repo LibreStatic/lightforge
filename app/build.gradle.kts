@@ -115,10 +115,13 @@ android {
 
     defaultConfig.buildConfigField("boolean", "ALL_FILES_ACCESS", allFilesAccess.toString())
 
+    // Only the reviewed Play candidate may show this edition automatically.
+    val newsCandidate = providers.gradleProperty("lightforge.newsCandidateCode").orNull?.toInt() ?: 0
+    defaultConfig.buildConfigField("int", "NEWS_CANDIDATE_CODE", newsCandidate.toString())
+
     buildFeatures {
         compose = true
         buildConfig = true
-        resValues = true
     }
     androidResources {
         localeFilters += listOf("en", "es", "fr", "pt", "it", "de")
@@ -132,13 +135,41 @@ android {
     }
 }
 
-// Static shortcuts name their target package in XML, which cannot read the applicationId of a flavor.
+// The system reads a static shortcut's targetPackage without the app's resources, so a @string there never
+// resolves and the launcher says the app isn't installed. Each variant gets res/xml/shortcuts.xml with its own
+// applicationId written out.
+@CacheableTask
+abstract class GenerateLauncherShortcuts : DefaultTask() {
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val template: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val placeholder = "\${applicationId}"
+        val source = template.get().asFile.readText()
+        check(placeholder in source) { "The shortcuts template does not use $placeholder" }
+        val xml = outputDirectory.get().asFile.resolve("xml")
+        xml.mkdirs()
+        xml.resolve("shortcuts.xml").writeText(source.replace(placeholder, applicationId.get()))
+    }
+}
+
 androidComponents {
     onVariants { variant ->
-        variant.resValues.put(
-            variant.makeResValueKey("string", "shortcut_target_package"),
-            com.android.build.api.variant.ResValue(variant.applicationId.get()),
-        )
+        val shortcuts = tasks.register<GenerateLauncherShortcuts>(
+            "generate${variant.name.replaceFirstChar { it.uppercase() }}LauncherShortcuts",
+        ) {
+            applicationId.set(variant.applicationId)
+            template.set(layout.projectDirectory.file("templates/shortcuts.xml"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(shortcuts, GenerateLauncherShortcuts::outputDirectory)
     }
 }
 
@@ -237,6 +268,7 @@ dependencies {
     implementation(project(":core:search"))
     implementation(project(":core:preferences"))
     implementation(project(":feature:photos"))
+    implementation(project(":feature:audioplayer"))
     implementation(project(":feature:permissions"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:collections"))
@@ -248,6 +280,7 @@ dependencies {
     implementation(project(":feature:folders"))
     implementation(project(":feature:search"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:remotealbums"))
     implementation(project(":feature:remotebackup"))
     implementation(project(":feature:scheduledbackup"))
     implementation(project(":feature:ownsync"))

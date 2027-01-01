@@ -56,10 +56,10 @@ class DocumentsContentDeviceTest {
                 }
             }
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithText("Wide grid fixture").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithContentDescription("Wide grid fixture", substring = true).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithContentDescription(text(R.string.documents_studio)).assertIsDisplayed()
-            compose.onNodeWithText("Wide grid fixture").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Wide grid fixture", substring = true).assertIsDisplayed()
         } finally {
             db.close()
         }
@@ -147,14 +147,14 @@ class DocumentsContentDeviceTest {
                 runCatching {
                         compose
                             .onNodeWithTag("documents-list")
-                            .performScrollToNode(hasText("Local receipt fixture"))
+                            .performScrollToNode(hasContentDescription("Local receipt fixture", substring = true))
                     }
                     .isSuccess
             }
             assertEquals(4, contrasts.get().size)
             assertTrue(contrasts.get().all { it >= 4.5 })
             android.util.Log.i("DocumentsUi", "contrast dark=$dark ratios=${contrasts.get()}")
-            compose.onNodeWithText("Local receipt fixture").performClick()
+            compose.onNodeWithContentDescription("Local receipt fixture", substring = true).performClick()
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("TOTAL 42").fetchSemanticsNodes().isNotEmpty()
             }
@@ -179,6 +179,14 @@ class DocumentsContentDeviceTest {
                         .toString(),
                 )
             }
+            compose.waitUntil(10_000) {
+                compose
+                    .onAllNodesWithText(text(R.string.documents_copied))
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            // The message times itself with the test clock, which moves one frame per check and falls behind on a slow device.
+            compose.mainClock.advanceTimeBy(6_000)
             compose.waitUntil(10_000) {
                 compose
                     .onAllNodesWithText(text(R.string.documents_copied))

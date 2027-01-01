@@ -134,6 +134,21 @@ class GalleryPetIdentityRepositoryDeviceTest {
     }
 
     @Test
+    fun namingAGroupSetsTheSpeciesOfUncertainAnimalsInOneUndoableEdit() = runBlocking {
+        Fixture().use { f ->
+            f.enable()
+            val a = f.analyze(1, PetSpecies.Uncertain)
+            val b = f.analyze(2, PetSpecies.Uncertain)
+            val created = f.edit(PetEdit.CreateIdentity(PetSpecies.Dog, "Rex", setOf(a.id, b.id)))
+            assertTrue(created.applied)
+            assertTrue(f.repo.observationsPage().items.all { it.species == PetSpecies.Dog && it.identityId != null })
+            assertTrue(f.repo.undo(created.revision, requireNotNull(created.undoToken)).applied)
+            assertTrue(f.repo.observationsPage().items.all { it.species == PetSpecies.Uncertain && it.identityId == null })
+            assertTrue(f.repo.identitiesPage().items.isEmpty())
+        }
+    }
+
+    @Test
     fun uncertainRequiresReviewAndDuplicatePhotoAssignmentIsAtomic() = runBlocking {
         Fixture().use { f ->
             f.enable()

@@ -66,9 +66,20 @@ object LocalAnalysisForegroundState {
     private val foreground = AtomicBoolean(false)
     fun setForeground(value: Boolean) = foreground.set(value)
     fun isForeground(): Boolean = foreground.get()
+
+    /**
+     * What a new request has to wait for. With the app closed every analysis is left to the charger, so
+     * the system does not wake the app only to find that it may not work yet; opening the app replaces it.
+     */
+    fun waitForNewWork(): MlBackoffWait? = if (isForeground()) null else MlBackoffWait.Charging
 }
 
-fun interface FullAnalysisEligibility { suspend fun isEligible(): Boolean }
+fun interface FullAnalysisEligibility {
+    suspend fun isEligible(): Boolean
+
+    /** The few photos that just arrived: the same rule, but any charge left is enough while the app is open. */
+    suspend fun isEligibleForNew(): Boolean = isEligible()
+}
 
 class AndroidFullAnalysisEligibility(
     context: Context,
@@ -83,6 +94,8 @@ class AndroidFullAnalysisEligibility(
         val state = battery.current()
         return state.charging || foreground() && state.percent >= minimumPercent()
     }
+
+    override suspend fun isEligibleForNew(): Boolean = foreground() || battery.current().charging
 }
 
 fun interface ThermalStatusProvider {
@@ -136,9 +149,14 @@ class MlExecutionController(
         paused -> MlExecutionDecision.Paused
         userWorkloadActive() -> MlExecutionDecision.UserPriority
         !permission -> MlExecutionDecision.PermissionLost
-        mode == MlRunMode.FullLibrary && !fullAnalysisEligibility.isEligible() -> MlExecutionDecision.PowerBackoff
+        !mayUsePower(mode) -> MlExecutionDecision.PowerBackoff
         pace(heldForHeat) == ThermalPace.Hold -> MlExecutionDecision.ThermalBackoff
         else -> MlExecutionDecision.Run
+    }
+
+    private suspend fun mayUsePower(mode: MlRunMode): Boolean = when (mode) {
+        MlRunMode.FullLibrary -> fullAnalysisEligibility.isEligible()
+        MlRunMode.Recent -> fullAnalysisEligibility.isEligibleForNew()
     }
 
     fun pace(heldForHeat: Boolean = false): ThermalPace =

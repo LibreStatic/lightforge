@@ -1,5 +1,6 @@
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 Protomaps basemaps, https://protomaps.com; ODbL Produced Work.
+Bundled world basemap (assets/places/basemap/world-z5.pmtiles): Protomaps basemap build 2026-11-08, zooms 0-5, © OpenStreetMap contributors, ODbL.
 Glyphs: Protomaps basemaps-assets commit 028c18f713baecad011301ff7a69acc39bcc2ae7, Noto Sans Regular.
 
 basemaps-assets-028c18f713baecad011301ff7a69acc39bcc2ae7/fonts/OFL.txt

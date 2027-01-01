@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_rename_busy">Outra alteração ainda está sendo salva. Tente novamente em instantes.</string>
+</resources>

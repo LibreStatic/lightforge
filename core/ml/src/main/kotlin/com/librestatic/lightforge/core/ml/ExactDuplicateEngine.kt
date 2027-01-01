@@ -209,7 +209,7 @@ class ExactDuplicateRepository(database: GalleryDatabase) {
 
 private fun MediaItemEntity.key() = MediaKey(volumeName, mediaStoreId)
 private fun MediaItemEntity.contentUri(): Uri = ContentUris.withAppendedId(
-    if (mediaType == 3) MediaStore.Video.Media.getContentUri(volumeName)
+    if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(volumeName, mediaStoreId, mediaType == 3)) MediaStore.Video.Media.getContentUri(volumeName)
     else MediaStore.Images.Media.getContentUri(volumeName),
     mediaStoreId,
 )

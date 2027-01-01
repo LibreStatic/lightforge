@@ -1,6 +1,9 @@
 package com.librestatic.lightforge.feature.petrecognition
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import android.content.Intent
 import android.graphics.Bitmap
@@ -12,12 +15,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
 import com.librestatic.lightforge.core.ml.ModelDownloadWait
 import com.librestatic.lightforge.core.ml.ModelDownloads
 import kotlinx.coroutines.CancellationException
@@ -53,8 +60,12 @@ import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItem
+import com.librestatic.lightforge.core.designsystem.mediaGridRowSpacing
+import com.librestatic.lightforge.core.designsystem.mediaTileSectionLayout
 
-private const val MegaByte = 1024 * 1024
+private const val MegaByte = 1_000_000L // As in the size on the button
 
 private class PetLocalPackContract : ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: Context, input: Array<String>): Intent = super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
@@ -97,6 +108,8 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
     var dismissedPossible by remember { mutableStateOf(setOf<String>()) }
     var name by rememberSaveable { mutableStateOf("") }
     var nameAction by remember { mutableStateOf<String?>(null) }
+    var chosenSpecies by rememberSaveable { mutableStateOf<PetSpecies?>(null) }
+    var blocked by remember { mutableStateOf<PetActionBlock?>(null) }
     fun cancel() { signal?.cancel(); operation?.cancel() }
     fun back() { if (busy) leaving = true else onBack() }
     DisposableEffect(Unit) { onDispose { cancel() } }
@@ -165,7 +178,9 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
         if (uri != null) run { cancellation -> withContext(Dispatchers.IO) { store.importPack(uri, cancellation) { progress = it } } }
     }
     val selectedVisible = observations.items.filter { it.id in selected }
-    val selectedSpecies = selectedVisible.map { it.species }.distinct().singleOrNull()
+    val picks = selectedVisible.map { it.pick() }
+    val createPlan = petCreatePlan(selected.size, picks)
+    val suggestBlock = petSuggestBlock(selected.size, picks)
     val selectionIsUnassigned = selected.isNotEmpty() && selectedVisible.size == selected.size && selectedVisible.all { it.identityId == null && !it.excluded }
     val selectionCount = if (section == "groups") selectedGroups.size else selected.size
     val clearSelection = { selected = emptySet(); selectedGroups = emptySet(); suggestions = emptyList() }
@@ -175,10 +190,15 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
             GallerySelectionAction(stringResource(R.string.pet_merge), GalleryIcons.Link, { edit(PetEdit.Merge(selectedGroups.first(), selectedGroups.drop(1).toSet())) }, enabled = !working && selectedGroups.size >= 2, testTag = "pet-merge"),
         )
     } else buildList {
-        add(GallerySelectionAction(stringResource(R.string.pet_create), GalleryIcons.Plus, { name = ""; nameAction = "create" }, enabled = !working && selectionIsUnassigned && selectedSpecies != null && selectedSpecies != PetSpecies.Uncertain, testTag = "pet-create-group"))
+        // Create and Find similar stay tappable when the selection does not allow them, to say why.
+        add(GallerySelectionAction(stringResource(R.string.pet_create), GalleryIcons.Plus, {
+            if (createPlan is PetCreatePlan.Blocked) blocked = createPlan.reason
+            else { name = ""; chosenSpecies = (createPlan as? PetCreatePlan.AskSpecies)?.known; nameAction = "create" }
+        }, enabled = !working && selected.isNotEmpty(), testTag = "pet-create-group"))
         if (section == "excluded") add(GallerySelectionAction(stringResource(R.string.pet_restore), GalleryIcons.RestoreFromTrash, { edit(PetEdit.Restore(selected)) }, enabled = !working && selected.isNotEmpty(), testTag = "pet-restore"))
         else add(GallerySelectionAction(stringResource(R.string.pet_exclude), GalleryIcons.Archive, { edit(PetEdit.Exclude(selected)) }, enabled = !working && selected.isNotEmpty(), testTag = "pet-exclude"))
         add(GallerySelectionAction(stringResource(R.string.pet_suggest), GalleryIcons.AutoAwesome, {
+            if (suggestBlock != null) { blocked = suggestBlock; return@GallerySelectionAction }
             val observation = selectedVisible.single()
             run { cancellation ->
                 cancellation.throwIfCanceled()
@@ -187,7 +207,7 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
                 suggestions = PetSimilarityRanking.suggest(repository, observation, embedding)
                 cancellation.throwIfCanceled()
             }
-        }, enabled = !working && selectionIsUnassigned && selected.size == 1 && selectedSpecies != PetSpecies.Uncertain, testTag = "pet-suggest"))
+        }, enabled = !working && selected.isNotEmpty(), testTag = "pet-suggest"))
         if (group != null) add(GallerySelectionAction(stringResource(R.string.pet_split), GalleryIcons.SwapVert, { name = ""; nameAction = "split" }, enabled = !working && selected.isNotEmpty(), testTag = "pet-split"))
         add(GallerySelectionAction(stringResource(R.string.pet_set_cat), GalleryIcons.Pet, { edit(PetEdit.SetSpecies(selected, PetSpecies.Cat)) }, enabled = !working && selectionIsUnassigned, inline = false, testTag = "pet-species-cat"))
         add(GallerySelectionAction(stringResource(R.string.pet_set_dog), GalleryIcons.Pet, { edit(PetEdit.SetSpecies(selected, PetSpecies.Dog)) }, enabled = !working && selectionIsUnassigned, inline = false, testTag = "pet-species-dog"))
@@ -199,6 +219,8 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
         title = stringResource(R.string.pet_title),
         onBack = ::back,
         navigationContentDescription = stringResource(R.string.pet_back),
+        // The shell scaffold already placed this route below the status bar.
+        windowInsets = WindowInsets(0, 0, 0, 0),
         actions = {
             if (summary.enabled) {
                 IconButton(enabled = !working, onClick = { refresh++; clearSelection() }, modifier = Modifier.testTag("pet-refresh")) {
@@ -215,6 +237,7 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
                         Icon(GalleryIcons.More, contentDescription = stringResource(R.string.pet_more))
                     }
                     GalleryDropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                        MediaTileDetailsMenuItem(onDone = { moreOpen = false })
                         GalleryMenuItem(
                             text = stringResource(R.string.pet_remove),
                             onClick = { moreOpen = false; removal = true },
@@ -227,8 +250,10 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
             }
         },
     )
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-    LazyVerticalGrid(columns = GridCells.Adaptive(160.dp), state = listState, modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("pet-identity-screen"), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (selectionCount > 0) 160.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+    // Groups are cards with a name. The photos themselves use the columns and gaps of Photos, inside the page margins.
+    val photos = mediaTileSectionLayout(maxWidth - 32.dp, pageWidth = maxWidth, settings = LocalThumbnailTileSettings.current, details = LocalThumbnailTileSettings.current.showDetails)
+    LazyVerticalGrid(columns = if (section == "groups") GridCells.Adaptive(160.dp) else GridCells.Fixed(photos.columns), state = listState, modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("pet-identity-screen"), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (selectionCount > 0) 160.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(if (section == "groups") 12.dp else photos.gap)) {
         fullItem { Text(stringResource(R.string.pet_explanation)) }
         if (error || analysis.failed) fullItem { Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) { Text(stringResource(R.string.pet_error), Modifier.padding(12.dp).testTag("pet-error")) } }
         if (busy || analysis.running) fullItem {
@@ -263,7 +288,7 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
                     val wait = downloadWait
                     if (download.state == WorkInfo.State.RUNNING) {
                         GalleryProgressIndicator(progress = { bytes.toFloat() / PetModelStore.PackageBytes }, modifier = Modifier.fillMaxWidth())
-                        Text(stringResource(R.string.pet_download_progress, bytes / MegaByte, PetModelStore.PackageBytes / MegaByte))
+                        Text(stringResource(R.string.pet_download_progress, bytes / MegaByte, (PetModelStore.PackageBytes + MegaByte - 1) / MegaByte))
                     } else Text(
                         when (wait) {
                             ModelDownloadWait.Network -> stringResource(R.string.pet_download_waiting_network)
@@ -324,19 +349,22 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
                         selecting = selectedGroups.isNotEmpty(),
                         enabled = !working,
                         onOpen = { navigate("all", identity.id) },
-                        onToggleSelected = { selectedGroups = if (identity.id in selectedGroups) selectedGroups - identity.id else if (selectedGroups.size < 2000) selectedGroups + identity.id else selectedGroups },
+                        onToggleSelected = { selectedGroups = toggledPetSelection(selectedGroups, identity.id) },
                         onRename = { selectedGroups = setOf(identity.id); name = identity.name.orEmpty(); nameAction = "rename" },
                         modifier = Modifier.testTag("pet-group-${identity.id}"),
                     )
                 }
             } else {
-                if (observations.items.isEmpty()) fullItem { GalleryInlineEmpty(stringResource(R.string.pet_no_items)) }
-                items(observations.items, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { observation ->
-                    Card(Modifier.fillMaxWidth().testTag("pet-observation-${observation.id}")) {
-                        Column(Modifier.padding(12.dp)) {
-                            Row { Checkbox(checked = observation.id in selected, enabled = !working, onCheckedChange = { checked -> selected = if (checked && selected.size < 2000) selected + observation.id else selected - observation.id; suggestions = emptyList() }, modifier = Modifier.testTag("pet-select-${observation.id}")); Text(speciesName(observation.species)) }
-                            PetObservationImage(observation, repository)
-                        }
+                if (observations.items.isEmpty()) fullItem { GalleryInlineEmpty(stringResource(R.string.pet_no_items), icon = GalleryIcons.Pet) }
+                itemsIndexed(observations.items, key = { _, it -> it.id }) { index, observation ->
+                    // Outside the tile: a tile with details clips to its card before it applies its own modifier.
+                    Box(if (index < photos.columns) Modifier else Modifier.mediaGridRowSpacing(12.dp, photos.gap)) {
+                        PetObservationTile(
+                            observation, repository,
+                            selected = observation.id in selected,
+                            enabled = !working,
+                            onToggle = { selected = toggledPetSelection(selected, observation.id); suggestions = emptyList() },
+                        )
                     }
                 }
                 items(suggestions, key = { "suggestion-${it.identityId}" }, span = { GridItemSpan(maxLineSpan) }) { suggestion ->
@@ -362,16 +390,67 @@ fun PetIdentityContent(repository: PetIdentityRepository, onBack: () -> Unit, mo
         TextButton(onClick = { removal = false; val revision = summary.revision; run { check(repository.setAnalysisEnabled(revision, false, null)); withContext(Dispatchers.IO) { store.delete() }; navigate("groups") } }, modifier = Modifier.testTag("pet-remove-confirm")) { Text(stringResource(R.string.pet_confirm)) }
     }, dismissButton = { TextButton(onClick = { removal = false }) { Text(stringResource(R.string.pet_cancel)) } })
     if (leaving) AlertDialog(onDismissRequest = { leaving = false }, text = { Text(stringResource(R.string.pet_leave)) }, confirmButton = { TextButton(onClick = { leaving = false; cancel(); onBack() }) { Text(stringResource(R.string.pet_back)) } }, dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.pet_cancel)) } })
-    if (nameAction != null) AlertDialog(modifier = Modifier.semantics { testTagsAsResourceId = true }, onDismissRequest = { nameAction = null }, title = { Text(stringResource(R.string.pet_name)) }, text = { OutlinedTextField(value = name, onValueChange = { if (it.length <= 80) name = it }, singleLine = true, modifier = Modifier.testTag("pet-name")) }, confirmButton = {
-        TextButton(onClick = {
-            val action = nameAction; nameAction = null
-            when (action) {
-                "create" -> selectedSpecies?.takeIf { it != PetSpecies.Uncertain }?.let { edit(PetEdit.CreateIdentity(it, name.trim().ifBlank { null }, selected)) }
-                "rename" -> selectedGroups.singleOrNull()?.let { edit(PetEdit.Rename(it, name.trim().ifBlank { null })) }
-                "split" -> group?.let { edit(PetEdit.Split(it, selected, name.trim().ifBlank { null })) }
+    if (nameAction != null) {
+        val asking = (createPlan as? PetCreatePlan.AskSpecies)?.takeIf { nameAction == "create" }
+        AlertDialog(modifier = Modifier.semantics { testTagsAsResourceId = true }, onDismissRequest = { nameAction = null }, title = { Text(stringResource(R.string.pet_name)) }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(value = name, onValueChange = { if (it.length <= 80) name = it }, singleLine = true, modifier = Modifier.testTag("pet-name"))
+                if (asking != null) PetSpeciesQuestion(asking.known, chosenSpecies) { chosenSpecies = it }
             }
-        }, modifier = Modifier.testTag("pet-name-confirm")) { Text(stringResource(R.string.pet_confirm)) }
-    }, dismissButton = { TextButton(onClick = { nameAction = null }) { Text(stringResource(R.string.pet_cancel)) } })
+        }, confirmButton = {
+            TextButton(enabled = asking == null || chosenSpecies != null, onClick = {
+                val action = nameAction; nameAction = null
+                when (action) {
+                    "create" -> when (createPlan) {
+                        is PetCreatePlan.Ready -> createPlan.species
+                        is PetCreatePlan.AskSpecies -> chosenSpecies
+                        is PetCreatePlan.Blocked -> null
+                    }?.let { edit(PetEdit.CreateIdentity(it, name.trim().ifBlank { null }, selected)) }
+                    "rename" -> selectedGroups.singleOrNull()?.let { edit(PetEdit.Rename(it, name.trim().ifBlank { null })) }
+                    "split" -> group?.let { edit(PetEdit.Split(it, selected, name.trim().ifBlank { null })) }
+                }
+            }, modifier = Modifier.testTag("pet-name-confirm")) { Text(stringResource(R.string.pet_confirm)) }
+        }, dismissButton = { TextButton(onClick = { nameAction = null }) { Text(stringResource(R.string.pet_cancel)) } })
+    }
+    blocked?.let { reason ->
+        AlertDialog(
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+            onDismissRequest = { blocked = null },
+            text = { Text(stringResource(petBlockText(reason)), Modifier.verticalScroll(rememberScrollState()).testTag("pet-blocked-reason")) },
+            confirmButton = { TextButton(onClick = { blocked = null }, modifier = Modifier.testTag("pet-blocked-ok")) { Text(stringResource(R.string.pet_ok)) } },
+        )
+    }
+}
+
+/** Cat or dog, asked while naming a group. A [known] species is already chosen and the other one is off. */
+@Composable
+private fun PetSpeciesQuestion(known: PetSpecies?, chosen: PetSpecies?, onChoose: (PetSpecies) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.pet_species_question))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(PetSpecies.Cat, PetSpecies.Dog).forEachIndexed { index, species ->
+                SegmentedButton(
+                    selected = chosen == species,
+                    onClick = { onChoose(species) },
+                    enabled = known == null || known == species,
+                    shape = SegmentedButtonDefaults.itemShape(index, 2),
+                    modifier = Modifier.testTag(if (species == PetSpecies.Cat) "pet-ask-cat" else "pet-ask-dog"),
+                ) { Text(speciesName(species)) }
+            }
+        }
+        if (known != null) Text(
+            stringResource(if (known == PetSpecies.Cat) R.string.pet_species_known_cat else R.string.pet_species_known_dog),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+private fun petBlockText(reason: PetActionBlock): Int = when (reason) {
+    PetActionBlock.NotFree -> R.string.pet_why_not_free
+    PetActionBlock.CatsAndDogs -> R.string.pet_why_cats_and_dogs
+    PetActionBlock.SamePhoto -> R.string.pet_why_same_photo
+    PetActionBlock.PickOne -> R.string.pet_why_pick_one
+    PetActionBlock.SpeciesUnknown -> R.string.pet_why_species_unknown
 }
 
 private fun LazyGridScope.fullItem(content: @Composable LazyGridItemScope.() -> Unit) = item(span = { GridItemSpan(maxLineSpan) }, content = content)
@@ -417,15 +496,15 @@ private fun PetGroupsEmpty(progress: PetIdentityProgress, analysis: PetAnalysisP
     Column(Modifier.fillMaxWidth().testTag("pet-groups-empty"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             analysis.running && progress.total > 0 -> {
-                GalleryInlineEmpty(pluralStringResource(R.plurals.pet_progress_of, progress.total.toInt(), progress.processed, progress.total))
+                GalleryInlineEmpty(pluralStringResource(R.plurals.pet_progress_of, progress.total.toInt(), progress.processed, progress.total), icon = GalleryIcons.Pet)
                 GalleryProgressIndicator(progress = { progress.processed.toFloat() / progress.total })
             }
-            analysis.queued && !progress.complete -> GalleryInlineEmpty(stringResource(R.string.pet_analysis_waiting))
+            analysis.queued && !progress.complete -> GalleryInlineEmpty(stringResource(R.string.pet_analysis_waiting), icon = GalleryIcons.Pet)
             unassigned > 0 -> {
-                GalleryInlineEmpty(pluralStringResource(R.plurals.pet_empty_unassigned, unassigned.toInt(), unassigned))
+                GalleryInlineEmpty(pluralStringResource(R.plurals.pet_empty_unassigned, unassigned.toInt(), unassigned), icon = GalleryIcons.Pet)
                 FilledTonalButton(onClick = onReview, modifier = Modifier.testTag("pet-empty-review")) { Text(stringResource(R.string.pet_empty_review)) }
             }
-            else -> GalleryInlineEmpty(stringResource(R.string.pet_empty_none))
+            else -> GalleryInlineEmpty(stringResource(R.string.pet_empty_none), icon = GalleryIcons.Pet)
         }
     }
 }
@@ -433,22 +512,30 @@ private fun PetGroupsEmpty(progress: PetIdentityProgress, analysis: PetAnalysisP
 @Composable internal fun speciesName(species: PetSpecies): String = stringResource(when (species) { PetSpecies.Cat -> R.string.pet_cat; PetSpecies.Dog -> R.string.pet_dog; PetSpecies.Uncertain -> R.string.pet_uncertain })
 
 /** Debug/test seam: when set, observation images come from this provider instead of MediaStore. */
-internal val LocalPetObservationBitmap = compositionLocalOf<((PetObservationCard) -> Bitmap)?> { null }
+internal val LocalPetObservationBitmap = compositionLocalOf<((PetObservationCard) -> Bitmap?)?> { null }
 
-@Composable internal fun PetObservationImage(observation: PetObservationCard, repository: PetIdentityRepository, modifier: Modifier = Modifier.fillMaxWidth().height(180.dp), contentScale: ContentScale = ContentScale.Fit) {
+@Composable internal fun PetObservationImage(observation: PetObservationCard, repository: PetIdentityRepository, modifier: Modifier = Modifier.fillMaxWidth().height(180.dp), contentScale: ContentScale = ContentScale.Fit, onPicture: (Bitmap?) -> Unit = {}) {
     val context = LocalContext.current
     val override = LocalPetObservationBitmap.current
-    val image by produceState<Bitmap?>(null, observation.id, observation.source.generationModified, observation.source.generationAdded) {
-        value = withContext(Dispatchers.IO) {
+    val picture by produceState(MediaTilePicture(null), observation.id, observation.source.generationModified, observation.source.generationAdded) {
+        val loaded = withContext(Dispatchers.IO) {
             if (override != null) override(observation)
             else if (!repository.isCurrent(observation.source)) null else {
                 val decoded = runCatching { decodePetThumbnail(context, observation, 512) }.getOrNull()
                 if (decoded != null && !repository.isCurrent(observation.source)) { decoded.recycle(); null } else decoded
             }
         }
-        awaitDispose { value?.recycle() }
+        onPicture(loaded)
+        value = MediaTilePicture(loaded, failed = loaded == null)
+        awaitDispose { value.bitmap?.recycle() }
     }
-    image?.let { Image(it.asImageBitmap(), contentDescription = speciesName(observation.species), contentScale = contentScale, modifier = modifier) }
+    val species = speciesName(observation.species)
+    picture.bitmap?.let { Image(it.asImageBitmap(), contentDescription = species, contentScale = contentScale, modifier = modifier) }
+    // Opaque: the tiles draw a pet icon behind the picture.
+    if (picture.failed) Box(
+        modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest).semantics { contentDescription = species },
+        contentAlignment = Alignment.Center,
+    ) { BrokenMediaPlate(isVideo = false) }
 }
 
 private fun decodePetThumbnail(context: Context, observation: PetObservationCard, maxSide: Int): Bitmap {

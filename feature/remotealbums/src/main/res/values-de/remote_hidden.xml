@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hidden_show">Versteckte Ordner anzeigen</string>
+    <string name="remote_hidden_show_help">Zeigt auch Ordner, deren Name mit einem Punkt beginnt, sowie Ordner und Fotos, die der Server als versteckt markiert.</string>
+    <string name="remote_hidden_mark">Versteckt</string>
+    <string name="remote_hidden_only">In diesem Ordner gibt es nur versteckte Ordner. Schalte „Versteckte Ordner anzeigen“ ein, um sie zu sehen.</string>
+</resources>

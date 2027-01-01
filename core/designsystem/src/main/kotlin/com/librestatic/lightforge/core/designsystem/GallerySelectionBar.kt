@@ -31,13 +31,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,8 +69,11 @@ object GallerySelectionBarDefaults {
     val MaxWidth: Dp = 720.dp
     val ActionWidth: Dp = 48.dp
 
+    /** Room kept for the count. A longer label gives way to the bare number. */
+    val CountWidth: Dp = 96.dp
+
     /** Close button, a typical count label ("12 selected"), divider and paddings. */
-    val FixedWidth: Dp = 48.dp + 96.dp + 13.dp + 16.dp
+    val FixedWidth: Dp = 48.dp + CountWidth + 13.dp + 16.dp
 
     /** The action pill alone (stacked layout): just its paddings. */
     val StackedFixedWidth: Dp = 16.dp
@@ -86,8 +95,9 @@ fun selectionBarArrangement(
     availableWidth: Dp,
     inlineCandidates: Int,
     hasMenuOnlyActions: Boolean,
+    fixedWidth: Dp = GallerySelectionBarDefaults.FixedWidth,
 ): SelectionBarArrangement {
-    val single = selectionBarInlineCount(availableWidth, inlineCandidates, hasMenuOnlyActions)
+    val single = selectionBarInlineCount(availableWidth, inlineCandidates, hasMenuOnlyActions, fixedWidth)
     if (single >= inlineCandidates) return SelectionBarArrangement(stacked = false, inlineCount = single)
     val stacked = selectionBarInlineCount(
         availableWidth,
@@ -117,6 +127,18 @@ fun selectionBarInlineCount(
 }
 
 /**
+ * [GallerySelectionBarDefaults.FixedWidth], grown when even the bare number (with its paddings,
+ * [numberWidth]) needs more than the room kept for the count, so the number is never cut.
+ */
+fun selectionBarFixedWidth(numberWidth: Dp): Dp =
+    GallerySelectionBarDefaults.FixedWidth +
+        (numberWidth - GallerySelectionBarDefaults.CountWidth).coerceAtLeast(0.dp)
+
+/** The whole count label when it fits in [availablePx], otherwise only the [number]. */
+fun selectionCountText(label: String, number: String, labelWidthPx: Int, availablePx: Int): String =
+    if (labelWidthPx <= availablePx) label else number
+
+/**
  * The contextual bar shown while media is selected: close, count, the everyday actions and an
  * overflow menu, in one floating pill. It replaces the floating navigation (or sits above the
  * bottom of a rail layout) and is centred in whatever container hosts it, so place it in the
@@ -138,6 +160,8 @@ fun GallerySelectionBar(
     clearLabel: String = stringResource(R.string.gallery_selection_clear),
     clearTestTag: String = "gallery_selection_clear",
 ) {
+    // While selecting, the selection bar takes over from the navigation panel.
+    HideNavigationPanel()
     // The count drops to 0 while the bar animates out; keep the last real count on screen.
     var shownCount by remember { mutableStateOf(count) }
     if (count > 0L) shownCount = count
@@ -146,27 +170,45 @@ fun GallerySelectionBar(
         shownCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
         shownCount,
     )
+    val countStyle = MaterialTheme.typography.titleMedium
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun widthPx(text: String) = textMeasurer.measure(text, countStyle, softWrap = false, maxLines = 1).size.width
+    val countNumber = String.format(LocalConfiguration.current.locales[0], "%d", shownCount)
+    val numberWidth = with(density) { widthPx(countNumber).toDp() } + GallerySpacing.Xs + GallerySpacing.Md
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         val inlineActions = actions.filter { it.inline }
         val menuOnly = actions.filterNot { it.inline }
-        val arrangement = selectionBarArrangement(maxWidth - GallerySpacing.Md * 2, inlineActions.size, menuOnly.isNotEmpty())
+        val arrangement = selectionBarArrangement(
+            maxWidth - GallerySpacing.Md * 2,
+            inlineActions.size,
+            menuOnly.isNotEmpty(),
+            selectionBarFixedWidth(numberWidth),
+        )
         val shown = inlineActions.take(arrangement.inlineCount)
         val overflow = inlineActions.drop(arrangement.inlineCount) + menuOnly
         val clear: @Composable RowScope.() -> Unit = {
             SelectionBarIcon(
                 GallerySelectionAction(label = clearLabel, icon = GalleryIcons.Close, onClick = onClear, testTag = clearTestTag),
             )
-            Text(
-                countLabel,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // Shrinks (and ellipsizes) before any action is squeezed out of the bar.
-                modifier = Modifier
+            // Takes what the actions leave: the whole label, or only the number when it would be cut.
+            BoxWithConstraints(
+                Modifier
                     .weight(1f, fill = false)
-                    .padding(start = GallerySpacing.Xs, end = GallerySpacing.Md)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
+                    .padding(start = GallerySpacing.Xs, end = GallerySpacing.Md),
+            ) {
+                Text(
+                    selectionCountText(countLabel, countNumber, widthPx(countLabel), constraints.maxWidth),
+                    style = countStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // Screen readers always get the whole label.
+                    modifier = Modifier.clearAndSetSemantics {
+                        text = AnnotatedString(countLabel)
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                )
+            }
         }
         val tools: @Composable RowScope.() -> Unit = {
             shown.forEach { action -> SelectionBarIcon(action) }

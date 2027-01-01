@@ -612,6 +612,8 @@ class OfflinePlacesController(
         connection.setRequestProperty("Range", "bytes=$offset-")
         if (job.etag.isNotBlank()) connection.setRequestProperty("If-Match", job.etag)
         try {
+            // The publisher removed the pinned file; only an app update can point at a new edition.
+            require(connection.responseCode != 404 && connection.responseCode != 410) { "SOURCE_GONE" }
             require(connection.responseCode == 206) { "SOURCE_CHANGED" }
             require(
                 connection.getHeaderField("Content-Range") ==
@@ -708,6 +710,7 @@ class OfflinePlacesController(
                 "PUBLISH",
                 "COLLISION",
                 "SOURCE_CHANGED",
+                "SOURCE_GONE",
                 "HASH",
             )
 

@@ -16,6 +16,8 @@ class OwnSyncServices(
     val credentials: RemoteCredentialVault,
     val networkAllowed: () -> Boolean,
     val sourceFactory: (Context) -> OwnSyncSourcePort = { SafOwnSyncSource(it) },
+    /** Where the person looks at who a server says it is and decides; the second value closes it. */
+    val identityScreen: (@androidx.compose.runtime.Composable (RemoteProfile, () -> Unit) -> Unit)? = null,
 )
 
 interface OwnSyncSourcePort {

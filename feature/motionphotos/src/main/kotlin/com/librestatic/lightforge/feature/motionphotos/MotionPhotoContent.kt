@@ -31,6 +31,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
+import com.librestatic.lightforge.feature.audioplayer.PlayingSound
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +55,8 @@ import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgress
 fun MotionPhotoContent(
     input: MotionPhotoInput,
     keyFrameTimeUs: Long?,
-    onSetKeyFrame: suspend (Long, File) -> Boolean,
+    /** Null for a photo that is not in the library of the device: there is nowhere to keep the choice. */
+    onSetKeyFrame: (suspend (Long, File) -> Boolean)?,
     onBack: () -> Unit,
     onResetKeyFrame: (suspend () -> Boolean)? = null,
     modifier: Modifier = Modifier,
@@ -163,6 +165,7 @@ fun MotionPhotoContent(
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     playing = isPlaying
+                    if (isPlaying) PlayingSound.videoStarted(this) { player?.pause() } else PlayingSound.videoStopped(this)
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -181,6 +184,7 @@ fun MotionPhotoContent(
         player?.addListener(listener)
         onDispose {
             player?.removeListener(listener)
+            PlayingSound.videoStopped(listener)
             player?.release()
         }
     }
@@ -325,7 +329,10 @@ fun MotionPhotoContent(
                 )
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    // Until the photo opens, or when it cannot, there is only a notice: it goes in the middle.
+                    verticalArrangement =
+                        Arrangement.spacedBy(16.dp, if (session == null) Alignment.CenterVertically else Alignment.Top),
+                    horizontalAlignment = if (session == null) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
                     if (loading) {
                         GalleryIndeterminateProgressIndicator(Modifier.fillMaxWidth())
@@ -378,8 +385,8 @@ fun MotionPhotoContent(
                         Text(
                             stringResource(
                                 R.string.motion_time,
-                                selectedUs.coerceAtLeast(0) / 1000,
-                                s.durationUs / 1000,
+                                selectedUs.coerceAtLeast(0) / 1_000_000.0,
+                                s.durationUs / 1_000_000.0,
                             ),
                             Modifier.testTag("motion-time"),
                         )
@@ -445,18 +452,20 @@ fun MotionPhotoContent(
                                     )
                                 )
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    val time = selectedUs
-                                    runOperation {
-                                        saved = s.withFrameFile(time) { latestSet(time, it) }
-                                        if (!saved) error = true
-                                    }
-                                },
-                                enabled = !working && frame != null && keyFrameTimeUs != selectedUs,
-                                modifier = Modifier.testTag("motion-set-key-frame"),
-                            ) {
-                                Text(stringResource(R.string.motion_set_key))
+                            latestSet?.let { set ->
+                                OutlinedButton(
+                                    onClick = {
+                                        val time = selectedUs
+                                        runOperation {
+                                            saved = s.withFrameFile(time) { set(time, it) }
+                                            if (!saved) error = true
+                                        }
+                                    },
+                                    enabled = !working && frame != null && keyFrameTimeUs != selectedUs,
+                                    modifier = Modifier.testTag("motion-set-key-frame"),
+                                ) {
+                                    Text(stringResource(R.string.motion_set_key))
+                                }
                             }
                             if (keyFrameTimeUs != null && latestReset != null)
                                 TextButton(
@@ -472,10 +481,10 @@ fun MotionPhotoContent(
                                     Text(stringResource(R.string.motion_reset_key))
                                 }
                         }
-                        Text(
+                        if (latestSet != null) Text(
                             if (keyFrameTimeUs == null) stringResource(R.string.motion_original_key)
                             else
-                                stringResource(R.string.motion_selected_key, keyFrameTimeUs / 1000),
+                                stringResource(R.string.motion_selected_key, keyFrameTimeUs / 1_000_000.0),
                             Modifier.testTag("motion-key-frame"),
                         )
                         Text(

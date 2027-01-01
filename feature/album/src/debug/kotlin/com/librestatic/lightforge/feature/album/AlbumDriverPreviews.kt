@@ -1,9 +1,16 @@
 package com.librestatic.lightforge.feature.album
 
+import com.librestatic.lightforge.core.model.TimelineDayBucket
+import com.librestatic.lightforge.feature.photos.GridDates
+import com.librestatic.lightforge.feature.photos.PhotosGrouping
+import java.time.Instant
+import java.time.ZoneId
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +24,8 @@ import com.librestatic.lightforge.core.database.AlbumSort
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
 import com.librestatic.lightforge.core.model.AlbumAvailability
 import com.librestatic.lightforge.core.model.AlbumKey
 import com.librestatic.lightforge.core.model.AlbumSummary
@@ -35,6 +44,16 @@ import kotlinx.coroutines.flow.flowOf
 @Composable
 fun AlbumPreview() = AlbumFrame(albums[0], panelOpen = false)
 
+/** A folder with audio too: its chip next to the others. */
+@Composable
+fun AlbumAudioPreview() = AlbumFrame(folders[0], panelOpen = false, itemCount = 18, withAudio = true)
+
+/** The same album with the names shown: short and long names, and every tile of a row equally tall. */
+@Composable
+fun AlbumDetailsPreview() = CompositionLocalProvider(
+    LocalThumbnailTileSettings provides ThumbnailTileSettings(showDetails = true),
+) { AlbumFrame(albums[0], panelOpen = false) }
+
 /** A user album with the albums panel open: only user albums are listed. */
 @Composable
 fun AlbumPanelPreview() = AlbumFrame(albums[0], panelOpen = true, windowClass = GalleryWindowClass.Expanded)
@@ -43,9 +62,42 @@ fun AlbumPanelPreview() = AlbumFrame(albums[0], panelOpen = true, windowClass = 
 @Composable
 fun AlbumFolderPreview() = AlbumFrame(folders[0], panelOpen = true, windowClass = GalleryWindowClass.Expanded)
 
+/** The albums panel with damaged covers; "Recipes" has no cover and keeps its icon. */
+@Composable
+fun AlbumPanelBrokenPreview() = AlbumFrame(albums[0], panelOpen = true, windowClass = GalleryWindowClass.Expanded, broken = true)
+
+/** The header of a wide window: a damaged cover, and an album without one. */
+@Composable
+fun AlbumHeaderBrokenPreview() = LightforgeTheme {
+    Surface {
+        val loader = remember { brokenThumbnailLoader() }
+        Column { WideAlbumHeader(albums[0], loader); WideAlbumHeader(albums[2], loader) }
+    }
+}
+
+private fun brokenThumbnailLoader() = com.librestatic.lightforge.core.thumbnail.ThumbnailLoader(
+    { _, _ -> throw java.io.IOException("damaged") }, maxCacheBytes = 1L * 1024 * 1024, threadCount = 1,
+)
+
+/** An album of the length where the handle has to be there. */
+@Composable
+fun AlbumDatesPreview() = AlbumFrame(albums[1], panelOpen = false, itemCount = 117)
+
 /** An empty user album. */
 @Composable
 fun AlbumEmptyPreview() = AlbumFrame(albums[2], panelOpen = false, itemCount = 0)
+
+/** A large folder still being read: still places where its photos will be. */
+@Composable
+fun AlbumLoadingPreview() = CompositionLocalProvider(
+    LocalThumbnailTileSettings provides ThumbnailTileSettings(preferredColumns = 8),
+) { AlbumFrame(folders[0].copy(itemCount = 626), panelOpen = false, itemCount = 0, loading = true) }
+
+/** A folder of five still being read. */
+@Composable
+fun AlbumLoadingFewPreview() = CompositionLocalProvider(
+    LocalThumbnailTileSettings provides ThumbnailTileSettings(preferredColumns = 8),
+) { AlbumFrame(folders[0].copy(itemCount = 5), panelOpen = false, itemCount = 0, loading = true) }
 
 @Composable
 private fun AlbumFrame(
@@ -53,6 +105,9 @@ private fun AlbumFrame(
     panelOpen: Boolean,
     windowClass: GalleryWindowClass = GalleryWindowClass.Compact,
     itemCount: Int = album.itemCount.toInt(),
+    broken: Boolean = false,
+    withAudio: Boolean = false,
+    loading: Boolean = false,
 ) {
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -60,10 +115,13 @@ private fun AlbumFrame(
             val items = remember(media) { flowOf(PagingData.from(media)) }.collectAsLazyPagingItems()
             val virtual = remember { flowOf(PagingData.from(albums)) }.collectAsLazyPagingItems()
             val physical = remember { flowOf(PagingData.from(folders)) }.collectAsLazyPagingItems()
-            val loader = remember { fakeThumbnailLoader() }
+            val loader = remember { if (broken) brokenThumbnailLoader() else fakeThumbnailLoader() }
             var open by remember { mutableStateOf(panelOpen) }
             var filter by remember { mutableStateOf(AlbumMediaFilter.All) }
             var sort by remember { mutableStateOf(AlbumSort.NewestFirst) }
+            var grouping by remember { mutableStateOf(PhotosGrouping.Day) }
+            val days = remember(media) { timelineDays(media) }
+            var audioOpen by remember { mutableStateOf(false) }
             Column(Modifier.fillMaxSize()) {
                 GalleryTopAppBar(
                     title = album.name.orEmpty(),
@@ -95,11 +153,14 @@ private fun AlbumFrame(
                         onMediaClick = {},
                         onMediaSelectionChange = { _, _ -> },
                         showHeader = false,
+                        loading = loading,
                         modifier = contentModifier,
                         onRenameAlbum = {},
                         onDeleteAlbum = {},
                         deleteAlbumLabel = "Delete album",
                         onSetCover = {},
+                        audio = if (!withAudio) null else AlbumAudio(audioOpen, { audioOpen = it }) { header -> header(16.dp) },
+                        dates = GridDates(if (sort == AlbumSort.NewestFirst) days else emptyList(), grouping, { grouping = it }) { places -> media.slice(places) },
                     )
                 }
             }
@@ -128,6 +189,9 @@ private fun media(index: Int) = TimelineMedia(
     height = 3000,
     durationMillis = if (index % 5 == 2) 75_000L else 0L,
     isFavorite = index == 4,
-    displayName = "IMG_$index.jpg",
+    displayName = if (index % 3 == 1) "Family trip to the lakes, last afternoon before the rain $index.jpg" else "IMG_$index.jpg",
 )
 
+private fun timelineDays(media: List<TimelineMedia>): List<TimelineDayBucket> =
+    media.groupingBy { Instant.ofEpochMilli(it.timelineSortMillis).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() }
+        .eachCount().map { (day, count) -> TimelineDayBucket(day, count) }

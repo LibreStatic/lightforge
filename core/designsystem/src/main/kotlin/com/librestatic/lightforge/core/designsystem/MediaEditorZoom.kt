@@ -21,6 +21,7 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -175,6 +176,10 @@ private suspend fun PointerInputScope.detectEditorZoom(
         val velocityTracker = VelocityTracker()
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
+            // One stable pointer feeds the velocity so a lifting finger cannot fake a spike; all its samples
+            // count, because a quick flick is over in a few frames.
+            if (trackedPointerId == null) trackedPointerId = event.changes.firstOrNull { it.pressed }?.id
+            event.changes.firstOrNull { it.id == trackedPointerId }?.let(velocityTracker::addPointerInputChange)
             val pressed = event.changes.count { it.pressed }
             maxPointers = max(maxPointers, pressed)
             event.changes.firstOrNull()?.let { lastUptime = it.uptimeMillis }
@@ -199,10 +204,6 @@ private suspend fun PointerInputScope.detectEditorZoom(
                 if (transforming) scope.launch { zoom.stopTransitions() }
             }
             if (transforming) {
-                // One stable pointer feeds the velocity so a lifting finger cannot fake a spike.
-                if (trackedPointerId == null) trackedPointerId = event.changes.firstOrNull { it.pressed }?.id
-                event.changes.firstOrNull { it.id == trackedPointerId && it.pressed }
-                    ?.let { velocityTracker.addPosition(it.uptimeMillis, it.position) }
                 val factor = event.calculateZoom()
                 if (factor != 1f || gesturePan != Offset.Zero) {
                     val centroid = event.calculateCentroid()

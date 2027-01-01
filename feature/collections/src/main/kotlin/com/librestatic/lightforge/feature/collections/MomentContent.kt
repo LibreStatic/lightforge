@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.collections
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -31,14 +33,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.MomentMemberEntity
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
+import com.librestatic.lightforge.core.designsystem.GalleryNoticePage
 import com.librestatic.lightforge.core.designsystem.GalleryScrims
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
@@ -50,6 +55,8 @@ import com.librestatic.lightforge.core.designsystem.galleryWindowClass
 import com.librestatic.lightforge.core.designsystem.mediaGridRowSpacing
 import com.librestatic.lightforge.core.designsystem.mediaTileDescription
 import com.librestatic.lightforge.core.designsystem.mediaTileSectionLayout
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.core.designsystem.wholePictureRatio
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
@@ -284,22 +291,28 @@ private fun MomentPhotoTile(
         isVideo = false,
     )
     // There is no name to show under these photos, so they look the same in the detailed view.
+    val press = rememberMediaTilePress(details = false)
+    var picture by remember(member.key, member.generationModified) { mutableStateOf<Bitmap?>(null) }
+    val ratio = wholePictureRatio(picture)
     MediaTileFrame(
         title = "",
+        pictureRatio = ratio,
+        press = press,
         details = false,
         modifier = modifier
             .testTag("moment-photo-${member.member.ordinal}")
             .semantics { contentDescription = description }
-            .clickable(role = Role.Button, onClick = onOpen),
+            .clickable(press.source, press.indication, role = Role.Button, onClick = onOpen),
     ) {
         Surface(
             Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = if (ratio == null) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
             MemoryImage(
                 member, loader, Modifier.fillMaxSize(),
                 if (LocalThumbnailTileSettings.current.cropToFill) ContentScale.Crop else ContentScale.Fit,
+                onPicture = { picture = it },
             )
         }
         // Already part of the description of the tile.
@@ -316,17 +329,22 @@ internal fun MemoryImage(
     modifier: Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     pixels: Int = 384,
+    onPicture: (Bitmap) -> Unit = {},
 ) {
     key(member.key, member.generationModified, loader) {
+        var failed by remember { mutableStateOf(false) }
         val bitmap by
             produceState<ImageBitmap?>(null, member.key, member.generationModified, loader) {
                 if (loader != null)
                     try {
-                        value = loader.load(ThumbnailRequest(member.key, member.generationModified, pixels, pixels)).asImageBitmap()
+                        val loaded = loader.load(ThumbnailRequest(member.key, member.generationModified, pixels, pixels))
+                        onPicture(loaded)
+                        value = loaded.asImageBitmap()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
                         value = null
+                        failed = true
                     }
             }
         Box(modifier, contentAlignment = Alignment.Center) {
@@ -342,6 +360,7 @@ internal fun MemoryImage(
                             ),
                     contentScale = contentScale,
                 )
+            else if (failed) BrokenMediaPlate(isVideo = false)
             else
                 Icon(GalleryIcons.Image, contentDescription = null, modifier = Modifier.size(48.dp))
         }
@@ -360,7 +379,9 @@ fun MomentUnavailableContent(onBack: () -> Unit) {
                 onBack = onBack,
                 navigationContentDescription = stringResource(R.string.memories_browser_back),
             )
-            Text(stringResource(R.string.memory_unavailable), Modifier.padding(24.dp))
+            GalleryNoticePage(contentPadding = PaddingValues(24.dp)) {
+                Text(stringResource(R.string.memory_unavailable), textAlign = TextAlign.Center)
+            }
         }
     }
 }

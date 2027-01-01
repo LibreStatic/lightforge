@@ -36,7 +36,7 @@ class PrivatePortableRestoreDaoDeviceTest {
                 old.version = 1
             }
             Room.databaseBuilder(context, PrivateAlbumDatabase::class.java, name)
-                .addMigrations(PrivateAlbumDatabase.Migration1To2, PrivateAlbumDatabase.Migration2To3, PrivateAlbumDatabase.Migration3To4).build().useDb { db ->
+                .addMigrations(PrivateAlbumDatabase.Migration1To2, PrivateAlbumDatabase.Migration2To3, PrivateAlbumDatabase.Migration3To4, PrivateAlbumDatabase.Migration4To5).build().useDb { db ->
                     val old = requireNotNull(db.privateMediaDao().getById(41))
                     assertEquals("old-container", old.containerPath)
                     assertArrayEquals(ByteArray(48) { 7 }, old.encryptedDataKey)

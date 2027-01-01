@@ -18,7 +18,7 @@ import org.junit.Test
 class PrivateIndexSessionUiDeviceTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun initialLockedIndexOffersUnlockWithoutSetupOrDatabaseAccess() {
+    @Test fun initialLockedIndexAsksOnceAndOffersUnlockWithoutSetupOrDatabaseAccess() {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(base.cacheDir, "private-index-session-ui-${UUID.randomUUID()}")
         check(root.mkdir())
@@ -49,13 +49,13 @@ class PrivateIndexSessionUiDeviceTest {
             unlock.assertIsDisplayed().assertIsEnabled()
             assertLockedPresentation(base)
             compose.runOnIdle {
-                assertEquals(0, unlockRequests)
+                assertEquals("Entering asks for the screen lock once", 1, unlockRequests)
                 assertEquals(0, forbiddenCallbacks)
                 assertEquals(0, context.storageRequests.get())
             }
             unlock.performClick()
             compose.runOnIdle {
-                assertEquals(1, unlockRequests)
+                assertEquals(2, unlockRequests)
                 assertEquals(0, forbiddenCallbacks)
                 assertEquals(PrivateIndexAccessState.Locked, repository.accessState.value)
                 assertEquals("Locked UI must never resolve index storage", 0, context.storageRequests.get())

@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.folders
 
+import com.librestatic.lightforge.core.designsystem.mediaTileDate
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.LocalNavigationPanelSpace
 
 /**
  * The tree on the left of the large-screen explorer (plan 7.11). [rows] come from [buildFolderTreeRows];
@@ -53,6 +56,8 @@ internal fun FolderTreePane(
     accepts: (ExplorerDragPayload, FolderLocation) -> Boolean,
     onDrop: ((ExplorerDragPayload, FolderLocation) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** What can be done with the folder of a row, the same as with its card; null shows no menu. */
+    menu: (@Composable (FolderCardUi) -> Unit)? = null,
 ) {
     val paneLabel = stringResource(R.string.folders_tree_pane)
     val colors = MaterialTheme.colorScheme
@@ -64,11 +69,18 @@ internal fun FolderTreePane(
                 contentDescription = paneLabel
                 collectionInfo = CollectionInfo(rowCount = rows.size, columnCount = 1)
             },
-        contentPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp),
+        // On the left the floating navigation panel would cover the rows, and a short tree cannot
+        // be scrolled clear of it, so the rows start beside it. The background still runs behind.
+        contentPadding = PaddingValues(
+            start = 8.dp + LocalNavigationPanelSpace.current.let { if (it.column) it.start else 0.dp },
+            top = 8.dp,
+            end = 8.dp,
+            bottom = 8.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(rows, key = { it.key }) { row ->
-            TreeRow(row, onEnter, onToggle, drag, accepts, onDrop)
+            TreeRow(row, onEnter, onToggle, drag, accepts, onDrop, menu)
         }
     }
 }
@@ -81,6 +93,7 @@ private fun TreeRow(
     drag: ExplorerDragState,
     accepts: (ExplorerDragPayload, FolderLocation) -> Boolean,
     onDrop: ((ExplorerDragPayload, FolderLocation) -> Unit)?,
+    menu: (@Composable (FolderCardUi) -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     val title = row.name ?: volumeName(row.volumeName, row.volumeLabel)
@@ -134,15 +147,30 @@ private fun TreeRow(
             modifier = Modifier.size(20.dp),
             tint = if (row.isCurrent) colors.onSecondaryContainer else colors.onSurfaceVariant,
         )
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (row.isCurrent) colors.onSecondaryContainer else colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp).weight(1f),
-        )
+        Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (row.isCurrent) colors.onSecondaryContainer else colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val about = listOfNotNull(
+                if (row.itemCount > 0) countText(row.itemCount) else null,
+                row.newestMillis?.let { mediaTileDate(it) },
+            )
+            if (about.isNotEmpty()) {
+                Text(
+                    about.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (row.isCurrent) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         if (row.isHidden) HiddenBadge(Modifier.padding(end = 8.dp))
+        row.card?.let { menu?.invoke(it) }
     }
 }
 

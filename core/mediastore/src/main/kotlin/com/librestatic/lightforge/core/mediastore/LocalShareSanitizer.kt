@@ -93,7 +93,7 @@ class LocalShareSanitizer(
     }
 
     private fun MediaActionTarget.uri(): Uri = ContentUris.withAppendedId(
-        when (kind) {
+        when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(key.volumeName, key.mediaStoreId, kind)) {
             MediaKind.Image -> MediaStore.Images.Media.getContentUri(key.volumeName)
             MediaKind.Video -> MediaStore.Video.Media.getContentUri(key.volumeName)
         },

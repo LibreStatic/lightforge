@@ -75,8 +75,9 @@ class VideoDurationBadgeDeviceTest {
             }
         }
 
-        compose.onNodeWithContentDescription(videoDescription).assertExists()
-        compose.onNodeWithContentDescription(photoDescription).assertExists()
+        // Both also say the date, which depends on the language and the time zone.
+        compose.onNodeWithContentDescription(videoDescription, substring = true).assertExists()
+        compose.onNodeWithContentDescription(photoDescription, substring = true).assertExists()
         thumbnails.close()
     }
 

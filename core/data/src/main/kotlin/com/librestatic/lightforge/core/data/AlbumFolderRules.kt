@@ -2,6 +2,7 @@ package com.librestatic.lightforge.core.data
 
 import com.librestatic.lightforge.core.model.AlbumFolderRef
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.NaturalOrder
 import java.util.Locale
 
 /** Pure rules of album folders, kept free of Android and Room so they can be unit tested on the JVM. */
@@ -70,7 +71,7 @@ object AlbumFolderRules {
         fun visit(id: Long) {
             if (out.size >= MaxCovers) return
             directCovers[id].orEmpty().forEach { if (out.size < MaxCovers) out.add(it) }
-            children[id].orEmpty().sortedBy { normalized(it.name) }.forEach { visit(it.id) }
+            children[id].orEmpty().sortedWith(compareBy(NaturalOrder) { it.name }).forEach { visit(it.id) }
         }
         visit(folderId)
         return out.toList()

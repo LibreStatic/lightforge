@@ -8,6 +8,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -31,8 +32,8 @@ import androidx.compose.ui.unit.sp
  * different radii for the same kind of element.
  */
 object GalleryShapes {
-    /** Grid thumbnails and their selection frame. Small enough that dense grids stay calm. */
-    val Thumbnail: Shape = RoundedCornerShape(8.dp)
+    /** Grid thumbnails and their selection frame: square, so photos sit edge to edge with only a hairline between them. */
+    val Thumbnail: Shape = androidx.compose.ui.graphics.RectangleShape
 
     /** Badges drawn over a thumbnail (duration, file type, stack count). */
     val Badge: Shape = RoundedCornerShape(8.dp)
@@ -237,6 +238,14 @@ object GalleryScrims {
     fun top(): Brush = Brush.verticalGradient(
         0f to GalleryOverlayTokens.ScrimTop,
         1f to Color.Transparent,
+    )
+
+    /** Darkens only the [corner] of a media surface for a control there, as [top] does for the whole width. */
+    fun corner(corner: Offset, radius: Float): Brush = Brush.radialGradient(
+        0f to GalleryOverlayTokens.ScrimTop,
+        1f to Color.Transparent,
+        center = corner,
+        radius = radius,
     )
 
     /** Behind a modal over the app (dialogs, sheets): the scheme's own scrim at 32 %. */

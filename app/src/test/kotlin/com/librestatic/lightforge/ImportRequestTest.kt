@@ -1,6 +1,7 @@
 package com.librestatic.lightforge
 
 import com.librestatic.lightforge.feature.importer.ImportLedger
+import com.librestatic.lightforge.feature.importer.ImportResult
 import com.librestatic.lightforge.feature.importer.SourceItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,6 +40,73 @@ class ImportRequestTest {
         val relisted = listOf(item("a.jpg", "99"), item("b.jpg", "100"))
         assertEquals(listOf("99"), request.select(relisted).map { it.handle })
         assertEquals(listOf(a), request.select(listOf(a, b)))
+    }
+
+    @Test fun aLostDeviceStillReportsWhatWasCopiedBefore() {
+        val a = item("a.jpg")
+        val request = ImportRequest(
+            ImportSourceSpec.Folder("usb", "USB", "content://x"), null, false,
+            setOf(ImportLedger.keyOf("usb", a), ImportLedger.keyOf("usb", item("b.jpg"))),
+        )
+        assertEquals(ImportResult.SourceLost(0, 2), request.lost(ImportLedger()))
+        assertEquals(ImportResult.SourceLost(1, 1), request.lost(ImportLedger().markImported("usb", a)))
+    }
+
+    /** A FAT drive with 100 photos: the exact times until it is unplugged, even seconds afterwards. */
+    private fun fatDrive(remounted: Boolean) = (0 until 100).map { n ->
+        val date = 1_700_000_000_000 + n * 1_000L
+        SourceItem(
+            "IMG_$n.jpg", 10, if (remounted) date - date % 2_000 else date, "image/jpeg", "h$n", "/DCIM/100",
+        )
+    }
+
+    private fun requestFor(items: List<SourceItem>) = ImportRequest(
+        ImportSourceSpec.Folder("usb", "USB", "content://x"), null, false,
+        items.mapTo(LinkedHashSet()) { ImportLedger.keyOf("usb", it) },
+    )
+
+    private fun copied(items: List<SourceItem>, from: ImportLedger = ImportLedger()) =
+        items.fold(from) { ledger, item -> ledger.markImported("usb", item) }
+
+    @Test fun resumingAfterARemountedFatDriveFindsTheOther59Of100() {
+        val before = fatDrive(remounted = false)
+        val request = requestFor(before)
+        val ledger = copied(before.take(41))
+        assertEquals(ImportResult.SourceLost(41, 59), request.lost(ledger))
+
+        val after = fatDrive(remounted = true)
+        val selected = request.select(after)
+        assertEquals(after, selected)
+        assertEquals(emptyList<String>(), request.missing(after, ledger))
+        // The 41 already copied are not copied again.
+        val imported = ledger.imported("usb", after)
+        assertEquals(after.drop(41), selected.filter { it !in imported })
+        // Unplugged once more: copies noted with either date count.
+        assertEquals(ImportResult.SourceLost(71, 29), request.lost(copied(after.subList(41, 71), ledger)))
+    }
+
+    @Test fun aRequestedFileThatIsGoneIsNamedAsFailed() {
+        val files = fatDrive(remounted = false).take(4)
+        val request = requestFor(files)
+        // 0 was copied and then deleted from the drive, 1 vanished, 2 was replaced by another file.
+        val ledger = copied(files.take(1))
+        val listed = listOf(files[2].copy(sizeBytes = 99), files[3])
+        assertEquals(listOf(files[3]), request.select(listed))
+        val missing = request.missing(listed, ledger)
+        assertEquals(listOf("IMG_1.jpg", "IMG_2.jpg"), missing)
+
+        assertEquals(
+            ImportResult.Completed(1, listOf("bad.jpg", "IMG_1.jpg", "IMG_2.jpg"), 0),
+            request.settle(ImportResult.Completed(1, listOf("bad.jpg"), 0), missing, ledger),
+        )
+        assertEquals(ImportResult.SourceLost(1, 3), request.settle(ImportResult.SourceLost(0, 1), missing, ledger))
+    }
+
+    @Test fun requestsSavedWithoutFoldersStillWork() {
+        val listed = fatDrive(remounted = true).take(3)
+        val old = requestFor(fatDrive(remounted = false).take(3).map { it.copy(folder = null) })
+        assertEquals(listed, old.select(listed))
+        assertEquals(ImportResult.SourceLost(2, 1), old.lost(copied(listed.take(2))))
     }
 
     @Test fun attachOfferIsSilentUnlessEnabled() {

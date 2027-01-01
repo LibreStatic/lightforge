@@ -12,6 +12,14 @@ class DetailsFormattingTest {
     private val us = Locale.US
     private val spanish = Locale.forLanguageTag("es-ES")
 
+    @Test fun `summary parts are joined and blanks dropped`() {
+        assertEquals("f/1.8 · 1/120 s · ISO 64", DetailsFormatting.joinParts("f/1.8", "1/120 s", "ISO 64"))
+        assertEquals("f/1.8 · ISO 64", DetailsFormatting.joinParts("f/1.8", null, " ", "ISO 64"))
+        assertEquals("HEVC", DetailsFormatting.joinParts(null, "HEVC"))
+        assertNull(DetailsFormatting.joinParts(null, "", "  "))
+        assertNull(DetailsFormatting.joinParts())
+    }
+
     @Test fun `aperture reads doubles and rationals and drops trailing zeros`() {
         assertEquals("f/1.8", DetailsFormatting.aperture("1.8", us))
         assertEquals("f/2", DetailsFormatting.aperture("2.0", us))
@@ -65,7 +73,7 @@ class DetailsFormattingTest {
         assertEquals("HEIC", DetailsFormatting.formatName("image/heic", null))
         assertEquals("WebP", DetailsFormatting.formatName("image/webp", null))
         assertEquals("MOV", DetailsFormatting.formatName("video/quicktime", null))
-        assertEquals("JXL", DetailsFormatting.formatName("image/jxl", null))
+        assertEquals("JPEG XL", DetailsFormatting.formatName("image/jxl", null))
         assertEquals("FLV", DetailsFormatting.formatName("video/x-flv", null))
         assertEquals("ORF", DetailsFormatting.formatName(null, "IMG_1.orf"))
         assertEquals("PNG", DetailsFormatting.formatName("application/octet-stream", "x.png"))

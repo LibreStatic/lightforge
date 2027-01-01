@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_album_title">Album privato</string>
+    <string name="private_lost_title">Questo album non si può più aprire</string>
+    <string name="private_lost_body">Succede quando si rimuove il blocco schermo del telefono. Le foto e i video che conteneva non si possono recuperare, nemmeno impostando di nuovo lo stesso blocco. Se hai fatto un backup cifrato, puoi ripristinarlo in un nuovo album.</string>
+    <string name="private_start_over">Ricomincia</string>
+    <string name="private_start_over_title">Ricominciare con un album vuoto?</string>
+    <string name="private_start_over_body">Ciò che resta del vecchio album verrà eliminato per sempre. L’operazione non si può annullare. Il resto della galleria non cambia.</string>
+    <string name="private_start_over_confirm">Elimina e ricomincia</string>
+    <string name="private_start_over_failed">Non è stato possibile eliminare del tutto il vecchio album. Riprova.</string>
+    <string name="private_key_protection_risk_new">Se rimuovi il blocco schermo del telefono, ti servirà un codice di recupero per riaprire questo album. Puoi salvarlo nel prossimo passaggio. Puoi cambiare PIN, sequenza o password senza perdere nulla.</string>
+</resources>

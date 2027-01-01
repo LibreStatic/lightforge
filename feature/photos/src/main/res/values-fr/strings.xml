@@ -7,13 +7,14 @@
     <string name="library_error_title">Bibliothèque indisponible</string>
     <string name="library_error_body">Vos fichiers sont en sécurité. Rouvrez la galerie.</string>
     <string name="library_loading_title">Préparation de la bibliothèque</string>
-    <string name="library_loading_body">Les éléments déjà indexés restent disponibles pendant l’indexation locale.</string>
+    <string name="photos_opening">Chargement de vos photos</string>
+    <string name="library_loading_body">Les photos déjà prêtes restent disponibles pendant la préparation du reste de votre bibliothèque.</string>
     <string name="permission_title">Autoriser l’accès aux photos et vidéos</string>
     <string name="permission_body">Autorisez l’accès à vos photos et vidéos. Ce choix reste modifiable dans les réglages système.</string>
     <string name="grant_access_action">Choisir l’accès</string>
     <string name="photo_thumbnail_description">Photo</string>
     <string name="video_thumbnail_description">Vidéo</string>
-<string name="open_settings">Ouvrir les réglages</string><string name="change_grid_density">Modifier la densité de la grille</string><string name="photos_create">Créer</string><string name="photos_updates">Actualités</string>    <string name="library_ready_detail">Toutes vos photos et vidéos sont indexées</string><string name="library_ready_dismiss">Compris</string>    <string name="library_ready_status">Bibliothèque prête</string>
+<string name="open_settings">Ouvrir les réglages</string><string name="change_grid_density">Modifier la densité de la grille</string><string name="photos_create">Créer</string><string name="photos_updates">Actualités</string>    <string name="library_ready_detail">Toutes vos photos et vidéos sont prêtes</string><string name="library_ready_dismiss">Compris</string>    <string name="library_ready_status">Bibliothèque prête</string><string name="library_status_details">Afficher les détails</string>
     <string name="scrubber_handle_description">Curseur de chronologie</string>
     <string name="scrubber_today">Aujourd’hui</string>
     <string name="scrubber_yesterday">Hier</string>
@@ -40,6 +41,7 @@
     <string name="photos_filter_videos">Vidéos</string>
     <string name="photos_filter_animated">Animées</string>
     <string name="photos_filter_raw">RAW</string>
+    <string name="photos_filter_audio">Audio</string>
     <string name="photos_sort_current">Tri : %1$s</string>
     <string name="photos_sort_newest">Plus récentes</string>
     <string name="photos_sort_oldest">Plus anciennes</string>
@@ -59,9 +61,9 @@
     <string name="timeline_day_create_memory">Créer un souvenir du jour</string>
     <string name="timeline_menu_select_all">Tout sélectionner</string>
     <plurals name="library_summary">
-        <item quantity="one">%d élément sur cet appareil</item>
-        <item quantity="many">%d éléments sur cet appareil</item>
-        <item quantity="other">%d éléments sur cet appareil</item>
+        <item quantity="one">%d élément</item>
+        <item quantity="many">%d éléments</item>
+        <item quantity="other">%d éléments</item>
     </plurals>
     <plurals name="timeline_group_count">
         <item quantity="one">%d élément</item>
@@ -98,5 +100,8 @@
         <item quantity="many">environ %1$d h</item>
         <item quantity="other">environ %1$d h</item>
     </plurals>
-    <string name="photos_updates_attention">Nouveautés, des enregistrements interrompus demandent votre attention</string>
+    <string name="timeline_pending_save_description">Enregistrement de votre copie modifiée</string>
+    <string name="photos_updates_access">L’accès à vos photos n’est pas autorisé.</string>
+    <string name="photos_updates_library_error">Impossible d’ouvrir votre bibliothèque.</string>
+    <string name="photos_updates_interrupted">Des enregistrements ont été interrompus.</string>
 </resources>

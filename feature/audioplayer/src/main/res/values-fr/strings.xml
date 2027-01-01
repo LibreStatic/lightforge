@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_player_open">Ouvrir le lecteur</string>
+    <string name="audio_player_play">Lire</string>
+    <string name="audio_player_pause">Mettre en pause</string>
+    <string name="audio_player_next">Suivant</string>
+    <string name="audio_player_previous">Précédent</string>
+    <string name="audio_player_close">Arrêter et fermer le lecteur</string>
+    <string name="audio_player_failed">Impossible de lire ce fichier</string>
+    <string name="audio_player_skipped">“%1$s” ignoré : impossible de le lire</string>
+</resources>

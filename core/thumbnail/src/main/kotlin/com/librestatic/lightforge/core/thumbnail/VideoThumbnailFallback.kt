@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.thumbnail
 
+import com.librestatic.lightforge.core.mediastore.libraryType
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaExtractor
@@ -34,7 +35,7 @@ internal class VideoThumbnailFallback(context: Context) {
     private val context = context.applicationContext
 
     fun isVideo(uri: Uri): Boolean = try {
-        context.contentResolver.getType(uri).orEmpty().lowercase().startsWith("video/")
+        context.contentResolver.libraryType(uri).orEmpty().lowercase().startsWith("video/")
     } catch (_: RuntimeException) {
         false
     }

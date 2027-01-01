@@ -227,10 +227,39 @@ internal fun dragLayer(tool: PhotoDrawTool, a: DrawPoint, b: DrawPoint, style: P
 }
 
 /** A text layer centred on [center] (normalized); blank text makes none. */
-internal fun textLayer(text: String, style: PhotoDrawStyle, center: DrawPoint, sizeFraction: Float = 0.06f): DrawLayer.Text? {
+internal fun textLayer(text: String, style: PhotoDrawStyle, center: DrawPoint, sizeFraction: Float = 0.1f): DrawLayer.Text? {
     val trimmed = text.trim('\n', ' ').take(DrawLayer.MaxTextLength)
     if (trimmed.isEmpty()) return null
     return DrawLayer.Text(text = trimmed, colorArgb = style.colorArgb, sizeFraction = sizeFraction, centerX = center.x, centerY = center.y)
+}
+
+/** Layers that sit on a centre: the ones a new insertion should not hide exactly. */
+internal fun DrawLayer.placedCenter(): DrawPoint? = when (this) {
+    is DrawLayer.Sticker -> DrawPoint(centerX, centerY)
+    is DrawLayer.Text -> DrawPoint(centerX, centerY)
+    is DrawLayer.Image -> DrawPoint(centerX, centerY)
+    else -> null
+}
+
+/**
+ * [center], moved diagonally by [step] for each placed layer already sitting there, so a second sticker
+ * does not land exactly on the first. Wraps back toward the top-left within the image, never leaving it.
+ */
+internal fun cascadedCenter(center: DrawPoint, layers: List<DrawLayer>, step: Float = 0.05f): DrawPoint {
+    val taken = layers.mapNotNull { it.placedCenter() }
+    var candidate = center
+    var tries = 0
+    while (tries < 40 && taken.any { abs(it.x - candidate.x) < 0.005f && abs(it.y - candidate.y) < 0.005f }) {
+        var x = candidate.x + step
+        var y = candidate.y + step
+        if (x > 0.9f || y > 0.9f) {
+            x -= 0.4f
+            y -= 0.4f
+        }
+        candidate = DrawPoint(x.coerceIn(0.1f, 0.9f), y.coerceIn(0.1f, 0.9f))
+        tries++
+    }
+    return candidate
 }
 
 internal fun stickerLayer(emoji: String, center: DrawPoint, sizeFraction: Float = 0.14f) =

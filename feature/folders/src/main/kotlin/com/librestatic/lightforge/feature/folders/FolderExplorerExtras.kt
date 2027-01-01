@@ -1,5 +1,10 @@
 package com.librestatic.lightforge.feature.folders
 
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileWholeChange
+import com.librestatic.lightforge.core.designsystem.MediaTileWholeMenuItemTag
+import com.librestatic.lightforge.feature.photos.PhotosGrouping
+import com.librestatic.lightforge.feature.photos.labelRes
+import com.librestatic.lightforge.feature.photos.R as PhotosR
 import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -59,6 +66,10 @@ import androidx.compose.runtime.LaunchedEffect
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GallerySelectionAction
 import com.librestatic.lightforge.core.designsystem.GallerySelectionBar
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItemTag
+import com.librestatic.lightforge.core.designsystem.R as DesignR
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
@@ -352,7 +363,7 @@ fun FolderViewOptionsDialog(options: FolderViewOptions, onChange: (FolderViewOpt
             supportingContent = { Text(stringResource(supporting)) },
             trailingContent = { Switch(checked = checked, onCheckedChange = null) },
             colors = ListItemDefaults.colors(containerColor = transparent),
-            modifier = Modifier.clickable(role = Role.Switch, onClick = onToggle).testTag(tag),
+            modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { onToggle() }).testTag(tag),
         )
     }
     AlertDialog(
@@ -367,7 +378,9 @@ fun FolderViewOptionsDialog(options: FolderViewOptions, onChange: (FolderViewOpt
                 )
                 Column(Modifier.selectableGroup()) {
                     FolderSortKey.entries.forEach { key ->
-                        RadioRow(key, options.sort, key.labelRes(), "folder-sort-${key.name}") { onChange(options.copy(sort = it)) }
+                        RadioRow(key, options.sort, key.labelRes(), "folder-sort-${key.name}") {
+                            onChange(options.copy(sort = it).shuffledWhen(it == FolderSortKey.Random))
+                        }
                     }
                 }
                 SwitchRow(
@@ -386,10 +399,27 @@ fun FolderViewOptionsDialog(options: FolderViewOptions, onChange: (FolderViewOpt
                 )
                 Column(Modifier.selectableGroup()) {
                     FolderFileSort.entries.forEach { sort ->
-                        RadioRow(sort, options.fileSort, sort.labelRes(), "folder-file-sort-${sort.name}") { onChange(options.copy(fileSort = it)) }
+                        RadioRow(sort, options.fileSort, sort.labelRes(), "folder-file-sort-${sort.name}") {
+                            onChange(options.copy(fileSort = it).shuffledWhen(it == FolderFileSort.Random))
+                        }
                     }
                 }
                 HorizontalDivider()
+                if (options.fileSort.byDate && options.fileView == FolderViewMode.Grid && options.fileFilter != FolderFileFilter.Audio) {
+                    Text(
+                        stringResource(PhotosR.string.photos_menu_group),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    )
+                    Column(Modifier.selectableGroup()) {
+                        PhotosGrouping.entries.forEach { grouping ->
+                            RadioRow(grouping, options.grouping, grouping.labelRes, "folder-file-group-${grouping.name}") {
+                                onChange(options.copy(grouping = it))
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
                 Text(
                     stringResource(R.string.folders_view_files_filter_header),
                     style = MaterialTheme.typography.titleSmall,
@@ -404,17 +434,44 @@ fun FolderViewOptionsDialog(options: FolderViewOptions, onChange: (FolderViewOpt
                     options.fileView == FolderViewMode.List, R.string.folders_view_files_as_list, R.string.folders_view_files_as_list_supporting,
                     "folder-file-view-list",
                 ) { onChange(options.copy(fileView = if (options.fileView == FolderViewMode.List) FolderViewMode.Grid else FolderViewMode.List)) }
+                val whole = !LocalThumbnailTileSettings.current.cropToFill
+                val changeWhole = LocalMediaTileWholeChange.current
+                if (changeWhole != null && options.fileView == FolderViewMode.Grid) {
+                    SwitchRow(
+                        whole, DesignR.string.media_tile_whole, DesignR.string.media_tile_whole_supporting, MediaTileWholeMenuItemTag,
+                    ) { changeWhole(!whole) }
+                }
+                // The app-wide choice; the list always shows the name, so it only matters for the grid.
+                val showDetails = LocalThumbnailTileSettings.current.showDetails
+                val changeDetails = LocalMediaTileDetailsChange.current
+                if (changeDetails != null && options.fileView == FolderViewMode.Grid) {
+                    SwitchRow(
+                        showDetails, DesignR.string.media_tile_show_details, R.string.folders_view_details_supporting,
+                        MediaTileDetailsMenuItemTag,
+                    ) { changeDetails(!showDetails) }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("folder-view-done")) { Text(stringResource(R.string.folders_view_done)) } },
     )
 }
 
+/** A new shuffle when a random order was just chosen, even again. */
+private fun FolderViewOptions.shuffledWhen(random: Boolean) =
+    if (random) copy(shuffleSeed = kotlin.random.Random.nextLong(1, Long.MAX_VALUE)) else this
+
 private fun FolderFileSort.labelRes(): Int = when (this) {
     FolderFileSort.NewestFirst -> R.string.folders_file_sort_newest
     FolderFileSort.OldestFirst -> R.string.folders_file_sort_oldest
     FolderFileSort.NameAscending -> R.string.folders_file_sort_name_asc
     FolderFileSort.NameDescending -> R.string.folders_file_sort_name_desc
+    FolderFileSort.ModifiedNewest -> R.string.folders_file_sort_modified_newest
+    FolderFileSort.ModifiedOldest -> R.string.folders_file_sort_modified_oldest
+    FolderFileSort.NameExactAscending -> R.string.folders_file_sort_name_exact_asc
+    FolderFileSort.NameExactDescending -> R.string.folders_file_sort_name_exact_desc
+    FolderFileSort.PathAscending -> R.string.folders_file_sort_folder_asc
+    FolderFileSort.PathDescending -> R.string.folders_file_sort_folder_desc
+    FolderFileSort.Random -> R.string.folders_file_sort_random
     FolderFileSort.SizeAscending -> R.string.folders_file_sort_size_asc
     FolderFileSort.SizeDescending -> R.string.folders_file_sort_size_desc
 }
@@ -423,10 +480,14 @@ private fun FolderFileFilter.labelRes(): Int = when (this) {
     FolderFileFilter.All -> R.string.folders_file_filter_all
     FolderFileFilter.Images -> R.string.folders_file_filter_images
     FolderFileFilter.Videos -> R.string.folders_file_filter_videos
+    FolderFileFilter.Audio -> R.string.folders_file_filter_audio
 }
 
 private fun FolderSortKey.labelRes(): Int = when (this) {
     FolderSortKey.Name -> R.string.folders_sort_name
+    FolderSortKey.NameExact -> R.string.folders_sort_name_exact
+    FolderSortKey.Changed -> R.string.folders_sort_changed
+    FolderSortKey.Random -> R.string.folders_sort_random
     FolderSortKey.Items -> R.string.folders_sort_items
     FolderSortKey.Size -> R.string.folders_sort_size
     FolderSortKey.Date -> R.string.folders_sort_date
@@ -447,6 +508,7 @@ internal fun FolderSelectionBar(
     onChooseCover: () -> Unit,
     onResetCover: () -> Unit,
     onShortcut: () -> Unit,
+    onShowEvenIfHidden: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val actions = buildList {
@@ -465,18 +527,30 @@ internal fun FolderSelectionBar(
                 GalleryIcons.Pin, { selection.onPinFolders(capabilities.pin) }, inline = false, testTag = "folder-selection-pin",
             ),
         )
-        add(
-            GallerySelectionAction(
-                stringResource(if (capabilities.include) R.string.folders_menu_include else R.string.folders_menu_exclude),
-                GalleryIcons.Block, { selection.onExcludeFolders(capabilities.exclude) }, inline = false, testTag = "folder-selection-exclude",
-            ),
-        )
+        if (capabilities.include || capabilities.exclude) {
+            add(
+                GallerySelectionAction(
+                    stringResource(if (capabilities.include) R.string.folders_menu_include else R.string.folders_menu_exclude),
+                    GalleryIcons.Block, { selection.onExcludeFolders(capabilities.exclude) }, inline = false, testTag = "folder-selection-exclude",
+                ),
+            )
+        }
         val hide = selection.onHideFolders
         if (hide != null && (capabilities.hide || capabilities.unhide)) {
             add(
                 GallerySelectionAction(
                     stringResource(if (capabilities.unhide) R.string.folders_menu_unhide else R.string.folders_menu_hide),
                     GalleryIcons.VisibilityOff, { hide(capabilities.hide) }, inline = false, testTag = "folder-selection-hide",
+                ),
+            )
+        }
+        if (capabilities.showEvenIfHidden) {
+            val shown = selected.single().showEvenIfHidden
+            add(
+                GallerySelectionAction(
+                    stringResource(if (shown) R.string.folders_stop_showing_in_photos else R.string.folders_menu_show_even_if_hidden),
+                    if (shown) GalleryIcons.VisibilityOff else GalleryIcons.Visibility, onShowEvenIfHidden,
+                    inline = false, testTag = "folder-selection-show-even-if-hidden",
                 ),
             )
         }
@@ -529,44 +603,34 @@ internal fun FolderRow(
     menu: (@Composable () -> Unit)?,
     onInclude: (() -> Unit)? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val selectedState = stringResource(R.string.folders_selected_state)
     val counts = cardCountText(folder)
+    val dates = shortDateRangeText(folder.minSortMillis, folder.maxSortMillis)
     val supporting = buildString {
         append(counts)
+        dates?.let { append(" · ").append(it) }
         folder.pathLabel?.let { append(" · ").append(it) }
     }
-    Card(
+    FolderListRow(
+        title = folder.name,
+        supporting = supporting,
+        selected = selected,
+        selecting = selecting,
         modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (folder.isExcluded) 0.6f else 1f)
             .testTag("folder-card-${folder.key}")
-            .clip(MaterialTheme.shapes.medium)
             .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .semantics { if (selecting) { this.selected = selected; if (selected) stateDescription = selectedState } },
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
-        border = if (selected) BorderStroke(2.dp, colors.primary) else null,
-    ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box {
-                Cover(folder.cover, loader, Modifier.size(56.dp).clip(MaterialTheme.shapes.small))
-                if (selecting) SelectionCheck(selected, Modifier.align(Alignment.TopStart).padding(2.dp))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (folder.isPinned) PinnedBadge()
-                    Text(folder.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                }
-                Text(supporting, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if ((folder.isHidden && !picking) || folder.isExcluded) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (folder.isHidden && !picking) HiddenBadge(Modifier)
-                        if (folder.isExcluded) ExcludedBadge(onInclude = onInclude)
-                    }
+        dimmed = folder.isExcluded,
+        lead = if (folder.isPinned) ({ PinnedBadge() }) else null,
+        below = {
+            if ((folder.isHidden && !picking) || folder.isExcluded) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (folder.isHidden && !picking) HiddenBadge(Modifier)
+                    if (folder.isExcluded) ExcludedBadge(onInclude = onInclude)
                 }
             }
-            menu?.invoke()
-        }
-    }
+        },
+        trailing = menu,
+    ) { Cover(folder.cover, loader, Modifier.fillMaxSize()) }
 }

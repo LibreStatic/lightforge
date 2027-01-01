@@ -190,22 +190,28 @@ fun ViewerDetailsScaffold(
     state.requestClose = { latestOnClose() }
     state.isOpen = open
     state.isSidePanel = sidePanel
-    if (sidePanel) {
-        SidePanelLayout(open, onClose, foldInfo, viewer, details, modifier)
-    } else {
-        SheetLayout(open, onClose, state, viewer, details, modifier)
+    // One place for the viewer whatever the window's size: turning or unfolding the device only moves the details
+    // around it. A viewer built anew would pause its video and forget what was chosen on screen.
+    BoxWithConstraints(
+        modifier.fillMaxSize().then(if (sidePanel) Modifier.background(MaterialTheme.colorScheme.scrim) else Modifier),
+    ) {
+        val windowWidth = maxWidth
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight()) { viewer() }
+            if (sidePanel) SidePanel(open, onClose, foldInfo, details, windowWidth)
+        }
+        if (!sidePanel) Sheet(open, onClose, state, details, maxHeight)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SidePanelLayout(
+private fun SidePanel(
     open: Boolean,
     onClose: () -> Unit,
     foldInfo: GalleryFoldInfo?,
-    viewer: @Composable () -> Unit,
     details: @Composable (PaddingValues) -> Unit,
-    modifier: Modifier,
+    windowWidth: Dp,
 ) {
     val verticalFold = foldInfo?.takeIf { it.enablesSideBySide }
     val reducedMotion = rememberGalleryReducedMotion()
@@ -217,42 +223,37 @@ private fun SidePanelLayout(
         val target = if (open) 1f else 0f
         if (reducedMotion) progress.snapTo(target) else progress.animateTo(target, spatialSpec)
     }
-    BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim)) {
-        val panelWidth = if (verticalFold != null) {
-            (maxWidth - verticalFold.right).coerceAtLeast(0.dp)
-        } else {
-            detailsPanelWidth(maxWidth)
-        }
-        // At a vertical fold the hinge gap belongs to the panel, so the media ends at the fold.
-        val slotWidth = panelWidth + (verticalFold?.hingeWidth ?: 0.dp)
-        val shown = progress.value.coerceIn(0f, 1f)
-        Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) { viewer() }
-            if (shown > 0f || open) {
-                // The strip above the panel stays dark so the light status-bar icons that the
-                // viewer uses remain readable across the whole bar (bug 33/21).
-                Box(
-                    Modifier.width(slotWidth * shown).fillMaxHeight().clipToBounds()
-                        .wrapContentWidth(Alignment.Start, unbounded = true)
-                        .width(slotWidth)
-                        .padding(start = slotWidth - panelWidth)
-                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)),
+    val panelWidth = if (verticalFold != null) {
+        (windowWidth - verticalFold.right).coerceAtLeast(0.dp)
+    } else {
+        detailsPanelWidth(windowWidth)
+    }
+    // At a vertical fold the hinge gap belongs to the panel, so the media ends at the fold.
+    val slotWidth = panelWidth + (verticalFold?.hingeWidth ?: 0.dp)
+    val shown = progress.value.coerceIn(0f, 1f)
+    if (shown > 0f || open) {
+        // The strip above the panel stays dark so the light status-bar icons that the
+        // viewer uses remain readable across the whole bar (bug 33/21).
+        Box(
+            Modifier.width(slotWidth * shown).fillMaxHeight().clipToBounds()
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .width(slotWidth)
+                .padding(start = slotWidth - panelWidth)
+                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)),
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 0.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Column(
+                    Modifier.fillMaxSize().windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom),
+                    ),
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 0.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize().windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom),
-                            ),
-                        ) {
-                            DetailsHeader(onClose = onClose, modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp))
-                            Box(Modifier.weight(1f)) { details(PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) }
-                        }
-                    }
+                    DetailsHeader(onClose = onClose, modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp))
+                    Box(Modifier.weight(1f)) { details(PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) }
                 }
             }
         }
@@ -265,35 +266,31 @@ internal fun detailsPanelWidth(windowWidth: Dp): Dp =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SheetLayout(
+private fun Sheet(
     open: Boolean,
     onClose: () -> Unit,
     state: ViewerDetailsState,
-    viewer: @Composable () -> Unit,
     details: @Composable (PaddingValues) -> Unit,
-    modifier: Modifier,
+    height: Dp,
 ) {
     val density = LocalDensity.current
     val reducedMotion = rememberGalleryReducedMotion()
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val heightPx = with(density) { maxHeight.toPx() }
-        LaunchedEffect(heightPx) {
-            state.halfPx = heightPx * 0.5f
-            state.fullPx = heightPx
-            // Keep a resting sheet at its stop when the window resizes or rotates.
-            if (!state.dragging && state.target != DetailsSheetValue.Hidden) state.animateTo(state.target, instant = true)
-        }
-        LaunchedEffect(open, state.fullPx) {
-            if (state.fullPx <= 0f || state.dragging) return@LaunchedEffect
-            if (open && state.target == DetailsSheetValue.Hidden) state.animateTo(DetailsSheetValue.Half, instant = reducedMotion)
-            if (!open && state.target != DetailsSheetValue.Hidden) state.animateTo(DetailsSheetValue.Hidden, instant = reducedMotion)
-        }
-        viewer()
-        val showing by remember(state) { derivedStateOf { state.visiblePx > 0.5f } }
-        if (showing || open) {
-            SystemBarsMatchSheet(state)
-            DetailsSheet(state, onClose, details, maxHeight)
-        }
+    val heightPx = with(density) { height.toPx() }
+    LaunchedEffect(heightPx) {
+        state.halfPx = heightPx * 0.5f
+        state.fullPx = heightPx
+        // Keep a resting sheet at its stop when the window resizes or rotates.
+        if (!state.dragging && state.target != DetailsSheetValue.Hidden) state.animateTo(state.target, instant = true)
+    }
+    LaunchedEffect(open, state.fullPx) {
+        if (state.fullPx <= 0f || state.dragging) return@LaunchedEffect
+        if (open && state.target == DetailsSheetValue.Hidden) state.animateTo(DetailsSheetValue.Half, instant = reducedMotion)
+        if (!open && state.target != DetailsSheetValue.Hidden) state.animateTo(DetailsSheetValue.Hidden, instant = reducedMotion)
+    }
+    val showing by remember(state) { derivedStateOf { state.visiblePx > 0.5f } }
+    if (showing || open) {
+        SystemBarsMatchSheet(state)
+        DetailsSheet(state, onClose, details, height)
     }
 }
 

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_picker_title">Scegli un altro video</string>
+    <string name="repair_picker_hint">Scegli un MP4 girato con la stessa fotocamera.</string>
+    <string name="repair_picker_local">Su questo dispositivo</string>
+    <string name="repair_picker_servers">Server salvati</string>
+    <string name="repair_picker_server">Server</string>
+    <string name="repair_picker_no_servers">Nessun server è stato aggiunto.</string>
+    <string name="repair_picker_servers_error">Impossibile leggere i server salvati.</string>
+    <string name="repair_picker_loading_servers">Ricerca dei server salvati…</string>
+    <string name="repair_picker_loading">Ricerca dei video…</string>
+    <string name="repair_picker_loading_folder">Apertura della cartella…</string>
+    <string name="repair_picker_empty_local">Non ci sono altri video MP4 su questo dispositivo.</string>
+    <string name="repair_picker_empty_folder">Non ci sono altri video MP4 in questa cartella.</string>
+    <string name="repair_picker_other_folder">Altre</string>
+    <string name="repair_picker_local_error">Impossibile leggere i video su questo dispositivo. Riprova.</string>
+    <string name="repair_picker_permission">Consenti l’accesso ai video per vederli qui, poi riprova.</string>
+    <string name="repair_picker_remote_error">Impossibile aprire questa cartella. Controlla la connessione e riprova.</string>
+    <string name="repair_picker_retry">Riprova</string>
+    <string name="repair_picker_cancel">Annulla</string>
+    <string name="repair_picker_back">Indietro</string>
+    <string name="repair_picker_truncated">Vengono mostrati solo i primi video di questa cartella.</string>
+    <plurals name="repair_picker_video_count">
+        <item quantity="one">%d video</item>
+        <item quantity="many">%d video</item>
+        <item quantity="other">%d video</item>
+    </plurals>
+</resources>

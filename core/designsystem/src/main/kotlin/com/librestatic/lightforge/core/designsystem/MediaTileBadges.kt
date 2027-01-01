@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.designsystem
 
+import androidx.compose.ui.unit.Dp
 import com.librestatic.lightforge.core.model.RawFormats
 import android.content.ContentUris
 import android.graphics.ImageDecoder
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,12 +29,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +49,10 @@ import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Settings' thumbnail badges and grid animation, provided once at the app root. */
+/**
+ * How every grid draws its tiles, from the thumbnail settings. Provided once at the app root; see
+ * ThumbnailSettings.tileSettings.
+ */
 data class ThumbnailTileSettings(
     val markFavorites: Boolean = true,
     val showFileType: Boolean = true,
@@ -53,6 +62,9 @@ data class ThumbnailTileSettings(
     /** The column count chosen for Photos; null follows the width. */
     val preferredColumns: Int? = null,
     val cropToFill: Boolean = true,
+    /** Between the photos of a grid. */
+    val gap: Dp = GalleryGridMetrics.Gap,
+    val roundedCorners: Boolean = false,
 )
 
 val LocalThumbnailTileSettings = staticCompositionLocalOf { ThumbnailTileSettings() }
@@ -79,6 +91,53 @@ fun mediaFileTypeLabel(displayName: String?, isVideo: Boolean): String? {
     }
 }
 
+/**
+ * Limits how much the font size setting enlarges the words drawn over a tile. The tile itself does not grow, so
+ * at the largest sizes a badge would cover the picture, break words and run under the selection mark. The same
+ * words are in the spoken description and, for most of them, in the detailed view at full size.
+ */
+@Composable
+fun TileBadgeFontScale(maxScale: Float = 1.3f, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides if (density.fontScale > maxScale) Density(density.density, maxScale) else density,
+        content = content,
+    )
+}
+
+/**
+ * Draws [full] when it can be read whole in the width there is, in up to [lines] lines, and [compact] when it
+ * cannot: with many columns a tile has no room for "13 days left", and "13 d…" would say nothing. Where not even
+ * [compact] fits, an [optional] badge is left out instead of drawn as a sliver.
+ */
+@Composable
+fun TileBadgeFit(
+    modifier: Modifier = Modifier,
+    lines: Int = 1,
+    optional: Boolean = false,
+    compact: (@Composable () -> Unit)?,
+    full: @Composable () -> Unit,
+) {
+    Layout(contents = listOf(full, compact ?: {}), modifier = modifier) { (fullItems, compactItems), constraints ->
+        val whole = fullItems.first()
+        val short = compactItems.firstOrNull()
+        val fits = short == null || tileBadgeFits(
+            longestWord = whole.minIntrinsicWidth(constraints.maxHeight),
+            oneLine = whole.maxIntrinsicWidth(constraints.maxHeight),
+            available = constraints.maxWidth,
+            lines = lines,
+        )
+        val chosen = if (fits) whole else short
+        if (optional && chosen.minIntrinsicWidth(constraints.maxHeight) > constraints.maxWidth) return@Layout layout(0, 0) {}
+        val badge = chosen.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(badge.width, badge.height) { badge.placeRelative(0, 0) }
+    }
+}
+
+/** Whether a text [oneLine] wide fits in [available] without cutting or breaking a word. A first line can waste at most one word. */
+internal fun tileBadgeFits(longestWord: Int, oneLine: Int, available: Int, lines: Int): Boolean =
+    oneLine <= available || (lines > 1 && longestWord <= available && oneLine <= available * 2 - longestWord)
+
 /** True for names whose content may be animated (GIF, WebP) and worth decoding as such. */
 fun isAnimatableMediaName(displayName: String?): Boolean {
     val extension = displayName?.substringAfterLast('.', "")?.lowercase() ?: return false
@@ -86,7 +145,8 @@ fun isAnimatableMediaName(displayName: String?): Boolean {
 }
 
 fun mediaStoreImageUri(volumeName: String, mediaStoreId: Long): Uri =
-    ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volumeName), mediaStoreId)
+    ContentUris.withAppendedId((if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(volumeName, mediaStoreId, false)) MediaStore.Video.Media.getContentUri(volumeName)
+            else MediaStore.Images.Media.getContentUri(volumeName)), mediaStoreId)
 
 /**
  * Favorite heart, file type and "Archived" badges for the top-start corner of a grid tile. The
@@ -99,12 +159,14 @@ fun MediaTileBadges(
     isVideo: Boolean,
     modifier: Modifier = Modifier,
     isArchived: Boolean = false,
+    /** Among the photos of the device; like the archived one, it always shows. */
+    onServer: Boolean = false,
 ) {
     val settings = LocalThumbnailTileSettings.current
     val showFavorite = settings.markFavorites && isFavorite
     val typeLabel = if (settings.showFileType) mediaFileTypeLabel(displayName, isVideo) else null
-    if (!showFavorite && typeLabel == null && !isArchived) return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (!showFavorite && typeLabel == null && !isArchived && !onServer) return
+    TileBadgeFontScale { BadgeRow(modifier) {
         if (isArchived) {
             val label = stringResource(R.string.media_tile_archived)
             Surface(
@@ -114,6 +176,17 @@ fun MediaTileBadges(
                 modifier = Modifier.clearAndSetSemantics { contentDescription = label },
             ) {
                 Text(label, Modifier.padding(horizontal = 5.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        if (onServer) {
+            val description = stringResource(R.string.media_tile_on_server)
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+            ) {
+                Icon(GalleryIcons.Server, contentDescription = null, modifier = Modifier.padding(3.dp).size(14.dp))
             }
         }
         if (showFavorite) {
@@ -133,9 +206,37 @@ fun MediaTileBadges(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+                modifier = Modifier.layoutId(FileTypeBadge).clearAndSetSemantics { contentDescription = description },
             ) {
                 Text(typeLabel, Modifier.padding(horizontal = 5.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    } }
+}
+
+private const val FileTypeBadge = "file-type"
+
+/** The badges in a line. On a narrow picture the last ones give way: a cut badge would say nothing. */
+@Composable
+private fun BadgeRow(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { badges, constraints ->
+        val gap = 4.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        var end = 0
+        val shown = badges.takeWhile { badge ->
+            val start = if (end == 0) 0 else end + gap
+            // The first one shows even on a sliver, but not the word of the file type, which would break in two.
+            val fits = start == 0 && badge.layoutId != FileTypeBadge ||
+                start + badge.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth
+            if (fits) end = start + badge.maxIntrinsicWidth(constraints.maxHeight)
+            fits
+        }.map { it.measure(loose) }
+        val height = shown.maxOfOrNull { it.height } ?: 0
+        layout((shown.sumOf { it.width } + gap * (shown.size - 1).coerceAtLeast(0)).coerceAtMost(constraints.maxWidth), height) {
+            var x = 0
+            shown.forEach {
+                it.placeRelative(x, (height - it.height) / 2)
+                x += it.width + gap
             }
         }
     }
@@ -144,6 +245,7 @@ fun MediaTileBadges(
 /**
  * Appends the visible badges to a tile's own accessibility label ("Photo" -> "Photo, PNG,
  * Favorite") so a tile that clears its descendants' semantics still announces them as one node.
+ * [supportingText] is the second line of the detailed view, added only while that view shows it.
  */
 @Composable
 fun mediaTileDescription(
@@ -152,6 +254,9 @@ fun mediaTileDescription(
     displayName: String?,
     isVideo: Boolean,
     isArchived: Boolean = false,
+    supportingText: String? = null,
+    failed: Boolean = false,
+    onServer: Boolean = false,
 ): String {
     val settings = LocalThumbnailTileSettings.current
     val parts = buildList {
@@ -159,6 +264,10 @@ fun mediaTileDescription(
         if (settings.showFileType) mediaFileTypeLabel(displayName, isVideo)?.let(::add)
         if (settings.markFavorites && isFavorite) add(stringResource(R.string.media_tile_favorite_description))
         if (isArchived) add(stringResource(R.string.media_tile_archived))
+        if (onServer) add(stringResource(R.string.media_tile_on_server))
+        // A video without a picture may still play.
+        if (failed && !isVideo) add(stringResource(R.string.media_tile_broken))
+        if (settings.showDetails && !supportingText.isNullOrBlank()) add(supportingText)
     }
     return parts.joinToString(", ")
 }

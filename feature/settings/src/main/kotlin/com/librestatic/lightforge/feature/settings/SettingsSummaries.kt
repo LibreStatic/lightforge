@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.librestatic.lightforge.core.preferences.AutoGridColumns
+import com.librestatic.lightforge.core.preferences.GridScreen
+import com.librestatic.lightforge.core.preferences.columnsOn
 import com.librestatic.lightforge.core.preferences.GallerySettings
 import com.librestatic.lightforge.core.preferences.GestureSettings
 import com.librestatic.lightforge.core.preferences.OperationSettings
@@ -34,35 +36,41 @@ fun playbackSummary(playback: PlaybackSettings): SettingsSummary {
             SummaryFlag(R.string.settings_summary_loop, playback.loopVideos, d.loopVideos),
             SummaryFlag(R.string.settings_summary_background_audio, playback.backgroundAudio, d.backgroundAudio),
             SummaryFlag(R.string.settings_summary_remembers_position, playback.rememberVideoPosition, d.rememberVideoPosition),
-            SummaryFlag(R.string.settings_summary_max_brightness, playback.maximumBrightness, d.maximumBrightness),
         ),
-        playback == d,
+        // Maximum brightness and HDR photos are shown and summarised on the Viewer page.
+        playback.copy(maximumBrightness = d.maximumBrightness, viewerHdrPhotos = d.viewerHdrPhotos) == d,
         max = 3,
     )
 }
 
-fun gesturesSummary(gestures: GestureSettings): SettingsSummary {
+fun gesturesSummary(gestures: GestureSettings, playback: PlaybackSettings = PlaybackSettings()): SettingsSummary {
     val d = GestureSettings()
+    val dp = PlaybackSettings()
     return flagSummary(
         listOf(
+            SummaryFlag(R.string.settings_summary_max_brightness, playback.maximumBrightness, dp.maximumBrightness),
             SummaryFlag(R.string.settings_summary_swipe_close, gestures.swipeDownToClose, d.swipeDownToClose),
             SummaryFlag(R.string.settings_summary_double_tap_zoom, gestures.doubleTapZoom, d.doubleTapZoom),
+            SummaryFlag(R.string.settings_summary_tap_sides, gestures.tapSidesToChange, d.tapSidesToChange),
             SummaryFlag(R.string.settings_summary_pinch_zoom, gestures.pinchZoom, d.pinchZoom),
             SummaryFlag(R.string.settings_summary_swipe_details, gestures.swipeUpForDetails, d.swipeUpForDetails),
             SummaryFlag(R.string.settings_summary_brightness, gestures.photoBrightness || gestures.videoBrightness, d.photoBrightness || d.videoBrightness),
             SummaryFlag(R.string.settings_summary_volume, gestures.videoVolume, d.videoVolume),
             SummaryFlag(R.string.settings_summary_rotate, gestures.rotatePhotos, d.rotatePhotos),
+            SummaryFlag(R.string.settings_summary_panoramas_fill, gestures.panoramasFillScreen, d.panoramasFillScreen),
             SummaryFlag(R.string.settings_summary_hold_speed, gestures.videoHoldLiveSpeed, d.videoHoldLiveSpeed),
             SummaryFlag(R.string.settings_summary_two_finger, gestures.videoTwoFingerPlayPause, d.videoTwoFingerPlayPause),
         ),
-        gestures == d,
+        gestures == d && playback.maximumBrightness == dp.maximumBrightness && playback.viewerHdrPhotos == dp.viewerHdrPhotos,
         max = 2,
     )
 }
 
-/** The column count always leads; [max] flags follow. */
-fun thumbnailsSummary(thumbnails: ThumbnailSettings): SettingsSummary {
+/** The column count of [screen] always leads; [max] flags follow. */
+fun thumbnailsSummary(stored: ThumbnailSettings, screen: GridScreen? = null): SettingsSummary {
     val d = ThumbnailSettings()
+    // Having been shown on a screen is not a changed setting.
+    val thumbnails = stored.copy(gridColumns = stored.columnsOn(screen), gridScreens = emptyList())
     val columns = if (thumbnails.gridColumns == AutoGridColumns) {
         SummaryPart(R.string.settings_summary_columns_auto)
     } else {
@@ -70,11 +78,13 @@ fun thumbnailsSummary(thumbnails: ThumbnailSettings): SettingsSummary {
     }
     val flags = flagSummary(
         listOf(
-            SummaryFlag(R.string.settings_summary_cropped, thumbnails.cropToFill, d.cropToFill),
+            SummaryFlag(R.string.settings_summary_featured, thumbnails.featurePhotos, d.featurePhotos),
+            SummaryFlag(R.string.settings_summary_whole_photos, !thumbnails.cropToFill, !d.cropToFill),
             SummaryFlag(R.string.settings_summary_animated, thumbnails.animateMedia, d.animateMedia),
             SummaryFlag(R.string.settings_summary_duration, thumbnails.showVideoDuration, d.showVideoDuration),
             SummaryFlag(R.string.settings_summary_file_type, thumbnails.showFileType, d.showFileType),
             SummaryFlag(R.string.settings_summary_favorites, thumbnails.markFavorites, d.markFavorites),
+            SummaryFlag(R.string.settings_summary_tile_details, thumbnails.showTileDetails, d.showTileDetails),
         ),
         thumbnails == d,
         max = 2,

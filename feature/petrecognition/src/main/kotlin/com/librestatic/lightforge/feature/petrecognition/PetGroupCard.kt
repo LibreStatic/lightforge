@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,11 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
+import com.librestatic.lightforge.core.designsystem.ReservedLinesText
 
 /**
  * One pet group in the Groups grid: cover, name, photo count and an overflow menu. Tapping opens the group
@@ -78,9 +77,9 @@ internal fun PetGroupCard(
         }
         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(identity.name ?: speciesName(identity.species), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ReservedLinesText(identity.name ?: speciesName(identity.species), style = MaterialTheme.typography.titleSmall, lines = 1)
                 val count = identity.photoCount.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
-                Text(pluralStringResource(R.plurals.pet_suggestion_photos, count, count), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ReservedLinesText(pluralStringResource(R.plurals.pet_suggestion_photos, count, count), style = MaterialTheme.typography.bodySmall, lines = 1)
             }
             Box {
                 IconButton(enabled = enabled, onClick = { menuOpen = true }, modifier = Modifier.testTag("pet-group-menu-${identity.id}")) {

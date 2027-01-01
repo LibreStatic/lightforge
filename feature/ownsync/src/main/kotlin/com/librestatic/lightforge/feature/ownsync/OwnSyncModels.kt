@@ -1,8 +1,10 @@
 package com.librestatic.lightforge.feature.ownsync
 
 import com.librestatic.lightforge.core.remotestorage.RemoteDigest
+import com.librestatic.lightforge.core.remotestorage.RemoteFailure
 import com.librestatic.lightforge.core.remotestorage.RemoteNames
 import com.librestatic.lightforge.core.remotestorage.RemoteProfile
+import com.librestatic.lightforge.core.remotestorage.takingIdentity
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -91,6 +93,25 @@ data class OwnSyncJob(
         get() = "Lightforge-Sync-$id"
 }
 
+/** This job with the accepted identity; null when its copy of the server has another address or identity. */
+internal fun OwnSyncJob.takingIdentity(server: RemoteProfile, shown: String): OwnSyncJob? =
+    profile.takingIdentity(server, shown)?.let { copy(profile = it) }
+
+/** A run that stopped for the identity of its server, once that was accepted; null for any other. */
+internal fun OwnSyncRun.afterAcceptedIdentity(): OwnSyncRun? {
+    if (status != OwnSyncStatus.NeedsReview) return null
+    if (failure != RemoteFailure.IDENTITY_CHANGED.name && failure != RemoteFailure.IDENTITY_REQUIRED.name) return null
+    return copy(
+        status =
+            when {
+                pauseRequested -> OwnSyncStatus.Paused
+                snapshot != null && !approved -> OwnSyncStatus.AwaitingReview
+                else -> OwnSyncStatus.Queued
+            },
+        failure = null,
+    )
+}
+
 data class OwnSyncRun(
     val id: String,
     val jobId: String,
@@ -105,6 +126,7 @@ data class OwnSyncRun(
     val failure: String? = null,
     val residuals: List<String> = emptyList(),
     val restoration: Boolean = false,
+    val found: List<String> = emptyList(),
 ) {
     val terminal
         get() = status == OwnSyncStatus.Completed || status == OwnSyncStatus.Cancelled

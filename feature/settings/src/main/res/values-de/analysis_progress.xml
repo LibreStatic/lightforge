@@ -13,7 +13,7 @@
     <string name="analysis_progress_preparing">Analyse wird vorbereitet…</string>
     <string name="analysis_wait_battery">Wartet auf Akku</string>
     <string name="analysis_wait_heat">Pausiert, bis das Gerät abgekühlt ist</string>
-    <string name="pet_identity_summary_not_set_up">Nicht eingerichtet — Modell herunterladen</string>
+    <string name="pet_identity_summary_not_set_up">Nicht eingerichtet – Dateien herunterladen</string>
     <string name="show_library_status">Status in Fotos anzeigen</string>
-    <string name="show_library_status_summary">Zeigt Karten mit dem Fortschritt von Indexierung und Analyse oben in Fotos</string>
+    <string name="show_library_status_summary">Zeigt oben in Fotos den Fortschritt beim Durchsuchen und Analysieren deiner Mediathek</string>
 </resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_folders_manage">Carpetas en Colecciones</string>
+    <string name="remote_folders_change">Agregar o cambiar carpetas</string>
+    <string name="remote_folders_change_help">Elige qué muestra este servidor en Colecciones</string>
+    <string name="remote_folders_none">Todavía no hay carpetas de este servidor en Colecciones.</string>
+    <string name="remote_folders_remove">Quitar %1$s de Colecciones</string>
+    <plurals name="remote_folders_left_out_count">
+        <item quantity="one">%d carpeta queda fuera</item>
+        <item quantity="many">%d carpetas quedan fuera</item>
+        <item quantity="other">%d carpetas quedan fuera</item>
+    </plurals>
+    <string name="remote_folders_save">Guardar cambios</string>
+    <plurals name="remote_folders_remove_count">
+        <item quantity="one">Quitar álbum</item>
+        <item quantity="many">Quitar %d álbumes</item>
+        <item quantity="other">Quitar %d álbumes</item>
+    </plurals>
+    <string name="remote_folders_removing">Se quitará de Colecciones</string>
+    <string name="remote_folders_left_out">Fuera de %1$s</string>
+    <string name="remote_folders_some_left_out">Algunas carpetas de adentro quedan fuera</string>
+    <string name="remote_folders_some_chosen">Hay carpetas elegidas adentro</string>
+    <string name="remote_folders_nothing_deleted">No se borra nada en el servidor.</string>
+</resources>

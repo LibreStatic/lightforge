@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -19,6 +20,8 @@ class SearchTileService : TileService() {
         if (isLocked) unlockAndRun(open) else open()
     }
 
+    // The older call only runs below Android 14, where the PendingIntent one does not exist.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     @Suppress("DEPRECATION")
     private fun launchSearch() {
         val intent = systemDestinationIntent(this, DestinationSearch).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)

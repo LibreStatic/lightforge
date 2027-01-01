@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_albums_sort_name_desc">Nombre, de Z a A</string>
+    <string name="remote_albums_sort_name_exact_asc">Nombre, de A a Z (10 antes que 2)</string>
+    <string name="remote_albums_sort_name_exact_desc">Nombre, de Z a A (2 antes que 10)</string>
+    <string name="remote_albums_sort_largest">Más grandes primero</string>
+    <string name="remote_albums_sort_smallest">Más pequeños primero</string>
+    <string name="remote_albums_sort_random">Orden aleatorio</string>
+</resources>

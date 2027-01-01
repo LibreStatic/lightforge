@@ -5,7 +5,10 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.designsystem.InMemoryMediaEditorLayoutStore
 import com.librestatic.lightforge.core.editing.video.SlowMotionSegment
@@ -22,6 +26,7 @@ import com.librestatic.lightforge.core.editing.video.VideoAspectMode
 import com.librestatic.lightforge.core.editing.video.VideoAspectOverride
 import com.librestatic.lightforge.core.editing.video.VideoEncoderCapabilities
 import com.librestatic.lightforge.core.editing.video.VideoEncoderSupport
+import com.librestatic.lightforge.core.editing.video.VideoExportPhase
 import com.librestatic.lightforge.core.editing.video.VideoOutputCodec
 import com.librestatic.lightforge.core.editing.video.VideoOutputSettings
 import com.librestatic.lightforge.core.editing.video.VideoSourceInfo
@@ -61,6 +66,53 @@ fun VideoEditorPreview() = DriverFrame {
         onSeek = {},
         onTrimChange = { start, end -> state = state.copy(trimStartMillis = start, trimEndMillis = end) },
         onColorGradeChange = { state = state.copy(colorGrade = it) },
+    )
+}
+
+/** Editor right after saving a copy, with its notice. Driver: `VideoEditorSavedPreview`. */
+@Preview
+@Composable
+fun VideoEditorSavedPreview() = DriverFrame {
+    VideoEditorContent(
+        sessionId = "driver-video-editor-saved",
+        state = VideoEditorContentState(durationMillis = 23_000, trimEndMillis = 23_000, statusMessage = "Copia guardada"),
+        controller = null,
+        onBack = {},
+        onSaveCopy = {},
+        onSpeedChange = {},
+        onOriginalVolumeChange = {},
+        onChooseMusic = {},
+        onRemoveMusic = {},
+        onSeek = {},
+        onTrimChange = { _, _ -> },
+        onColorGradeChange = {},
+    )
+}
+
+/** An export at 24 % that can go on in the background. Driver: `VideoEditorExportingPreview`. */
+@Preview
+@Composable
+fun VideoEditorExportingPreview() = DriverFrame {
+    VideoEditorContent(
+        sessionId = "driver-video-editor-exporting",
+        state = VideoEditorContentState(
+            durationMillis = 23_000,
+            trimEndMillis = 23_000,
+            isExporting = true,
+            exportProgress = 0.24f,
+            exportPhase = VideoExportPhase.Rendering,
+        ),
+        controller = null,
+        onBack = {},
+        onSaveCopy = {},
+        onSpeedChange = {},
+        onOriginalVolumeChange = {},
+        onChooseMusic = {},
+        onRemoveMusic = {},
+        onSeek = {},
+        onTrimChange = { _, _ -> },
+        onColorGradeChange = {},
+        onContinueInBackground = {},
     )
 }
 
@@ -294,4 +346,15 @@ private fun fakeFrame(index: Int): Bitmap {
         Paint().apply { shader = LinearGradient(0f, 0f, 160f, 96f, start, end, Shader.TileMode.CLAMP) },
     )
     return bitmap
+}
+
+/** The export card in the app's own colours, for the pairs the dynamic palette does not show. */
+@Composable
+fun VideoExportCardPreview() = LightforgeTheme(dynamicColor = false) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            VideoExportProgressCard(0.24f, VideoExportPhase.Rendering, onCancel = {}, onContinueInBackground = {})
+            VideoExportProgressCard(null, null, onCancel = {})
+        }
+    }
 }

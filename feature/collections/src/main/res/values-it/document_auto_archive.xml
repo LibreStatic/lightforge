@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="document_auto_title">Archiviazione automatica</string>
-    <string name="document_auto_explanation">I documenti corrispondenti lasciano Foto, ma restano in Documenti e negli album. Gli originali restano sul dispositivo. Preferiti e foto escluse vengono ignorati. Conserva e annulla riguardano la versione attuale.</string>
+    <string name="document_auto_explanation">I documenti corrispondenti escono da Foto ma restano in Documenti e negli album. Gli originali restano su questo dispositivo. Preferiti e foto escluse vengono ignorati.</string>
     <string name="document_auto_enabled">Archiviazione automatica attiva</string>
     <string name="document_auto_paused">Archiviazione automatica in pausa</string>
     <string name="document_auto_age">Età della foto</string>
@@ -10,8 +10,8 @@
     <string name="document_auto_pause">Sospendi archiviazione automatica</string>
     <string name="document_auto_undo">Annulla ultimo gruppo e sospendi</string>
     <string name="document_auto_preview">Foto da archiviare: %1$d</string>
-    <string name="document_auto_future">Conferma questo gruppo e le corrispondenze future. I controlli locali avvengono circa ogni 15 minuti, secondo Android e la batteria. Nessun cloud o nuova analisi.</string>
-    <string name="document_auto_more">Questa anteprima mostra le prime 100 corrispondenze. Le altre saranno elaborate nei gruppi successivi.</string>
+    <string name="document_auto_future">Conferma questo gruppo e le corrispondenze future. Il telefono ne cerca di nuove ogni tanto, se la batteria lo permette. Non viene inviato nulla online.</string>
+    <string name="document_auto_more">Questa anteprima mostra le prime 100 corrispondenze. Le altre vengono gestite nei gruppi successivi.</string>
     <string name="document_auto_empty">Nessuna corrispondenza attuale. Puoi attivare la regola per le foto future.</string>
     <string name="document_auto_keep">Conserva in Foto</string>
     <string name="document_auto_confirm">Archivia e attiva regola</string>

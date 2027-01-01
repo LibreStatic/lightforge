@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.pdfstudio
 
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 /** Formatting for display never counts as an edit of the underlying millimeter value. */
@@ -19,7 +20,9 @@ internal data class PdfNumberFieldDraft private constructor(
     }
 
     companion object {
-        fun fromValue(value: Double) = PdfNumberFieldDraft(value, "%.2f".format(Locale.ROOT, value), false)
+        /** ASCII digits with the locale's decimal separator, like the size fields; [commit] accepts both. */
+        fun fromValue(value: Double, separator: Char = DecimalFormatSymbols.getInstance().decimalSeparator) =
+            PdfNumberFieldDraft(value, "%.2f".format(Locale.ROOT, value).replace('.', separator), false)
     }
 }
 

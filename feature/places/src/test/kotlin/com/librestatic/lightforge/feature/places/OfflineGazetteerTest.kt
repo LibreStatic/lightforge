@@ -19,6 +19,21 @@ class OfflineGazetteerTest {
     }
 
     @Test
+    fun reverseGeocode_tortuguitasArea_isNotLaPlata() {
+        val result = gazetteer.reverseGeocode(-34.46432, -58.77031)
+        assertNotNull(result)
+        assertTrue("Got ${result!!.city.name} at ${result.distanceKm} km", result.distanceKm < 15.0)
+        assertTrue(result.city.name in setOf("Tortuguitas", "Malvinas Argentinas", "Jose C. Paz", "Escobar", "Pilar", "San Miguel"))
+    }
+
+    @Test
+    fun reverseGeocode_laPlata_returnsLaPlata() {
+        val result = gazetteer.reverseGeocode(-34.92, -57.95)
+        assertEquals("La Plata", result!!.city.name)
+        assertTrue(result.distanceKm < 5.0)
+    }
+
+    @Test
     fun reverseGeocode_nearCordoba_returnsCordoba() {
         val result = gazetteer.reverseGeocode(-31.42, -64.19)
         assertNotNull(result)

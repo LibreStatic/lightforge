@@ -1,13 +1,13 @@
 <resources>
     <string name="manual_recovery_committed">Ce souvenir est déjà enregistré</string>
-    <string name="manual_recovery_missing">Le souvenir n’a pas été enregistré</string>
-    <string name="manual_recovery_conflict">Le brouillon est différent du souvenir enregistré</string>
+    <string name="manual_recovery_missing">Impossible d’enregistrer le souvenir</string>
+    <string name="manual_recovery_conflict">Une autre version de ce souvenir est déjà enregistrée</string>
     <string name="manual_recovery_unavailable">Nous n’avons pas pu vérifier s’il a été enregistré</string>
     <string name="manual_recovery_dismiss_info">Vos photos ne seront pas supprimées</string>
     <string name="manual_recovery_open">Ouvrir le souvenir</string>
     <string name="manual_recovery_retry">Enregistrer</string>
     <string name="manual_recovery_check">Réessayer</string>
-    <string name="manual_recovery_dismiss">Abandonner le brouillon</string>
+    <string name="manual_recovery_dismiss">Abandonner</string>
     <string name="manual_recovery_later">Plus tard</string>
     <string name="manual_recovery_untitled">Souvenir sans titre</string>
     <plurals name="manual_recovery_photo_count"><item quantity="one">%1$d photo</item><item quantity="many">%1$d photos</item><item quantity="other">%1$d photos</item></plurals>

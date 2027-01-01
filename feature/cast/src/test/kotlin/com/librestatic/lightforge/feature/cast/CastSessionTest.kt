@@ -51,14 +51,21 @@ class CastSessionTest {
         override suspend fun play() = rec("play")
         override suspend fun pause() = rec("pause")
         override suspend fun stop() = rec("stop")
-        override suspend fun seek(positionMs: Long) = rec("seek:$positionMs")
+        /** How many jumps the TV refuses, still busy with the one before. */
+        var busyFor = 0
+        override suspend fun seek(positionMs: Long) {
+            rec("seek:$positionMs")
+            if (busyFor > 0) { busyFor--; throw DlnaException.Fault(701, "Transition not available", 500) }
+        }
         override suspend fun getPositionInfo(): PositionInfo {
             pollError?.let { throw it }
             return PositionInfo(null, duration, position)
         }
         override suspend fun getTransportInfo(): TransportInfo = TransportInfo(transport, null)
         override suspend fun setVolume(percent: Int) = rec("vol:$percent")
-        override suspend fun getVolume(): Int = 30
+        var tvVolume = 30
+        var volumeGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        override suspend fun getVolume(): Int { volumeGate?.await(); return tvVolume }
     }
 
     private fun item(id: String, kind: CastKind = CastKind.Video, private: Boolean = false, src: CastSource = FakeSource()) =
@@ -90,6 +97,156 @@ class CastSessionTest {
         val second = env.control.lastMetadata!!
         assertTrue(second, second.contains("<dc:title>Video</dc:title>"))
         assertFalse(second, second.contains("holiday"))
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.casting(): Env = Env(this).also {
+        it.queue.add(item("a"))
+        it.session.start()
+        runCurrent()
+    }
+
+    @Test fun volumeKeysStartFromTheVolumeTheTvHasNow() = runTest {
+        val e = casting()
+        e.control.tvVolume = 50
+        e.session.adjustVolume(2)
+        runCurrent()
+        assertTrue(e.control.calls.contains("vol:52"))
+        assertEquals(52, (e.session.state.value as CastState.Casting).volume)
+    }
+
+    @Test fun pressesDuringASlowAnswerAreSentTogether() = runTest {
+        val e = casting()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        e.control.volumeGate = gate
+        repeat(5) { e.session.adjustVolume(2); runCurrent() }
+        e.control.tvVolume = 32
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(2, e.control.calls.count { it.startsWith("vol:") })
+        assertEquals("vol:40", e.control.calls.last { it.startsWith("vol:") })
+    }
+
+    @Test fun aJumpRefusedByABusyTvIsTriedAgain() = runTest {
+        val e = casting()
+        e.control.busyFor = 2
+        e.session.seekTo(35_000)
+        runCurrent()
+        assertEquals(35_000L, (e.session.state.value as CastState.Casting).positionMs)
+        advanceTimeBy(3_000)
+        assertEquals(3, e.control.calls.count { it == "seek:35000" })
+        assertTrue(e.session.state.value is CastState.Casting)
+    }
+
+    @Test fun onlyTheLastJumpIsSentOnceTheTvSettles() = runTest {
+        val e = casting()
+        e.control.transport = "TRANSITIONING"
+        e.session.seekTo(10_000)
+        advanceTimeBy(1_000)
+        e.session.seekTo(20_000)
+        e.session.seekTo(30_000)
+        advanceTimeBy(1_500)
+        assertFalse(e.control.calls.any { it.startsWith("seek") })
+        assertEquals(30_000L, (e.session.state.value as CastState.Casting).positionMs)
+        e.control.transport = "PLAYING"
+        advanceTimeBy(1_000)
+        assertEquals(listOf("seek:30000"), e.control.calls.filter { it.startsWith("seek") })
+    }
+
+    @Test fun aJumpTheTvNeverAcceptsKeepsTheCastRunning() = runTest {
+        val e = casting()
+        e.control.busyFor = 100
+        e.session.seekTo(35_000)
+        advanceTimeBy(20_000)
+        assertEquals(5_000L, (e.session.state.value as CastState.Casting).positionMs)
+        assertFalse(e.control.calls.contains("stop"))
+    }
+
+    @Test fun aRefusedPauseKeepsTheCastRunning() = runTest {
+        val e = casting()
+        e.control.failure = DlnaException.Fault(701, "Transition not available", 500)
+        e.control.failOn = "pause"
+        e.session.pause()
+        advanceTimeBy(5_000)
+        assertTrue((e.session.state.value as CastState.Casting).playing)
+    }
+
+    @Test fun aShortStopWhileJumpingIsNotTheEnd() = runTest {
+        val e = casting()
+        advanceTimeBy(1_500)
+        e.session.seekTo(35_000)
+        runCurrent()
+        e.control.transport = "STOPPED"
+        advanceTimeBy(2_000)
+        e.control.transport = "PLAYING"
+        advanceTimeBy(3_000)
+        assertTrue(e.session.state.value is CastState.Casting)
+        e.control.transport = "STOPPED"
+        advanceTimeBy(5_000)
+        assertTrue(e.session.state.value is CastState.Ended)
+    }
+
+    @Test fun theTvIsToldToStopBeforeAnErrorCutsItOff() = runTest {
+        val e = casting()
+        e.control.pollError = DlnaException.Fault(501, "Action failed", 500)
+        advanceTimeBy(5_000)
+        assertTrue(e.session.state.value is CastState.Error)
+        assertTrue(e.control.calls.contains("stop"))
+    }
+
+    @Test fun theLastVideoIsLetGoBeforeTheNextOne() = runTest {
+        val e = Env(this)
+        e.queue.add(item("a")); e.queue.add(item("b"))
+        e.session.start(); runCurrent()
+        e.queue.next()
+        runCurrent()
+        assertEquals("stop", e.control.calls.last())
+        assertTrue(e.registry.unregistered.isEmpty())
+        e.control.transport = "STOPPED"
+        advanceTimeBy(1_100)
+        assertEquals(1, e.registry.unregistered.size)
+        assertEquals(listOf("setUri", "play"), e.control.calls.takeLast(2))
+    }
+
+    @Test fun aVideoTheTvDoesNotStartIsHandedOverAgainThenReported() = runTest {
+        val e = Env(this)
+        e.control.transport = "STOPPED"
+        e.queue.add(item("a"))
+        e.session.start()
+        advanceTimeBy(5_000)
+        assertEquals(2, e.control.calls.count { it == "setUri" })
+        assertTrue(e.session.state.value is CastState.Casting)
+        advanceTimeBy(15_000)
+        assertEquals(3, e.control.calls.count { it == "setUri" })
+        assertEquals(CastErrorReason.UnsupportedFormat, (e.session.state.value as CastState.Error).reason)
+    }
+
+    @Test fun aVideoTheTvDroppedWhilePausedGoesOnWhereItWas() = runTest {
+        val e = Env(this)
+        e.queue.add(item("a")); e.queue.add(item("b"))
+        e.session.start()
+        advanceTimeBy(1_500)
+        e.control.transport = "PAUSED_PLAYBACK"
+        e.session.pause()
+        advanceTimeBy(1_500)
+        e.control.transport = "STOPPED"
+        e.control.position = 0
+        advanceTimeBy(5_000)
+        val s = e.session.state.value as CastState.Casting
+        assertEquals("a", s.title)
+        assertEquals(5_000L, s.positionMs)
+        e.session.play()
+        runCurrent()
+        e.control.transport = "PLAYING"
+        advanceTimeBy(1_000)
+        assertEquals(listOf("setUri", "play", "seek:5000"), e.control.calls.takeLast(3))
+    }
+
+    @Test fun aRefusedVolumeKeepsTheCastRunning() = runTest {
+        val e = casting()
+        e.control.failOn = "vol:32"
+        e.session.adjustVolume(2)
+        runCurrent()
+        assertTrue(e.session.state.value is CastState.Casting)
     }
 
     @Test fun startsCastingAndPolls() = runTest {
@@ -171,7 +328,7 @@ class CastSessionTest {
         e.session.start(); runCurrent()
         advanceTimeBy(1001) // PLAYING seen
         e.control.transport = "STOPPED"
-        advanceTimeBy(1000); runCurrent()
+        advanceTimeBy(1700); runCurrent()
         assertEquals("b", (e.session.state.value as CastState.Casting).title)
         assertEquals(2, e.control.calls.count { it == "setUri" })
         advanceTimeBy(1001) // PLAYING seen for b? transport already STOPPED, so no end yet

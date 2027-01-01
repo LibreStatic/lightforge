@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folders_file_sort_modified_newest">Data di modifica, più recenti prima</string>
+    <string name="folders_file_sort_modified_oldest">Data di modifica, più vecchi prima</string>
+    <string name="folders_file_sort_name_exact_asc">Nome, da A a Z (10 prima di 2)</string>
+    <string name="folders_file_sort_name_exact_desc">Nome, da Z ad A (2 prima di 10)</string>
+    <string name="folders_file_sort_folder_asc">Cartella, da A a Z</string>
+    <string name="folders_file_sort_folder_desc">Cartella, da Z ad A</string>
+    <string name="folders_file_sort_random">Ordine casuale</string>
+    <string name="folders_sort_name_exact">Nome (10 prima di 2)</string>
+    <string name="folders_sort_changed">Ultimo elemento modificato</string>
+    <string name="folders_sort_random">Ordine casuale</string>
+</resources>

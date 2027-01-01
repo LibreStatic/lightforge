@@ -15,11 +15,11 @@
     <string name="geo_edit_result_changed">Ubicación establecida: %d</string>
     <string name="geo_edit_result_restored">Restaurados: %d</string>
     <string name="geo_edit_result_removed">Ubicación quitada: %d</string>
-    <string name="geo_edit_result_index_only">Solo en Lightforge: %d</string>
-    <string name="geo_edit_result_unsupported">Omitidos, formato no compatible: %d</string>
-    <string name="geo_edit_result_read_only">Omitidos, solo lectura: %d</string>
-    <string name="geo_edit_result_io_error">Omitidos, no se pudo escribir: %d</string>
-    <string name="geo_edit_result_location_access">Omitidos, se necesita acceso a la ubicación para conservarla: %d</string>
+    <string name="geo_edit_result_index_only">Guardado solo en Lightforge: %d</string>
+    <string name="geo_edit_result_unsupported">Omitidos, el tipo de archivo no admite ubicación: %d</string>
+    <string name="geo_edit_result_read_only">Omitidos, el archivo no se puede editar: %d</string>
+    <string name="geo_edit_result_io_error">Omitidos, no se pudo guardar: %d</string>
+    <string name="geo_edit_result_location_access">Omitidos, hace falta el permiso de ubicación para conservar su ubicación: %d</string>
     <string name="geo_edit_result_not_changed">Sin cambios: %d</string>
     <string name="geo_edit_result_none">No se cambió ninguna ubicación</string>
     <plurals name="geo_edit_confirm_items">

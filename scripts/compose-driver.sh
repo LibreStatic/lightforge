@@ -24,6 +24,8 @@ Server
         --dark                  Night mode (Robolectric qualifier night)
         --qualifiers <q>        Robolectric qualifiers layered on the default, e.g. w360dp-h640dp
         --font-scale <f>        Font scale, e.g. 1.3
+  variant [opts]                Switch the running server to another variant (same opts as start,
+                                none for the default) and recreate the UI; no rebuild, no restart
   status                        Print "ok" when the server is ready
   reset [composable]            Recreate the UI state, optionally switching composable
   stop                          Stop the server and its Gradle build
@@ -73,8 +75,10 @@ request() {
     local endpoint="$1"; shift
     local -a args=()
     if (($#)); then mapfile -d '' args < <(selector_args "$@"); fi
-    curl -sS --fail-with-body --get "${args[@]}" "$BASE/$endpoint"
+    local rc=0
+    curl -sS --fail-with-body --get "${args[@]}" "$BASE/$endpoint" || rc=$?
     echo
+    return "$rc"
 }
 
 # Lists "fully.qualified.FileKt.Function" for every zero-argument preview in debug source sets.
@@ -118,28 +122,37 @@ stop() {
     for _ in $(seq 1 20); do [[ -z "$(listener_pid)" ]] && break; sleep 0.5; done
 }
 
-start() {
-    (($#)) || die "start needs a composable; run: scripts/compose-driver.sh list"
-    local composable qualifiers="" font_scale="" dark=""
-    composable="$(resolve "$1")"; shift
+# Parses --dark, --qualifiers and --font-scale into VARIANT_QUALIFIERS and VARIANT_FONT_SCALE.
+parse_variant() {
+    local dark=""
+    VARIANT_QUALIFIERS="" VARIANT_FONT_SCALE=""
     while (($#)); do
         case "$1" in
             --dark) dark=1 ;;
-            --qualifiers) qualifiers="${qualifiers:+$qualifiers-}${2#+}"; shift ;;
-            --font-scale) font_scale="$2"; shift ;;
-            *) die "unknown start option '$1'" ;;
+            --qualifiers) VARIANT_QUALIFIERS="${VARIANT_QUALIFIERS:+$VARIANT_QUALIFIERS-}${2#+}"; shift ;;
+            --font-scale) VARIANT_FONT_SCALE="$2"; shift ;;
+            *) die "unknown option '$1' (use --dark, --qualifiers, --font-scale)" ;;
         esac
         shift
     done
+    # Android parses qualifiers in canonical order, where night follows size and orientation.
+    [[ -n "$dark" ]] && VARIANT_QUALIFIERS="${VARIANT_QUALIFIERS:+$VARIANT_QUALIFIERS-}night"
+    # A leading "+" layers the qualifiers over the default viewport instead of replacing it.
+    [[ -n "$VARIANT_QUALIFIERS" ]] && VARIANT_QUALIFIERS="+$VARIANT_QUALIFIERS"
+    return 0
+}
+
+start() {
+    (($#)) || die "start needs a composable; run: scripts/compose-driver.sh list"
+    local composable
+    composable="$(resolve "$1")"; shift
+    parse_variant "$@"
     stop
     [[ -z "$(listener_pid)" ]] || die "port $PORT is taken by another process; set COMPOSE_DRIVER_PORT"
     mkdir -p "$OUT" "$SHOTS"
     local -a props=("-PcomposeDriver.composable=$composable" "-PcomposeDriver.port=$PORT")
-    # Android parses qualifiers in canonical order, where night follows size and orientation.
-    [[ -n "$dark" ]] && qualifiers="${qualifiers:+$qualifiers-}night"
-    # A leading "+" layers the qualifiers over the default viewport instead of replacing it.
-    [[ -n "$qualifiers" ]] && props+=("-PcomposeDriver.qualifiers=+$qualifiers")
-    [[ -n "$font_scale" ]] && props+=("-PcomposeDriver.fontScale=$font_scale")
+    [[ -n "$VARIANT_QUALIFIERS" ]] && props+=("-PcomposeDriver.qualifiers=$VARIANT_QUALIFIERS")
+    [[ -n "$VARIANT_FONT_SCALE" ]] && props+=("-PcomposeDriver.fontScale=$VARIANT_FONT_SCALE")
     (cd "$ROOT" && exec nohup ./gradlew :tools:compose-driver:testDebugUnitTest \
         --tests '*.ComposeDriverServer' "${props[@]}" "${GRADLE_ARGS[@]}" >"$LOG" 2>&1) &
     echo $! >"$PIDFILE"
@@ -155,6 +168,14 @@ start() {
         sleep 2; waited=$((waited + 2))
     done
     echo "ready after ${waited}s"
+}
+
+# Applies a variant to the running server, then recreates the UI so it is composed under it.
+variant() {
+    parse_variant "$@"
+    local out
+    out="$(request configure "qualifiers=$VARIANT_QUALIFIERS" "fontScale=$VARIANT_FONT_SCALE" 2>&1)" || die "$out"
+    request reset
 }
 
 shot() {
@@ -174,6 +195,7 @@ case "$cmd" in
     start) start "$@" ;;
     status) is_ready && echo ok || { echo "not running"; exit 1; } ;;
     stop) stop; echo stopped ;;
+    variant) variant "$@" ;;
     reset)
         if (($#)); then request reset "composable=$(resolve "$1")"; else request reset; fi ;;
     tree) request printTree "$@" ;;

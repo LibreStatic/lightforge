@@ -131,8 +131,9 @@ interface PrivatePortableRestoreDao {
 }
 
 @Database(
-    entities = [PrivateMediaEntity::class, PrivateAlbumMetadataEntity::class, PrivateRestoreReceiptEntity::class, PrivateKeyProtectionJob::class, PrivateKeyRewrapEntity::class, PrivateExportReceiptEntity::class],
-    version = 4,
+    entities = [PrivateMediaEntity::class, PrivateAlbumMetadataEntity::class, PrivateRestoreReceiptEntity::class, PrivateKeyProtectionJob::class, PrivateKeyRewrapEntity::class, PrivateExportReceiptEntity::class,
+        PrivateRecoveryEntity::class, PrivateRecoveryWrapperEntity::class],
+    version = 5,
     exportSchema = false,
 )
 abstract class PrivateAlbumDatabase : RoomDatabase() {
@@ -141,6 +142,7 @@ abstract class PrivateAlbumDatabase : RoomDatabase() {
     abstract fun portableRestoreDao(): PrivatePortableRestoreDao
     abstract fun keyProtectionDao(): PrivateKeyProtectionDao
     abstract fun privateExportDao(): PrivateExportDao
+    abstract fun recoveryDao(): PrivateRecoveryDao
 
     companion object {
         const val DatabaseName = "lightforge-private.db"
@@ -160,14 +162,20 @@ abstract class PrivateAlbumDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = PrivateExportSchema.create(db)
         }
 
-        fun open(context: Context, databaseName: String = DatabaseName): PrivateAlbumDatabase {
+        val Migration4To5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) = PrivateRecoverySchema.create(db)
+        }
+
+        fun open(context: Context, databaseName: String = DatabaseName): PrivateAlbumDatabase = open(context, databaseName, null)
+
+        internal fun open(context: Context, databaseName: String, knownPassword: ByteArray?): PrivateAlbumDatabase {
             require(databaseName.matches(Regex("[A-Za-z0-9._-]+")) && databaseName != "." && databaseName != "..")
             return Room.databaseBuilder(
                 context.applicationContext,
                 PrivateAlbumDatabase::class.java,
                 databaseName,
-            ).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING).openHelperFactory(PrivateIndexOpenHelperFactory())
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4).build()
+            ).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING).openHelperFactory(PrivateIndexOpenHelperFactory(knownPassword))
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5).build()
         }
     }
 }

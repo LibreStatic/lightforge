@@ -24,7 +24,11 @@ internal fun TrashUndoHost(
     offers: StateFlow<TrashUndoOffer?>,
     snackbarHostState: SnackbarHostState,
     onUndo: (offerId: Long) -> Unit,
+    trashOpen: Boolean = false,
+    onTrashOpened: () -> Unit = {},
 ) {
+    // The index lists what was just trashed only after the undo window; the trash itself cannot wait for it.
+    LaunchedEffect(trashOpen) { if (trashOpen) onTrashOpened() }
     val offer by offers.collectAsState()
     val current = offer ?: return
     val message = pluralStringResource(R.plurals.trash_undo_message, current.count, current.count)

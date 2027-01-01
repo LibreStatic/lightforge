@@ -393,6 +393,127 @@ class IncrementalMediaSynchronizerTest {
         }
     }
 
+    @Test
+    fun aDisconnectedVolumeIsHiddenAndComesBackWithoutAFullScan() = runTest {
+        // Far more items than the sweep would read one by one.
+        val records = (1L..1_200L).map { record(it, 10) }
+        val store = FakeStore(checkpoint())
+        records.forEach { store.items["external_primary" to it.key.mediaStoreId] = it.toEntity(1) }
+        // Hidden before the drive left and no longer listed: it must stay hidden.
+        store.items["external_primary" to 5_000L] = record(5_000, 9).toEntity(1).copy(isAccessible = false)
+        val sync = IncrementalMediaSynchronizer(FakeDeltaSource(records), store, ::fullAccess)
+
+        assertEquals(1_200, sync.hideDisconnectedVolumes(setOf("other")))
+        assertTrue(store.items.values.none { it.isAccessible })
+        assertEquals(1_201, store.items.size)
+        assertEquals(0, sync.hideDisconnectedVolumes(setOf("other")))
+
+        // No generation change and no explicit reconcile: returning is enough.
+        assertEquals(IncrementalSyncResult.Complete(1_200), sync.sync(volume(10)))
+        assertEquals(1_200, store.items.values.count { it.isAccessible })
+        assertFalse(store.items.getValue("external_primary" to 5_000L).isAccessible)
+        assertEquals(ScanState.Complete.name, store.checkpoint!!.scanState)
+        assertEquals(IncrementalSyncResult.NoChange, sync.sync(volume(10)))
+    }
+
+    @Test
+    fun aDriveTakenOutAgainWhileItsItemsAreBeingShownIsHiddenAgain() = runTest {
+        val records = (1L..1_200L).map { record(it, 10) }
+        val store = FakeStore(checkpoint())
+        records.forEach { store.items["external_primary" to it.key.mediaStoreId] = it.toEntity(1) }
+        val source = FakeDeltaSource(records)
+        val sync = IncrementalMediaSynchronizer(source, store, ::fullAccess)
+        sync.hideDisconnectedVolumes(setOf("other"))
+
+        source.onIdsRead = { if (store.items.values.any { it.isAccessible }) throw IllegalArgumentException("Volume not found") }
+        assertTrue(runCatching { sync.sync(volume(10)) }.exceptionOrNull() is IllegalArgumentException)
+        val shown = store.items.values.count { it.isAccessible }
+        assertTrue(shown in 1 until 1_200)
+
+        assertEquals(shown, sync.hideDisconnectedVolumes(setOf("other")))
+        assertTrue(store.items.values.none { it.isAccessible })
+        assertEquals(ScanState.Disconnected.name, store.checkpoint!!.scanState)
+
+        source.onIdsRead = null
+        assertEquals(IncrementalSyncResult.Complete(1_200), sync.sync(volume(10)))
+    }
+
+    @Test
+    fun filesRemovedWhileTheDriveWasAwayStayHidden() = runTest {
+        val store = FakeStore(checkpoint())
+        listOf(1L, 2L).forEach { store.items["external_primary" to it] = record(it, 10).toEntity(1) }
+        val sync = IncrementalMediaSynchronizer(FakeDeltaSource(listOf(record(1, 10), record(3, 12))), store, ::fullAccess)
+        sync.hideDisconnectedVolumes(setOf("other"))
+        sync.sync(volume(12))
+        assertEquals(listOf(1L, 3L), store.accessibleMediaIds("external_primary").sorted())
+    }
+
+    @Test
+    fun aDriveTakenOutDuringItsFirstScanIsScannedFromTheStart() = runTest {
+        val store = FakeStore(checkpoint().copy(scanState = ScanState.Running.name, activeScanId = 5))
+        store.items["external_primary" to 1L] = record(1, 10).toEntity(5)
+        val sync = IncrementalMediaSynchronizer(FakeDeltaSource(emptyList()), store, ::fullAccess)
+        assertEquals(1, sync.hideDisconnectedVolumes(setOf("other")))
+        assertNull(store.checkpoint!!.activeScanId)
+        assertEquals(IncrementalSyncResult.NeedsInitialScan, sync.sync(volume(10)))
+    }
+
+    @Test
+    fun aRowMissingWithItsDriveIsHiddenNotDeleted() = runTest {
+        val store = FakeStore(checkpoint())
+        store.items["external_primary" to 1L] = record(1, 10).toEntity(1)
+        val sync = IncrementalMediaSynchronizer(
+            FakeDeltaSource(emptyList()), store, ::fullAccess, volumeConnected = { false },
+        )
+        assertEquals(RowHintResult.Hidden, sync.applyRowHint(MediaKey("external_primary", 1)))
+        assertEquals(0, store.deleteCount)
+        assertFalse(store.items.getValue("external_primary" to 1L).isAccessible)
+    }
+
+    @Test
+    fun connectedVolumesAndAnUnknownStorageStateHideNothing() = runTest {
+        val store = FakeStore(checkpoint())
+        store.items["external_primary" to 1L] = record(1, 10).toEntity(1)
+        val sync = IncrementalMediaSynchronizer(FakeDeltaSource(emptyList()), store, ::fullAccess)
+        assertEquals(0, sync.hideDisconnectedVolumes(setOf("external_primary")))
+        assertEquals(0, sync.hideDisconnectedVolumes(emptySet()))
+        assertTrue(store.items.values.single().isAccessible)
+    }
+
+    @Test fun hintsOfOneActionAreWrittenTogether() = runTest {
+        val store = FakeStore(checkpoint())
+        (1L..4L).forEach { store.items["external_primary" to it] = record(it, 9).toEntity(0) }
+        val source = FakeDeltaSource((1L..3L).map { record(it, 11).copy(isTrashed = true) })
+        IncrementalMediaSynchronizer(source, store, ::fullAccess)
+            .applyRowHints((1L..4L).map { MediaKey("external_primary", it) })
+        assertEquals(1, store.hintWrites)
+        (1L..3L).forEach { assertTrue(store.items.getValue("external_primary" to it).isTrashed) }
+        // The one MediaStore no longer has still goes through the careful path.
+        assertFalse(store.items.containsKey("external_primary" to 4L))
+    }
+
+    @Test fun heldTrashIsWrittenOnlyAfterItsRelease() = runTest {
+        val store = FakeStore(checkpoint())
+        val before = record(42, 9).toEntity(0)
+        store.items["external_primary" to 42L] = before
+        val held = HeldTrashIndexStore(store)
+        val key = MediaKey("external_primary", 42)
+        val sync = IncrementalMediaSynchronizer(
+            FakeDeltaSource(listOf(record(42, 11).copy(isTrashed = true), record(43, 11))), held, ::fullAccess,
+        )
+        held.hold(listOf(key))
+        sync.applyRowHint(key)
+        sync.sync(volume(12))
+        assertEquals(before, store.items["external_primary" to 42L])
+        assertTrue(store.items.containsKey("external_primary" to 43L))
+        held.reconcileMediaPage(listOf(before.copy(isTrashed = true, lastSeenScanId = 5)), checkpoint())
+        assertEquals(before.copy(lastSeenScanId = 5), store.items["external_primary" to 42L])
+
+        held.release(listOf(key))
+        sync.applyRowHint(key)
+        assertTrue(store.items.getValue("external_primary" to 42L).isTrashed)
+    }
+
     private class FakeStore(initial: MediaStoreCheckpointEntity) : IncrementalMediaIndexStore {
         var checkpoint: MediaStoreCheckpointEntity? = initial
         val items = linkedMapOf<Pair<String, Long>, MediaItemEntity>()
@@ -425,7 +546,9 @@ class IncrementalMediaSynchronizerTest {
         override suspend fun completeScan(checkpoint: MediaStoreCheckpointEntity, scanId: Long) {
             this.checkpoint = checkpoint
         }
+        var hintWrites = 0
         override suspend fun upsertHintedMedia(items: List<MediaItemEntity>) {
+            hintWrites++
             items.forEach { this.items[it.volumeName to it.mediaStoreId] = it }
         }
         override suspend fun markMediaInaccessible(volumeName: String, id: Long): Int {
@@ -448,6 +571,18 @@ class IncrementalMediaSynchronizerTest {
         override suspend fun markMediaIdsInaccessible(volumeName: String, ids: List<Long>): Int {
             ids.forEach { id -> items[volumeName to id]?.let { items[volumeName to id] = it.copy(isAccessible = false) } }
             return ids.size
+        }
+        override suspend fun checkpoints() = listOfNotNull(checkpoint)
+        override suspend fun hideVolume(checkpoint: MediaStoreCheckpointEntity): Int {
+            val shown = accessibleMediaIds(checkpoint.volumeName)
+            markMediaIdsInaccessible(checkpoint.volumeName, shown)
+            this.checkpoint = checkpoint
+            return shown.size
+        }
+        override suspend fun revealMedia(volumeName: String, ids: List<Long>): Int = ids.count { id ->
+            val row = items[volumeName to id]?.takeIf { !it.isAccessible } ?: return@count false
+            items[volumeName to id] = row.copy(isAccessible = true)
+            true
         }
         override suspend fun mediaLocation(volumeName: String, id: Long) =
             items[volumeName to id]?.let { MediaLocation(it.relativePath, it.displayName) }

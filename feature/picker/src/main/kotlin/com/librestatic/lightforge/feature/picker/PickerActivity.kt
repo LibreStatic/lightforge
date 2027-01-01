@@ -20,10 +20,13 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileWholeChange
 import com.librestatic.lightforge.core.preferences.AppearanceSettings
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
 import com.librestatic.lightforge.core.designsystem.LocalShowVideoDuration
 import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
 import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.tileSettings
 import com.librestatic.lightforge.feature.privatealbum.BiometricGate
 import com.librestatic.lightforge.feature.settings.LegacyAppLanguage
 
@@ -58,10 +61,10 @@ class PickerActivity : FragmentActivity() {
                 val thumbnails = settings?.thumbnails
                 CompositionLocalProvider(
                     LocalShowVideoDuration provides (thumbnails?.showVideoDuration ?: true),
-                    LocalThumbnailTileSettings provides ThumbnailTileSettings(
-                        markFavorites = thumbnails?.markFavorites ?: true,
-                        showFileType = thumbnails?.showFileType ?: true,
-                    ),
+                    LocalThumbnailTileSettings provides
+                        (thumbnails?.tileSettings() ?: ThumbnailTileSettings()).copy(animateMedia = false),
+                    LocalMediaTileDetailsChange provides viewModel::setTileDetails,
+                    LocalMediaTileWholeChange provides viewModel::setWholePictures,
                 ) {
                     PickerScreen(
                         viewModel = viewModel,

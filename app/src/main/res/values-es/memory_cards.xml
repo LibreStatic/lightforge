@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_card_hidden">Tarjeta oculta</string>
+    <string name="memory_cards_off">Recuerdos ocultos. Puedes activarlos de nuevo en Ajustes.</string>
+    <string name="memory_cards_undo">Deshacer</string>
+    <string name="memory_cards_shown_again">Las tarjetas ocultas vuelven a mostrarse</string>
+</resources>

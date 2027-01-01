@@ -71,14 +71,19 @@ data class OfflineWorldEdition(
 )
 
 object OfflineMapCatalog {
-    /** Publisher metadata and 127-byte HTTP range checked 2026-09-06. No planet bytes bundled. */
+    /**
+     * Pinned to the last build of basemap 4.15.1: Protomaps deletes daily builds after about a week and
+     * keeps only the last build of each version. Size and BLAKE3 come from the publisher's index
+     * (build-metadata.protomaps.dev/builds.json), checked 2026-11-10 with tools/check-world-map-edition.py.
+     * No planet bytes bundled.
+     */
     val World =
         OfflineWorldEdition(
-            "protomaps-20260906",
-            "https://build.protomaps.com/20260906.pmtiles",
-            137823988466L,
-            "8bd7cdfb5dd0323fd0c0ae4012c7b70c524a2d9e2aba8e47b5506dfeb620322c",
-            "4.15.2",
+            "protomaps-20260811",
+            "https://build.protomaps.com/20260811.pmtiles",
+            137295889397L,
+            "b2aa7f4b1858ec873bd2fb6aff1393ce330ad4d236f2b4f9ad1875e910c1eb8e",
+            "4.15.1",
             PlaceBounds.World,
             0,
             15,

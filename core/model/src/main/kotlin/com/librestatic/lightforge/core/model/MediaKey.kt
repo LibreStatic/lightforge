@@ -8,6 +8,34 @@ data class MediaKey(val volumeName: String, val mediaStoreId: Long) : java.io.Se
     }
 }
 
+/** Photos of the server screens. Their numbers start over with the app, so they are never saved. */
+const val RemoteVolume = "remote"
+
+/** Photos of a server that the library knows. Their numbers are saved and stay the same. */
+const val ServerVolume = "server"
+
+/**
+ * Whether the photo is one of the table of server photos. What may get to MediaStore is decided by [isOnDevice], never
+ * by this being false. Outside the class, whose saved form would change with one more member.
+ */
+val MediaKey.isServer: Boolean
+    get() = volumeName == RemoteVolume || volumeName == ServerVolume
+
+/**
+ * An audio file among the photos of the timeline. Its number is of another table, so nothing that looks for a photo
+ * may get this key: it cannot be selected or opened in the viewer, only played.
+ */
+fun audioKey(volumeName: String, id: Long) = MediaKey("$AudioVolumePrefix$volumeName", id)
+
+val MediaKey.isAudio: Boolean
+    get() = volumeName.startsWith(AudioVolumePrefix)
+
+/** The volume of the audio file with this key, or null when it is not one. */
+val MediaKey.audioVolume: String?
+    get() = if (isAudio) volumeName.removePrefix(AudioVolumePrefix) else null
+
+private const val AudioVolumePrefix = "audio:"
+
 enum class MediaKind { Image, Video }
 
 /** Presentation metadata shared by indexed library media and one-shot external grants. */
@@ -48,6 +76,13 @@ data class TimelineMedia(
     val isHiddenOverlay: Boolean = false,
     /** Indexed without opening the file: duration, size or the animated flag may still be filled in by the background pass. */
     val detailsPending: Boolean = false,
+    /**
+     * Set only on the placeholder tile of an edited copy that is still being saved in the background. Never a
+     * library row: it cannot be opened, selected or edited, and its [key] cannot match a real item.
+     */
+    val pendingSaveId: Long? = null,
+    /** The folder the item is in ("DCIM/Camera/"), for the order by folder; null when unknown. */
+    val relativePath: String? = null,
 ) : ViewerMedia {
     override val viewerId: String get() = "media:${key.volumeName}:${key.mediaStoreId}"
     override val mediaKey: MediaKey get() = key
@@ -65,7 +100,8 @@ sealed interface TimelineEntry {
 
     data class Media(val value: TimelineMedia) : TimelineEntry {
         override val stableKey: String =
-            value.stack?.let { "stack:${it.id}" }
+            value.pendingSaveId?.let { "pending-save:$it" }
+                ?: value.stack?.let { "stack:${it.id}" }
                 ?: "${if (value.isHiddenOverlay) "hidden" else "media"}:${value.key.volumeName}:${value.key.mediaStoreId}"
     }
 }

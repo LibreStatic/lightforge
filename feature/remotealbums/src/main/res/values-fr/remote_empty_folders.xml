@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_empty_folders_hide">Masquer les dossiers vides</string>
+    <string name="remote_empty_folders_hide_help">N’affiche pas les dossiers qui n’ont rien à montrer, ni dans les dossiers qu’ils contiennent. Seuls ceux que l’appli a déjà parcourus sont masqués, et rien n’est supprimé.</string>
+    <plurals name="remote_empty_folders_hidden">
+        <item quantity="one">%,d dossier vide est masqué</item>
+        <item quantity="many">%,d dossiers vides sont masqués</item>
+        <item quantity="other">%,d dossiers vides sont masqués</item>
+    </plurals>
+    <string name="remote_empty_folders_hidden_body">Il n’y a pas encore de photos ni de vidéos ici. Rien n’a été supprimé.</string>
+    <string name="remote_empty_folders_show">Afficher les dossiers vides</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_sort_name_exact">Name (10 before 2)</string>
+    <string name="settings_sort_folder">Folder</string>
+    <string name="settings_sort_random">Random order</string>
+</resources>

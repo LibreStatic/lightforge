@@ -39,6 +39,9 @@ data class ImportProgress(
     val currentName: String,
     val bytesCopied: Long,
     val totalBytes: Long,
+    /** Of [done], the ones that could not be copied. */
+    val failed: Int = 0,
+    val item: SourceItem? = null,
 )
 
 sealed interface ImportResult {
@@ -48,7 +51,10 @@ sealed interface ImportResult {
         val deletedFromSource: Int,
     ) : ImportResult
 
-    /** The device went away; re-run to resume. [imported] items are already in the ledger. */
+    /**
+     * The device went away; re-run to resume. [imported] counts every requested item that is already copied,
+     * in this run or an earlier one, and [remaining] the rest.
+     */
     data class SourceLost(val imported: Int, val remaining: Int) : ImportResult
 
     data class NotEnoughSpace(
@@ -56,6 +62,9 @@ sealed interface ImportResult {
         val itemName: String,
         val required: Long,
         val available: Long,
+        /** Files not copied yet and their size together. */
+        val remaining: Int = 0,
+        val remainingBytes: Long = 0,
     ) : ImportResult
 }
 
@@ -82,49 +91,58 @@ class ImportEngine(
     private val sink: ImportSink,
     private val ledgers: ImportLedgerStore,
     private val spaceProbe: DestinationSpaceProbe = DestinationSpaceProbe { null },
+    /** Bytes copied so far, told while a file is being read. Called very often. */
+    private val onBytes: (Long) -> Unit = {},
 ) {
     /**
      * Imports [items] in order. Finished items are in the ledger, so a re-run resumes. A source is only
      * deleted after its verified publish and only when [deleteAfterImport] is true. [destination] is the
-     * folder under Pictures/Movies (see [importRelativePath]); null keeps Imported/<device>.
+     * folder under Pictures/Movies (see [importRelativePath]); null keeps Imported/<device>. [listed] is everything
+     * the device has, which tells apart files that look alike (see [ImportLedger.imported]).
      */
     fun run(
         items: List<SourceItem>,
         deleteAfterImport: Boolean = false,
         destination: String? = null,
+        listed: List<SourceItem> = items,
     ): Flow<ImportEvent> = flow {
         var ledger = ledgers.load()
-        val pending = items.filter { it.kind != null && !ledger.isImported(source.id, it) }
+        val importedBefore = ledger.imported(source.id, listed)
+        val (alreadyImported, pending) = items.filter { it.kind != null }.partition { it in importedBefore }
         val totalBytes = pending.sumOf { it.sizeBytes.coerceAtLeast(0) }
         var bytesDone = 0L
         var imported = 0
         var deleted = 0
         val failed = mutableListOf<String>()
+        fun noSpace(item: SourceItem, available: Long) = ImportEvent.Finished(
+            ImportResult.NotEnoughSpace(
+                imported, item.name, item.sizeBytes, available, pending.size - imported,
+                (totalBytes - bytesDone).coerceAtLeast(0),
+            ),
+        )
+        fun lost() = ImportEvent.Finished(ImportResult.SourceLost(alreadyImported.size + imported, pending.size - imported))
         for ((index, item) in pending.withIndex()) {
             val kind = item.kind ?: continue
-            emit(ImportEvent.Progress(ImportProgress(index, pending.size, item.name, bytesDone, totalBytes)))
+            emit(ImportEvent.Progress(ImportProgress(index, pending.size, item.name, bytesDone, totalBytes, failed.size, item)))
             val target = ImportTarget(item, importRelativePath(kind, source.label, destination))
             val available = spaceProbe.availableBytes(target.volume)
             if (available != null && item.sizeBytes > available) {
-                emit(ImportEvent.Finished(ImportResult.NotEnoughSpace(imported, item.name, item.sizeBytes, available)))
+                emit(noSpace(item, available))
                 return@flow
             }
             var counted = 0L
             val outcome = try {
-                val stream = source.open(item).guarded { counted += it }
+                val stream = source.open(item).guarded { counted += it; onBytes(bytesDone + counted) }
                 stream.use { sink.store(target, it) }
             } catch (e: Throwable) {
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                if (e.hasCause<SourceReadException>() || e is SourceReadException) {
-                    emit(ImportEvent.Finished(ImportResult.SourceLost(imported, pending.size - index)))
+                if (!e.hasCause<SourceReadException>() && e is IOException && e.isSpace()) {
+                    emit(noSpace(item, available ?: 0))
                     return@flow
                 }
-                if (e is IOException && e.isSpace()) {
-                    emit(
-                        ImportEvent.Finished(
-                            ImportResult.NotEnoughSpace(imported, item.name, item.sizeBytes, available ?: 0),
-                        ),
-                    )
+                // Reading a file of an unplugged drive fails like a damaged file does; only the device tells them apart.
+                if (!sourceConnected()) {
+                    emit(lost())
                     return@flow
                 }
                 failed += item.name
@@ -140,9 +158,16 @@ class ImportEngine(
             bytesDone += outcome
             if (deleteAfterImport && runCatching { source.delete(item) }.getOrDefault(false)) deleted++
         }
-        emit(ImportEvent.Progress(ImportProgress(pending.size, pending.size, "", bytesDone, totalBytes)))
+        // The system can take a moment to notice that a drive is gone, so its last files count as failed until now.
+        if (failed.isNotEmpty() && !sourceConnected()) {
+            emit(lost())
+            return@flow
+        }
+        emit(ImportEvent.Progress(ImportProgress(pending.size, pending.size, "", bytesDone, totalBytes, failed.size)))
         emit(ImportEvent.Finished(ImportResult.Completed(imported, failed, deleted)))
     }
+
+    private fun sourceConnected(): Boolean = runCatching { source.isConnected() }.getOrDefault(false)
 
     private fun IOException.isSpace() =
         this is com.librestatic.lightforge.core.mediastore.InsufficientDestinationSpaceException

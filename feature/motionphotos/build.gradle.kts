@@ -23,6 +23,7 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":feature:audioplayer"))
     implementation(project(":core:designsystem"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.media3.exoplayer)

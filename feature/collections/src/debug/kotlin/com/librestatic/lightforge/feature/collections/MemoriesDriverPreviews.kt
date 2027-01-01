@@ -22,6 +22,7 @@ import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.MomentMemberEntity
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.fakeThumbnailLoader
 import java.time.LocalDate
 
@@ -83,13 +84,19 @@ fun MomentEditNoticePreview() = LightforgeTheme {
 }
 
 @Composable
-private fun Participants(people: List<PersonCardUi>, mode: MomentParticipantsMode) = SheetFrame {
-    MomentParticipantsContent(participants(people, mode), onBack = {}, onApply = { MomentParticipantsApplyResult.Saved }, onApplied = {},
-        onReload = {}, thumbnailLoader = remember { fakeThumbnailLoader() })
+private fun Participants(people: List<PersonCardUi>, mode: MomentParticipantsMode, thumbnails: () -> ThumbnailLoader = ::fakeThumbnailLoader,
+    generations: Map<String, Long> = emptyMap()) = SheetFrame {
+    MomentParticipantsContent(participants(people, mode).copy(coverGenerations = generations), onBack = {}, onApply = { MomentParticipantsApplyResult.Saved }, onApplied = {},
+        onReload = {}, thumbnailLoader = remember { thumbnails() })
 }
 
 @Composable
 fun MomentParticipantsPreview() = Participants(people, MomentParticipantsMode.Manual)
+
+/** Damaged photos; the last two people have no photo to show. */
+@Composable
+fun MomentParticipantsBrokenPreview() = Participants(people, MomentParticipantsMode.Manual, ::brokenThumbnailLoader,
+    generations = people.take(3).associate { it.clusterId to 1L })
 
 @Composable
 fun MomentParticipantsAutomaticPreview() = Participants(people, MomentParticipantsMode.Automatic)
@@ -115,7 +122,7 @@ private fun SeededDatabase(seed: suspend (GalleryDatabase) -> Unit, content: @Co
 }
 
 @Composable
-private fun Browser(saved: Int, suggested: Int) = SeededDatabase(seed = { database ->
+private fun Browser(saved: Int, suggested: Int, thumbnails: () -> ThumbnailLoader = ::fakeThumbnailLoader) = SeededDatabase(seed = { database ->
     val count = saved + suggested
     database.libraryDao().upsertMediaRows((1L..count * 6L).map(::photo))
     val titles = listOf("A weekend in the mountains", "Birthday dinner", "Beach day", null, "City break")
@@ -131,10 +138,14 @@ private fun Browser(saved: Int, suggested: Int) = SeededDatabase(seed = { databa
     }
 }) { database ->
     Frame {
-        MemoriesBrowserContent(remember(database) { MomentRepository(database) }, remember { fakeThumbnailLoader() }, onBack = {},
+        MemoriesBrowserContent(remember(database) { MomentRepository(database) }, remember { thumbnails() }, onBack = {},
             onMomentClick = {}, onCreate = {})
     }
 }
+
+/** Every memory when none of the covers can be read. */
+@Composable
+fun MemoriesBrowserBrokenPreview() = Browser(saved = 2, suggested = 3, thumbnails = ::brokenThumbnailLoader)
 
 /** Every memory: the ones kept as large cards and the suggestions after them. */
 @Composable
@@ -157,5 +168,19 @@ fun MemoryControlsHiddenPreview() = SeededDatabase(seed = { database ->
     Frame {
         MemoryControlsContent(MemoryExclusionRepository(database), GallerySmartAlbumRepository(database),
             thumbnailLoader = remember { fakeThumbnailLoader() }, onBack = {}, onAnalysis = {})
+    }
+}
+
+/** Nothing has arrived yet: the only thing on the page is the notice. */
+@Composable
+fun MemoriesBrowserLoadingPreview() {
+    val context = LocalContext.current
+    // A closed database never answers.
+    val database = remember {
+        Room.inMemoryDatabaseBuilder(context, GalleryDatabase::class.java).allowMainThreadQueries().build().also { it.openHelper.writableDatabase; it.close() }
+    }
+    Frame {
+        MemoriesBrowserContent(remember(database) { MomentRepository(database) }, remember { fakeThumbnailLoader() }, onBack = {},
+            onMomentClick = {}, onCreate = {})
     }
 }

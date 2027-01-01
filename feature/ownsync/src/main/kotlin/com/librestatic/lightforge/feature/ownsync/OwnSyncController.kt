@@ -21,6 +21,8 @@ class OwnSyncController(
     val jobs = mutableJobs.asStateFlow()
     val runs = mutableRuns.asStateFlow()
     val profiles = mutableProfiles.asStateFlow()
+    val identityScreen
+        get() = services.identityScreen
 
     init {
         scope.launch { OwnSyncStore.changes.collectLatest { reload() } }

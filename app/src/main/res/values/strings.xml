@@ -1,6 +1,6 @@
-<resources><string name="destructive_auth_title">Authenticate action</string><string name="destructive_auth_body">Use biometrics or your device credential to continue.</string><string name="app_lock_title">Lightforge Studio is locked</string><string name="app_lock_body">Authenticate with biometrics or your device credential to continue.</string><string name="app_lock_unlock">Unlock</string><string name="app_name">Lightforge</string><string name="app_full_name" translatable="false">Lightforge Studio</string><string name="nav_photos">Photos</string><string name="nav_collections">Collections</string><string name="nav_back">Back</string><string name="selection_clear">Clear selection</string><string name="action_retry">Retry confirmation</string><string name="details_close">Close</string><string name="album_create_title">Create album</string><string name="album_name">Album name</string><string name="album_create">Create</string><string name="album_cancel">Cancel</string><string name="external_save_copy">Save a copy</string><string name="external_unavailable">This item is unavailable.</string><string name="external_play">Play</string><string name="external_pause">Pause</string><string name="selection_count">%1$d selected</string><string name="selection_select_all">Select all</string><string name="selection_favorite">Favorite</string><string name="selection_trash">Move to trash</string><string name="selection_delete">Delete permanently</string><string name="selection_add_album">Add to album</string><string name="selection_share_limit">Sharing is limited to 500 items at a time.</string><string name="library_index_banner">Preparing your library. Search results may be incomplete.</string><string name="selection_share">Share</string><string name="selection_choose_album">Choose an album</string><string name="selection_no_albums">Create an album first</string><string name="trash_empty_confirm_title">Empty trash?</string><plurals name="trash_empty_confirm_body"><item quantity="one">Permanently delete %1$d item? This cannot be undone.</item><item quantity="other">Permanently delete %1$d items? This cannot be undone.</item></plurals><string name="trash_empty_confirm">Delete permanently</string><string name="nav_search">Search</string><string name="m6_private_album">Private Album</string>
+<resources><string name="destructive_auth_title">Confirm it’s you</string><string name="destructive_auth_body">Use your fingerprint, face or screen lock to continue.</string><string name="app_lock_title">Lightforge Studio is locked</string><string name="app_lock_body">Use your fingerprint, face or screen lock to continue.</string><string name="app_lock_unlock">Unlock</string><string name="app_name">Lightforge</string><string name="app_full_name" translatable="false">Lightforge Studio</string><string name="nav_photos">Photos</string><string name="nav_collections">Collections</string><string name="nav_back">Back</string><string name="selection_clear">Clear selection</string><string name="action_retry">Retry confirmation</string><string name="details_close">Close</string><string name="album_create_title">Create album</string><string name="album_name">Album name</string><string name="album_create">Create</string><string name="album_cancel">Cancel</string><string name="external_save_copy">Save a copy</string><string name="external_unavailable">This item is unavailable.</string><string name="external_play">Play</string><string name="external_pause">Pause</string><string name="selection_count">%1$d selected</string><string name="selection_select_all">Select all</string><string name="selection_favorite">Favorite</string><string name="selection_trash">Move to trash</string><string name="selection_delete">Delete permanently</string><string name="selection_add_album">Add to album</string><string name="selection_share_limit">Sharing is limited to 500 items at a time.</string><string name="library_index_banner">Preparing your library. Search results may be incomplete.</string><string name="selection_share">Share</string><string name="selection_choose_album">Choose an album</string><string name="selection_no_albums">Create an album first</string><string name="trash_empty_confirm_title">Empty trash?</string><plurals name="trash_empty_confirm_body"><item quantity="one">Permanently delete %1$d item? This cannot be undone.</item><item quantity="other">Permanently delete %1$d items? This cannot be undone.</item></plurals><string name="trash_empty_confirm">Delete permanently</string><string name="nav_search">Search</string><string name="m6_private_album">Private Album</string>
 <string name="m6_private_album_locked">Private album is locked</string>
-<string name="m6_private_album_unlock">Unlock with biometrics</string>
+<string name="m6_private_album_unlock">Unlock with fingerprint or face</string>
 <string name="m6_private_album_empty">No private items yet. Move media here from the viewer.</string>
 <string name="m6_collage">Collage</string>
 <string name="m6_collage_select_template">Select a collage template</string>
@@ -14,11 +14,11 @@
 <string name="m6_places_nearby">Nearby: %1$s</string>
 <string name="m6_subject_clip">Clip subject</string>
 <string name="m6_object_eraser">Erase objects</string>
-<string name="m6_semantic_search">Semantic search</string>
-<string name="m6_semantic_unavailable">Semantic search is not available. Using keyword fallback.</string>
+<string name="m6_semantic_search">Smart search</string>
+<string name="m6_semantic_unavailable">Smart search isn’t available. Searching by words instead.</string>
 <string name="m6_pet_recognition">Pet recognition</string>
 <string name="m6_pet_unavailable">Pet recognition is not available. Showing labels only.</string>
-    <string name="m6_collage_description">Collages are rendered locally. Select photos in the timeline, then choose a template.</string>
+    <string name="m6_collage_description">Collages are made on your device. Select photos in the timeline, then choose a layout.</string>
 <string name="m6_collage_saved">Collage saved to your gallery.</string><string name="m6_collage_failed">The collage could not be created.</string><string name="viewer_rename">Rename</string><string name="viewer_file_name">File name</string><string name="viewer_choose_app">Choose an app</string><string name="viewer_copy_complete">Copy created</string><string name="viewer_move_copy_complete">Copy created; approve removal of the original to finish moving</string><string name="viewer_action_unavailable">This action is unavailable</string><string name="editor_discard_title">Discard edits?</string>
 <string name="editor_discard_message">Your unsaved changes will be removed.</string>
 <string name="editor_discard_confirm">Discard</string>
@@ -31,15 +31,15 @@
 <string name="about_source_code">Source code</string>
 <string name="about_source_code_summary">View Lightforge Studio on GitHub</string>
 <string name="about_app_license">Lightforge Studio license</string>
-<string name="about_app_license_summary">Read the verbatim Apache License 2.0</string>
+<string name="about_app_license_summary">Read the Apache License 2.0 in full</string>
 <string name="about_app_license_title">Lightforge Studio license</string>
 <string name="about_licenses">Third-party licenses</string>
 <string name="about_licenses_summary">Open-source software used by Lightforge Studio</string>
 <string name="about_licenses_title">Third-party licenses</string>
 <string name="about_back">Back</string>
 <string name="about_app_icon">Lightforge Studio app icon</string>
-    <string name="about_license_load_error">The bundled license information could not be loaded.</string>
-    <string name="about_license_template_note">The bracketed fields in the appendix are part of Apache’s example template and are intentionally left unchanged. Lightforge Studio’s completed copyright notice appears above.</string>
+    <string name="about_license_load_error">Couldn’t load the license text.</string>
+    <string name="about_license_template_note">The bracketed fields at the end are part of the standard license text and are left as they are on purpose. The Lightforge Studio copyright notice appears above.</string>
     <string name="nav_settings">Settings</string><string name="nav_create">Create</string><string name="nav_ask">Ask</string><string name="nav_updates">Updates</string><string name="nav_on_device">On device</string><string name="nav_archive">Archive</string><string name="nav_trash">Trash</string>
     
     <string name="device_folders_title">On device</string><string name="device_folders_empty">No device folders</string>
@@ -50,14 +50,14 @@
 <string name="video_export_channel">Video exports</string>
 <string name="video_export_title">Exporting video</string>
 <string name="video_export_preparing">Preparing export…</string>
-<string name="video_export_generating_frames">Generating slow-motion frames…</string>
-<string name="video_export_rendering">Rendering video…</string>
+<string name="video_export_generating_frames">Creating slow motion…</string>
+<string name="video_export_rendering">Creating your video…</string>
 <string name="video_export_publishing">Saving to your gallery…</string>
-<string name="video_export_verifying">Verifying saved video…</string>
+<string name="video_export_verifying">Checking the saved video…</string>
 <string name="video_export_complete">Video export complete</string>
-<string name="video_export_complete_software">Video saved using a software codec fallback</string>
+<string name="video_export_complete_software">Video saved. It took a little longer on this device.</string>
 <string name="video_export_failed">Video export failed</string>
-<string name="video_export_hdr_unsupported">This device cannot encode HDR with a supported 10-bit hardware input surface. Choose SDR Rec.709.</string>
+<string name="video_export_hdr_unsupported">This device can’t export this video in HDR. Choose standard (SDR) instead.</string>
 <string name="video_export_cancel">Cancel</string>
 <string name="video_export_view">View</string>
 <string name="video_export_queued">Export queued. You can keep using Lightforge Studio.</string>
@@ -73,31 +73,31 @@
     <item quantity="other">%d exports active</item>
 </plurals>
 
-    <string name="move_verified_pending">Move awaiting completion</string>
+    <string name="move_verified_pending">Move not finished</string>
     <string name="move_verified_complete">Move complete</string>
-    <string name="move_verified_body">The copy is kept. Each retry verifies both files before requesting deletion of the original.</string>
-    <string name="move_verified_failed">Move needs attention. Check both files or restore access to the same folder.</string>
+    <string name="move_verified_body">The copy is kept. Each time you retry, both files are checked before asking to delete the original.</string>
+    <string name="move_verified_failed">The move needs your attention. Check both files or allow access to the folder again.</string>
     <string name="move_verified_working">Checking move…</string>
-    <string name="move_verified_access">Restore folder access</string>
+    <string name="move_verified_access">Allow folder access again</string>
     <string name="move_verified_forget">End tracking</string>
-    <string name="move_verified_review">Review unreadable record</string>
-    <string name="move_verified_preserve">Preserve record and end tracking</string>
-    <string name="move_verified_review_body">The unreadable Move record will be preserved locally for diagnosis. Tracking this Move will end so another Move can begin. Original photos and copies will not be changed or deleted.</string>
-    <string name="move_verified_review_identity">Record: %1$d bytes\nSHA-256: %2$s</string>
-    <string name="move_copy_title">Interrupted Move copy</string>
-    <string name="move_copy_body">The original is preserved. Review the recorded copy to retry or delete only that copy.</string>
-    <string name="move_copy_unknown">The folder request was interrupted before its result was recorded. A copy may remain in the selected folder. End tracking leaves all files unchanged.</string>
+    <string name="move_verified_review">Review unreadable entry</string>
+    <string name="move_verified_preserve">Keep entry and stop tracking</string>
+    <string name="move_verified_review_body">We’ll keep the unreadable entry on this device so it can be looked at later, and stop tracking this move so you can start another. Your original photos and copies won’t be changed or deleted.</string>
+    <string name="move_verified_review_identity">Size: %1$s</string>
+    <string name="move_copy_title">Interrupted move</string>
+    <string name="move_copy_body">Your original is safe. Review the copy to retry, or to delete only the copy.</string>
+    <string name="move_copy_unknown">The move was interrupted before it finished. A copy may be left in the folder you chose. Stopping tracking leaves all files as they are.</string>
     <string name="move_copy_review">Review interrupted copy</string>
     <string name="move_copy_retry">Retry copy</string>
     <string name="move_copy_discard">Delete recorded copy</string>
-    <string name="move_copy_review_body">Retry replaces the reviewed copy from the unchanged original. Delete removes only the reviewed copy. Both actions recheck the files; neither deletes the original.</string>
-    <string name="move_copy_forget_body">End tracking without deleting any file? An incomplete or unrecorded copy may remain in the selected folder.</string>
-<string name="creation_collage_needs_two_images">Only %1$d photo selected. Choose 2 to 4 photos.</string><string name="creation_collage_too_many">%1$d photos selected. Choose no more than 4.</string><string name="creation_collage_images_only">Collages only use photos. Remove the videos from the selection.</string><string name="creation_collage_draft_pending">A collage draft is still being restored. Open it or discard it first.</string><string name="creation_collage_sources_missing">The selected photos are no longer available. Pick other photos and try again.</string><string name="album_delete">Delete album</string><string name="album_delete_title">Delete “%1$s”?</string><string name="album_delete_body">This removes only the album. Your photos are not deleted: they stay on this device and remain in Photos and in their folders.</string><string name="album_delete_confirm">Delete album</string><string name="album_delete_cancel">Cancel</string><string name="album_delete_failed">The album could not be deleted. Try again.</string><string name="album_delete_deleting">Deleting…</string><string name="move_verified_complete_body">The file is in the folder you chose. The original was removed only after both copies were verified.</string><string name="move_verified_attention">Move needs attention</string><string name="move_verified_done">Done</string><string name="share_sanitized_failed">Could not prepare a copy without location</string><string name="media_change_mismatch">The approved item did not match the pending change</string><string name="media_change_failed">The change could not be applied to this item</string><string name="about_no_link_handler">No app can open this link</string><string name="video_export_complete_fallback">Video saved with encoder settings adjusted for this device</string><string name="create_memory_desc">Group photos into a memory</string><string name="create_memory_video_desc">Turn a memory into a short video</string><string name="create_gif_desc">Animate a series of photos</string><string name="create_pdf_desc">Photos, receipts and documents as a PDF</string><string name="create_album_desc">Organize photos in a new album</string><string name="create_collage_desc">Combine photos in a single layout</string><string name="create_section_organize">Organize</string><string name="create_section_from_photos">From your photos</string>
+    <string name="move_copy_review_body">Retry makes the copy again from the original. Delete removes only the copy. Both check the files first, and neither deletes the original.</string>
+    <string name="move_copy_forget_body">Stop tracking without deleting any file? An unfinished copy may be left in the folder you chose.</string>
+<string name="creation_collage_needs_two_images">Only %1$d photo selected. Choose 2 to 4 photos.</string><string name="creation_collage_too_many">%1$d photos selected. Choose no more than 4.</string><string name="creation_collage_images_only">Collages only use photos. Remove the videos from the selection.</string><string name="creation_collage_draft_pending">A collage draft is still being restored. Open it or discard it first.</string><string name="creation_collage_sources_missing">The selected photos are no longer available. Pick other photos and try again.</string><string name="album_delete">Delete album</string><string name="album_delete_title">Delete “%1$s”?</string><string name="album_delete_body">This removes only the album. Your photos are not deleted: they stay on this device and remain in Photos and in their folders.</string><string name="album_delete_confirm">Delete album</string><string name="album_delete_cancel">Cancel</string><string name="album_delete_failed">The album could not be deleted. Try again.</string><string name="album_delete_deleting">Deleting…</string><string name="move_verified_complete_body">The file is in the folder you chose. The original was removed only after both copies were checked.</string><string name="move_verified_attention">Move needs attention</string><string name="move_verified_done">Done</string><string name="share_sanitized_failed">Could not prepare a copy without location</string><string name="media_change_mismatch">That item doesn’t match the change you approved. Nothing was changed.</string><string name="media_change_failed">Couldn’t change this item</string><string name="rename_name_taken">That name is already in use. Choose another one.</string><string name="about_no_link_handler">No app can open this link</string><string name="video_export_complete_fallback">Video saved with settings adjusted for this device</string><string name="create_memory_desc">Group photos into a memory</string><string name="create_memory_video_desc">Turn a memory into a short video</string><string name="create_gif_desc">Animate a series of photos</string><string name="create_pdf_desc">Photos, receipts and documents as a PDF</string><string name="create_album_desc">Organize photos in a new album</string><string name="create_collage_desc">Combine photos in a single layout</string><string name="create_section_organize">Organize</string><string name="create_section_from_photos">From your photos</string>
     <plurals name="about_dependencies_count">
-        <item quantity="one">%1$d runtime dependency</item>
-        <item quantity="other">%1$d runtime dependencies</item>
+        <item quantity="one">%1$d open-source library</item>
+        <item quantity="other">%1$d open-source libraries</item>
     </plurals>
-<string name="app_lock_unavailable_body">Lightforge Studio is locked, but this device has no screen lock, PIN or biometrics to unlock it with.</string><string name="app_lock_turn_off">Turn off app lock</string><string name="destructive_auth_unavailable">This action needs a screen lock, PIN or biometrics on the device. Set one up, or turn off the destructive-action lock in Settings.</string>
+<string name="app_lock_unavailable_body">Lightforge Studio is locked, but this device has no screen lock, PIN, fingerprint or face to unlock it with.</string><string name="app_lock_turn_off">Turn off app lock</string><string name="destructive_auth_unavailable">This action needs a screen lock, PIN, fingerprint or face on the device. Set one up, or turn off the lock for deleting in Settings.</string>
     <string name="settings_export_done">Settings and favorites exported</string>
     <string name="settings_export_failed">Couldn\'t export settings and favorites</string>
     <string name="settings_import_done">Settings imported</string>
@@ -110,23 +110,23 @@
     <string name="album_create_too_long">Use 200 characters or fewer.</string>
     <string name="album_create_failed">The album could not be created. An album with this name may already exist.</string>
 <string name="video_music_untitled">Audio track</string>
-    <string name="share_cropped_failed">Could not prepare the cropped JPEG</string>
-    <string name="share_cropped_too_large">Not enough memory to develop this RAW as a JPEG. Share the original or export it as TIFF from the editor.</string>
+    <string name="share_cropped_failed">Couldn’t prepare the cropped photo</string>
+    <string name="share_cropped_too_large">This RAW photo is too large to prepare for sharing right now. Share the original instead, or save it as a TIFF from the editor.</string>
     <string name="folder_shortcut_failed">Could not add the shortcut to the home screen</string>
     <string name="folder_op_hidden">Folder hidden</string>
     <string name="folder_op_unhidden">Folder unhidden</string>
     <string name="folder_op_renamed">Folder renamed</string>
     <string name="folder_op_deleted">Folder deleted</string>
     <string name="folder_op_created">Folder created</string>
-    <string name="folder_op_not_granted">All files access is not granted.</string>
+    <string name="folder_op_not_granted">Permission to manage all files isn’t allowed yet.</string>
     <string name="folder_op_grant_action">Grant access</string>
-    <string name="folder_op_hidden_by_others">Another app already hides this folder with its own .nomedia file, so it cannot be unhidden here.</string>
+    <string name="folder_op_hidden_by_others">Another app already hides this folder, so it can’t be shown again from here.</string>
     <string name="folder_op_failed">The folder was not changed.</string>
     <string name="device_folders_new_folder">New folder</string>
     <string name="device_folders_more_options">More options</string>
     <string name="device_folders_show_hidden">Show hidden items for now</string>
     <string name="device_folders_include_subfolders">Include subfolders</string>
-    <string name="device_folders_compact_chains">Merge single-folder chains</string>
+    <string name="device_folders_compact_chains">Combine folders that only hold one folder</string>
     <string name="device_folders_refresh">Refresh</string>
     <string name="device_folders_checked">Checked</string>
     <string name="folder_op_moved">Folder moved</string>
@@ -135,6 +135,8 @@
     <string name="adv_transfer_nothing">Everything is already in that folder.</string>
     <string name="adv_transfer_partial">%1$d done, %2$d could not be transferred</string>
     <string name="adv_transfer_failed">Nothing was transferred.</string>
+    <string name="adv_transfer_refused_photos">Android doesn’t keep photos in that folder. Choose one inside Pictures or DCIM.</string>
+    <string name="adv_transfer_refused_videos">Android doesn’t keep videos in that folder. Choose one inside Movies, Pictures or DCIM.</string>
     <string name="adv_transfer_progress_move">Moving %1$d of %2$d</string>
     <string name="adv_transfer_progress_copy">Copying %1$d of %2$d</string>
     <string name="selection_move_to_folder">Move to folder</string>
@@ -151,4 +153,16 @@
     <string name="video_frame_saved">Frame saved</string>
     <string name="video_frame_save_failed">Couldn\'t save the frame</string>
     <string name="video_frame_view">View</string>
+    <string name="memory_saved_after_closing">“%1$s” is now in your memories</string>
+    <string name="album_create_hint">Next, you can choose its photos.</string>
+    <string name="album_pick_hint">Choose photos and videos for the album</string>
+    <string name="album_pick_add">Add to this album</string>
+    <string name="editor_opening_close">Close</string>
+    <string name="editor_video_cannot">This video can’t be edited here. The file may have been moved or deleted.</string>
+    <string name="editor_photo_cannot">This photo can’t be edited. The file may be damaged, moved or deleted.</string>
+    <string name="editor_photo_unreadable_kept">This photo can’t be read right now. Your edits are kept.</string>
+    <string name="editor_video_not_ready">The video couldn’t be opened for editing. Wait a moment and try again.</string>
+    <string name="editor_video_no_length">This video can’t be edited here: its length can’t be read. It may be damaged.</string>
+    <string name="editor_photo_not_ready">The photo couldn’t be opened for editing. Wait a moment and try again.</string>
+    <string name="editor_retry">Retry</string>
 </resources>

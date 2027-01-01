@@ -521,6 +521,22 @@
       "version": "1.0.0"
     },
     {
+      "group": "androidx.credentials",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "credentials",
+      "version": "1.6.0"
+    },
+    {
+      "group": "androidx.credentials",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "credentials-play-services-auth",
+      "version": "1.6.0"
+    },
+    {
       "group": "androidx.cursoradapter",
       "licenseId": "Apache-2.0",
       "licenseName": "Apache License 2.0",
@@ -902,7 +918,7 @@
       "licenseName": "Apache License 2.0",
       "licenseTextAsset": "licenses/Apache-2.0.txt",
       "name": "loader",
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "group": "androidx.media",
@@ -1437,6 +1453,38 @@
       "licenseId": "LicenseRef-Android-SDK",
       "licenseName": "Android Software Development Kit License Agreement",
       "licenseTextAsset": "licenses/Android-SDK-License.txt",
+      "name": "play-services-auth",
+      "version": "21.1.1"
+    },
+    {
+      "group": "com.google.android.gms",
+      "licenseId": "LicenseRef-Android-SDK",
+      "licenseName": "Android Software Development Kit License Agreement",
+      "licenseTextAsset": "licenses/Android-SDK-License.txt",
+      "name": "play-services-auth-api-phone",
+      "version": "18.0.2"
+    },
+    {
+      "group": "com.google.android.gms",
+      "licenseId": "LicenseRef-Android-SDK",
+      "licenseName": "Android Software Development Kit License Agreement",
+      "licenseTextAsset": "licenses/Android-SDK-License.txt",
+      "name": "play-services-auth-base",
+      "version": "18.0.10"
+    },
+    {
+      "group": "com.google.android.gms",
+      "licenseId": "LicenseRef-Android-SDK",
+      "licenseName": "Android Software Development Kit License Agreement",
+      "licenseTextAsset": "licenses/Android-SDK-License.txt",
+      "name": "play-services-auth-blockstore",
+      "version": "16.4.0"
+    },
+    {
+      "group": "com.google.android.gms",
+      "licenseId": "LicenseRef-Android-SDK",
+      "licenseName": "Android Software Development Kit License Agreement",
+      "licenseTextAsset": "licenses/Android-SDK-License.txt",
       "name": "play-services-base",
       "version": "18.5.0"
     },
@@ -1446,7 +1494,23 @@
       "licenseName": "Android Software Development Kit License Agreement",
       "licenseTextAsset": "licenses/Android-SDK-License.txt",
       "name": "play-services-basement",
-      "version": "18.4.0"
+      "version": "18.5.0"
+    },
+    {
+      "group": "com.google.android.gms",
+      "licenseId": "LicenseRef-Android-SDK",
+      "licenseName": "Android Software Development Kit License Agreement",
+      "licenseTextAsset": "licenses/Android-SDK-License.txt",
+      "name": "play-services-fido",
+      "version": "21.0.0"
+    },
+    {
+      "group": "com.google.android.gms",
+      "licenseId": "LicenseRef-Android-SDK",
+      "licenseName": "Android Software Development Kit License Agreement",
+      "licenseTextAsset": "licenses/Android-SDK-License.txt",
+      "name": "play-services-identity-credentials",
+      "version": "16.0.0-alpha08"
     },
     {
       "group": "com.google.android.gms",
@@ -1487,6 +1551,14 @@
       "licenseTextAsset": "licenses/Android-SDK-License.txt",
       "name": "play-services-tasks",
       "version": "18.2.0"
+    },
+    {
+      "group": "com.google.android.libraries.identity.googleid",
+      "licenseId": "LicenseRef-Android-SDK",
+      "licenseName": "Android Software Development Kit License Agreement",
+      "licenseTextAsset": "licenses/Android-SDK-License.txt",
+      "name": "googleid",
+      "version": "1.1.0"
     },
     {
       "group": "com.google.android.odml",
@@ -1801,6 +1873,22 @@
       "version": "2.0.27.0"
     },
     {
+      "group": "commons-io",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "commons-io",
+      "version": "2.21.0"
+    },
+    {
+      "group": "commons-net",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "commons-net",
+      "version": "3.13.0"
+    },
+    {
       "group": "jakarta.inject",
       "licenseId": "Apache-2.0",
       "licenseName": "Apache License 2.0",
@@ -1886,7 +1974,7 @@
       "licenseName": "Apache License 2.0",
       "licenseTextAsset": "licenses/Apache-2.0.txt",
       "name": "kotlin-stdlib-jdk7",
-      "version": "1.8.21"
+      "version": "1.9.0"
     },
     {
       "group": "org.jetbrains.kotlin",
@@ -2103,6 +2191,14 @@
       "licenseTextAsset": "licenses/SFace-Apache-2.0.txt",
       "name": "face_recognition_sface",
       "version": "2021dec"
+    },
+    {
+      "group": "com.google.mediapipe",
+      "licenseId": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "licenseTextAsset": "licenses/Apache-2.0.txt",
+      "name": "efficientdet_lite0",
+      "version": "float32-1"
     },
     {
       "group": "com.google.fonts",

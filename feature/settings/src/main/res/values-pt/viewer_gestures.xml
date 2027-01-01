@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tap_sides">Tocar nos lados para mudar de foto</string>
+    <string name="settings_tap_sides_summary">Um toque perto do lado esquerdo ou direito da tela mostra a foto ou o vídeo anterior ou seguinte.</string>
+    <string name="settings_one_to_one_zoom">Dois toques duplos para o tamanho real</string>
+    <string name="settings_one_to_one_zoom_summary">O primeiro toque duplo amplia, o segundo mostra a foto no tamanho real e o terceiro volta.</string>
+    <string name="settings_one_finger_zoom">Ampliar com um dedo</string>
+    <string name="settings_one_finger_zoom_summary">Toque duas vezes, mantenha o dedo na tela e mova-o para cima ou para baixo.</string>
+    <string name="settings_video_tap_times">Tocar nos tempos de um vídeo para pular</string>
+    <string name="settings_video_tap_times_summary">Toque no tempo atual de um vídeo para voltar, ou na duração total para avançar.</string>
+    <string name="settings_video_drag_seek">Arrastar para os lados para percorrer um vídeo</string>
+    <string name="settings_video_drag_seek_summary">Com isto ativado, deslizar para os lados em um vídeo não passa para outro. Toque nos lados da tela ou use a tira.</string>
+    <string name="settings_summary_tap_sides">Toques nos lados</string>
+</resources>

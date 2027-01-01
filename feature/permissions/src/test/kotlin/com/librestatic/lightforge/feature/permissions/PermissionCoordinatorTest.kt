@@ -4,6 +4,7 @@ import android.Manifest
 import com.librestatic.lightforge.core.model.GrantLevel
 import com.librestatic.lightforge.core.model.LibraryAccess
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -112,6 +113,56 @@ class PermissionCoordinatorTest {
             PermissionRequestPurpose.ReselectMedia,
             coordinator(34).reselectionRequest().purpose,
         )
+    }
+
+    @Test
+    fun audioUpTo32FollowsTheSingleStoragePermission() {
+        listOf(30, 32).forEach { api ->
+            assertEquals(GrantLevel.Full, coordinator(api, Manifest.permission.READ_EXTERNAL_STORAGE).audioAccess.value)
+            assertEquals(GrantLevel.None, coordinator(api).audioAccess.value)
+            assertEquals(listOf(Manifest.permission.READ_EXTERNAL_STORAGE), coordinator(api).audioRequest().permissions)
+        }
+    }
+
+    @Test
+    fun audioFrom33IsAGrantOfItsOwnInBothDirections() {
+        listOf(33, 34, 37).forEach { api ->
+            val photosOnly = coordinator(
+                api,
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+            )
+            assertEquals(GrantLevel.None, photosOnly.audioAccess.value)
+
+            val audioOnly = coordinator(api, Manifest.permission.READ_MEDIA_AUDIO)
+            assertEquals(GrantLevel.Full, audioOnly.audioAccess.value)
+            assertEquals(LibraryAccess(GrantLevel.None, GrantLevel.None, false), audioOnly.access.value)
+            assertEquals(PermissionRequestPurpose.AudioAccess, audioOnly.audioRequest().purpose)
+            assertEquals(listOf(Manifest.permission.READ_MEDIA_AUDIO), audioOnly.audioRequest().permissions)
+        }
+    }
+
+    @Test
+    fun audioIsNeverAskedTogetherWithPhotosAndVideos() {
+        listOf(33, 34, 37).forEach { api ->
+            assertFalse(Manifest.permission.READ_MEDIA_AUDIO in coordinator(api).initialMediaRequest(includeLocationMetadata = true).permissions)
+        }
+        assertFalse(Manifest.permission.READ_MEDIA_AUDIO in coordinator(36).reselectionRequest().permissions)
+    }
+
+    @Test
+    fun revalidateNoticesThatAudioWasGivenAndTakenAway() {
+        val grants = mutableSetOf<String>()
+        val coordinator = PermissionCoordinator(36, PermissionGrantReader(grants::contains))
+        assertEquals(GrantLevel.None, coordinator.audioAccess.value)
+        grants += Manifest.permission.READ_MEDIA_AUDIO
+        coordinator.revalidate()
+        assertEquals(GrantLevel.Full, coordinator.audioAccess.value)
+        grants.clear()
+        assertEquals(GrantLevel.None, coordinator.revalidateAudio())
+        assertEquals(GrantLevel.None, coordinator.audioAccess.value)
     }
 
     private fun coordinator(api: Int, vararg grants: String): PermissionCoordinator =

@@ -82,7 +82,9 @@ class PrivateAlbumRepositoryDeviceTest {
         val repository = PrivateAlbumRepository(context, database)
         val directory = File(context.filesDir, "private-album")
         val before = directory.listFiles()?.map { it.name }?.toSet().orEmpty()
-        database.close()
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER reject_fixture BEFORE INSERT ON private_media BEGIN SELECT RAISE(ABORT,'fixture'); END",
+        )
 
         val result = repository.importFromMedia(media, aesKey())
 

@@ -3,9 +3,11 @@
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Keeps audio playing with the screen off, also when it comes from a server. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application>
-        <!-- Keeps a main-viewer video's audio playing after the app is left (Settings > Playback). -->
+        <!-- Plays the audio files, and keeps a main-viewer video's audio playing after the app is left (Settings > Playback). -->
         <service
             android:name=".BackgroundAudioService"
             android:exported="true"

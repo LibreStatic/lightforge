@@ -33,6 +33,41 @@ class UpdatesGroupingTest {
         )
     }
 
+    private fun trashed(id: Long, minute: Int, count: Long = 1, type: GalleryActivityType = GalleryActivityType.Trashed) =
+        GalleryActivityEvent(id, type, today.atTime(12, minute).atZone(zone).toInstant().toEpochMilli(), count, null)
+
+    @Test fun burstsOfTheSameKindMergeIntoOneEvent() {
+        // Newest first, as the repository returns them.
+        val merged = mergeBurstEvents((7 downTo 1).map { trashed(it.toLong(), it) })
+        assertEquals(1, merged.size)
+        assertEquals(7L, merged.single().itemCount)
+        assertEquals(7L, merged.single().id)
+    }
+
+    @Test fun distantOrDifferentEventsStayApart() {
+        val far = mergeBurstEvents(listOf(trashed(2, 50), trashed(1, 5)))
+        assertEquals(listOf(2L, 1L), far.map { it.id })
+        val mixed = mergeBurstEvents(listOf(trashed(3, 11), trashed(2, 10, type = GalleryActivityType.Restored), trashed(1, 9)))
+        assertEquals(listOf(3L, 2L, 1L), mixed.map { it.id })
+    }
+
+    @Test fun anUndoneTrashLeavesNothingBehind() {
+        // Trash, Undo, trash again, Undo: only the older, kept trash burst remains.
+        val events = listOf(
+            trashed(5, 14, type = GalleryActivityType.Restored), trashed(4, 13),
+            trashed(3, 12, type = GalleryActivityType.Restored), trashed(2, 11),
+            trashed(1, 2, count = 3),
+        )
+        assertEquals(listOf(1L), dropUndoneTrash(events).map { it.id })
+    }
+
+    @Test fun aLateOrPartialRestoreIsNotAnUndo() {
+        val late = listOf(trashed(2, 30, type = GalleryActivityType.Restored), trashed(1, 5))
+        assertEquals(listOf(2L, 1L), dropUndoneTrash(late).map { it.id })
+        val partial = listOf(trashed(2, 6, type = GalleryActivityType.Restored), trashed(1, 5, count = 3))
+        assertEquals(listOf(2L, 1L), dropUndoneTrash(partial).map { it.id })
+    }
+
     @Test fun emptyGroupsAreHidden() {
         assertEquals(listOf(UpdatesGroup.Earlier to listOf(1L)), groups(event(1, 30)))
         assertTrue(groups().isEmpty())

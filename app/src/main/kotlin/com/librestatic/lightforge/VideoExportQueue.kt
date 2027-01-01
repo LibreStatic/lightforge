@@ -11,47 +11,44 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
-import android.provider.MediaStore
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
-import com.librestatic.lightforge.core.editing.video.HdrVideoExportUnsupportedException
-import com.librestatic.lightforge.core.editing.video.Media3VideoExporter
 import com.librestatic.lightforge.core.editing.video.VideoEditRecipe
 import com.librestatic.lightforge.core.editing.video.VideoEditRecipeCodec
 import com.librestatic.lightforge.core.editing.video.VideoExportPhase
-import com.librestatic.lightforge.core.editing.video.VideoExportRequest
 import com.librestatic.lightforge.core.editing.video.videoExportDiagnostic
-import com.librestatic.lightforge.core.mediastore.MediaWriteSpec
-import com.librestatic.lightforge.core.mediastore.PendingMediaWriter
 import com.librestatic.lightforge.core.ml.MlScheduler
-import com.librestatic.lightforge.core.preferences.GallerySettingsRepository
 import com.librestatic.lightforge.core.ml.UserHardwareWorkload
 import com.librestatic.lightforge.core.ml.UserHardwareWorkloadGate
-import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.feature.semanticsearch.SemanticAnalysisPriority
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 enum class VideoExportJobStatus { Queued, Running, Completed, Failed, Cancelled }
 
@@ -75,18 +72,39 @@ data class VideoExportJob(
     val updatedAtMillis: Long,
 )
 
+/** Being stopped is not a failure: the export waits for its next turn with what it has already done. */
 internal fun VideoExportJob.afterWorkerInterruption(): VideoExportJob =
-    if (status == VideoExportJobStatus.Cancelled) {
-        copy(error = null)
-    } else {
-        copy(
-            status = VideoExportJobStatus.Queued,
-            phase = VideoExportPhase.Preparing,
-            progressPermille = 0,
-            pendingUri = null,
-            error = null,
-        )
-    }
+    if (status == VideoExportJobStatus.Cancelled) copy(error = null)
+    else copy(status = VideoExportJobStatus.Queued, error = null)
+
+/** Another try the person asked for. */
+internal fun VideoExportJob.queuedAgain(workId: String): VideoExportJob = copy(
+    workId = workId, status = VideoExportJobStatus.Queued, phase = VideoExportPhase.Preparing, progressPermille = 0, error = null,
+)
+
+/** What the system has noted for an export it still means to run. */
+internal class QueuedVideoExport(val running: Boolean, val startsAtMillis: Long)
+
+/**
+ * The unfinished exports that have to be given to the system's queue again, oldest first: those nothing is going to
+ * run any more, or all of them when the queue is only waiting. Every time the app is closed in the middle of an export
+ * the system waits longer before it goes on (up to hours), which makes no sense with the app open. [queued] answers for
+ * a work id, with null when the system will not run it.
+ */
+internal fun videoExportsToQueueAgain(
+    jobs: List<VideoExportJob>,
+    nowMillis: Long,
+    queued: (String) -> QueuedVideoExport?,
+): List<VideoExportJob> {
+    val unfinished = jobs.filter { it.status == VideoExportJobStatus.Queued || it.status == VideoExportJobStatus.Running }
+        .sortedBy(VideoExportJob::createdAtMillis)
+    val known = unfinished.mapNotNull { queued(it.workId) }
+    val onlyWaiting = known.none { it.running } &&
+        known.any { it.startsAtMillis > nowMillis + SoonMillis && it.startsAtMillis != Long.MAX_VALUE }
+    return if (onlyWaiting) unfinished else unfinished.filter { queued(it.workId) == null }
+}
+
+private const val SoonMillis = 1_000L
 
 /** Durable file-backed export state; WorkManager owns execution and FIFO ordering. */
 class VideoExportStore private constructor(private val context: Context) {
@@ -94,33 +112,65 @@ class VideoExportStore private constructor(private val context: Context) {
     private val mutableJobs = MutableStateFlow(readAll())
     val jobs = mutableJobs.asStateFlow()
 
+    fun enqueue(input: Uri, recipe: VideoEditRecipe): VideoExportJob =
+        newVideoExportJob(input, recipe, VideoExportMaker.EditedName).let { job -> start(job) { it } }
+
+    /** Gives a job that was being done elsewhere, with the parts it has, to the queue. */
+    fun adopt(job: VideoExportJob) {
+        if (get(job.id) == null) start(job) { it }
+    }
+
+    /** Lists an export that could not be made elsewhere, so that the person can try again. */
+    fun addFailed(job: VideoExportJob, message: String) = write(job.copy(status = VideoExportJobStatus.Failed, error = message))
+
+    /** Another try for an export that could not be made. */
+    fun retry(id: String) {
+        val job = get(id)?.takeIf { it.status == VideoExportJobStatus.Failed } ?: return
+        start(job) { it.queuedAgain(it.workId) }
+    }
+
+    /**
+     * Makes the unfinished exports go on now: puts back in the system's queue those that lost their place, for example
+     * because the person force-closed the app, and does not wait for the time the system leaves after a closed app.
+     */
+    suspend fun reconcile() = withContext(Dispatchers.IO) {
+        val manager = WorkManager.getInstance(context)
+        val queued = jobs.value.associate { job ->
+            job.workId to try {
+                manager.getWorkInfoById(UUID.fromString(job.workId)).get()?.takeUnless { it.state.isFinished }
+                    ?.let { QueuedVideoExport(it.state == WorkInfo.State.RUNNING, it.nextScheduleTimeMillis) }
+            } catch (unknown: Exception) {
+                Log.w(VideoExportWorker.Tag, "The state of a video export cannot be read", unknown)
+                QueuedVideoExport(running = true, startsAtMillis = Long.MAX_VALUE)
+            }
+        }
+        val again = videoExportsToQueueAgain(jobs.value, System.currentTimeMillis(), queued::get)
+        val replaces = again.any { queued[it.workId] != null }
+        again.forEachIndexed { index, job ->
+            start(job, if (replaces && index == 0) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE) { it }
+        }
+    }
+
     @Synchronized
-    fun enqueue(input: Uri, recipe: VideoEditRecipe): VideoExportJob {
-        val id = UUID.randomUUID().toString()
+    private fun start(
+        job: VideoExportJob,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
+        change: (VideoExportJob) -> VideoExportJob,
+    ): VideoExportJob {
         val request = OneTimeWorkRequestBuilder<VideoExportWorker>()
-            .setInputData(workDataOf(VideoExportWorker.JobIdKey to id))
+            .setInputData(workDataOf(VideoExportWorker.JobIdKey to job.id))
             .addTag(VideoExportWorker.ExportTag)
+            // Only counts while the app stays closed after the system or the person closed it; see [reconcile].
+            .setBackoffCriteria(BackoffPolicy.LINEAR, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS)
             .build()
-        val now = System.currentTimeMillis()
-        val job = VideoExportJob(
-            id = id,
-            workId = request.id.toString(),
-            inputUri = input.toString(),
-            encodedRecipe = VideoEditRecipeCodec.encode(recipe),
-            displayName = "Lightforge-edited-$now.mp4",
-            status = VideoExportJobStatus.Queued,
-            phase = VideoExportPhase.Preparing,
-            progressPermille = 0,
-            createdAtMillis = now,
-            updatedAtMillis = now,
-        )
-        write(job)
+        val started = change(job.copy(workId = request.id.toString())).copy(updatedAtMillis = System.currentTimeMillis())
+        write(started)
         WorkManager.getInstance(context).beginUniqueWork(
             VideoExportWorker.QueueName,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            policy,
             request,
         ).enqueue()
-        return job
+        return started
     }
 
     fun cancel(job: VideoExportJob) {
@@ -138,11 +188,18 @@ class VideoExportStore private constructor(private val context: Context) {
         return updated
     }
 
+    /** Drops the export without a trace, for one the person let go. */
+    @Synchronized
+    fun forget(id: String) {
+        File(directory, "$id.json").delete()
+        mutableJobs.value = readAll()
+    }
+
     @Synchronized
     private fun write(job: VideoExportJob) {
         val destination = File(directory, "${job.id}.json")
         val temporary = File(directory, "${job.id}.tmp")
-        temporary.writeText(job.toJson().toString())
+        temporary.outputStream().use { it.write(job.toJson().toString().toByteArray()); it.fd.sync() }
         check(temporary.renameTo(destination) || temporary.copyTo(destination, overwrite = true).let { temporary.delete(); true })
         mutableJobs.value = readAll()
     }
@@ -152,37 +209,7 @@ class VideoExportStore private constructor(private val context: Context) {
         ?.sortedByDescending(VideoExportJob::createdAtMillis)
         .orEmpty()
 
-    private fun read(file: File): VideoExportJob? = runCatching {
-        val json = JSONObject(file.readText())
-        VideoExportJob(
-            id = json.getString("id"),
-            workId = json.getString("workId"),
-            inputUri = json.getString("inputUri"),
-            encodedRecipe = json.getString("encodedRecipe"),
-            displayName = json.getString("displayName"),
-            status = VideoExportJobStatus.valueOf(json.getString("status")),
-            phase = VideoExportPhase.valueOf(json.getString("phase")),
-            progressPermille = json.getInt("progressPermille"),
-            outputUri = json.optString("outputUri").takeIf(String::isNotBlank),
-            pendingUri = json.optString("pendingUri").takeIf(String::isNotBlank),
-            error = json.optString("error").takeIf(String::isNotBlank),
-            usedSoftwareCodec = json.optBoolean("usedSoftwareCodec"),
-            usedEncoderFallback = json.optBoolean("usedEncoderFallback"),
-            codecName = json.optString("codecName").takeIf(String::isNotBlank),
-            createdAtMillis = json.getLong("createdAtMillis"),
-            updatedAtMillis = json.getLong("updatedAtMillis"),
-        )
-    }.getOrNull()
-
-    private fun VideoExportJob.toJson() = JSONObject().apply {
-        put("id", id); put("workId", workId); put("inputUri", inputUri)
-        put("encodedRecipe", encodedRecipe); put("displayName", displayName)
-        put("status", status.name); put("phase", phase.name); put("progressPermille", progressPermille)
-        put("outputUri", outputUri ?: ""); put("pendingUri", pendingUri ?: ""); put("error", error ?: "")
-        put("usedSoftwareCodec", usedSoftwareCodec); put("usedEncoderFallback", usedEncoderFallback)
-        put("codecName", codecName ?: "")
-        put("createdAtMillis", createdAtMillis); put("updatedAtMillis", updatedAtMillis)
-    }
+    private fun read(file: File): VideoExportJob? = runCatching { videoExportJob(file.readText()) }.getOrNull()
 
     companion object {
         @SuppressLint("StaticFieldLeak") // Holds only the process-lifetime application context.
@@ -193,8 +220,59 @@ class VideoExportStore private constructor(private val context: Context) {
     }
 }
 
+/** A job that nothing runs yet. Its file name is decided here, once: every run adds the same file. */
+internal fun newVideoExportJob(input: Uri, recipe: VideoEditRecipe, namePrefix: String): VideoExportJob {
+    val now = System.currentTimeMillis()
+    return VideoExportJob(
+        id = UUID.randomUUID().toString(),
+        workId = "",
+        inputUri = input.toString(),
+        encodedRecipe = VideoEditRecipeCodec.encode(recipe),
+        displayName = "$namePrefix-$now.mp4",
+        status = VideoExportJobStatus.Queued,
+        phase = VideoExportPhase.Preparing,
+        progressPermille = 0,
+        createdAtMillis = now,
+        updatedAtMillis = now,
+    )
+}
+
+internal fun videoExportJob(text: String): VideoExportJob {
+    val json = JSONObject(text)
+    return VideoExportJob(
+        id = json.getString("id"),
+        workId = json.getString("workId"),
+        inputUri = json.getString("inputUri"),
+        encodedRecipe = json.getString("encodedRecipe"),
+        displayName = json.getString("displayName"),
+        status = VideoExportJobStatus.valueOf(json.getString("status")),
+        phase = VideoExportPhase.valueOf(json.getString("phase")),
+        progressPermille = json.getInt("progressPermille"),
+        outputUri = json.optString("outputUri").takeIf(String::isNotBlank),
+        pendingUri = json.optString("pendingUri").takeIf(String::isNotBlank),
+        error = json.optString("error").takeIf(String::isNotBlank),
+        usedSoftwareCodec = json.optBoolean("usedSoftwareCodec"),
+        usedEncoderFallback = json.optBoolean("usedEncoderFallback"),
+        codecName = json.optString("codecName").takeIf(String::isNotBlank),
+        createdAtMillis = json.getLong("createdAtMillis"),
+        updatedAtMillis = json.getLong("updatedAtMillis"),
+    )
+}
+
+internal fun VideoExportJob.toJson() = JSONObject().apply {
+    put("id", id); put("workId", workId); put("inputUri", inputUri)
+    put("encodedRecipe", encodedRecipe); put("displayName", displayName)
+    put("status", status.name); put("phase", phase.name); put("progressPermille", progressPermille)
+    put("outputUri", outputUri ?: ""); put("pendingUri", pendingUri ?: ""); put("error", error ?: "")
+    put("usedSoftwareCodec", usedSoftwareCodec); put("usedEncoderFallback", usedEncoderFallback)
+    put("codecName", codecName ?: "")
+    put("createdAtMillis", createdAtMillis); put("updatedAtMillis", updatedAtMillis)
+}
+
 class VideoExportWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     private val store = VideoExportStore.get(context)
+    private val pendingWork = PendingWork.of(context)
+    private val maker = VideoExportMaker(context.applicationContext, pendingWork)
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private var lastNotifiedPermille = -1
     private var lastPersistedPermille = -1
@@ -204,11 +282,21 @@ class VideoExportWorker(context: Context, parameters: WorkerParameters) : Corout
         val id = inputData.getString(JobIdKey) ?: return Result.success()
         val original = store.get(id) ?: return Result.success()
         if (original.status == VideoExportJobStatus.Completed && original.outputUri != null) return Result.success()
-        if (original.status == VideoExportJobStatus.Cancelled) return Result.success()
+        if (original.status == VideoExportJobStatus.Cancelled) return cleanUpCancelled(original)
+        // It waits for the person.
+        if (original.status == VideoExportJobStatus.Failed) return Result.success()
         createChannel()
-        setForeground(foreground(original, 0, VideoExportPhase.Preparing))
+        // The system can refuse this for a while. The export then goes on without it for as long as it is let, and
+        // from where it was when it gets its next turn.
+        try {
+            setForeground(foreground(original, original.progressPermille, original.phase))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w(Tag, "Video export $id runs without the foreground", failure)
+        }
         return supervisorScope {
-            val export = async { runExport(id, original) }
+            val export = async { pendingRun(id, original) }
             val cancellationMonitor = launch {
                 while (export.isActive) {
                     delay(CancellationPollMillis)
@@ -220,11 +308,41 @@ class VideoExportWorker(context: Context, parameters: WorkerParameters) : Corout
             try {
                 export.await()
             } catch (cancelled: CancellationException) {
-                if (store.get(id)?.status == VideoExportJobStatus.Cancelled) Result.success()
+                if (store.get(id)?.status == VideoExportJobStatus.Cancelled) cleanUpCancelled(original)
                 else throw cancelled
             } finally {
                 cancellationMonitor.cancel()
             }
+        }
+    }
+
+    private suspend fun cleanUpCancelled(job: VideoExportJob): Result = withContext(NonCancellable) {
+        maker.deleteHidden(job)
+        pendingWork.forget(PendingWorkKind.Video.key(job.id))
+        Result.success()
+    }
+
+    private suspend fun pendingRun(id: String, original: VideoExportJob): Result {
+        val key = PendingWorkKind.Video.key(id)
+        return try {
+            pendingWork.run(key) { runExport(id, original) }
+        } catch (cancelled: CancellationException) {
+            // Only the explicit store flag represents a user cancellation. WorkManager can also
+            // stop a CoroutineWorker when constraints or system scheduling change; treating that
+            // interruption as a completed user cancellation would permanently lose the export.
+            store.update(id, VideoExportJob::afterWorkerInterruption)
+            throw cancelled
+        } catch (failure: Throwable) {
+            maker.deleteHidden(original)
+            val stopped = stoppedWork(key, PendingWorkKind.Video, failure)
+            // Users see a localized sentence; Media3's error code and causes stay in the log.
+            val message = workFailureText(applicationContext, stopped)
+            Log.e(Tag, "Video export $id failed: ${videoExportDiagnostic(failure, message)}", failure)
+            val failed = store.update(id) { it.copy(status = VideoExportJobStatus.Failed, error = message) }
+            pendingWork.stop(stopped)
+            if (failed != null) notifications.notify(notificationId(id), failureNotification(failed))
+            // A failed item must not cancel later dependants in the FIFO WorkManager chain.
+            Result.success(Data.Builder().putString("error", message).build())
         }
     }
 
@@ -234,37 +352,21 @@ class VideoExportWorker(context: Context, parameters: WorkerParameters) : Corout
             MlScheduler(applicationContext).suspendForUserWork()
             SemanticAnalysisPriority.suspendForUserWork(applicationContext)
         }
-        val output = File(applicationContext.cacheDir, "video-export-$id.mp4")
         try {
+            // Earlier versions of the app started over every time and left this behind.
             original.pendingUri?.let { stale ->
                 runCatching { applicationContext.contentResolver.delete(stale.toUri(), null, null) }
                 store.update(id) { it.copy(pendingUri = null) }
             }
-            update(id, VideoExportJobStatus.Running, VideoExportPhase.Preparing, 10)
-            val recipe = VideoEditRecipeCodec.decode(original.encodedRecipe)
-            val database = GalleryDatabaseFactory.open(applicationContext)
-            val customLut =
-                recipe.colorGrade.lut.customId?.let { customId ->
-                    runCatching {
-                        LutRepository(
-                            applicationContext.contentResolver,
-                            database.colorEditDao(),
-                            File(applicationContext.filesDir, "luts"),
-                        ).load(customId)
-                    }.getOrNull() ?: error(
-                        applicationContext.getString(
-                            com.librestatic.lightforge.feature.videoeditor.R.string.video_editor_lut_unavailable,
-                        ),
-                    )
-                }
-            // Read when the export starts, so a changed setting applies to the next export.
-            val interpolationEngine = GallerySettingsRepository(applicationContext).settings.first()
-                .playback.frameInterpolationEngine.toInterpolationEngine()
-            val exportResult = Media3VideoExporter(applicationContext, interpolationEngine).export(
-                VideoExportRequest(original.inputUri.toUri(), output, recipe, customLut = customLut) { progress ->
-                    val renderBase = if (recipe.slowMotionSegments.isEmpty()) 100 else 350
+            // What was already reached stays on screen while the export finds its place again.
+            val reached = original.progressPermille.coerceIn(10, 840)
+            update(id, VideoExportJobStatus.Running, original.phase.takeIf { it < VideoExportPhase.Publishing } ?: VideoExportPhase.Preparing, reached)
+            val renderBase = if (VideoEditRecipeCodec.decode(original.encodedRecipe).slowMotionSegments.isEmpty()) 100 else 350
+            val made = maker.make(
+                original,
+                onProgress = { progress ->
                     val permille = when (progress.phase) {
-                        VideoExportPhase.Preparing -> 10
+                        VideoExportPhase.Preparing -> reached
                         VideoExportPhase.GeneratingFrames -> 50 + ((progress.fraction ?: 0f) * 300).toInt()
                         VideoExportPhase.Rendering -> renderBase +
                             ((progress.fraction ?: 0f) * (840 - renderBase)).toInt()
@@ -272,71 +374,35 @@ class VideoExportWorker(context: Context, parameters: WorkerParameters) : Corout
                     }
                     update(id, VideoExportJobStatus.Running, progress.phase, permille)
                 },
-            )
-            publicationObservers[original.inputUri]?.invoke(original, output)
-            requirePublicationAccess(id, original)
-            update(id, VideoExportJobStatus.Running, VideoExportPhase.Publishing, 850)
-            val size = output.length().coerceAtLeast(1L)
-            val published = PendingMediaWriter(
-                resolver = applicationContext.contentResolver,
-                persistPending = { snapshot ->
-                    store.update(id) { it.copy(pendingUri = snapshot?.pendingUri) }
-                },
-            ).publishFile(
-                output,
-                MediaWriteSpec(
-                    MediaStore.VOLUME_EXTERNAL_PRIMARY,
-                    MediaKind.Video,
-                    original.displayName,
-                    "video/mp4",
-                    "Movies/Lightforge",
-                ),
-                onProgress = { bytes ->
-                    update(id, VideoExportJobStatus.Running, VideoExportPhase.Publishing, 850 + (bytes * 100L / size).toInt())
-                },
-                onVerifying = {
-                    update(id, VideoExportJobStatus.Running, VideoExportPhase.Verifying, 970)
+                onRendered = { output ->
+                    publicationObservers[original.inputUri]?.invoke(original, output)
+                    requirePublicationAccess(id, original)
+                    update(id, VideoExportJobStatus.Running, VideoExportPhase.Publishing, 850)
                 },
                 beforePublish = { requirePublicationAccess(id, original) },
+                onPublishing = { copied, total ->
+                    update(id, VideoExportJobStatus.Running, VideoExportPhase.Publishing, 850 + (copied * 100L / total).toInt())
+                },
+                onVerifying = { update(id, VideoExportJobStatus.Running, VideoExportPhase.Verifying, 970) },
             )
             val completed = store.update(id) {
                 it.copy(
                     status = VideoExportJobStatus.Completed,
                     phase = VideoExportPhase.Completed,
                     progressPermille = 1000,
-                    outputUri = published.uri.toString(),
+                    outputUri = made.uri,
                     pendingUri = null,
-                    usedSoftwareCodec = exportResult.usedSoftwareCodec,
-                    usedEncoderFallback = exportResult.fallbackWarning != null,
-                    codecName = exportResult.videoEncoderName ?: exportResult.videoDecoderName,
+                    usedSoftwareCodec = made.result.usedSoftwareCodec,
+                    usedEncoderFallback = made.result.fallbackWarning != null,
+                    codecName = made.result.videoEncoderName ?: made.result.videoDecoderName,
                     error = null,
                 )
-            } ?: return Result.success()
-            notifications.notify(notificationId(id), completionNotification(completed))
-            return Result.success(workDataOf(OutputUriKey to published.uri.toString()))
-        } catch (cancelled: CancellationException) {
-            // Only the explicit store flag represents a user cancellation. WorkManager can also
-            // stop a CoroutineWorker when constraints or system scheduling change; treating that
-            // interruption as a completed user cancellation would permanently lose the export.
-            store.update(id, VideoExportJob::afterWorkerInterruption)
-            throw cancelled
-        } catch (failure: Throwable) {
-            val causes = generateSequence(failure) { it.cause }.toList()
-            // Users see a localized sentence; Media3's error code and causes stay in the log.
-            val message = applicationContext.getString(
-                if (causes.any { it is HdrVideoExportUnsupportedException }) R.string.video_export_hdr_unsupported
-                else R.string.video_export_failed,
-            )
-            val diagnostic = videoExportDiagnostic(failure, message)
-            Log.e("VideoExportWorker", "Video export $id failed: $diagnostic", failure)
-            val failed = store.update(id) {
-                it.copy(status = VideoExportJobStatus.Failed, error = message)
             }
-            if (failed != null) notifications.notify(notificationId(id), failureNotification(failed))
-            // A failed item must not cancel later dependants in the FIFO WorkManager chain.
-            return Result.success(Data.Builder().putString("error", message).build())
+            pendingWork.forget(PendingWorkKind.Video.key(id))
+            if (completed == null) return Result.success()
+            notifications.notify(notificationId(id), completionNotification(completed))
+            return Result.success(workDataOf(OutputUriKey to made.uri))
         } finally {
-            output.delete()
             UserHardwareWorkloadGate.release(lease)
             if (!UserHardwareWorkloadGate.isActive()) {
                 MlScheduler(applicationContext).resumeAfterUserWork()
@@ -464,6 +530,7 @@ class VideoExportWorker(context: Context, parameters: WorkerParameters) : Corout
         const val OutputUriKey = "video-export-output-uri"
         const val ExportTag = "video-export"
         const val QueueName = "video-export-fifo"
+        internal const val Tag = "VideoExportWorker"
         private const val ChannelId = "video-export"
         private const val CancellationPollMillis = 250L
     }

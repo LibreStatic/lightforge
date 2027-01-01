@@ -19,6 +19,9 @@ data class BackupScope(
     val albumIds: Set<Long> = emptySet(),
 )
 
+/** A folder offered as what to copy; [bucketId] is the MediaStore bucket id. */
+data class AlbumOption(val bucketId: Long, val name: String, val count: Int)
+
 data class BackupSchedule(
     val enabled: Boolean = false,
     val frequency: BackupFrequency = BackupFrequency.Manual,

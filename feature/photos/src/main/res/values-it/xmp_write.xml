@@ -1,18 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tags_rating_write_xmp">Scrivi nei file (XMP)</string>
-    <string name="xmp_confirm_title">Scrivere tag e valutazione nei file?</string>
-    <string name="xmp_confirm_body">I tag, la valutazione e la descrizione salvati di %1$d file JPEG verranno incorporati nei loro metadati XMP. Le altre proprietà XMP vengono mantenute e i file vengono riscritti dopo che il sistema ha chiesto il tuo permesso. Potrai annullare subito dopo.</string>
-    <string name="xmp_confirm_skipped">%1$d file non sono JPEG e resteranno invariati.</string>
+    <string name="tags_rating_write_xmp">Salva dentro i file</string>
+    <string name="xmp_confirm_title">Salvare tag e valutazione dentro i file delle foto?</string>
+    <plurals name="xmp_confirm_body">
+        <item quantity="one">Tag, valutazione e descrizione di %1$d foto JPEG verranno salvati dentro il file stesso. Le altre informazioni del file vengono conservate. Android chiederà prima il tuo permesso. Potrai annullare subito dopo.</item>
+        <item quantity="many">Tag, valutazione e descrizione di %1$d foto JPEG verranno salvati dentro i file stessi. Le altre informazioni dei file vengono conservate. Android chiederà prima il tuo permesso. Potrai annullare subito dopo.</item>
+        <item quantity="other">Tag, valutazione e descrizione di %1$d foto JPEG verranno salvati dentro i file stessi. Le altre informazioni dei file vengono conservate. Android chiederà prima il tuo permesso. Potrai annullare subito dopo.</item>
+    </plurals>
+    <plurals name="xmp_confirm_skipped">
+        <item quantity="one">%1$d file non è un JPEG e resterà com’è.</item>
+        <item quantity="many">%1$d file non sono JPEG e resteranno come sono.</item>
+        <item quantity="other">%1$d file non sono JPEG e resteranno come sono.</item>
+    </plurals>
     <string name="xmp_confirm_action">Scrivi</string>
     <string name="xmp_cancel">Annulla</string>
-    <string name="xmp_progress_title">Scrittura nei file</string>
+    <string name="xmp_progress_title">Salvataggio nei file</string>
     <string name="xmp_undo_progress_title">Ripristino dei file</string>
     <string name="xmp_progress">%1$d di %2$d</string>
     <string name="xmp_undo">Annulla</string>
-    <string name="xmp_result_written">Scritto in %1$d file</string>
-    <string name="xmp_result_restored">%1$d file ripristinati</string>
-    <string name="xmp_result_skipped">%1$d non supportati</string>
+    <plurals name="xmp_result_written">
+        <item quantity="one">Salvato in %1$d file</item>
+        <item quantity="many">Salvato in %1$d file</item>
+        <item quantity="other">Salvato in %1$d file</item>
+    </plurals>
+    <plurals name="xmp_result_restored">
+        <item quantity="one">Ripristinato %1$d file</item>
+        <item quantity="many">Ripristinati %1$d file</item>
+        <item quantity="other">Ripristinati %1$d file</item>
+    </plurals>
+    <string name="xmp_result_skipped">%1$d saltati</string>
     <string name="xmp_result_failed">%1$d non riusciti</string>
     <string name="xmp_result_none">Non è stato scritto nulla</string>
 </resources>

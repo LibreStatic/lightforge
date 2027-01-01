@@ -1,21 +1,21 @@
 <resources>
     <string name="pet_title">Mascotas</string>
     <string name="pet_back">Volver</string>
-    <string name="pet_explanation">Reconoce gatos y perros individuales localmente. Revisa las sugerencias de similitud. Las fotos quedan en el dispositivo.</string>
-    <string name="pet_download">Descargar modelos (58 MB)</string>
-    <string name="pet_download_progress">Descargando modelos: %1$d de %2$d MB</string>
+    <string name="pet_explanation">Reconoce a tus gatos y perros en este dispositivo. La app solo sugiere coincidencias y tú decides. Las fotos nunca salen del teléfono.</string>
+    <string name="pet_download">Descargar archivos (58 MB)</string>
+    <string name="pet_download_progress">Descargando: %1$d de %2$d MB</string>
     <string name="pet_download_queued">Iniciando la descarga…</string>
     <string name="pet_download_waiting_network">En pausa: esperando conexión</string>
     <string name="pet_download_waiting_wifi">En pausa: esperando Wi-Fi</string>
-    <string name="pet_download_waiting_battery">En pausa: batería por debajo del mínimo de análisis</string>
+    <string name="pet_download_waiting_battery">En pausa: batería demasiado baja</string>
     <string name="pet_download_cancel">Cancelar descarga</string>
-    <string name="pet_import">Importar ZIP verificado</string>
+    <string name="pet_import">Usar un archivo que ya tengo</string>
     <string name="pet_enable">Activar reconocimiento</string>
     <string name="pet_remove">Eliminar datos de mascotas</string>
-    <string name="pet_remove_detail">Elimina nombres, grupos, vectores e historial de mascotas. Conserva las fotos originales y las personas.</string>
+    <string name="pet_remove_detail">Elimina todos los nombres, grupos e historial de deshacer de las mascotas. Tus fotos y personas no cambian.</string>
     <string name="pet_confirm">Confirmar</string>
     <string name="pet_cancel">Cancelar</string>
-    <string name="pet_analyze">Analizar fotos locales</string>
+    <string name="pet_analyze">Buscar mascotas en mis fotos</string>
     <string name="pet_cancel_analysis">Cancelar análisis</string>
     <string name="pet_progress">%1$s · %2$s</string>
     <plurals name="pet_progress_photos">
@@ -28,12 +28,12 @@
         <item quantity="many">%d animales</item>
         <item quantity="other">%d animales</item>
     </plurals>
-    <string name="pet_error">La operación falló o cambió la biblioteca. Actualiza e inténtalo otra vez.</string>
+    <string name="pet_error">Algo salió mal o tus fotos cambiaron. Actualiza y vuelve a intentarlo.</string>
     <string name="pet_groups">Grupos</string>
-    <string name="pet_unassigned">Revisar sin asignar</string>
+    <string name="pet_unassigned">Aún sin grupo</string>
     <string name="pet_excluded">Excluidas</string>
-    <string name="pet_all">Todas las observaciones</string>
-    <string name="pet_refresh">Actualizar / primera página</string>
+    <string name="pet_all">Todas las fotos de mascotas</string>
+    <string name="pet_refresh">Actualizar</string>
     <string name="pet_name">Nombre de mascota</string>
     <string name="pet_create">Crear grupo</string>
     <string name="pet_rename">Renombrar</string>
@@ -44,16 +44,16 @@
     <string name="pet_undo">Deshacer última edición</string>
     <string name="pet_cat">Gato</string>
     <string name="pet_dog">Perro</string>
-    <string name="pet_uncertain">Revisar especie</string>
+    <string name="pet_uncertain">¿Gato o perro? Revísalo</string>
     <string name="pet_set_cat">Confirmar selección como gatos</string>
     <string name="pet_set_dog">Confirmar selección como perros</string>
     <string name="pet_suggest">Buscar grupos similares</string>
     <string name="pet_accept">Asignar a este grupo</string>
     <string name="pet_similarity">Similitud %1$.3f · requiere revisión</string>
-    <string name="pet_no_items">No hay elementos en esta página</string>
+    <string name="pet_no_items">Aún no hay nada aquí</string>
     <string name="pet_open_group">Abrir grupo</string>
-    <string name="pet_model_ready">Modelos locales verificados instalados</string>
-    <string name="pet_leave">Salir cancela la operación actual. Conserva el análisis de fotos ya completado.</string>
+    <string name="pet_model_ready">Los archivos del reconocimiento de mascotas están listos</string>
+    <string name="pet_leave">Salir detiene lo que está en marcha. Las fotos ya analizadas se conservan.</string>
     <plurals name="pet_skipped">
         <item quantity="one">%d foto no se pudo leer y se omitió</item>
         <item quantity="many">%d fotos no se pudieron leer y se omitieron</item>
@@ -82,12 +82,21 @@
         <item quantity="many">Analizando… %1$d de %2$d fotos</item>
         <item quantity="other">Analizando… %1$d de %2$d fotos</item>
     </plurals>
-    <string name="pet_analysis_waiting">El análisis espera a que haya carga o a que el dispositivo se enfríe</string>
+    <string name="pet_analysis_waiting">Esperando a que el teléfono se cargue o se enfríe</string>
     <string name="pet_empty_none">Aún no se detectaron mascotas. El análisis continúa en segundo plano.</string>
     <plurals name="pet_empty_unassigned">
-        <item quantity="one">%d foto con una mascota sin agrupar</item>
-        <item quantity="many">%d fotos con mascotas sin agrupar</item>
-        <item quantity="other">%d fotos con mascotas sin agrupar</item>
+        <item quantity="one">%d mascota sin agrupar</item>
+        <item quantity="many">%d mascotas sin agrupar</item>
+        <item quantity="other">%d mascotas sin agrupar</item>
     </plurals>
     <string name="pet_empty_review">Revisar</string>
+    <string name="pet_ok">Aceptar</string>
+    <string name="pet_species_question">¿Es un gato o un perro?</string>
+    <string name="pet_species_known_cat">Una de las fotos elegidas ya está marcada como gato.</string>
+    <string name="pet_species_known_dog">Una de las fotos elegidas ya está marcada como perro.</string>
+    <string name="pet_why_not_free">Algunas ya están en un grupo o excluidas. Elige solo fotos que aún no tengan grupo.</string>
+    <string name="pet_why_cats_and_dogs">Elegiste gatos y perros. Un grupo es de un solo animal, así que elige solo gatos o solo perros.</string>
+    <string name="pet_why_same_photo">Dos están en la misma foto, así que son animales distintos. Elige solo uno.</string>
+    <string name="pet_why_pick_one">Elige un solo animal para buscar grupos similares.</string>
+    <string name="pet_why_species_unknown">Primero indica si es un gato o un perro: abre el menú ⋮ y elige.</string>
 </resources>

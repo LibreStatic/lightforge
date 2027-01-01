@@ -78,6 +78,32 @@ class TimelineDensityStateTest {
     }
 
     @Test
+    fun anotherScreenStartsFromItsOwnColumns() {
+        val state = TimelineDensityState(0, 0, 0)
+        state.seedFromPreferredColumns(columns = 3, widthDp = 393, screen = "outside")
+        assertTrue(state.changeDensity(delta = 1, anchorIndex = 0))
+        assertEquals(4, state.columns(393))
+        // Unfolding must neither carry the pinch over nor count as one, or it would be stored for the inside.
+        state.seedFromPreferredColumns(columns = null, widthDp = 811, screen = "inside")
+        assertFalse(state.userAdjusted)
+        assertEquals(adaptiveDensityColumns(811)[1], state.columns(811))
+        state.seedFromPreferredColumns(columns = 4, widthDp = 393, screen = "outside")
+        assertEquals(4, state.columns(393))
+    }
+
+    @Test
+    fun aPinchedCountSurvivesRotation() {
+        val state = TimelineDensityState(0, 0, 0)
+        state.seedFromPreferredColumns(columns = null, widthDp = 393, screen = "outside")
+        assertTrue(state.changeDensity(delta = 1, anchorIndex = 0))
+        state.seedFromPreferredColumns(columns = 4, widthDp = 852, screen = "outside")
+        assertEquals(4, state.columns(852))
+        // The next pinch goes on from the nearest level of the new width.
+        assertTrue(state.changeDensity(delta = 1, anchorIndex = 0))
+        assertTrue(state.columns(852) > 4)
+    }
+
+    @Test
     fun changeDensityCanReachTwoColumnFloorAndStopThere() {
         val state = TimelineDensityState(0, 0, 0)
         assertFalse(state.changeDensity(delta = -1, anchorIndex = 0))
@@ -147,5 +173,28 @@ class TimelineDensityStateTest {
 
         assertEquals(42, state.anchorIndex)
         assertEquals(37, state.resolveRestoreIndex { key -> if (key == "media:sd:42") 37 else null })
+    }
+
+    @Test
+    fun foldingAgainAndAgainStaysAroundTheSamePhoto() {
+        val state = TimelineDensityState(0, 0, 0)
+        state.prepareColumnChange(columns = 3, index = 0, stableKey = null)
+        // Unfolded with photo 100 first: five columns put it inside the row that starts at 98.
+        state.prepareColumnChange(columns = 5, index = 100, stableKey = "photo:100", lastIndex = 117)
+        state.completeAnchorRestore(index = 100, offset = 0)
+        state.observeAnchor(index = 98, offset = 0)
+        state.prepareColumnChange(columns = 3, index = 98, stableKey = "photo:98", lastIndex = 130)
+        assertEquals(100, state.anchorIndex)
+        assertEquals(100, state.resolveRestoreIndex { if (it == "photo:100") 100 else null })
+        state.completeAnchorRestore(index = 100, offset = 0)
+
+        // Once the person scrolls, what is in sight counts.
+        state.releaseHeldAnchor()
+        state.prepareColumnChange(columns = 5, index = 99, stableKey = null, lastIndex = 117)
+        assertEquals(99, state.anchorIndex)
+        state.completeAnchorRestore(index = 99, offset = 0)
+        // Nor does it when it is no longer in sight.
+        state.prepareColumnChange(columns = 3, index = 300, stableKey = null, lastIndex = 320)
+        assertEquals(300, state.anchorIndex)
     }
 }

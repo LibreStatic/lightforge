@@ -36,6 +36,8 @@ object SelectionStateCodec {
                 exclusions = selection.exclusions.sortedWith(MediaKeyOrder).map { it.saved() },
             ),
         )
+        // This form is only for the device.
+        is SelectionSpec.Everywhere -> save(selection.device)
     }
 
     fun restore(state: SelectionSavedState): SelectionSpec {

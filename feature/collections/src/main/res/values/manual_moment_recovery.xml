@@ -1,13 +1,13 @@
 <resources>
     <string name="manual_recovery_committed">This memory was already saved</string>
-    <string name="manual_recovery_missing">The memory wasn’t saved</string>
-    <string name="manual_recovery_conflict">This draft is different from the saved memory</string>
+    <string name="manual_recovery_missing">The memory couldn’t be saved</string>
+    <string name="manual_recovery_conflict">Another version of this memory is already saved</string>
     <string name="manual_recovery_unavailable">We couldn’t check if it was saved</string>
     <string name="manual_recovery_dismiss_info">Your photos won’t be deleted</string>
     <string name="manual_recovery_open">Open memory</string>
     <string name="manual_recovery_retry">Save now</string>
     <string name="manual_recovery_check">Try again</string>
-    <string name="manual_recovery_dismiss">Discard draft</string>
+    <string name="manual_recovery_dismiss">Discard</string>
     <string name="manual_recovery_later">Later</string>
     <string name="manual_recovery_untitled">Untitled memory</string>
     <plurals name="manual_recovery_photo_count"><item quantity="one">%1$d photo</item><item quantity="other">%1$d photos</item></plurals>

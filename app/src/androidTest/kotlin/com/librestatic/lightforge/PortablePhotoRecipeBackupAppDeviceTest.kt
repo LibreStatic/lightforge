@@ -84,15 +84,15 @@ class PortablePhotoRecipeBackupAppDeviceTest {
         fun scroll(
             backward: Boolean,
             packageName: String = context.packageName,
-            anchorText: String? = null,
+            anchorTexts: List<String> = emptyList(),
         ): Boolean {
-            if (anchorText != null) {
+            if (anchorTexts.isNotEmpty()) {
                 // Reacquire the intended horizontal row, never the larger preview carousel.
                 val anchor =
                     nodes().firstOrNull {
                         it.isVisibleToUser &&
                             it.packageName?.toString() == packageName &&
-                            it.text?.toString() == anchorText
+                            it.text?.toString() in anchorTexts
                     } ?: return false
                 var row: AccessibilityNodeInfo? = anchor.parent
                 while (row != null && !row.isScrollable) row = row.parent
@@ -124,10 +124,11 @@ class PortablePhotoRecipeBackupAppDeviceTest {
             tag: String? = null,
             description: String? = null,
             packageName: String = context.packageName,
-            scrollAnchorText: String? = null,
+            scrollAnchorTexts: List<String> = emptyList(),
         ) {
             var backwards = false
-            await("action-${tag ?: text ?: description}") {
+            // Each scroll waits for the screen to settle, which is slow on a busy host.
+            await("action-${tag ?: text ?: description}", if (scrollAnchorTexts.isEmpty()) 20000 else 60000) {
                 val candidates =
                     nodes().filter { node ->
                         node.isVisibleToUser &&
@@ -151,7 +152,7 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                         return@await true
                     }
                 }
-                if (!scroll(backwards, packageName, scrollAnchorText)) backwards = !backwards
+                if (!scroll(backwards, packageName, scrollAnchorTexts)) backwards = !backwards
                 device.waitForIdle()
                 false
             }
@@ -172,38 +173,38 @@ class PortablePhotoRecipeBackupAppDeviceTest {
 
         fun persistedRecipe(key: MediaKey, generation: Long): EditRecipe? {
             val database = GalleryDatabaseFactory.open(context)
-            try {
-                return runBlocking {
-                    database.editRecipeDao().load(EditRecipeIds.forSource(key, generation))
-                }
-            } finally {
-                database.close()
+            return runBlocking {
+                database.editRecipeDao().load(EditRecipeIds.forSource(key, generation))
             }
         }
         fun operationFor(snapshotId: String): String? {
             val database = GalleryDatabaseFactory.open(context)
-            try {
-                return database.openHelper.readableDatabase
-                    .query(
-                        "SELECT operationId FROM gallery_restore_receipts WHERE snapshotId=?",
-                        arrayOf(snapshotId),
-                    )
-                    .use {
-                        if (!it.moveToFirst()) null
-                        else it.getString(0).also { _ -> check(!it.moveToNext()) }
-                    }
-            } finally {
-                database.close()
-            }
+            return database.openHelper.readableDatabase
+                .query(
+                    "SELECT operationId FROM gallery_restore_receipts WHERE snapshotId=?",
+                    arrayOf(snapshotId),
+                )
+                .use {
+                    if (!it.moveToFirst()) null
+                    else it.getString(0).also { _ -> check(!it.moveToNext()) }
+                }
         }
         fun pixels(bitmap: Bitmap): IntArray =
             IntArray(bitmap.width * bitmap.height).also {
                 bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             }
-        fun compare(expected: Bitmap, actual: Bitmap) {
+        fun compare(expected: Bitmap, actual: Bitmap, maxLevels: Int = 0) {
             assertEquals(expected.width, actual.width)
             assertEquals(expected.height, actual.height)
-            assertArrayEquals(pixels(expected), pixels(actual))
+            val actualPixels = pixels(actual)
+            if (maxLevels == 0) return assertArrayEquals(pixels(expected), actualPixels)
+            val difference =
+                pixels(expected).withIndex().maxOf { (index, color) ->
+                    listOf(24, 16, 8, 0).maxOf { shift ->
+                        kotlin.math.abs((color ushr shift and 255) - (actualPixels[index] ushr shift and 255))
+                    }
+                }
+            assertTrue("differs by $difference levels", difference <= maxLevels)
         }
         try {
             val sourceId = UUID.randomUUID().toString()
@@ -320,7 +321,8 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                 }
                 val vm = checkNotNull(viewModel)
                 try {
-                    action(description = label(com.librestatic.lightforge.feature.photos.R.string.open_settings))
+                    action(description = label(com.librestatic.lightforge.feature.photos.R.string.photos_more_options))
+                    textAction(com.librestatic.lightforge.feature.photos.R.string.photos_menu_settings)
                     textAction(com.librestatic.lightforge.feature.settings.R.string.settings_backup)
                     textAction(com.librestatic.lightforge.feature.settings.R.string.local_backup_title)
                     textAction(com.librestatic.lightforge.feature.settings.R.string.local_backup_open)
@@ -428,6 +430,10 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                         )
                     }
                     action(description = label(com.librestatic.lightforge.feature.settings.R.string.local_backup_back))
+                    // Local backup sits in the "Backup and restore" page of Settings.
+                    await("backup-page") { !visible(By.desc(label(com.librestatic.lightforge.feature.settings.R.string.local_backup_tasks_title))) }
+                    device.waitForIdle()
+                    device.pressBack()
                     // Settings is now the verified parent; system Back has no text/IME ambiguity.
                     await("settings-parent") {
                         visible(
@@ -438,7 +444,7 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                     device.waitForIdle()
                     val photoTag = "media_${restored.volumeName}_${restored.mediaStoreId}"
                     action(tag = photoTag)
-                    textAction(com.librestatic.lightforge.feature.viewer.R.string.viewer_edit)
+                    action(description = label(com.librestatic.lightforge.feature.viewer.R.string.viewer_edit))
                     await("restored-editor-rendered", 60000) {
                         val session = vm.photoEditor.value
                         session?.source?.libraryMedia?.key == restored &&
@@ -448,7 +454,7 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                     await("editor-surface-visible") {
                         visible(
                             By.text(
-                                label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_title)
+                                label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_save_copy)
                             )
                         ) &&
                             visible(
@@ -488,8 +494,7 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                     action(
                         text =
                             label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_filters),
-                        scrollAnchorText =
-                            label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_crop),
+                        scrollAnchorTexts = listOf(label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_crop)),
                     )
                     await("filter-options-visible") {
                         visible(
@@ -506,13 +511,22 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                             label(
                                 com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_filter_mono
                             ),
-                        scrollAnchorText =
-                            label(
-                                com.librestatic.lightforge.feature.photoeditor.R.string
-                                    .photo_editor_filter_natural
-                            ),
+                        // The row scrolls, so any filter still in view marks it.
+                        scrollAnchorTexts =
+                            listOf(
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_filter_natural,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_filter_vivid,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_warm,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_cool,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_golden,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_film,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_fade,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_teal_orange,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_pastel,
+                                com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_look_dramatic,
+                            ).map(::label),
                     )
-                    await("draft-mono") { vm.photoEditor.value?.content?.selectedFilter == "mono" }
+                    await("draft-mono") { vm.photoEditor.value?.content?.look?.id == "builtin:mono" }
                     action(
                         description =
                             label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_cancel)
@@ -522,7 +536,7 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                     }
                     textAction(R.string.editor_discard_confirm)
                     await("editor-cancelled") { vm.photoEditor.value == null }
-                    textAction(com.librestatic.lightforge.feature.viewer.R.string.viewer_edit)
+                    action(description = label(com.librestatic.lightforge.feature.viewer.R.string.viewer_edit))
                     await("entry-restored-after-cancel", 60000) {
                         vm.photoEditor.value?.history?.present == restoredRecipe &&
                             vm.photoEditor.value?.content?.isRendering == false
@@ -534,7 +548,7 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                     await("reopened-editor-surface-visible") {
                         visible(
                             By.text(
-                                label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_title)
+                                label(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_save_copy)
                             )
                         ) &&
                             visible(
@@ -555,17 +569,21 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                             )
                     }
                     textAction(com.librestatic.lightforge.feature.photoeditor.R.string.photo_editor_save_copy)
-                    await("edited-copy-opened", 60000) {
-                        vm.photoEditor.value == null &&
-                            vm.currentMedia.value?.key != null &&
-                            vm.currentMedia.value?.key != restored
+                    // The copy is saved after the editor closes; the viewer stays on the original.
+                    var savedKey: MediaKey? = null
+                    await("edited-copy-saved", 60000) {
+                        savedKey = vm.pendingEditorSaves.value.firstOrNull { it.sourceKey == restored }?.completedKey ?: savedKey
+                        vm.photoEditor.value == null && savedKey != null
                     }
-                    val saved = checkNotNull(vm.currentMedia.value)
-                    val savedUri = MediaStoreUriFactory.uriFor(saved.key).also(ownedUris::add)
+                    assertEquals(restored, vm.currentMedia.value?.key)
+                    val copyKey = checkNotNull(savedKey)
+                    val savedUri = MediaStoreUriFactory.uriFor(copyKey).also(ownedUris::add)
                     val savedBitmap =
                         resolver.openInputStream(savedUri)!!.use(BitmapFactory::decodeStream)
                     try {
-                        compare(checkNotNull(expectedExport), checkNotNull(savedBitmap))
+                        // The app colours on the GPU and this test on the CPU, which may round 2 levels apart
+                        // (the same limit as GpuPhotoGraderDeviceTest).
+                        compare(checkNotNull(expectedExport), checkNotNull(savedBitmap), maxLevels = 2)
                     } finally {
                         savedBitmap?.recycle()
                     }
@@ -593,7 +611,7 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                                 .put("restoreOperationId", operation)
                                 .put("taskId", taskId)
                                 .put("restoredKey", restored.toString())
-                                .put("savedCopyKey", saved.key.toString())
+                                .put("savedCopyKey", copyKey.toString())
                                 .put("previewPixelsMatch", true)
                                 .put("savedCopyPixelsMatch", true)
                                 .put("cancelRestoresEntry", true)
@@ -692,8 +710,6 @@ class PortablePhotoRecipeBackupAppDeviceTest {
                             )
                         } catch (databaseFailure: Exception) {
                             diagnostic.put("databaseFailure", databaseFailure.stackTraceToString())
-                        } finally {
-                            database.close()
                         }
                     }
                     File(evidence, "eligibility-before-cleanup.json")

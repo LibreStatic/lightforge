@@ -82,6 +82,7 @@ fun mergeAdvancedOverlay(
                         coverMediaStoreId = group.coverMediaStoreId,
                         isAvailable = true,
                         isHidden = group.folderHidden,
+                        maxModifiedMillis = group.maxSortMillis,
                     ),
                 ),
             )
@@ -148,5 +149,6 @@ private fun FolderStats.mergedWith(other: FolderStats): FolderStats {
         isAvailable = isAvailable || other.isAvailable,
         isHidden = isHidden || other.isHidden,
         isEmptyDirectory = isEmptyDirectory && other.isEmptyDirectory,
+        maxModifiedMillis = maxOf(maxModifiedMillis, other.maxModifiedMillis),
     )
 }

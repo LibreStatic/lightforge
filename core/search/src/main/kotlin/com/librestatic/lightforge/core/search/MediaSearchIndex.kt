@@ -50,16 +50,20 @@ interface MediaSearchIndex : Closeable {
     }
 }
 
-class AppSearchMediaIndex(
+class AppSearchMediaIndex internal constructor(
     context: Context,
-    private val databaseName: String = MediaSearchIndex.DefaultDatabase,
+    private val databaseName: String,
+    private val openSession: (LocalSearchSession, String) -> androidx.appsearch.app.AppSearchSession,
 ) : MediaSearchIndex {
+    constructor(context: Context, databaseName: String = MediaSearchIndex.DefaultDatabase) :
+        this(context, databaseName, { owner, name -> owner.open(name).get(30, TimeUnit.SECONDS) })
+
     private val owner = LocalSearchSession(context.applicationContext)
     private val mutex = Mutex()
     private var session: androidx.appsearch.app.AppSearchSession? = null
 
     override suspend fun ensureSchema(forceOverride: Boolean) {
-        withSession { active ->
+        mutate { active ->
             active.setSchemaAsync(owner.schemaRequest(forceOverride)).get(30, TimeUnit.SECONDS)
         }
     }
@@ -67,7 +71,7 @@ class AppSearchMediaIndex(
     override suspend fun put(documents: List<MediaSearchDocument>) {
         require(documents.size <= MediaSearchIndex.MaxBatchSize)
         if (documents.isEmpty()) return
-        withSession { active ->
+        mutate { active ->
             val request = PutDocumentsRequest.Builder()
                 .addGenericDocuments(documents.map(MediaSearchDocument::genericDocument))
                 .build()
@@ -78,7 +82,7 @@ class AppSearchMediaIndex(
     override suspend fun remove(keys: List<MediaKey>) {
         require(keys.size <= MediaSearchIndex.MaxBatchSize)
         if (keys.isEmpty()) return
-        withSession { active ->
+        mutate { active ->
             keys.groupBy(MediaKey::volumeName).forEach { (volume, volumeKeys) ->
                 val request = RemoveByDocumentIdRequest.Builder(namespace(volume))
                     .addIds(volumeKeys.map(MediaKey::documentId))
@@ -90,7 +94,7 @@ class AppSearchMediaIndex(
     }
 
     override suspend fun purgeVolume(volumeName: String) {
-        withSession { active ->
+        mutate { active ->
             active.removeAsync(
                 "",
                 SearchSpec.Builder().addFilterNamespaces(namespace(volumeName)).build(),
@@ -99,7 +103,7 @@ class AppSearchMediaIndex(
     }
 
     override suspend fun clear() {
-        withSession { active ->
+        mutate { active ->
             active.removeAsync("", SearchSpec.Builder().build()).get(30, TimeUnit.SECONDS)
         }
     }
@@ -116,12 +120,30 @@ class AppSearchMediaIndex(
     private suspend fun <T> withSession(block: (androidx.appsearch.app.AppSearchSession) -> T): T =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                val active = session ?: owner.open(databaseName).get(30, TimeUnit.SECONDS).also {
+                val active = session ?: openSession(owner, databaseName).also {
+                    // Opening may have repaired files left behind by a killed process; keep the repair.
+                    it.flush()
                     session = it
                 }
                 block(active)
             }
         }
+
+    /**
+     * AppSearch only writes the document log's own checksum after a put or remove. Without an explicit
+     * flush, a force-stop leaves the term index files stale and every later start rebuilds them.
+     * Callers may acknowledge the change once this returns.
+     */
+    private suspend fun mutate(block: (androidx.appsearch.app.AppSearchSession) -> Unit) {
+        withSession { active ->
+            block(active)
+            active.flush()
+        }
+    }
+
+    private fun androidx.appsearch.app.AppSearchSession.flush() {
+        requestFlushAsync().get(60, TimeUnit.SECONDS)
+    }
 
     private fun AppSearchBatchResult<String, Void>.requireSuccess(operation: String, ignoreNotFound: Boolean = false) {
         val failed = if (ignoreNotFound) failures.filterValues { it.resultCode != AppSearchResult.RESULT_NOT_FOUND } else failures

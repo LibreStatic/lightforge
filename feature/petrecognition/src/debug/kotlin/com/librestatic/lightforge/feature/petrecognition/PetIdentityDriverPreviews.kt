@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.thumbnail.FakeThumbnailSource
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
@@ -29,6 +31,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Composable
 fun PetIdentityPreview() = PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository() })
 
+/** No photo of the pets can be read. */
+@Composable
+fun PetIdentityBrokenPreview() = PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository() }, picture = { null })
+
 /** Groups tab with nothing grouped and nothing to suggest: the empty state explains what to do next. */
 @Composable
 fun PetIdentityEmptyPreview() = PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository(grouped = false) })
@@ -41,8 +47,18 @@ fun PetIdentityNoModelsPreview() = PetIdentityPreviewHost(installed = false, rep
 @Composable
 fun PetIdentityManyGroupsPreview() = PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository(extraGroups = 7) })
 
+/** The detailed view: open "All pet photos" to see names and dates under the tiles. */
 @Composable
-private fun PetIdentityPreviewHost(installed: Boolean, repository: () -> PetIdentityRepository) {
+fun PetIdentityDetailsPreview() = CompositionLocalProvider(LocalThumbnailTileSettings provides ThumbnailTileSettings(showDetails = true)) {
+    PetIdentityPreviewHost(installed = true, repository = { PreviewPetRepository(extraGroups = 7) })
+}
+
+@Composable
+private fun PetIdentityPreviewHost(
+    installed: Boolean,
+    repository: () -> PetIdentityRepository,
+    picture: (PetObservationCard) -> android.graphics.Bitmap? = ::fakePetBitmap,
+) {
     val context = LocalContext.current
     val repo = remember {
         // The screen observes WorkManager for model downloads; Robolectric does not initialize it.
@@ -52,7 +68,7 @@ private fun PetIdentityPreviewHost(installed: Boolean, repository: () -> PetIden
     }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalPetObservationBitmap provides ::fakePetBitmap) {
+            CompositionLocalProvider(LocalPetObservationBitmap provides picture) {
                 PetIdentityContent(repository = repo, onBack = {})
             }
         }

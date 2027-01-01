@@ -348,7 +348,7 @@ fun LocalSharingContent(
         items(transfers, key = { "transfer-${it.id}" }) { t ->
             Card(Modifier.testTag("peer-task-${t.id}")) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${t.id.take(8)} · ${stringResource(peerStatusText(t.status))}")
+                    Text(stringResource(peerStatusText(t.status)))
                     Text(
                         stringResource(
                             R.string.peer_progress,
@@ -474,7 +474,7 @@ fun LocalSharingContent(
                         Column(Modifier.padding(vertical = 8.dp)) {
                             Text(entry.name)
                             Text(
-                                "${Formatter.formatShortFileSize(context, entry.bytes)} · ${entry.sha256.take(16)}",
+                                Formatter.formatShortFileSize(context, entry.bytes),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             importItems

@@ -1,5 +1,7 @@
 package com.librestatic.lightforge.feature.photoeditor
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.librestatic.lightforge.core.designsystem.sidewaysFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,7 +19,8 @@ import com.librestatic.lightforge.core.designsystem.GallerySpacing
 /** Actions tab: the experimental eraser and cut-out as a carousel of sub-tools. */
 @Composable
 internal fun ActionsTools(selected: PhotoEditorTool, onSelect: (PhotoEditorTool) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+    val rowState = rememberLazyListState()
+    LazyRow(Modifier.sidewaysFade(rowState), rowState, horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
         item {
             PhotoToolTile(
                 icon = GalleryIcons.Cleanup,
@@ -39,9 +42,9 @@ internal fun ActionsTools(selected: PhotoEditorTool, onSelect: (PhotoEditorTool)
     }
 }
 
-/** More tab: hand the photo to another editor app. */
+/** More tab: hand the photo to another editor app, and how the photo moves on the screen. */
 @Composable
-internal fun MoreControls(onOpenWith: (() -> Unit)?) {
+internal fun MoreControls(onOpenWith: (() -> Unit)?, freeMove: PhotoFreeMove) {
     androidx.compose.material3.Text(
         stringResource(R.string.photo_editor_open_with_body),
         style = MaterialTheme.typography.bodyMedium,
@@ -52,4 +55,5 @@ internal fun MoreControls(onOpenWith: (() -> Unit)?) {
             Text(stringResource(R.string.photo_editor_open_with))
         }
     }
+    FreeMoveSetting(freeMove)
 }

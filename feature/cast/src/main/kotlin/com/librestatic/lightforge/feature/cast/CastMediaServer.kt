@@ -54,7 +54,10 @@ class CastMediaServer(
     private val bindAddress: InetAddress,
     private val maxConnections: Int = 8,
     private val readTimeoutMs: Int = 15_000,
-    private val writeTimeoutMs: Int = 30_000,
+    /** A paused TV stops reading without closing; cutting it off sooner makes it fail when playback goes on. */
+    private val writeTimeoutMs: Int = 60 * 60_000,
+    /** When every connection is taken, one that has not been read for this long gives way to a new one. */
+    private val idleBeforeEvictionMs: Long = 2_000,
     private val headerDeadlineMs: Long = 10_000,
     private val maxHeaderBytes: Int = 16 * 1024,
 ) : CastRegistry, Closeable {
@@ -126,6 +129,19 @@ class CastMediaServer(
         }
     }
 
+    /** After several jumps a TV can leave old connections open and unread; the oldest one makes room. */
+    private fun evictIdlest() {
+        val now = System.nanoTime()
+        val idlest = connections
+            .mapNotNull { c -> c.writeStartedAt.takeIf { it != 0L }?.let { c to now - it } }
+            .maxByOrNull { it.second } ?: return
+        if (idlest.second / 1_000_000 < idleBeforeEvictionMs) return
+        abort(idlest.first.socket)
+        // Its thread notices the closed socket and frees the place.
+        var checks = 0
+        while (active.get() >= maxConnections && checks++ < 20) Thread.sleep(10)
+    }
+
     /** Resets the connection so a peer that stopped reading cannot keep buffered data alive. */
     private fun abort(socket: Socket) {
         runCatching { socket.setSoLinger(true, 0) }
@@ -160,6 +176,7 @@ class CastMediaServer(
                 runCatching { client.close() }
                 continue
             }
+            if (active.get() >= maxConnections) evictIdlest()
             if (active.incrementAndGet() > maxConnections) {
                 active.decrementAndGet()
                 runCatching {

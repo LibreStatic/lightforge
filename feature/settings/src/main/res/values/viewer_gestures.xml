@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tap_sides">Tap the sides to change photo</string>
+    <string name="settings_tap_sides_summary">A tap near the left or right side of the screen shows the previous or next photo or video.</string>
+    <string name="settings_one_to_one_zoom">Double tap twice for real size</string>
+    <string name="settings_one_to_one_zoom_summary">The first double tap zooms in, the second shows the photo at its real size and the third goes back.</string>
+    <string name="settings_one_finger_zoom">Zoom with one finger</string>
+    <string name="settings_one_finger_zoom_summary">Double tap, keep your finger down and move it up or down.</string>
+    <string name="settings_video_tap_times">Tap the times of a video to skip</string>
+    <string name="settings_video_tap_times_summary">Tap the current time of a video to go back, or its total time to go forward.</string>
+    <string name="settings_video_drag_seek">Drag sideways to move through a video</string>
+    <string name="settings_video_drag_seek_summary">While this is on, a sideways swipe on a video does not change to another one. Tap the sides or use the strip instead.</string>
+    <string name="settings_summary_tap_sides">Side taps</string>
+</resources>

@@ -1,13 +1,11 @@
 package com.librestatic.lightforge
 
-import android.Manifest
 import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import com.librestatic.lightforge.core.preferences.GallerySettingsRepository
@@ -45,8 +43,7 @@ class ImportAttachActivity : Activity() {
             }
         } ?: false
         val manager = context.getSystemService(NotificationManager::class.java)
-        val allowed = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
-            manager.areNotificationsEnabled()
+        val allowed = manager.areNotificationsEnabled()
         val open = systemDestinationIntent(context, DestinationImport)
         when (attachOffer(enabled, allowed)) {
             AttachOffer.Nothing -> Unit

@@ -1,19 +1,25 @@
 package com.librestatic.lightforge.core.data
 
+import com.librestatic.lightforge.core.database.AudioDao
 import com.librestatic.lightforge.core.database.FolderSummaryRow
 import com.librestatic.lightforge.core.database.LibraryDao
+import com.librestatic.lightforge.core.model.AudioKind
 import com.librestatic.lightforge.core.model.folders.FolderNode
+import com.librestatic.lightforge.core.model.folders.FolderPicture
 import com.librestatic.lightforge.core.model.folders.FolderStats
 import com.librestatic.lightforge.core.model.folders.FolderTree
 import com.librestatic.lightforge.core.model.folders.NaturalNameOrder
 import com.librestatic.lightforge.core.model.folders.buildFolderForest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -24,8 +30,20 @@ import kotlinx.coroutines.withContext
 class FolderTreeRepository(
     private val dao: LibraryDao,
     private val debounceMillis: Long = 300,
+    private val audio: AudioDao? = null,
 ) {
-    fun observeFolderTree(): Flow<FolderTree> = observeFolderTree(dao.folderSummaries(), debounceMillis)
+    /** The counts leave out the [hidden] items, which the folder grids no longer show. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeFolderTree(
+        hidden: Flow<Set<com.librestatic.lightforge.core.model.MediaKey>> = kotlinx.coroutines.flow.flowOf(emptySet()),
+        /** The kinds of audio that count too; none while audio is not shown. */
+        audioKinds: Flow<Set<AudioKind>> = kotlinx.coroutines.flow.flowOf(emptySet()),
+    ): Flow<FolderTree> {
+        val sounds = audioKinds.distinctUntilChanged().flatMapLatest { kinds ->
+            if (audio == null || kinds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList()) else audio.folderSummaries(kinds.map { it.key })
+        }
+        return observeFolderTree(combine(dao.folderSummariesWithout(hidden), sounds) { photos, more -> photos + more }, debounceMillis)
+    }
 
     /** The keys among [keys] that the library lists, so the explorer does not count an on-disk row twice. */
     suspend fun libraryKeysAmong(keys: Collection<com.librestatic.lightforge.core.model.MediaKey>) =
@@ -84,10 +102,18 @@ private fun FolderNode<FolderSummaryRow>.mapStats(): FolderNode<FolderStats> = F
             maxSortMillis = it.maxSortMillis,
             coverMediaStoreId = it.coverMediaStoreId,
             isAvailable = it.isAvailable,
+            maxModifiedMillis = it.maxModifiedSeconds * 1_000,
+            newest = it.pictures(),
         )
     },
     children = children.map { it.mapStats() },
 )
+
+private fun FolderSummaryRow.pictures(): List<FolderPicture> =
+    FolderPicture.newest(
+        newestItems.orEmpty().split(',').filter { it.isNotEmpty() }
+            .map { FolderPicture(it.substringBefore(':').toLong(), it.substringAfter(':').toLong()) },
+    )
 
 /** Two raw groups that normalise to one path (for example "A\\B" and "A/B/") are one folder. */
 private fun FolderSummaryRow.mergedWith(other: FolderSummaryRow): FolderSummaryRow {
@@ -113,5 +139,7 @@ private fun FolderSummaryRow.mergedWith(other: FolderSummaryRow): FolderSummaryR
         },
         isAvailable = isAvailable || other.isAvailable,
         accessibleCount = accessibleCount + other.accessibleCount,
+        maxModifiedSeconds = maxOf(maxModifiedSeconds, other.maxModifiedSeconds),
+        newestItems = listOfNotNull(newestItems, other.newestItems).joinToString(",").ifEmpty { null },
     )
 }

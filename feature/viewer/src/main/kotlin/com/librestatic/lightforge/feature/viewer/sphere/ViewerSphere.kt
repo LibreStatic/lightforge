@@ -1,8 +1,10 @@
 package com.librestatic.lightforge.feature.viewer.sphere
 
+import android.media.MediaDataSource
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +21,7 @@ import com.librestatic.lightforge.core.mediastore.SphereCoverage
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.ViewerMedia
 import com.librestatic.lightforge.feature.viewer.PhotoLoadState
+import com.librestatic.lightforge.feature.viewer.ownVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,14 +43,25 @@ internal data class SphereTarget(
     val stereo: StereoLayout = StereoLayout.Mono,
 )
 
-/** State of the sphere entry for the photo on screen: whether the chip shows and whether the sphere is open. */
+/**
+ * State of the sphere entry for the photo on screen: whether the chip shows and whether the sphere is open.
+ * One instance lives as long as its photo: a new [source] (the motion-control switch makes one) or a new
+ * header scan updates it in place, so an open sphere stays open.
+ */
 @Stable
-internal class ViewerSphere(
-    val source: ViewerSphereSource?,
-    val uri: Uri?,
-    val target: SphereTarget?,
-) {
+internal class ViewerSphere {
+    var source by mutableStateOf<ViewerSphereSource?>(null)
+        internal set
+    var uri by mutableStateOf<Uri?>(null)
+        private set
+    var target by mutableStateOf<SphereTarget?>(null)
+        private set
     var open by mutableStateOf(false)
+
+    fun found(uri: Uri?, target: SphereTarget?) {
+        this.uri = uri
+        this.target = target
+    }
 
     /** True once the header scan found a GPano equirectangular description. */
     val available: Boolean get() = source != null && uri != null && target != null
@@ -65,12 +79,14 @@ internal fun rememberViewerSphere(
 ): ViewerSphere {
     val context = LocalContext.current
     val ready = photoState is PhotoLoadState.Ready
-    var probed by remember(media.viewerId, source) { mutableStateOf<Pair<Uri, SphereTarget?>?>(null) }
-    LaunchedEffect(media.viewerId, source, ready) {
+    val sphere = remember(media.viewerId) { ViewerSphere() }
+    SideEffect { sphere.source = source }
+    // A video of a server has no address until it is ready.
+    LaunchedEffect(sphere, source?.uriOf(media), ready) {
         val isVideo = media.kind == MediaKind.Video
         if (source == null || (!isVideo && !ready)) return@LaunchedEffect
         val uri = source.uriOf(media) ?: return@LaunchedEffect
-        probed = try {
+        val probed = try {
             withContext(Dispatchers.IO) {
                 uri to if (isVideo) probeVideo(context, uri) else {
                     context.contentResolver.openInputStream(uri)?.use(PhotoSphereProbe::probe)?.let { SphereTarget(it.coverage) }
@@ -81,9 +97,8 @@ internal fun rememberViewerSphere(
         } catch (_: Exception) {
             null
         }
+        sphere.found(probed?.first, probed?.second)
     }
-    val result = probed
-    val sphere = remember(media.viewerId, source, result) { ViewerSphere(source, result?.first, result?.second) }
     return sphere
 }
 
@@ -104,6 +119,13 @@ internal fun ViewerSphereHost(sphere: ViewerSphere) {
 }
 
 private fun probeVideo(context: android.content.Context, uri: Uri): SphereTarget? {
+    context.ownVideo(uri)?.let { own ->
+        return try {
+            SphericalVideoProbe.probe(own.asByteSource())?.let { SphereTarget(it.coverage, video = true, stereo = it.stereo) }
+        } finally {
+            own.close()
+        }
+    }
     val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
     return pfd.use {
         FileInputStream(it.fileDescriptor).use { stream ->
@@ -122,6 +144,24 @@ private fun probeVideo(context: android.content.Context, uri: Uri): SphereTarget
                 }
             }
             SphericalVideoProbe.probe(source)?.let { SphereTarget(it.coverage, video = true, stereo = it.stereo) }
+        }
+    }
+}
+
+private fun MediaDataSource.asByteSource(): ByteSource {
+    val source = this
+    return object : ByteSource {
+        override val size: Long get() = source.size
+
+        override fun read(offset: Long, length: Int): ByteArray {
+            val bytes = ByteArray(length)
+            var filled = 0
+            while (filled < length) {
+                val read = source.readAt(offset + filled, bytes, filled, length - filled)
+                if (read <= 0) break
+                filled += read
+            }
+            return bytes.copyOf(filled)
         }
     }
 }

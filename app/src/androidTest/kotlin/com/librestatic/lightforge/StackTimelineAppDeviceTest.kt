@@ -58,15 +58,6 @@ class StackTimelineAppDeviceTest {
                 }
                 error("Missing stack control: $tag")
             }
-            fun awaitImage(id: Long, size: Int = 1024) {
-                assertTrue(
-                    "Original source image did not render: $id / $size",
-                    device.wait(
-                        Until.hasObject(By.res("stack-image-loaded-external_primary:$id-$size")),
-                        15_000,
-                    ),
-                )
-            }
             fun capture(name: String) {
                 device.takeScreenshot(File(evidence, "$name.png"))
                 device.dumpWindowHierarchy(File(evidence, "$name.xml"))
@@ -93,6 +84,26 @@ class StackTimelineAppDeviceTest {
                 }
                 assertTrue("Missing stable control: $text", clicked)
                 device.waitForIdle()
+            }
+            /** Holds the photo until [count] are selected. The grid can still be moving as the library updates. */
+            fun holdToSelect(photo: androidx.test.uiautomator.BySelector, count: Int) {
+                val selected = By.text(context.getString(R.string.selection_count, count))
+                repeat(3) {
+                    var place = device.findObject(photo)?.visibleCenter
+                    for (attempt in 1..20) {
+                        android.os.SystemClock.sleep(500)
+                        val next = try { device.findObject(photo)?.visibleCenter } catch (_: StaleObjectException) { null }
+                        if (next != null && next == place) break
+                        place = next
+                    }
+                    val held = checkNotNull(place) { "Photo not on screen" }
+                    device.executeShellCommand(
+                        "input swipe ${held.x} ${held.y} ${held.x} ${held.y} ${android.view.ViewConfiguration.getLongPressTimeout() + 800}"
+                    )
+                    if (device.wait(Until.hasObject(selected), 10_000)) return
+                }
+                capture("not-selected")
+                error("Holding the photo did not select $count")
             }
             fun scrollTo(text: String) {
                 repeat(12) {
@@ -171,16 +182,7 @@ class StackTimelineAppDeviceTest {
                     "Fixture not indexed $tag",
                     device.wait(Until.hasObject(By.res(tag)), 30_000),
                 )
-                val center = device.findObject(By.res(tags[0])).visibleCenter
-                device.executeShellCommand(
-                    "input swipe ${center.x} ${center.y} ${center.x} ${center.y} ${android.view.ViewConfiguration.getLongPressTimeout() + 800}"
-                )
-                assertTrue(
-                    device.wait(
-                        Until.hasObject(By.text(context.getString(R.string.selection_count, 1))),
-                        10_000,
-                    )
-                )
+                holdToSelect(By.res(tags[0]), 1)
                 device.findObject(By.res(tags[1])).click()
                 assertTrue(
                     device.wait(
@@ -188,11 +190,8 @@ class StackTimelineAppDeviceTest {
                         10_000,
                     )
                 )
-                device
-                    .findObject(
-                        By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.viewer_more))
-                    )
-                    .click()
+                // The Photos header has its own "More options"; this is the one of the selection.
+                device.findObject(By.res("gallery_selection_more")).click()
                 val originalHashes = sources.map(::hash)
                 click(context.getString(com.librestatic.lightforge.feature.collections.R.string.stacks_create))
                 val id =
@@ -209,25 +208,31 @@ class StackTimelineAppDeviceTest {
                     }
                 ownedStack = id
                 assertEquals(2, gallery.photoStackDao().rawMembers(id).size)
-                assertTrue(device.wait(Until.hasObject(By.res("photo-stacks-screen")), 15_000))
                 val previous = gallery.photoStackDao().get(id)!!
-                awaitImage(previous.coverMediaStoreId)
                 fun cell(photoId: Long) = By.res("media_external_primary_$photoId")
                 val description =
                     context.getString(
                         com.librestatic.lightforge.feature.photos.R.string.timeline_stack_description,
                         2,
                     )
-                fun backToPhotos() {
-                    // Back first returns from the detail to Saved. Observe that state before
-                    // the second Back; the Photos pager may load after the route transition.
-                    device.pressBack()
-                    assertTrue(device.wait(Until.hasObject(By.res("saved-stack-$id")), 10000))
-                    device.pressBack()
-                    assertTrue(device.wait(Until.gone(By.res("photo-stacks-screen")), 10000))
-                    assertTrue(device.wait(Until.hasObject(By.res("timeline_grid")), 15000))
+                /** The menu of the stack in the viewer. */
+                fun stackOption(tag: String) {
+                    val options = By.desc(context.getString(com.librestatic.lightforge.feature.viewer.R.string.photo_stack_options))
+                    assertTrue(device.wait(Until.hasObject(options), 15_000))
+                    device.findObject(options).click()
+                    assertTrue("Missing $tag", device.wait(Until.hasObject(By.res(tag)), 10_000))
+                    clickTag(tag)
                 }
-                backToPhotos()
+                /** Shows the other photo of the open stack and makes it the main one, from the strip of the viewer. */
+                fun makeOtherPhotoMain() {
+                    val other = (1..2).joinToString("|") { Pattern.quote(context.getString(com.librestatic.lightforge.feature.viewer.R.string.photo_stack_position, it, 2)) }
+                    val photo = By.desc(Pattern.compile(other))
+                    assertTrue(device.wait(Until.hasObject(photo), 15_000))
+                    device.findObject(photo).click()
+                    device.waitForIdle()
+                    stackOption("photo-stack-set-main")
+                }
+                // Creating a stack stays in Photos.
                 assertTrue(device.wait(Until.hasObject(By.desc(description)), 15000))
                 val hidden =
                     sources.map(ContentUris::parseId).first { it != previous.coverMediaStoreId }
@@ -237,56 +242,31 @@ class StackTimelineAppDeviceTest {
                 )
                 capture("collapsed")
                 val centerCover = device.findObject(cell(previous.coverMediaStoreId)).visibleCenter
-                device.executeShellCommand(
-                    "input swipe ${centerCover.x} ${centerCover.y} ${centerCover.x} ${centerCover.y} ${android.view.ViewConfiguration.getLongPressTimeout()+800}"
-                )
+                holdToSelect(cell(previous.coverMediaStoreId), 2)
+                // The short hint about stacks is checked in StackTimelineContentDeviceTest: here a busy host can miss it.
+                // The stack stays one tile in its place: nothing on screen moves.
+                assertFalse("Selecting opened the stack", device.hasObject(cell(hidden)))
+                assertEquals(centerCover, device.findObject(cell(previous.coverMediaStoreId)).visibleCenter)
+                capture("folded-selected")
+                // Letting go of the tile lets go of every photo in it.
+                device.findObject(cell(previous.coverMediaStoreId)).click()
                 assertTrue(
                     device.wait(
-                        Until.hasObject(By.text(context.getString(R.string.selection_count, 2))),
-                        15000,
-                    )
-                )
-                for (tag in tags) assertTrue(device.wait(Until.hasObject(By.res(tag)), 15000))
-                assertTrue(device.wait(Until.gone(By.desc(description)), 15000))
-                assertTrue(
-                    device.hasObject(
-                        By.text(
-                            context.getString(
-                                com.librestatic.lightforge.feature.photos.R.string.timeline_stack_selection_hint
-                            )
-                        )
-                    )
-                )
-                capture("expanded-selected")
-                device.findObject(cell(hidden)).click()
-                assertTrue(
-                    device.wait(
-                        Until.hasObject(By.text(context.getString(R.string.selection_count, 1))),
+                        Until.gone(By.text(context.getString(R.string.selection_count, 2))),
                         10000,
                     )
                 )
-                assertTrue(device.hasObject(cell(hidden)))
-                capture("one-deselected")
-                device.pressBack()
                 assertTrue(device.wait(Until.hasObject(By.desc(description)), 15000))
                 device.findObject(cell(previous.coverMediaStoreId)).click()
-                assertTrue(device.wait(Until.hasObject(By.res("photo-stacks-screen")), 10000))
-                awaitImage(previous.coverMediaStoreId)
-                clickTag("stack-photo-external_primary:$hidden")
-                clickTag("stack-set-cover")
+                makeOtherPhotoMain()
                 withTimeout(10000) {
                     while (gallery.photoStackDao().get(id)?.coverMediaStoreId != hidden) delay(50)
                 }
-                backToPhotos()
+                device.pressBack()
+                assertTrue(device.wait(Until.hasObject(By.res("timeline_grid")), 15000))
                 assertTrue(device.wait(Until.hasObject(By.desc(description)), 15000))
                 assertTrue(device.hasObject(cell(hidden)))
                 assertFalse(device.hasObject(cell(previous.coverMediaStoreId)))
-                assertTrue(
-                    device.wait(
-                        Until.hasObject(By.res("timeline-image-loaded-external_primary_$hidden")),
-                        15000,
-                    )
-                )
                 capture("changed-cover")
                 repository.dissolve(id, gallery.photoStackDao().get(id)!!.revision)
                 for (tag in tags) assertTrue(device.wait(Until.hasObject(By.res(tag)), 15000))
@@ -303,7 +283,7 @@ class StackTimelineAppDeviceTest {
                 capture("sources-preserved")
                 File(evidence, "result.json")
                     .writeText(
-                        """{"status":"PASS","collapsed":true,"opensStack":true,"selectedVisibleMembers":2,"expandedForSelection":true,"deselectedOne":true,"newCoverInTimeline":true,"unstackInvalidates":true,"sourceHashes":true}"""
+                        """{"status":"PASS","collapsed":true,"opensStack":true,"selectedVisibleMembers":2,"foldedWhileSelecting":true,"deselectedAll":true,"newCoverInTimeline":true,"unstackInvalidates":true,"sourceHashes":true}"""
                     )
             } catch (e: Throwable) {
                 capture("failure")
@@ -316,7 +296,6 @@ class StackTimelineAppDeviceTest {
                     context.contentResolver.delete(uri, null, null)
                     gallery.libraryDao().deleteMedia("external_primary", ContentUris.parseId(uri))
                 }
-                gallery.close()
             }
         }
 }

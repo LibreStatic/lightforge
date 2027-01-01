@@ -25,6 +25,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.feature.folders.FolderExplorerUiState
 import com.librestatic.lightforge.feature.folders.FolderLocation
@@ -158,6 +159,18 @@ internal fun FolderPickerHost(
 }
 
 /** The one message a finished transfer is summed up by. */
+/**
+ * The kind among [kinds] that Android does not keep under [folder]: photos live in DCIM or Pictures, videos in those
+ * or Movies. Null when nothing is known against it. It only explains a transfer that already failed.
+ */
+internal fun refusedKind(folder: String, kinds: Collection<MediaKind>): MediaKind? {
+    val top = folder.trim('/').substringBefore('/')
+    // Android/media takes photos and videos of the app that owns it.
+    if (top.equals("DCIM", true) || top.equals("Pictures", true) || top.equals("Android", true)) return null
+    if (MediaKind.Image in kinds) return MediaKind.Image
+    return MediaKind.Video.takeIf { it in kinds && !top.equals("Movies", true) }
+}
+
 internal enum class TransferOutcome { Done, Nothing, Partial, Failed, NotGranted, Inactive }
 
 internal fun TransferResult.outcome(): TransferOutcome = when {
@@ -211,14 +224,24 @@ internal fun AdvancedOperationsHost(
                     folderExplorer.clearFolderSelection()
                     val result = event.result
                     val done = result.moved + result.copied + result.relocated + result.awaitingDelete.size
+                    val why = when (result.refused) {
+                        MediaKind.Image -> resources.getString(R.string.adv_transfer_refused_photos)
+                        MediaKind.Video -> resources.getString(R.string.adv_transfer_refused_videos)
+                        else -> null
+                    }
                     when (result.outcome()) {
                         TransferOutcome.Inactive -> Unit
                         TransferOutcome.NotGranted ->
                             showFolderMessage(context, snackbarHostState, FolderMessage.NotGranted, onOpenStorageAccess)
                         TransferOutcome.Nothing -> snackbarHostState.showSnackbar(resources.getString(R.string.adv_transfer_nothing))
-                        TransferOutcome.Failed -> snackbarHostState.showSnackbar(resources.getString(R.string.adv_transfer_failed))
+                        TransferOutcome.Failed -> snackbarHostState.showSnackbar(
+                            why ?: resources.getString(R.string.adv_transfer_failed),
+                        )
                         TransferOutcome.Partial -> snackbarHostState.showSnackbar(
-                            resources.getString(R.string.adv_transfer_partial, done + result.skipped, result.failed),
+                            listOfNotNull(
+                                resources.getString(R.string.adv_transfer_partial, done + result.skipped, result.failed),
+                                why,
+                            ).joinToString(". "),
                         )
                         TransferOutcome.Done -> snackbarHostState.showSnackbar(
                             if (result.purpose == TransferPurpose.Copy) {

@@ -2,6 +2,7 @@ package com.librestatic.lightforge.core.database
 
 import androidx.paging.PagingSource
 import androidx.room.*
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "photo_stacks", indices = [Index(value = ["burstKey"])])
@@ -86,6 +87,13 @@ data class PhotoStackPhoto(
     val similarity: Float?,
 )
 
+/** One visible photo of a stack for the viewer; a query projection, not a table. */
+data class ViewerStackRow(
+    @Embedded val media: MediaItemEntity,
+    val viewerStackId: String,
+    val viewerStackCover: Boolean,
+)
+
 data class PhotoStackSummary(
     @Embedded val stack: PhotoStackEntity,
     val totalCount: Long,
@@ -158,14 +166,15 @@ interface PhotoStackDao {
     @Query("SELECT * FROM photo_stacks WHERE stackId=:id")
     fun observe(id: String): Flow<PhotoStackEntity?>
 
-    /** Cheap name prefilter (no file access): Pixel/Motorola/Xiaomi `BURST` names and Samsung `YYYYMMDD_HHMMSS_nnn`. */
+    /** Cheap name prefilter (no file access): Pixel/Motorola/Xiaomi `BURST` names and Samsung `YYYYMMDD_HHMMSS_nnn` and OpenCineCam `OCC_<uuid>_nn`. */
     @Query(
         """SELECT m.volumeName,m.mediaStoreId,m.displayName,m.relativePath,m.dateTakenMillis,
         (SELECT p.stackId FROM photo_stack_members p WHERE p.volumeName=m.volumeName AND p.mediaStoreId=m.mediaStoreId) AS stackId,
         EXISTS(SELECT 1 FROM photo_stack_exclusions x WHERE x.volumeName=m.volumeName AND x.mediaStoreId=m.mediaStoreId) AS excluded
         FROM media_items m
         WHERE m.isAccessible=1 AND m.isTrashed=0 AND m.mediaType=1 AND (m.displayName LIKE '%burst%'
-            OR m.displayName GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9].*')
+            OR m.displayName GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9].*'
+            OR m.displayName GLOB 'OCC_????????-????-????-????-????????????_[0-9][0-9]*')
         ORDER BY m.volumeName,m.relativePath,m.displayName,m.mediaStoreId"""
     )
     suspend fun burstCandidates(): List<BurstCandidateRow>
@@ -198,6 +207,9 @@ interface PhotoStackDao {
     )
     suspend fun rawMembers(id: String): List<PhotoStackMemberEntity>
 
+    @Query("SELECT * FROM photo_stack_members")
+    fun observeMembers(): Flow<List<PhotoStackMemberEntity>>
+
     @Query("SELECT * FROM photo_stack_members WHERE volumeName=:volume AND mediaStoreId=:id")
     suspend fun membership(volume: String, id: Long): PhotoStackMemberEntity?
 
@@ -210,6 +222,8 @@ interface PhotoStackDao {
 
     @Query("DELETE FROM photo_stack_exclusions WHERE volumeName=:volume AND mediaStoreId=:id")
     suspend fun allowSuggestion(volume: String, id: Long)
+
+    @RawQuery suspend fun viewerStackRows(query: SupportSQLiteQuery): List<ViewerStackRow>
 
     @Query(
         "SELECT m.* FROM photo_stack_exclusions e JOIN media_items m ON m.volumeName=e.volumeName AND m.mediaStoreId=e.mediaStoreId WHERE m.isAccessible=1 AND m.isTrashed=0 AND m.mediaType=1 ORDER BY e.separatedAtMillis DESC,m.volumeName,m.mediaStoreId"

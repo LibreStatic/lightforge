@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_list_filter">Audio</string>
+    <string name="audio_list_access_title">Allow access to your audio</string>
+    <string name="audio_list_access_body">Lightforge needs your permission to show the music and recordings on this phone.</string>
+    <string name="audio_list_access_action">Allow</string>
+    <string name="audio_list_empty_title">No audio here</string>
+    <string name="audio_list_empty_body">Music, recordings and voice notes show up here. In Settings you choose which kinds of audio are shown.</string>
+    <string name="audio_list_empty_folder">No audio in this folder.</string>
+    <string name="audio_list_empty_action">Show everything</string>
+    <string name="audio_list_only_servers">Only audio from your servers is shown.</string>
+    <string name="audio_list_on_server">On a server</string>
+    <string name="audio_list_share">Share</string>
+    <string name="audio_list_delete">Delete</string>
+    <string name="audio_list_select_all">Select all</string>
+    <string name="audio_list_cancel">Cancel</string>
+    <string name="audio_list_delete_failed">These files could not be deleted. Try again.</string>
+    <plurals name="audio_list_delete_title">
+        <item quantity="one">Delete %d audio file?</item>
+        <item quantity="other">Delete %d audio files?</item>
+    </plurals>
+    <string name="audio_list_delete_body">They are deleted from this phone for good and do not go to the trash.</string>
+</resources>

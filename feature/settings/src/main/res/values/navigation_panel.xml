@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_panel_title">Navigation panel</string>
+    <string name="navigation_panel_side">Navigation panel side</string>
+    <string name="navigation_panel_side_right">Right</string>
+    <string name="navigation_panel_side_left">Left</string>
+    <string name="navigation_panel_names_start">Show panel names when the app opens</string>
+    <string name="navigation_panel_names_change">Show panel names when you switch section</string>
+    <string name="navigation_panel_scroll">Navigation panel while you scroll</string>
+    <string name="navigation_panel_scroll_hide">Hide it</string>
+    <string name="navigation_panel_scroll_dim">Only fade it</string>
+    <string name="navigation_panel_scroll_keep">Keep it visible</string>
+    <string name="navigation_panel_scroll_summary">Scroll up or go to the top to bring it back.</string>
+    <string name="navigation_panel_idle">Fade the panel when the screen isn’t touched</string>
+    <string name="navigation_panel_idle_summary">Any touch brings it back.</string>
+    <string name="navigation_panel_idle_after">Time before the panel fades</string>
+    <plurals name="navigation_panel_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+</resources>

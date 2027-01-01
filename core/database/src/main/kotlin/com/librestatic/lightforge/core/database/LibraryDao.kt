@@ -25,6 +25,17 @@ interface LibraryDao {
     @RawQuery(observedEntities = [MediaItemEntity::class, ArchivedMediaEntity::class])
     fun rawTimelinePagingSource(query: SupportSQLiteQuery): androidx.paging.PagingSource<Int, MediaItemEntity>
 
+    /** The photos of one album or folder by position, so that a grid can jump to any of them. */
+    @RawQuery(observedEntities = [MediaItemEntity::class, ArchivedMediaEntity::class, VirtualAlbumMediaEntity::class])
+    fun rawAlbumPagingSource(query: SupportSQLiteQuery): androidx.paging.PagingSource<Int, MediaItemEntity>
+
+    /** The days of the photos that [rawAlbumPagingSource] shows. */
+    @RawQuery(observedEntities = [MediaItemEntity::class, ArchivedMediaEntity::class, VirtualAlbumMediaEntity::class])
+    fun albumDayCounts(query: SupportSQLiteQuery): Flow<List<TimelineDayCountRow>>
+
+    @RawQuery
+    suspend fun albumRows(query: SupportSQLiteQuery): List<MediaItemEntity>
+
     @Query(
         "SELECT * FROM media_items WHERE isAccessible=1 AND isTrashed=0 AND isFavorite=1 " +
             "ORDER BY volumeName, mediaStoreId",
@@ -80,33 +91,88 @@ interface LibraryDao {
             "JOIN media_items m ON m.volumeName=l.volumeName AND m.mediaStoreId=l.mediaStoreId " +
             "WHERE l.canonicalLabel='dog' AND m.isAccessible=1 AND m.isTrashed=0 AND NOT EXISTS " +
             "(SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel='dog') " +
-            "ORDER BY m.timelineSortMillis DESC LIMIT 1) AS dogCoverVolumeName, " +
+            "ORDER BY EXISTS (SELECT 1 FROM media_labels o WHERE o.volumeName=l.volumeName " +
+            "AND o.mediaStoreId=l.mediaStoreId AND o.canonicalLabel='cat'), m.timelineSortMillis DESC LIMIT 1) AS dogCoverVolumeName, " +
             "(SELECT l.mediaStoreId FROM media_labels l " +
             "JOIN media_items m ON m.volumeName=l.volumeName AND m.mediaStoreId=l.mediaStoreId " +
             "WHERE l.canonicalLabel='dog' AND m.isAccessible=1 AND m.isTrashed=0 AND NOT EXISTS " +
             "(SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel='dog') " +
-            "ORDER BY m.timelineSortMillis DESC LIMIT 1) AS dogCoverMediaStoreId, " +
+            "ORDER BY EXISTS (SELECT 1 FROM media_labels o WHERE o.volumeName=l.volumeName " +
+            "AND o.mediaStoreId=l.mediaStoreId AND o.canonicalLabel='cat'), m.timelineSortMillis DESC LIMIT 1) AS dogCoverMediaStoreId, " +
             "(SELECT l.volumeName FROM media_labels l " +
             "JOIN media_items m ON m.volumeName=l.volumeName AND m.mediaStoreId=l.mediaStoreId " +
             "WHERE l.canonicalLabel='cat' AND m.isAccessible=1 AND m.isTrashed=0 AND NOT EXISTS " +
             "(SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel='cat') " +
-            "ORDER BY m.timelineSortMillis DESC LIMIT 1) AS catCoverVolumeName, " +
+            "ORDER BY EXISTS (SELECT 1 FROM media_labels o WHERE o.volumeName=l.volumeName " +
+            "AND o.mediaStoreId=l.mediaStoreId AND o.canonicalLabel='dog'), m.timelineSortMillis DESC LIMIT 1) AS catCoverVolumeName, " +
             "(SELECT l.mediaStoreId FROM media_labels l " +
             "JOIN media_items m ON m.volumeName=l.volumeName AND m.mediaStoreId=l.mediaStoreId " +
             "WHERE l.canonicalLabel='cat' AND m.isAccessible=1 AND m.isTrashed=0 AND NOT EXISTS " +
             "(SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel='cat') " +
-            "ORDER BY m.timelineSortMillis DESC LIMIT 1) AS catCoverMediaStoreId",
+            "ORDER BY EXISTS (SELECT 1 FROM media_labels o WHERE o.volumeName=l.volumeName " +
+            "AND o.mediaStoreId=l.mediaStoreId AND o.canonicalLabel='dog'), m.timelineSortMillis DESC LIMIT 1) AS catCoverMediaStoreId",
     )
     fun petCollectionSummaryFlow(): Flow<PetCollectionSummaryRow>
+
+    /** The photos of servers with each kind of pet, and the newest one of them. */
+    @Query(
+        "SELECT l.canonicalLabel, COUNT(*) AS photos, s.itemId AS newestId, MAX(s.timelineSortMillis) AS newestSortMillis " +
+            "FROM media_labels l JOIN server_items s ON s.itemId=l.mediaStoreId " +
+            "WHERE l.volumeName='$ServerItemsVolume' AND l.canonicalLabel IN ('dog','cat') AND s.missingSinceMillis IS NULL AND NOT EXISTS " +
+            "(SELECT 1 FROM label_suppressions x WHERE x.canonicalLabel=l.canonicalLabel) GROUP BY l.canonicalLabel",
+    )
+    fun serverPetsFlow(): Flow<List<ServerPetsRow>>
 
     @Query(
         "SELECT m.* FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0 AND EXISTS " +
             "(SELECT 1 FROM media_labels l WHERE l.volumeName=m.volumeName AND l.mediaStoreId=m.mediaStoreId " +
             "AND l.canonicalLabel=:canonicalLabel) AND NOT EXISTS " +
             "(SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel=:canonicalLabel) " +
+            "ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT :limit OFFSET :offset",
+    )
+    suspend fun labeledMedia(canonicalLabel: String, limit: Int, offset: Int): List<MediaItemEntity>
+
+    /** [labeledMedia] continued after the given row, so items that left the list meanwhile do not shift the pages. */
+    @Query(
+        "SELECT m.* FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0 AND EXISTS " +
+            "(SELECT 1 FROM media_labels l WHERE l.volumeName=m.volumeName AND l.mediaStoreId=m.mediaStoreId " +
+            "AND l.canonicalLabel=:canonicalLabel) AND NOT EXISTS " +
+            "(SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel=:canonicalLabel) " +
+            "AND (m.timelineSortMillis<:afterSort OR (m.timelineSortMillis=:afterSort AND (m.mediaStoreId<:afterId " +
+            "OR (m.mediaStoreId=:afterId AND m.volumeName<:afterVolume)))) " +
+            "ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT :limit",
+    )
+    suspend fun labeledMediaAfter(
+        canonicalLabel: String, afterSort: Long, afterId: Long, afterVolume: String, limit: Int,
+    ): List<MediaItemEntity>
+
+    /** [labeledMediaAfter] for the photos of servers. */
+    @Query(
+        "SELECT m.* FROM ($ServerItemsAsMedia) m WHERE m.mediaStoreId IN " +
+            "(SELECT l.mediaStoreId FROM media_labels l WHERE l.volumeName='$ServerItemsVolume' AND l.canonicalLabel=:canonicalLabel) " +
+            "AND NOT EXISTS (SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel=:canonicalLabel) " +
+            "AND (m.timelineSortMillis<:afterSort OR (m.timelineSortMillis=:afterSort AND (m.mediaStoreId<:afterId " +
+            "OR (m.mediaStoreId=:afterId AND m.volumeName<:afterVolume)))) " +
             "ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC LIMIT :limit",
     )
-    suspend fun labeledMedia(canonicalLabel: String, limit: Int): List<MediaItemEntity>
+    suspend fun labeledServerMediaAfter(
+        canonicalLabel: String, afterSort: Long, afterId: Long, afterVolume: String, limit: Int,
+    ): List<MediaItemEntity>
+
+    /**
+     * The ids among [ids] whose current version was already looked at by the label recogniser without finding
+     * [canonicalLabel]. Empty while the person has turned that label off, because then nothing is recorded for it.
+     */
+    @Query(
+        """SELECT r.mediaStoreId FROM media_label_runs r
+            JOIN media_items m ON m.volumeName=r.volumeName AND m.mediaStoreId=r.mediaStoreId
+                AND m.generationModified=r.generationModified
+            WHERE r.volumeName=:volumeName AND r.mediaStoreId IN (:ids)
+            AND NOT EXISTS (SELECT 1 FROM media_labels l WHERE l.volumeName=r.volumeName
+                AND l.mediaStoreId=r.mediaStoreId AND l.canonicalLabel=:canonicalLabel)
+            AND NOT EXISTS (SELECT 1 FROM label_suppressions s WHERE s.canonicalLabel=:canonicalLabel)""",
+    )
+    suspend fun idsAnalysedWithoutLabel(volumeName: String, ids: List<Long>, canonicalLabel: String): List<Long>
 
     @Query(
         "SELECT m.* FROM media_items m WHERE m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
@@ -269,6 +335,13 @@ interface LibraryDao {
     @Query("DELETE FROM search_index_journal WHERE seq<=:throughSeq")
     suspend fun clearSearchJournal(throughSeq: Long)
 
+    /** Newest first, in the order of the default timeline. */
+    @Query(InterestQuery)
+    suspend fun interestPage(limit: Int, offset: Int): List<InterestRow>
+
+    @Query("SELECT AVG(blurScore) FROM similarity_features")
+    suspend fun averageDetail(): Float?
+
     @Query(
         "SELECT m.* FROM media_items m WHERE m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
             "AND NOT EXISTS (SELECT 1 FROM media_label_runs r WHERE r.volumeName=m.volumeName " +
@@ -338,7 +411,10 @@ interface LibraryDao {
     @Query(
         "SELECT EXISTS(SELECT 1 FROM media_qr_runs r JOIN media_items m ON m.volumeName=r.volumeName AND " +
             "m.mediaStoreId=r.mediaStoreId AND m.generationModified=r.generationModified " +
-            "WHERE r.volumeName=:volumeName AND r.mediaStoreId=:mediaStoreId AND r.modelVersion=:modelVersion)",
+            "WHERE r.volumeName=:volumeName AND r.mediaStoreId=:mediaStoreId AND r.modelVersion=:modelVersion) OR " +
+            // What was found in an older file of a server is taken away when the file changes.
+            "(:volumeName='$ServerItemsVolume' AND EXISTS(SELECT 1 FROM media_qr_runs r WHERE r.volumeName=:volumeName " +
+            "AND r.mediaStoreId=:mediaStoreId AND r.modelVersion=:modelVersion))",
     )
     fun observeQrScanned(volumeName: String, mediaStoreId: Long, modelVersion: String): Flow<Boolean>
 
@@ -351,11 +427,21 @@ interface LibraryDao {
 
     /** Visible, non-archived media with a stored QR code: the count and the grid of the Photos with QR codes collection. */
     @Query(
-        """SELECT COUNT(*) FROM media_items m WHERE m.isAccessible = 1 AND m.isTrashed = 0
+        """SELECT (SELECT COUNT(*) FROM media_items m WHERE m.isAccessible = 1 AND m.isTrashed = 0
             AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName = m.volumeName AND a.mediaStoreId = m.mediaStoreId)
-            AND EXISTS (SELECT 1 FROM media_qr_codes q WHERE q.volumeName = m.volumeName AND q.mediaStoreId = m.mediaStoreId)""",
+            AND EXISTS (SELECT 1 FROM media_qr_codes q WHERE q.volumeName = m.volumeName AND q.mediaStoreId = m.mediaStoreId))
+            + (SELECT COUNT(*) FROM server_items WHERE $ServerItemWithQr)""",
     )
     fun observeQrPhotoCount(): Flow<Long>
+
+    /** The photos of servers in that collection, after the given row. */
+    @Query(
+        "SELECT $ServerItemAsMediaColumns FROM server_items WHERE $ServerItemWithQr " +
+            "AND (timelineSortMillis<:afterSort OR (timelineSortMillis=:afterSort AND (itemId<:afterId " +
+            "OR (itemId=:afterId AND '$ServerItemsVolume'<:afterVolume)))) " +
+            "ORDER BY timelineSortMillis DESC, itemId DESC LIMIT :limit",
+    )
+    suspend fun serverMediaWithQrAfter(afterSort: Long, afterId: Long, afterVolume: String, limit: Int): List<MediaItemEntity>
 
     @Query("DELETE FROM media_qr_codes")
     suspend fun purgeQrCodes(): Int
@@ -405,6 +491,14 @@ interface LibraryDao {
 
     @Query("DELETE FROM media_label_runs")
     suspend fun purgeLabelRuns(): Int
+
+    /** True while a visible photo waits for its labels to be made again (see [LabelRecheckSuffix]). */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM media_label_runs r JOIN media_items m ON m.volumeName=r.volumeName " +
+            "AND m.mediaStoreId=r.mediaStoreId WHERE r.modelVersion LIKE '%' || :suffix " +
+            "AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0)",
+    )
+    suspend fun hasLabelRechecks(suffix: String = LabelRecheckSuffix): Boolean
 
     @Query("DELETE FROM media_labels")
     suspend fun purgeLabels(): Int
@@ -738,14 +832,7 @@ interface LibraryDao {
             }.associate { (volume, row) -> (volume to row.mediaStoreId) to row }
         upsertMediaRows(items.map { raw ->
             val before = known[raw.volumeName to raw.mediaStoreId]
-            val row = if (before == null || before.generationModified != raw.generationModified || before.needsProbe) raw
-            else raw.copy(
-                durationMillis = if (raw.durationMillis > 0) raw.durationMillis else before.durationMillis,
-                width = if (raw.width > 0) raw.width else before.width,
-                height = if (raw.height > 0) raw.height else before.height,
-                isAnimated = raw.isAnimated || before.isAnimated,
-                needsProbe = false,
-            )
+            val row = raw.keepingKnownDetails(before).withSortKeys()
             val choice = choices[row.volumeName to row.mediaStoreId]?.takeIf { it.generationAdded == row.generationAdded }
             val dated = if (choice == null) row else row.copy(timelineSortMillis = choice.timelineSortMillis, dateTakenMillis = choice.dateTakenMillis)
             val activeScan = activeScans[row.volumeName]
@@ -801,7 +888,8 @@ interface LibraryDao {
     }
 
     @Query(
-        "SELECT mediaStoreId, generationModified, durationMillis, width, isAnimated, height, needsProbe FROM media_items " +
+        "SELECT mediaStoreId, generationModified, durationMillis, width, isAnimated, height, needsProbe, " +
+            "dateTakenMillis, timelineSortMillis, generationAdded FROM media_items " +
             "WHERE volumeName=:volumeName AND mediaStoreId IN (:mediaStoreIds)",
     )
     suspend fun knownMediaGenerations(
@@ -857,10 +945,22 @@ interface LibraryDao {
         upsertCheckpoint(checkpoint)
     }
 
+    /** Rows shown as the other kind than their name ending says. One pass over the table, no file is opened. */
+    @Query(
+        "SELECT volumeName, mediaStoreId, mediaType, mimeType, width, height, durationMillis, sizeBytes, dateModifiedSeconds " +
+            "FROM media_items WHERE width > 0 AND height > 0 AND mimeType IS NOT NULL AND (" +
+            "(mediaType = 1 AND (displayName LIKE '%.mp4' OR displayName LIKE '%.m4v' OR displayName LIKE '%.mov' " +
+            "OR displayName LIKE '%.3gp' OR displayName LIKE '%.mkv' OR displayName LIKE '%.webm' OR displayName LIKE '%.avi')) " +
+            "OR (mediaType = 3 AND (displayName LIKE '%.jpg' OR displayName LIKE '%.jpeg' OR displayName LIKE '%.png' " +
+            "OR displayName LIKE '%.webp' OR displayName LIKE '%.gif' OR displayName LIKE '%.heic' OR displayName LIKE '%.heif' " +
+            "OR displayName LIKE '%.avif' OR displayName LIKE '%.bmp')))",
+    )
+    suspend fun mislabelledRows(): List<MislabelledRow>
+
     /** The newest accessible rows still waiting for their file to be read. */
     @Query(
         "SELECT volumeName, mediaStoreId, mediaType, mimeType, generationModified, dateModifiedSeconds, " +
-            "durationMillis, width, height FROM media_items WHERE needsProbe = 1 AND isAccessible = 1 " +
+            "durationMillis, width, height, dateTakenMillis FROM media_items WHERE needsProbe = 1 AND isAccessible = 1 " +
             "ORDER BY timelineSortMillis DESC, mediaStoreId DESC LIMIT :limit",
     )
     suspend fun pendingProbeRows(limit: Int): List<PendingProbeRow>
@@ -870,14 +970,23 @@ interface LibraryDao {
 
     /**
      * Fills only what the probe found (a positive stored value is never overwritten) and clears the flag.
-     * A row rewritten since it was read (another generation) is left alone.
+     * A row rewritten since it was read (another generation) is left alone. A capture date only fills a row
+     * that has none, and never moves an item whose date the person chose. A file read without finding a date
+     * goes to the day of the file ([undatedPlaceMillis]), so a date that was undone does not hold it on the wrong day.
      */
     @Query(
         "UPDATE media_items SET " +
             "durationMillis = CASE WHEN durationMillis <= 0 AND :durationMillis > 0 THEN :durationMillis ELSE durationMillis END, " +
             "width = CASE WHEN width <= 0 AND :width > 0 THEN :width ELSE width END, " +
             "height = CASE WHEN height <= 0 AND :height > 0 THEN :height ELSE height END, " +
-            "isAnimated = CASE WHEN :isAnimated THEN 1 ELSE isAnimated END, needsProbe = 0 " +
+            "isAnimated = CASE WHEN :isAnimated THEN 1 ELSE isAnimated END, " +
+            "timelineSortMillis = CASE WHEN dateTakenMillis IS NULL AND :dateTakenMillis > 0 AND NOT EXISTS (" + ChosenDateSql + ") " +
+            "THEN :dateTakenMillis WHEN dateTakenMillis IS NULL AND :hasNoCaptureDate AND NOT EXISTS (" + ChosenDateSql + ") " +
+            "THEN " + UndatedPlaceSql + " ELSE timelineSortMillis END, " +
+            "dateTakenMillis = CASE WHEN dateTakenMillis IS NULL AND :dateTakenMillis > 0 AND NOT EXISTS (" + ChosenDateSql + ") " +
+            "THEN :dateTakenMillis ELSE dateTakenMillis END, needsProbe = 0, " +
+            "mediaType = CASE WHEN :mediaType > 0 THEN :mediaType ELSE mediaType END, " +
+            "mimeType = COALESCE(:mimeType, mimeType) " +
             "WHERE volumeName = :volumeName AND mediaStoreId = :mediaStoreId AND generationModified = :generationModified",
     )
     suspend fun applyProbedDetails(
@@ -888,6 +997,10 @@ interface LibraryDao {
         width: Int,
         height: Int,
         isAnimated: Boolean,
+        dateTakenMillis: Long,
+        hasNoCaptureDate: Boolean,
+        mediaType: Int = 0,
+        mimeType: String? = null,
     ): Int
 
     /** One transaction per batch, so the timeline is invalidated once. */
@@ -896,13 +1009,16 @@ interface LibraryDao {
         results.sumOf {
             applyProbedDetails(
                 it.volumeName, it.mediaStoreId, it.generationModified,
-                it.durationMillis, it.width, it.height, it.isAnimated,
+                it.durationMillis, it.width, it.height, it.isAnimated, it.dateTakenMillis, it.hasNoCaptureDate,
+                it.mediaType, it.mimeType,
             )
         }
 
     /** After an index-format upgrade: queue every row whose file may now give more than it did. */
     @Query(
         "UPDATE media_items SET needsProbe = 1 WHERE volumeName = :volumeName AND (LOWER(COALESCE(mimeType, '')) IN (:sniffedMimeTypes) " +
+            "OR (mediaType = 1 AND dateTakenMillis IS NULL AND LOWER(COALESCE(mimeType, '')) != 'image/gif') " +
+            "OR (mediaType = 1 AND (width <= 0 OR height <= 0)) " +
             "OR (mediaType = 3 AND (durationMillis <= 0 OR width <= 0 OR height <= 0)))",
     )
     suspend fun markProbeEligibleRowsPending(volumeName: String, sniffedMimeTypes: List<String>): Int
@@ -1093,38 +1209,49 @@ interface LibraryDao {
     @Query("SELECT mediaStoreId FROM archived_media")
     fun archivedMediaStoreIds(): List<Long>
 
+    /** Emits whenever a card above Photos could change: the library, the archive or what is hidden from memories. */
     @Query(
-        """SELECT COUNT(*) FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
+        """SELECT COUNT(*) + 0 * (SELECT COUNT(*) FROM memory_date_exclusions) + 0 * (SELECT COUNT(*) FROM memory_person_exclusions)
+            + 0 * (SELECT COUNT(*) FROM memory_person_sources) + 0 * (SELECT COUNT(*) FROM person_memberships)
+            + 0 * (SELECT COUNT(*) FROM person_clusters)
+            FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
             AND NOT EXISTS (SELECT 1 FROM archived_media a
                 WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)""",
     )
     fun observeHighlightInvalidation(): Flow<Long>
 
+    /** Changes when what is hidden from memories does (a date, a person, a photo found to show one), and only then. */
     @Query(
-        """SELECT COUNT(*) FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
-            AND m.timelineSortMillis>=:fromMillis AND m.timelineSortMillis<:toMillis
-            AND NOT EXISTS (SELECT 1 FROM archived_media a
-                WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)""",
+        "SELECT IFNULL((SELECT group_concat(ruleId) FROM memory_date_exclusions),'') || '|' || " +
+            "IFNULL((SELECT group_concat(ruleId) FROM memory_person_exclusions),'') || '|' || " +
+            "(SELECT COUNT(*) FROM memory_person_sources) || '|' || " +
+            "IFNULL((SELECT group_concat(clusterId) FROM person_clusters WHERE isHidden=1),'')",
     )
-    suspend fun highlightCount(fromMillis: Long, toMillis: Long): Long
+    fun observeHiddenFromMemories(): Flow<String>
 
+    /** The newest item of the window that memories may show, or null. */
     @Query(
-        """SELECT m.* FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
-            AND m.timelineSortMillis>=:fromMillis AND m.timelineSortMillis<:toMillis
-            AND NOT EXISTS (SELECT 1 FROM archived_media a
-                WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)
-            ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT 1""",
+        MemoryHiddenCte + "SELECT m.* FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0 " +
+            "AND m.timelineSortMillis>=:fromMillis AND m.timelineSortMillis<:toMillis AND " + MemoryAllowed +
+            " ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT 1",
     )
     suspend fun highlightCover(fromMillis: Long, toMillis: Long): MediaItemEntity?
 
-    /** Blocking, for the widget worker: newest showable external image of the day window, or null. */
+    /** The newest item of the selfie folders that memories may show, or null. */
     @Query(
-        """SELECT m.mediaStoreId FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
-            AND m.volumeName='external' AND m.mediaType=1
-            AND m.timelineSortMillis>=:fromMillis AND m.timelineSortMillis<:toMillis
-            AND NOT EXISTS (SELECT 1 FROM archived_media a
-                WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)
-            ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC LIMIT 1""",
+        MemoryHiddenCte + "SELECT m.* FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0 " +
+            "AND m.bucketId IS NOT NULL AND (LOWER(COALESCE(m.bucketDisplayName,'')) LIKE '%selfie%' " +
+            "OR LOWER(COALESCE(m.relativePath,'')) LIKE '%selfie%') AND " + MemoryAllowed +
+            " ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT 1",
+    )
+    suspend fun selfieHighlightCover(): MediaItemEntity?
+
+    /** Blocking, for the widget worker: newest showable image of the day window, or null.
+     * MediaStore ids are unique across the phone's volumes, so the id alone finds the photo. */
+    @Query(
+        MemoryHiddenCte + "SELECT m.mediaStoreId FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0 " +
+            "AND m.mediaType=1 AND m.timelineSortMillis>=:fromMillis AND m.timelineSortMillis<:toMillis AND " + MemoryAllowed +
+            " ORDER BY m.timelineSortMillis DESC, m.mediaStoreId DESC LIMIT 1",
     )
     fun widgetHighlightCoverId(fromMillis: Long, toMillis: Long): Long?
 
@@ -1238,8 +1365,21 @@ interface LibraryDao {
     @RawQuery
     suspend fun rawCount(query: SupportSQLiteQuery): Long
 
-    @Query("UPDATE media_items SET isAccessible = 0 WHERE volumeName = :volumeName")
+    /** Only rows still shown are written, so repeating it on a volume that is already gone changes nothing. */
+    @Query("UPDATE media_items SET isAccessible = 0 WHERE volumeName = :volumeName AND isAccessible = 1")
     suspend fun markVolumeInaccessible(volumeName: String): Int
+
+    @Query("SELECT * FROM media_store_checkpoints")
+    suspend fun checkpoints(): List<MediaStoreCheckpointEntity>
+
+    /** Hides every row of a volume that is not connected and records why, in one step. */
+    @Transaction
+    suspend fun hideVolume(checkpoint: MediaStoreCheckpointEntity): Int {
+        val hidden = markVolumeInaccessible(checkpoint.volumeName)
+        // This runs on every library check while the volume is away.
+        if (checkpoint(checkpoint.volumeName) != checkpoint) upsertCheckpoint(checkpoint)
+        return hidden
+    }
 
     /**
      * Ghost rule of the physical album lists: a folder whose rows are all inaccessible is listed only when its
@@ -1307,6 +1447,7 @@ interface LibraryDao {
             SUM(CASE WHEN m.isAccessible = 1 THEN m.sizeBytes ELSE 0 END) AS totalBytes,
             COALESCE(MIN(CASE WHEN m.isAccessible = 1 THEN m.timelineSortMillis END), 0) AS minSortMillis,
             COALESCE(MAX(CASE WHEN m.isAccessible = 1 THEN m.timelineSortMillis END), 0) AS maxSortMillis,
+            COALESCE(MAX(CASE WHEN m.isAccessible = 1 THEN m.dateModifiedSeconds END), 0) AS maxModifiedSeconds,
             (SELECT cover.mediaStoreId FROM media_items AS cover
              WHERE cover.volumeName = m.volumeName AND cover.isTrashed = 0 AND cover.isAccessible = 1
                 AND ((m.relativePath IS NOT NULL AND cover.relativePath = m.relativePath)
@@ -1314,8 +1455,19 @@ interface LibraryDao {
                       AND cover.bucketId IS m.bucketId))
                 AND NOT EXISTS (SELECT 1 FROM archived_media ca
                     WHERE ca.volumeName = cover.volumeName AND ca.mediaStoreId = cover.mediaStoreId)
-             ORDER BY cover.timelineSortMillis DESC,
+             ORDER BY (LOWER(COALESCE(cover.mimeType, '')) IN ($FolderCoverUndecodableMimes) ),
+                cover.timelineSortMillis DESC,
                 cover.mediaStoreId DESC LIMIT 1) AS coverMediaStoreId,
+            (SELECT GROUP_CONCAT(n.mediaStoreId || ':' || n.timelineSortMillis) FROM
+                (SELECT cover.mediaStoreId, cover.timelineSortMillis FROM media_items AS cover
+                 WHERE cover.volumeName = m.volumeName AND cover.isTrashed = 0 AND cover.isAccessible = 1
+                    AND ((m.relativePath IS NOT NULL AND cover.relativePath = m.relativePath)
+                      OR (m.relativePath IS NULL AND cover.relativePath IS NULL
+                          AND cover.bucketId IS m.bucketId))
+                    AND NOT EXISTS (SELECT 1 FROM archived_media ca
+                        WHERE ca.volumeName = cover.volumeName AND ca.mediaStoreId = cover.mediaStoreId)
+                    AND LOWER(COALESCE(cover.mimeType, '')) NOT IN ($FolderCoverUndecodableMimes)
+                 ORDER BY cover.timelineSortMillis DESC, cover.mediaStoreId DESC LIMIT 3) AS n) AS newestItems,
             MAX(m.isAccessible) AS isAvailable,
             SUM(CASE WHEN m.isAccessible = 1 THEN 1 ELSE 0 END) AS accessibleCount
         FROM media_items AS m
@@ -1349,6 +1501,113 @@ interface LibraryDao {
 
     @Query("SELECT COUNT(*) FROM virtual_album_media WHERE albumId = :albumId")
     suspend fun virtualAlbumMediaCount(albumId: Long): Long
+
+    /**
+     * Live item count of one device folder: the rows its grid lists. Unlike [physicalAlbums] it never counts
+     * inaccessible rows, or a folder whose files are all gone would be empty and still report them.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM media_items
+        WHERE volumeName = :volumeName AND bucketId = :bucketId AND isAccessible = 1 AND isTrashed = 0
+        """,
+    )
+    fun observePhysicalAlbumCount(volumeName: String, bucketId: Long): Flow<Long>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM media_items
+        WHERE volumeName = :volumeName AND bucketId = :bucketId AND isAccessible = 1 AND isTrashed = 0
+        """,
+    )
+    suspend fun physicalAlbumCount(volumeName: String, bucketId: Long): Long
+
+    @Query(
+        """
+        SELECT COUNT(m.mediaStoreId) FROM virtual_album_media vm
+        JOIN media_items m ON m.volumeName = vm.volumeName AND m.mediaStoreId = vm.mediaStoreId
+            AND m.isAccessible = 1 AND m.isTrashed = 0
+        WHERE vm.albumId = :albumId
+        """,
+    )
+    suspend fun virtualAlbumCount(albumId: Long): Long
+
+    /** Emits after every write to the tables the album counts read; the value means nothing. */
+    @Query("SELECT EXISTS(SELECT 1 FROM media_items) + EXISTS(SELECT 1 FROM virtual_album_media)")
+    fun observeAlbumContents(): Flow<Int>
+
+    /** How many of [ids] each device folder still lists. */
+    @Query(
+        """
+        SELECT bucketId AS albumRef, COUNT(*) AS itemCount FROM media_items
+        WHERE volumeName = :volumeName AND mediaStoreId IN (:ids) AND bucketId IS NOT NULL
+            AND isAccessible = 1 AND isTrashed = 0
+        GROUP BY bucketId
+        """,
+    )
+    suspend fun listedPerPhysicalAlbum(volumeName: String, ids: List<Long>): List<ListedPerAlbumRow>
+
+    /** How many of [ids] each album still lists. */
+    @Query(
+        """
+        SELECT vm.albumId AS albumRef, COUNT(*) AS itemCount FROM virtual_album_media vm
+        JOIN media_items m ON m.volumeName = vm.volumeName AND m.mediaStoreId = vm.mediaStoreId
+            AND m.isAccessible = 1 AND m.isTrashed = 0
+        WHERE vm.volumeName = :volumeName AND vm.mediaStoreId IN (:ids)
+        GROUP BY vm.albumId
+        """,
+    )
+    suspend fun listedPerVirtualAlbum(volumeName: String, ids: List<Long>): List<ListedPerAlbumRow>
+
+    /** What [ids] still add to each folder of [folderSummaries]; the groups match its groups. */
+    @Query(
+        """
+        SELECT m.relativePath, MAX(m.bucketId) AS bucketId, COUNT(*) AS itemCount,
+            SUM(CASE WHEN m.mediaType = 1 THEN 1 ELSE 0 END) AS imageCount,
+            SUM(CASE WHEN m.mediaType = 3 THEN 1 ELSE 0 END) AS videoCount,
+            SUM(m.sizeBytes) AS totalBytes
+        FROM media_items m
+        WHERE m.volumeName = :volumeName AND m.mediaStoreId IN (:ids) AND m.isAccessible = 1 AND m.isTrashed = 0
+            AND NOT EXISTS (SELECT 1 FROM archived_media a
+                WHERE a.volumeName = m.volumeName AND a.mediaStoreId = m.mediaStoreId)
+        GROUP BY m.relativePath, CASE WHEN m.relativePath IS NULL THEN m.bucketId END
+        """,
+    )
+    suspend fun listedPerFolder(volumeName: String, ids: List<Long>): List<ListedPerFolderRow>
+
+    /**
+     * What the grid of a device folder shows while the items [hiddenIds] are kept out of it. One transaction, so
+     * an item that is recorded as trashed meanwhile is never taken off twice or left in.
+     */
+    @Transaction
+    suspend fun visiblePhysicalAlbumCount(volumeName: String, bucketId: Long, hiddenIds: List<Long>): Long {
+        var count = physicalAlbumCount(volumeName, bucketId)
+        for (ids in hiddenIds.chunked(500)) {
+            count -= listedPerPhysicalAlbum(volumeName, ids).firstOrNull { it.albumRef == bucketId }?.itemCount ?: 0
+        }
+        return count
+    }
+
+    /** [visiblePhysicalAlbumCount] for an album, whose items can be on several volumes. */
+    @Transaction
+    suspend fun visibleVirtualAlbumCount(albumId: Long, hiddenIdsByVolume: Map<String, List<Long>>): Long {
+        var count = virtualAlbumCount(albumId)
+        for ((volumeName, hiddenIds) in hiddenIdsByVolume) for (ids in hiddenIds.chunked(500)) {
+            count -= listedPerVirtualAlbum(volumeName, ids).firstOrNull { it.albumRef == albumId }?.itemCount ?: 0
+        }
+        return count
+    }
+
+    /** Live item count of one album, counted like [virtualAlbums]. */
+    @Query(
+        """
+        SELECT COUNT(m.mediaStoreId) FROM virtual_album_media vm
+        JOIN media_items m ON m.volumeName = vm.volumeName AND m.mediaStoreId = vm.mediaStoreId
+            AND m.isAccessible = 1 AND m.isTrashed = 0
+        WHERE vm.albumId = :albumId
+        """,
+    )
+    fun observeVirtualAlbumCount(albumId: Long): Flow<Long>
 
     @Query(
         """

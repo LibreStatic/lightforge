@@ -4,7 +4,7 @@
     <string name="private_viewer_back">Indietro</string>
     <string name="private_viewer_locked">Il visualizzatore privato è bloccato. Sblocca l’album per continuare.</string>
     <string name="private_viewer_unlock">Sblocca album</string>
-    <string name="private_viewer_error">Impossibile leggere o verificare questo elemento privato.</string>
+    <string name="private_viewer_error">Non è stato possibile aprire questo elemento privato.</string>
     <string name="private_viewer_retry">Riprova</string>
     <string name="private_viewer_export">Esporta una copia</string>
     <string name="private_viewer_photo">Foto privata</string>

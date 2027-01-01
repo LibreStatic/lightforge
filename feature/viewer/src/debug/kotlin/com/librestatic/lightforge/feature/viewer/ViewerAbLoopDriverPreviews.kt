@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -64,7 +63,6 @@ fun ViewerAbLoopSeekBarPreview() = LightforgeTheme {
             VideoScrubberRow(
                 positionMillis = 20_000,
                 durationMillis = 90_000,
-                showSeekBar = true,
                 abLoop = PreviewLoop,
                 onScrub = {},
                 onScrubFinished = {},
@@ -74,33 +72,5 @@ fun ViewerAbLoopSeekBarPreview() = LightforgeTheme {
                 },
             )
         }
-    }
-}
-
-/** The default frame filmstrip scrubber with the loop's brackets and shaded span. */
-@Preview
-@Composable
-fun ViewerAbLoopFilmstripPreview() = LightforgeTheme {
-    val frames = remember {
-        List(8) { index ->
-            android.graphics.Bitmap.createBitmap(48, 64, android.graphics.Bitmap.Config.ARGB_8888)
-                .also { it.eraseColor(android.graphics.Color.rgb(40 + index * 20, 60 + index * 15, 90)) }
-        }
-    }
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.BottomCenter) {
-        VideoFrameScrubber(
-            config = VideoFilmstripConfig(
-                uri = android.net.Uri.parse("content://preview/video"),
-                durationMillis = 90_000,
-                positionMillis = 20_000,
-                framesState = VideoFramesState.Ready(frames),
-                onScrubStart = {},
-                onScrub = {},
-                onScrubFinished = {},
-                onClose = {},
-                abLoop = PreviewLoop,
-            ),
-            modifier = Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 16.dp),
-        )
     }
 }

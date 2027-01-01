@@ -5,7 +5,7 @@
     <string name="cast_searching_hint">O telemóvel e a TV têm de estar na mesma rede Wi-Fi.</string>
     <string name="cast_devices_found">Dispositivos disponíveis</string>
     <string name="cast_none_found">Nenhum dispositivo encontrado</string>
-    <string name="cast_none_found_hint">Verifique se a TV está ligada, ligada a esta rede Wi-Fi e se o DLNA ou a partilha de multimédia está ativo.</string>
+    <string name="cast_none_found_hint">Verifique se a TV está ligada, conectada a esta rede Wi-Fi e com o compartilhamento de mídia (DLNA) ativado nas configurações.</string>
     <string name="cast_retry">Procurar novamente</string>
     <string name="cast_wifi_off">Wi-Fi não ligado</string>
     <string name="cast_wifi_off_hint">A transmissão só funciona por Wi-Fi. Ligue-se à mesma rede que a TV.</string>
@@ -16,11 +16,10 @@
     <string name="cast_error_title">Transmissão interrompida</string>
     <string name="cast_error_unsupported">Este dispositivo não consegue reproduzir este formato.</string>
     <string name="cast_error_unreachable">Não foi possível contactar o dispositivo. Verifique se está ligado e na mesma rede Wi-Fi.</string>
-    <string name="cast_error_transcode">Não foi possível converter este ficheiro para um formato que o dispositivo reproduza.</string>
-    <string name="cast_error_renderer">O dispositivo indicou um problema e parou a transmissão.</string>
-    <string name="cast_error_protocol">O dispositivo respondeu de forma inesperada.</string>
+    <string name="cast_error_transcode">Não foi possível preparar este arquivo em um formato que o dispositivo consiga reproduzir.</string>
+    <string name="cast_error_renderer">O dispositivo teve um problema e interrompeu a transmissão.</string>
+    <string name="cast_error_protocol">O dispositivo não respondeu como esperado.</string>
     <string name="cast_error_unknown">Ocorreu um erro durante a transmissão.</string>
-    <string name="cast_error_details">Detalhes: %1$s</string>
     <string name="cast_slideshow">Transmitir como apresentação</string>
     <string name="cast_slideshow_photos_only">Apenas fotos</string>
     <string name="cast_slideshow_interval">Mudar de foto a cada</string>
@@ -39,7 +38,7 @@
     <string name="cast_notification_channel_name">Transmitir para a TV</string>
     <string name="cast_notification_channel_description">Mostra o que está a ser reproduzido na TV e permite controlá-lo.</string>
     <string name="cast_notification_text">A transmitir para %1$s</string>
-    <string name="cast_device_unknown_model">Dispositivo DLNA</string>
+    <string name="cast_device_unknown_model">TV ou caixa de som</string>
     <!-- Title sent to the TV: generic on purpose, never the file name. -->
     <string name="cast_tv_title_photo">Foto</string>
     <string name="cast_tv_title_video">Vídeo</string>

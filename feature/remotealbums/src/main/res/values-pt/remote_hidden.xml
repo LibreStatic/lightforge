@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hidden_show">Mostrar pastas ocultas</string>
+    <string name="remote_hidden_show_help">Mostra também as pastas cujo nome começa com um ponto, e as pastas e fotos que o servidor marca como ocultas.</string>
+    <string name="remote_hidden_mark">Oculta</string>
+    <string name="remote_hidden_only">Dentro desta só há pastas ocultas. Para vê-las, ative “Mostrar pastas ocultas”.</string>
+</resources>

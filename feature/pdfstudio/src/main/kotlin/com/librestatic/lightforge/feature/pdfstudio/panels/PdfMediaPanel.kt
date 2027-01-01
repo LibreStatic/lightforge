@@ -5,10 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.ui.draganddrop.DragAndDropTransferData
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -25,11 +23,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveChoiceGroup
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.MediaGridLayout
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsOverflow
+import com.librestatic.lightforge.core.designsystem.MediaTileFrame
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.mediaGridLayout
+import com.librestatic.lightforge.core.designsystem.mediaTileGridLayout
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
+import com.librestatic.lightforge.core.designsystem.wholePicturePlace
+import com.librestatic.lightforge.core.designsystem.wholePictureRatio
 
 private enum class PdfMediaChip {
     All,
@@ -70,14 +80,18 @@ internal fun PdfMediaFilterChips(selectedIndex: Int, onSelect: (Int) -> Unit) {
 internal fun PdfMediaPanel(vm: PdfStudioViewModel, s: PdfStudioState, mediaSource: PdfMediaSource?) {
     val project = s.project ?: return
     var chip by rememberSaveable { mutableStateOf(PdfMediaChip.All) }
+    val details = LocalThumbnailTileSettings.current.showDetails
     // User feedback item 3: this panel now expects to be hosted in a container that gives it a
     // real bounded height (weight(1f) inside a fillMaxHeight/fillMaxSize parent — see
     // PdfInspectorColumn, the compact ModalBottomSheet and the tabletop panel host), so its own
     // grid below can take Modifier.weight(1f) and fill+scroll the remaining space instead of
     // stopping at a fixed heightIn(max = ...) with dead space below it.
     Column(Modifier.fillMaxSize()) {
-        Text(stringResource(R.string.pdf_media), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.pdf_media), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            // Pictures already in the project have no name to show.
+            if (chip != PdfMediaChip.InProject) MediaTileDetailsOverflow()
+        }
         PdfMediaFilterChips(selectedIndex = chip.ordinal, onSelect = { chip = PdfMediaChip.entries[it] })
         Spacer(Modifier.height(8.dp))
         if (chip == PdfMediaChip.InProject) {
@@ -90,12 +104,8 @@ internal fun PdfMediaPanel(vm: PdfStudioViewModel, s: PdfStudioState, mediaSourc
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             else
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 96.dp),
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                // Pictures already in the project have no file name, so there are no details to show.
+                PdfMediaGrid(details = false, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     items(ownItems, key = { it.hash }) { asset ->
                         val bitmap by
                             produceState<Bitmap?>(null, asset.hash) {
@@ -168,12 +178,7 @@ internal fun PdfMediaPanel(vm: PdfStudioViewModel, s: PdfStudioState, mediaSourc
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     else
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 96.dp),
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        PdfMediaGrid(details = details, modifier = Modifier.weight(1f).fillMaxWidth()) {
                             items(items, key = { it.key }) { item ->
                                 // produceState (rather than a manually-remembered MutableState +
                                 // a sibling LaunchedEffect) is the idiomatic way to turn a suspend
@@ -191,6 +196,8 @@ internal fun PdfMediaPanel(vm: PdfStudioViewModel, s: PdfStudioState, mediaSourc
                                     contentDescription = label,
                                     onClick = { vm.insertMedia(item.uri) },
                                     addActionLabel = addLabel,
+                                    title = item.displayName,
+                                    details = details,
                                     isDocument = item.isDocument,
                                     dragUri = item.uri,
                                 )
@@ -202,18 +209,42 @@ internal fun PdfMediaPanel(vm: PdfStudioViewModel, s: PdfStudioState, mediaSourc
     }
 }
 
-/** One grid cell: 96dp target (well above the 48dp minimum), tap inserts, long-press drags onto
+/**
+ * The grid of the media panel: the tiles and gap of Photos, across the whole panel. The panel is much narrower
+ * than Photos, so it ignores the column count chosen there, which could leave tiles too small to tap.
+ */
+internal fun pdfMediaGridLayout(width: Dp, details: Boolean): MediaGridLayout =
+    if (details) {
+        mediaTileGridLayout(width, ThumbnailTileSettings(), details = true, detailsGutter = 0.dp)
+    } else {
+        mediaGridLayout(width, edgePadding = 0.dp)
+    }
+
+@Composable
+internal fun PdfMediaGrid(details: Boolean, modifier: Modifier, content: LazyGridScope.() -> Unit) {
+    BoxWithConstraints(modifier) {
+        AdaptiveMediaGrid(
+            modifier = Modifier.fillMaxSize(),
+            bottomPadding = 0.dp,
+            layout = pdfMediaGridLayout(maxWidth, details),
+        ) { content() }
+    }
+}
+
+/** One grid cell, with the look of a Photos tile: tap inserts, long-press drags onto
  * the canvas or a page-strip thumbnail (Compose's own `dragAndDropSource`, per the plan's "simpler
  * and robust" allowance), and a TalkBack custom action duplicates the tap for users who can't
  * drag. [dragUri] is null for "In this project" items, which are re-inserted by hash instead of by
  * URI (see [PdfStudioViewModel.insertOwnAsset]) and so are not drag sources (tap/custom action
- * only) in this first cut. */
+ * only) in this first cut. [details] shows [title] below the picture. */
 @Composable
-private fun PdfMediaThumbnail(
+internal fun PdfMediaThumbnail(
     bitmap: Bitmap?,
     contentDescription: String,
     onClick: () -> Unit,
     addActionLabel: String,
+    title: String = "",
+    details: Boolean = false,
     isDocument: Boolean = false,
     dragUri: android.net.Uri? = null,
 ) {
@@ -222,10 +253,9 @@ private fun PdfMediaThumbnail(
     // clickable (device-verified). With this order a tap still inserts and a long press starts
     // the local drag.
     val container = MaterialTheme.colorScheme.surfaceContainerHighest
-    var modifier =
-        Modifier.size(96.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(container)
+    val ratio = wholePictureRatio(bitmap)
+    val press = rememberMediaTilePress(details)
+    var modifier: Modifier = Modifier
     if (dragUri != null)
         modifier =
             modifier.dragAndDropSource(
@@ -233,11 +263,13 @@ private fun PdfMediaThumbnail(
                 // for the drag shadow and kept showing that first frame, so thumbnails that
                 // loaded afterwards never appeared (device-verified).
                 drawDragDecoration = {
-                    drawRect(container)
+                    // Only the square picture, also when the tile has a name below it.
+                    val side = size.minDimension
+                    drawRect(container, size = Size(side, side))
                     bitmap?.let {
                         drawImage(
                             it.asImageBitmap(),
-                            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                            dstSize = IntSize(side.toInt(), side.toInt()),
                         )
                     }
                 },
@@ -253,24 +285,26 @@ private fun PdfMediaThumbnail(
             }
     modifier =
         modifier
-            .clickable(onClickLabel = addActionLabel, role = Role.Button, onClick = onClick)
+            .clickable(press.source, press.indication, onClickLabel = addActionLabel, role = Role.Button, onClick = onClick)
             .semantics {
                 this.contentDescription = contentDescription
                 customActions = listOf(CustomAccessibilityAction(addActionLabel) { onClick(); true })
             }
-    Box(modifier, contentAlignment = Alignment.Center) {
-        if (bitmap != null)
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        else
-            Icon(
-                if (isDocument) GalleryIcons.PictureAsPdf else GalleryIcons.Photo,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    MediaTileFrame(title = title, modifier = modifier, details = details, supportingLines = 0, pictureRatio = ratio, press = press) {
+        Box(Modifier.fillMaxSize().then(if (ratio == null) Modifier.background(container) else Modifier), contentAlignment = Alignment.Center) {
+            if (bitmap != null)
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = wholePicturePlace(ratio),
+                    contentScale = ContentScale.Crop,
+                )
+            else
+                Icon(
+                    if (isDocument) GalleryIcons.PictureAsPdf else GalleryIcons.Photo,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+        }
     }
 }

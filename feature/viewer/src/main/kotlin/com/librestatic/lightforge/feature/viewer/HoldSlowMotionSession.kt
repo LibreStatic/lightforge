@@ -455,7 +455,7 @@ class HoldSlowMotionSession(
         // frames from the high-resolution decode; the CPU backend interpolates at low resolution.
         val guided = interpolator.capability.supportsGuided
         val reader = try {
-            VideoFrameReader(appContext, uri, maxLongEdge = if (guided) HighLongEdge else CpuPreviewLongEdge)
+            VideoFrameReader(appContext, uri, maxLongEdge = if (guided) HighLongEdge else CpuPreviewLongEdge, own = appContext.ownVideo(uri))
         } catch (failure: Throwable) {
             interpolator.close()
             throw failure

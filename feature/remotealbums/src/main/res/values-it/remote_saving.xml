@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_mode_all_folders">Tutte le cartelle</string>
+    <string name="remote_saving_full">Il telefono è quasi pieno</string>
+    <string name="remote_saving_full_detail">Foto e miniature non vengono più salvate qui. Quelle già salvate si vedono ancora e le altre si aprono dal server.</string>
+    <string name="remote_saving_small">Salvataggio foto piccole · %1$,d di %2$,d</string>
+    <string name="remote_saving_no_limit">Senza limite</string>
+    <string name="remote_saving_floor_help">Il salvataggio si ferma finché il telefono ha circa 1 GB libero o meno. Ciò che apri continua a vedersi.</string>
+    <string name="remote_saving_used">%1$s in uso</string>
+    <string name="remote_saving_thumbnails">Miniature: %1$s</string>
+    <string name="remote_saving_photos">Foto complete: %1$s</string>
+    <string name="remote_saving_videos">Inizi dei video: %1$s</string>
+    <string name="remote_saving_small_count">Foto piccole salvate: %1$,d</string>
+    <string name="remote_net_roaming">Dati mobili in roaming</string>
+    <string name="remote_net_photos">Scarica complete le foto sullo schermo</string>
+    <string name="remote_net_photos_help">Anche quelle subito sopra e sotto</string>
+    <string name="remote_net_small">Scarica le foto piccole</string>
+    <string name="remote_net_small_help">Sotto i 100 KB. Tutte quelle della cartella aperta, o di tutto l’album in “Tutti i file”.</string>
+    <string name="remote_net_videos">Scarica l’inizio dei video sullo schermo</string>
+    <string name="remote_net_videos_help">I primi 5 secondi, così partono subito</string>
+    <string name="remote_net_size">Foto più grande da scaricare in automatico</string>
+    <string name="remote_net_nothing">Solo ciò che apri</string>
+    <string name="remote_net_sum_thumbnails">miniature</string>
+    <string name="remote_net_sum_photos">foto fino a %1$s</string>
+    <string name="remote_net_sum_small">foto piccole</string>
+    <string name="remote_net_sum_videos">inizi dei video</string>
+    <string name="remote_net_by_itself">In automatico: %1$s</string>
+    <string name="remote_saving_levels_help">Tutte le cartelle sotto quella aperta. Se il server ne ha molte può volerci molto e usare più dati.</string>
+    <string name="remote_mode_files_short">File</string>
+    <string name="remote_mode_folders_short">Sottocartelle</string>
+</resources>

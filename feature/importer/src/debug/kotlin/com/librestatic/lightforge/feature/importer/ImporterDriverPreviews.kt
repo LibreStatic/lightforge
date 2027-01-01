@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.importer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
+import com.librestatic.lightforge.core.designsystem.LocalMediaTileDetailsChange
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.ThumbnailTileSettings
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -38,6 +42,8 @@ private fun fakeItems(): List<SourceItem> {
             out += SourceItem(name, 4_000_000, at(day, 8 + i), if (video) "video/mp4" else "image/jpeg", "h$n")
         }
     }
+    // A long name next to short ones, to compare the height of the tiles.
+    out += SourceItem("Holiday in Bariloche with the whole family and both dogs, second day.JPG", 5_100_000, at(days[0], 17), "image/jpeg", "long1")
     // A RAW+JPEG pair on the first day.
     out += SourceItem("DSC_0420.ARW", 24_000_000, at(days[0], 18), "image/x-sony-arw", "raw1")
     out += SourceItem("DSC_0420.JPG", 6_000_000, at(days[0], 18), "image/jpeg", "raw1j")
@@ -54,7 +60,6 @@ private fun fakeTiles(): List<ImportTile> {
 
 private fun readyState(
     showOptions: Boolean = false,
-    showDeleteConfirm: Boolean = false,
     deleteAfter: Boolean = false,
 ): ImportPickerUiState.Ready {
     val tiles = fakeTiles()
@@ -64,11 +69,10 @@ private fun readyState(
         selectedKeys = preselectedKeys(tiles),
         options = ImportOptions.default(DEVICE).copy(deleteAfterImport = deleteAfter),
         showOptions = showOptions,
-        showDeleteConfirm = showDeleteConfirm,
     )
 }
 
-private val fakeThumbnails: ImportThumbnailLoader = { item ->
+private val fakeThumbnails: ImportThumbnailLoader = { item, _ ->
     val colors = listOf(
         Color(0xFF6D8EA0), Color(0xFFB08968), Color(0xFF7A9E7E), Color(0xFF9C7BB0),
         Color(0xFFC2706B), Color(0xFF5E7C99), Color(0xFFD4B483), Color(0xFF4F6D6A),
@@ -79,30 +83,45 @@ private val fakeThumbnails: ImportThumbnailLoader = { item ->
 }
 
 @Composable
-private fun Frame(content: @Composable () -> Unit) {
-    LightforgeTheme { Surface(Modifier.fillMaxSize()) { content() } }
+private fun Frame(initialDetails: Boolean = false, columns: Int? = null, content: @Composable () -> Unit) {
+    var details by remember { mutableStateOf(initialDetails) }
+    LightforgeTheme {
+        CompositionLocalProvider(
+            LocalThumbnailTileSettings provides ThumbnailTileSettings(showDetails = details, preferredColumns = columns),
+            LocalMediaTileDetailsChange provides { details = it },
+        ) { Surface(Modifier.fillMaxSize()) { content() } }
+    }
 }
 
-/** Working picker: toggling, select all/none and the options sheet all react. */
+/** Working picker: toggling, select all/none, "Show details" and the options sheet all react. */
 @Preview
 @Composable
-fun ImportPickerPreview() {
+fun ImportPickerPreview() = WorkingPicker(details = false)
+
+/** The same picker in the detailed view: name and size below each picture, in equal cards. */
+@Preview
+@Composable
+fun ImportPickerDetailsPreview() = WorkingPicker(details = true)
+
+/** The most columns a phone can have: the badges take their short form. */
+@Preview
+@Composable
+fun ImportPickerManyColumnsPreview() = WorkingPicker(details = false, columns = 7)
+
+@Composable
+private fun WorkingPicker(details: Boolean, columns: Int? = null) {
     var state by remember { mutableStateOf(readyState()) }
-    Frame {
+    Frame(details, columns) {
         ImportPickerContent(
             state = state,
             thumbnail = fakeThumbnails,
             actions = ImportPickerActions(
                 onToggle = { t -> state = state.copy(selectedKeys = toggleSelection(state.tiles, state.selectedKeys, t.key)) },
-                onSelectAll = { state = state.copy(selectedKeys = preselectedKeys(state.tiles)) },
+                onToggleAll = { group -> state = state.copy(selectedKeys = toggleGroup(group, state.selectedKeys)) },
                 onSelectNone = { state = state.copy(selectedKeys = emptySet()) },
-                onRequestDeleteConfirm = { state = state.copy(showDeleteConfirm = true) },
-                onDismissDeleteConfirm = { state = state.copy(showDeleteConfirm = false) },
                 onOpenOptions = { state = state.copy(showOptions = true) },
                 onDismissOptions = { state = state.copy(showOptions = false) },
-                onDestinationChange = { state = state.copy(options = state.options.copy(destination = it)) },
-                onDeleteAfterChange = { state = state.copy(options = state.options.copy(deleteAfterImport = it)) },
-                onImport = { state = state.copy(showDeleteConfirm = false) },
+                onApplyOptions = { state = state.copy(options = it, showOptions = false) },
             ),
         )
     }
@@ -111,6 +130,18 @@ fun ImportPickerPreview() {
 @Composable
 private fun Static(state: ImportPickerUiState) =
     Frame { ImportPickerContent(state, ImportPickerActions(), fakeThumbnails) }
+
+/** No picture of the device can be read. */
+@Preview
+@Composable
+fun ImportPickerBrokenPreview() = Frame { ImportPickerContent(readyState(), ImportPickerActions(), { _, _ -> null }) }
+
+/** Neither the picture being copied nor the copied ones can be read. */
+@Preview
+@Composable
+fun ImportProgressBrokenPreview() = Frame {
+    ImportProgressContent(running(), { _, _ -> null }, onCancel = {}, onDone = {}, onRetry = {}, onViewPhotos = {}, reachable = true)
+}
 
 /** Photos and videos not listed yet. */
 @Preview
@@ -122,6 +153,11 @@ fun ImportPickerLoadingPreview() = Static(ImportPickerUiState.Loading(DEVICE))
 @Composable
 fun ImportPickerEmptyPreview() = Static(ImportPickerUiState.Empty(DEVICE))
 
+/** A camera has no folders to try, so the message is alone. */
+@Preview
+@Composable
+fun ImportPickerEmptyCameraPreview() = Static(ImportPickerUiState.Empty(DEVICE, isCamera = true))
+
 /** The device went away: message and Retry centered. */
 @Preview
 @Composable
@@ -132,18 +168,31 @@ fun ImportPickerDisconnectedPreview() = Static(ImportPickerUiState.Disconnected(
 @Composable
 fun ImportOptionsSheetPreview() = Static(readyState(showOptions = true, deleteAfter = false))
 
-/** Delete-after switch is on and Import was tapped: the confirmation dialog. */
+/** The picker with "delete from the device" on: the warning above the button. */
 @Preview
 @Composable
-fun ImportDeleteConfirmPreview() = Static(readyState(showDeleteConfirm = true, deleteAfter = true))
+fun ImportPickerDeletePreview() = Static(readyState(deleteAfter = true))
+
+private val run = ImportRun(
+    DEVICE, "Imported/Pixel 8", total = 100, before = 40,
+    recent = (1..6).map { ImportedMedia("m$it", isVideo = it == 5) },
+)
+
+private val fakeImported: ImportedThumbnailLoader = { media, _ ->
+    fakeThumbnails(SourceItem("a", 1, 1, "image/jpeg", media.uri + "x"), 1)
+}
 
 private fun running() = ImportProgressUiState.Running(
-    DEVICE, ImportProgress(done = 7, total = 21, currentName = "IMG_1008.JPG", bytesCopied = 31_000_000, totalBytes = 94_000_000),
+    run,
+    ImportProgress(done = 15, total = 60, currentName = "IMG_1008.JPG", bytesCopied = 31_000_000, totalBytes = 94_000_000),
+    ImportCurrent("IMG_1008.JPG", false, null),
+    millisLeft = 150_000,
 )
 
 @Composable
-private fun Progress(state: ImportProgressUiState) =
-    Frame { ImportProgressContent(state, onCancel = {}, onDone = {}, onRetry = {}) }
+private fun Progress(state: ImportProgressUiState, reachable: Boolean = true) = Frame {
+    ImportProgressContent(state, fakeImported, onCancel = {}, onDone = {}, onRetry = {}, onViewPhotos = {}, reachable = reachable)
+}
 
 @Preview
 @Composable
@@ -151,38 +200,62 @@ fun ImportProgressRunningPreview() = Progress(running())
 
 @Preview
 @Composable
-fun ImportProgressCompletedPreview() = Progress(
-    ImportProgressUiState.Finished(DEVICE, ImportResult.Completed(imported = 19, failed = listOf("IMG_1011.MP4", "DSC_0420.ARW"), deletedFromSource = 17)),
+fun ImportProgressCompletedPreview() =
+    Progress(ImportProgressUiState.Finished(run, ImportResult.Completed(imported = 60, failed = emptyList(), deletedFromSource = 60)))
+
+/** Some files could not be copied. */
+@Preview
+@Composable
+fun ImportProgressFailedPreview() = Progress(
+    ImportProgressUiState.Finished(run, ImportResult.Completed(imported = 58, failed = listOf("IMG_1011.MP4", "DSC_0420.ARW"), deletedFromSource = 0)),
 )
 
+/** Unplugged: Resume waits for the device. */
 @Preview
 @Composable
 fun ImportProgressSourceLostPreview() =
-    Progress(ImportProgressUiState.Finished(DEVICE, ImportResult.SourceLost(imported = 7, remaining = 14)))
+    Progress(ImportProgressUiState.Finished(run, ImportResult.SourceLost(imported = 84, remaining = 16)), reachable = false)
+
+/** The device is back. */
+@Preview
+@Composable
+fun ImportProgressSourceBackPreview() =
+    Progress(ImportProgressUiState.Finished(run, ImportResult.SourceLost(imported = 84, remaining = 16)))
 
 @Preview
 @Composable
 fun ImportProgressNoSpacePreview() = Progress(
     ImportProgressUiState.Finished(
-        DEVICE, ImportResult.NotEnoughSpace(imported = 7, itemName = "VID_2031.MP4", required = 2_400_000_000, available = 310_000_000),
+        run,
+        ImportResult.NotEnoughSpace(
+            imported = 44, itemName = "VID_2031.MP4", required = 240_000_000, available = 310_000_000, remaining = 16, remainingBytes = 900_000_000,
+        ),
     ),
 )
 
-/** No camera attached: the explanation is centered and Choose folder is the top-bar action. */
-@Preview
 @Composable
-fun ImportSourceEmptyPreview() =
-    Frame { ImportSourceContent(ImportSourceUiState(), onSelectDevice = {}, onChooseFolder = {}, onBack = {}) }
+private fun Source(state: ImportSourceUiState) =
+    Frame { ImportSourceContent(state, onSelectDevice = {}, onChooseFolder = {}, onRetry = {}, onBack = {}) }
 
-/** Two attached devices, the first refused access earlier. */
+/** Nothing attached: how to start. */
 @Preview
 @Composable
-fun ImportSourceDevicesPreview() = Frame {
-    ImportSourceContent(
-        ImportSourceUiState(
-            devices = listOf(ImportDeviceUi("/dev/bus/usb/001/002", "Sony ILCE-7M4"), ImportDeviceUi("/dev/bus/usb/001/003", "Pixel 8")),
-            problem = ImportSourceProblem.PermissionDenied,
+fun ImportSourceEmptyPreview() = Source(ImportSourceUiState())
+
+/** A camera and a drive. */
+@Preview
+@Composable
+fun ImportSourceDevicesPreview() = Source(
+    ImportSourceUiState(
+        listOf(
+            ImportDeviceUi("/dev/bus/usb/001/002", "Sony ILCE-7M4"),
+            ImportDeviceUi("volume:1", "Kingston USB drive", ImportDeviceKind.UsbDrive, allowed = true),
         ),
-        onSelectDevice = {}, onChooseFolder = {}, onBack = {},
-    )
-}
+    ),
+)
+
+/** The camera did not let the app in. */
+@Preview
+@Composable
+fun ImportSourceProblemPreview() =
+    Source(ImportSourceUiState(problem = ImportSourceProblem.PermissionDenied, problemLabel = "Sony ILCE-7M4"))

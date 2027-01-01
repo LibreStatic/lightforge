@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.viewer.slideshow
 
+import com.librestatic.lightforge.feature.viewer.HiddenSystemBarsBehavior
 import com.librestatic.lightforge.feature.viewer.ViewerColorModeEffect
 import android.app.Activity
 import android.content.Context
@@ -26,7 +27,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.librestatic.lightforge.core.model.MediaKind
@@ -224,7 +224,7 @@ private fun SlideshowWindowEffects(keepScreenOn: Boolean) {
         if (window == null) return@DisposableEffect onDispose { }
         val controller = WindowCompat.getInsetsController(window, view)
         val previousBehavior = controller.systemBarsBehavior
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.systemBarsBehavior = HiddenSystemBarsBehavior
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             controller.systemBarsBehavior = previousBehavior

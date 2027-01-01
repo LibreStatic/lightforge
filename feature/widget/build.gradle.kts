@@ -36,6 +36,9 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation(libs.androidx.compose.material3)
 
+    // PersonWidgetDriverPreviews.kt (tools/compose-driver).
+    debugImplementation("androidx.compose.ui:ui-tooling-preview")
+
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
 

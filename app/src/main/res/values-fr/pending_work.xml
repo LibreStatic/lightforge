@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pending_work_photo_title">Votre photo n’a pas été enregistrée</string>
+    <string name="pending_work_video_title">Votre vidéo n’a pas été enregistrée</string>
+    <string name="pending_work_gif_title">Votre GIF n’a pas été créé</string>
+    <string name="pending_work_collage_title">Votre collage n’a pas été créé</string>
+    <string name="pending_work_memory_title">Votre vidéo de souvenirs n’a pas été créée</string>
+    <string name="pending_work_no_space">Il n’y a pas assez d’espace libre. Libérez environ %1$s et réessayez.</string>
+    <string name="pending_work_no_space_unknown">Il n’y a pas assez d’espace libre. Supprimez ce dont vous n’avez pas besoin et réessayez.</string>
+    <string name="pending_work_no_memory">Votre téléphone a manqué de mémoire. Fermez d’autres applications et réessayez.</string>
+    <string name="pending_work_original_missing">L’original est introuvable. S’il est dans la corbeille ou sur une carte mémoire que vous avez retirée, remettez-le et réessayez.</string>
+    <string name="pending_work_photo_missing">Une des photos est introuvable. Si elle est dans la corbeille ou sur une carte mémoire que vous avez retirée, remettez-la et réessayez.</string>
+    <string name="pending_work_photo_changed">Une des photos a changé depuis que vous l’avez choisie. Réessayez pour l’utiliser telle qu’elle est maintenant.</string>
+    <string name="pending_work_music_missing">La musique choisie est introuvable. Remettez le morceau et réessayez.</string>
+    <string name="pending_work_original_damaged">L’original est illisible. Vérifiez qu’il s’ouvre et réessayez.</string>
+    <string name="pending_work_no_access">Lightforge n’a pas le droit d’ouvrir l’original. Autorisez l’accès à vos photos et vidéos dans les réglages du téléphone et réessayez.</string>
+    <string name="pending_work_keeps_crashing">Lightforge s’est fermée toute seule deux fois au même endroit. Redémarrez votre téléphone et réessayez.</string>
+    <string name="pending_work_unsupported">Votre téléphone ne peut pas l’enregistrer ainsi. Réessayez ou modifiez-le avec d’autres réglages.</string>
+    <string name="pending_work_unknown">Un problème est survenu. Réessayez.</string>
+    <string name="pending_work_retry">Réessayer</string>
+    <string name="pending_work_discard">Abandonner</string>
+    <string name="pending_work_discard_title">Abandonner ?</string>
+    <string name="pending_work_discard_text">Ce que vous étiez en train de créer sera perdu. Vos photos et vidéos originales restent telles quelles.</string>
+    <string name="pending_work_keep">Garder</string>
+</resources>

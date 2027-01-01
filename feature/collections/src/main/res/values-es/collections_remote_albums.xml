@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="collections_remote_albums">En tus servidores</string>
+    <string name="collections_remote_albums_body">Ver las fotos de una carpeta de tu servidor</string>
+    <string name="collections_remote_albums_add">Agregar un álbum de un servidor</string>
+    <string name="collections_remote_albums_add_server">Agregar servidor</string>
+    <string name="collections_remote_albums_added">Recién agregado</string>
+    <string name="collections_add">Agregar a Colecciones</string>
+    <string name="collections_add_from_server">Álbum de un servidor</string>
+    <string name="collections_add_folder">Carpeta para álbumes</string>
+</resources>

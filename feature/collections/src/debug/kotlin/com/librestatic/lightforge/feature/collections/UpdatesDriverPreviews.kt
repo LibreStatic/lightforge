@@ -73,3 +73,13 @@ fun UpdatesEmptyInterruptedSavesPreview() {
         }
     }
 }
+
+/** Updates while the app has no photo access and a save was interrupted. */
+@Composable
+fun UpdatesPhotoAccessMissingPreview() {
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            UpdatesContent(events = emptyList(), showTitle = true, interruptedSaves = 1, photoAccessMissing = true)
+        }
+    }
+}

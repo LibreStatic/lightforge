@@ -2,7 +2,7 @@
 <resources>
     <string name="creation_collage_title">Collage</string>
     <string name="creation_collage_back">Indietro</string>
-    <string name="creation_collage_originals">Modifica il layout senza cambiare gli originali. Il PNG esportato corrisponde a questa anteprima.</string>
+    <string name="creation_collage_originals">Le tue foto originali non vengono mai modificate. L’immagine salvata corrisponde a questa anteprima.</string>
     <string name="creation_collage_preview">Anteprima del collage</string>
     <string name="creation_collage_template">Layout</string>
     <string name="creation_collage_order">Ordine delle foto</string>
@@ -14,13 +14,13 @@
     <string name="creation_collage_horizontal">Posizione orizzontale</string>
     <string name="creation_collage_vertical">Posizione verticale</string>
     <string name="creation_collage_reset">Ripristina ritaglio</string>
-    <string name="creation_collage_error">Impossibile preparare o salvare il collage. Verifica l’accesso alle foto originali e riprova.</string>
+    <string name="creation_collage_error">Non è stato possibile salvare il collage. Controlla che le foto originali siano ancora disponibili, poi riprova.</string>
     <string name="creation_collage_retry">Riprova</string>
     <string name="creation_collage_cancelled">Esportazione annullata. Gli originali restano invariati.</string>
-    <string name="creation_collage_publishing">Salvataggio e verifica della copia…</string>
+    <string name="creation_collage_publishing">Salvataggio della copia…</string>
     <string name="creation_collage_cancel">Annulla</string>
     <string name="creation_collage_export">Salva una copia</string>
-    <string name="creation_collage_saved">Copia salvata e verificata</string>
+    <string name="creation_collage_saved">Copia salvata</string>
     <string name="creation_collage_open">Apri</string>
     <string name="creation_collage_share">Condividi</string>
     <string name="creation_collage_leave">Uscire dal collage?</string>

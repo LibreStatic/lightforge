@@ -3,6 +3,7 @@ package com.librestatic.lightforge
 import com.librestatic.lightforge.core.mediastore.MediaActionTarget
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.preferences.FolderSelectionTarget
 import com.librestatic.lightforge.core.selection.MediaQuery
 import com.librestatic.lightforge.core.selection.SelectionSpec
@@ -51,6 +52,13 @@ data class CreationGifSnapshot(
 ) : Serializable {
     companion object { private const val serialVersionUID = 1L }
 }
+
+/**
+ * The place of a photo of a server in the viewer. Its number is never given to another one, and it stays the same
+ * photo when it only gets a better picture, which is the part of its version that is left out.
+ */
+internal fun TimelineMedia.restoreSnapshot(query: MediaQuery) =
+    ViewerRestoreSnapshot(key, kind, generationModified / 1000 * 1000, 0, false, query)
 
 /** Current public media identity, not decoded pixels, an editor recipe or an export job. */
 data class ViewerRestoreSnapshot(
@@ -148,15 +156,25 @@ data class CreationRestoreSnapshot(
                     require(source.keys.size <= MaxSerializedBytes)
                     val keys = source.keys.map(::copyKey)
                     require(value.count == keys.size.toLong())
-                    require(targets.map { it.key }.toSet() == keys.toSet())
+                    // The ones of servers have no target: no action of the device may have them.
+                    require(targets.map { it.key }.toSet() == keys.keysOnThisDevice().toSet())
                     SelectionSpec.explicit(keys)
                 }
                 is SelectionSpec.QueryAll -> {
-                    require(source.exclusions.size <= MaxSerializedBytes && targets.isEmpty())
-                    SelectionSpec.queryAll(copyQuery(source.querySnapshot), source.exclusions.map(::copyKey))
+                    require(targets.isEmpty())
+                    copyQueryAll(source)
+                }
+                is SelectionSpec.Everywhere -> {
+                    require(source.serverExclusions.size <= MaxSerializedBytes && targets.isEmpty())
+                    SelectionSpec.everywhere(copyQueryAll(source.device), source.serverExclusions.map(::copyKey))
                 }
             }
             return CreationSelectionSnapshot(selection, Collections.unmodifiableList(targets), value.count)
+        }
+
+        private fun copyQueryAll(value: SelectionSpec.QueryAll): SelectionSpec.QueryAll {
+            require(value.exclusions.size <= MaxSerializedBytes)
+            return SelectionSpec.queryAll(copyQuery(value.querySnapshot), value.exclusions.map(::copyKey))
         }
 
         private fun copyKey(value: MediaKey): MediaKey = MediaKey(value.volumeName, value.mediaStoreId)

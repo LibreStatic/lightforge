@@ -66,6 +66,15 @@ class SettingsSearchCatalogTest {
     }
 
     @Test
+    fun onlyTheGridRowsOnThePageAreFound() {
+        val rows = setOf(R.string.settings_grid_columns, R.string.settings_grid_columns_this_screen, R.string.settings_grid_columns_per_screen)
+        fun shown(several: Boolean, perScreen: Boolean) = rows - unavailableGridSettings(several, perScreen)
+        assertEquals(setOf(R.string.settings_grid_columns), shown(several = false, perScreen = true))
+        assertEquals(setOf(R.string.settings_grid_columns, R.string.settings_grid_columns_per_screen), shown(several = true, perScreen = false))
+        assertEquals(setOf(R.string.settings_grid_columns_this_screen, R.string.settings_grid_columns_per_screen), shown(several = true, perScreen = true))
+    }
+
+    @Test
     fun everyEntryIsUniqueAndNamedInEveryLanguage() {
         assertEquals(SettingsSearchCatalog.entries.size, SettingsSearchCatalog.entries.map { it.title }.toSet().size)
         listOf("values", "values-es", "values-fr", "values-pt", "values-it", "values-de").forEach { folder ->
@@ -80,7 +89,7 @@ class SettingsSearchCatalogTest {
     /** A new switch or value row has to be added to the catalog, or the search would not find it. */
     @Test
     fun everySettingsRowIsInTheCatalog() {
-        val sources = File("src/main/kotlin").walk().filter { it.name in setOf("RecognitionSettingsContent.kt", "BackgroundAudioSwitchRow.kt") }
+        val sources = File("src/main/kotlin").walk().filter { it.name in setOf("RecognitionSettingsContent.kt", "BackgroundAudioSwitchRow.kt", "AudioSettingsSection.kt") }
         val row = Regex("Settings(?:Switch|Value)Row\\(\\s*(?:label = )?stringResource\\(R\\.string\\.(\\w+)\\)")
         val shown = sources.flatMap { row.findAll(it.readText()) }.map { it.groupValues[1] }.toSet()
         val names = R.string::class.java.fields.associate { it.getInt(null) to it.name }

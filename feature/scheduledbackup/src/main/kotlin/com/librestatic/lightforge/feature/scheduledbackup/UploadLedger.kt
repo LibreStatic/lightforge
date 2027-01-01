@@ -27,6 +27,13 @@ class UploadLedger(
     val size: Int
         get() = entries.size
 
+    /**
+     * Files kept on the server (photos, videos and audio), counting every version of one as the same file, also when
+     * it was brought back and has another place on the phone.
+     */
+    val photoCount: Int
+        get() = entries.values.distinctBy { ServerCopy.of(it.remoteName, it.size, it.uploadedAt)?.identity ?: it.remoteName }.size
+
     /** Entries uploaded without their location. */
     val strippedCount: Int
         get() = entries.values.count { it.locationStripped }
@@ -108,6 +115,10 @@ class FileUploadLedgerStore(private val dir: File) : UploadLedgerStore {
 
     override fun save(profileId: String, ledger: UploadLedger) {
         atomicWrite(fileFor(profileId), ledger.serialize())
+    }
+
+    fun delete(profileId: String) {
+        fileFor(profileId).delete()
     }
 
     private fun fileFor(profileId: String) = File(dir, "ledger-${enc(profileId)}.txt")

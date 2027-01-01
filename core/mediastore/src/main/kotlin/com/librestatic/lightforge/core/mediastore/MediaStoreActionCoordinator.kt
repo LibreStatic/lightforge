@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.isOnDevice
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
@@ -82,7 +83,7 @@ class MediaStoreActionCoordinator(
                 // Do not create a request after another callback invalidated this attempt.
                 check(mutableSnapshot.value === current) { "StaleVerifiedMoveAttempt" }
                 MediaActionLaunch(awaiting.requestId,
-                    requestFactory.create(action, awaiting.targets.map { it.mediaUri() }).intentSender)
+                    requestFactory.create(action, awaiting.targets.requestUris()).intentSender)
             }
             check(mutableSnapshot.value === current) { "StaleVerifiedMoveAttempt" }
             guardedMoveRequest = awaiting.requestId
@@ -132,7 +133,7 @@ class MediaStoreActionCoordinator(
             ?: error("No system request is waiting")
         require(progress.action !is MediaAction.MoveDelete)
         return try {
-            val uris = awaiting.targets.map { it.mediaUri() }
+            val uris = awaiting.targets.requestUris()
             MediaActionLaunch(awaiting.requestId, requestFactory.create(progress.action, uris).intentSender)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -173,8 +174,14 @@ class MediaStoreActionCoordinator(
         return value
     }
 
+    /** The last check before Android is asked: with one item that is not of the device, nothing is asked at all. */
+    private fun List<MediaActionTarget>.requestUris(): List<Uri> {
+        require(all { it.key.isOnDevice }) { "NotOnThisDevice" }
+        return map { it.mediaUri() }
+    }
+
     private fun MediaActionTarget.mediaUri(): Uri = ContentUris.withAppendedId(
-        when (kind) {
+        when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(key.volumeName, key.mediaStoreId, kind)) {
             MediaKind.Image -> MediaStore.Images.Media.getContentUri(key.volumeName)
             MediaKind.Video -> MediaStore.Video.Media.getContentUri(key.volumeName)
         },

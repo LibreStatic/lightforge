@@ -33,7 +33,7 @@ class GalleryTimelineQueryTest {
         ).sql
         assertTrue(sql.contains("mediaType=3"))
         assertTrue(sql.contains("strftime('%Y-%m'"))
-        assertTrue(sql.contains("LOWER(COALESCE(displayName,'')) ASC"))
+        assertTrue(sql.contains("nameSortKey ASC"))
     }
 
     @Test fun `several kinds are OR-ed and an unrestricted list adds no clause`() {

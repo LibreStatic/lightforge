@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.room.withTransaction
 import com.librestatic.lightforge.core.security.PrivateAlbumCrypto
+import com.librestatic.lightforge.core.security.PrivateKeyLoss
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -50,6 +51,13 @@ class PrivateMasterKeyProtection private constructor(
             worker(db).begin(targetAlias)
         }
         return withContext(Dispatchers.IO) {
+        // An abandoned setup whose new key Android erased can never finish. Nothing uses that key
+        // before the commit, so the attempt is dropped and a new one starts.
+        dao.job()?.takeIf { it.initialized && !it.committed && !it.cancelled && PrivateKeyLoss.isPermanentlyLost(it.targetAlias) }?.let { lost ->
+            requireFullDurability()
+            database.withTransaction { requirePreparing(lost); check(dao.markCancelled(lost.migrationId) == 1) }
+            finishCancellation(lost.copy(cancelled = true))
+        }
         if (!context.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure)
             throw PrivateDeviceCredentialRequiredException()
         dao.job()?.takeIf { it.cancelled }?.let { finishCancellation(it) }
@@ -169,6 +177,28 @@ class PrivateMasterKeyProtection private constructor(
         }
     }
 
+    /**
+     * Android can erase the new key after the switch and before the previous key is retired. The
+     * previous key and its wrappers are still stored then, so the album goes back to them.
+     */
+    internal suspend fun restorePreviousKeyIfNewOneIsLost(isLost: (String) -> Boolean = PrivateKeyLoss::isPermanentlyLost) {
+        val job = dao.job()?.takeIf { it.committed } ?: return
+        val source = job.sourceAlias ?: return
+        if (!isLost(job.targetAlias) || isLost(source)) return
+        PrivateAlbumCrypto.requireExistingMasterKey(source)
+        requireFullDurability()
+        database.withTransaction {
+            val metadata = database.metadataDao().get()
+            check(dao.job() == job && metadata?.keyAlias == job.targetAlias)
+            val count = database.privateMediaDao().count()
+            check(dao.publishedCount(job.migrationId) == count) { "Some private items only have the lost key" }
+            check(dao.unpublish(job.migrationId) == count)
+            database.metadataDao().upsert(metadata.copy(keyAlias = source))
+            dao.clearStaging()
+            check(dao.deleteJob(job.migrationId) == 1)
+        }
+    }
+
     private suspend fun finishCancellation(job: PrivateKeyProtectionJob) {
         requireFullDurability()
         check(job.cancelled && !job.committed && dao.job() == job)
@@ -194,7 +224,7 @@ class PrivateMasterKeyProtection private constructor(
         check(requireNotNull(directory.listFiles()).isEmpty()) { "Existing private containers require recovery" }
     }
 
-    private suspend fun requireFullDurability() = database.withTransaction {
+    internal suspend fun requireFullDurability() = database.withTransaction {
         // Pin the primary writer: a pool's read-only connection may report a different PRAGMA.
         val db = database.openHelper.writableDatabase
         val sync = db.query("PRAGMA synchronous").use { check(it.moveToFirst()); it.getInt(0) }

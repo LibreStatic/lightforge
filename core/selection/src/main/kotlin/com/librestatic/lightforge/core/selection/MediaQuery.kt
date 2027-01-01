@@ -16,6 +16,8 @@ data class MediaQuery(
     val toTimelineMillisExclusive: Long? = null,
     val sort: Sort = Sort.NewestFirst,
     val sortField: SortField = SortField.DateTaken,
+    /** Which shuffle [SortField.Random] stands for: the one of the grid this query describes. */
+    val shuffleSeed: Long = 0,
     val grouping: Grouping = Grouping.Day,
     val folderMode: FolderMode = FolderMode.AllExceptExcluded,
     val folderRules: Map<FolderSelectionTarget, Boolean> = emptyMap(),
@@ -33,7 +35,8 @@ data class MediaQuery(
     /** Archive is Lightforge-local metadata; it never changes the underlying MediaStore row. */
     enum class ArchiveMode { Exclude, Include, Only }
 
-    enum class SortField { DateTaken, DateModified, Name, Size }
+    /** [Name] reads numbers by value; [NameExact] goes character by character. */
+    enum class SortField { DateTaken, DateModified, Name, NameExact, Path, Size, Random }
     enum class Grouping { Day, Month, Year, None }
     enum class FolderMode { AllExceptExcluded, OnlyIncluded }
     /** The scope is data, never SQL, so restored state cannot inject a query. */

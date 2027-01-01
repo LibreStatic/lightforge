@@ -16,7 +16,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.librestatic.lightforge.core.model.AlbumSummary
+import com.librestatic.lightforge.feature.importer.ImportDeviceKind
+import com.librestatic.lightforge.feature.importer.ImportResult
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.librestatic.lightforge.feature.importer.ImportPickerContent
 import com.librestatic.lightforge.feature.importer.ImportProgressContent
 import com.librestatic.lightforge.feature.importer.ImportProgressUiState
@@ -27,7 +34,7 @@ import com.librestatic.lightforge.feature.importer.ImportSourceContent
  * ProductionGalleryApp, whose method is near the JVM size limit.
  */
 @Composable
-internal fun ImportRoute(onBack: () -> Unit) {
+internal fun ImportRoute(onBack: () -> Unit, onOpenFolder: (AlbumSummary) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val controller = remember { ImportFlowController(context, scope) }
@@ -43,6 +50,7 @@ internal fun ImportRoute(onBack: () -> Unit) {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, receiver, ImportDrives.filter(), ContextCompat.RECEIVER_NOT_EXPORTED)
         controller.refreshDevices()
         onDispose {
             context.unregisterReceiver(receiver)
@@ -63,12 +71,18 @@ internal fun ImportRoute(onBack: () -> Unit) {
 
     when (controller.stage) {
         ImportStage.Source -> {
-            BackHandler(onBack = onBack)
+            val back = { if (controller.sourceState.problem != null) controller.clearProblem() else onBack() }
+            BackHandler(onBack = back)
             ImportSourceContent(
                 state = controller.sourceState,
-                onSelectDevice = controller::selectDevice,
+                onSelectDevice = { device ->
+                    if (device.kind == ImportDeviceKind.Camera) controller.selectDevice(device)
+                    else ImportDrives.allowedFolder(context, device.id)?.let(controller::chooseFolder)
+                        ?: folderLauncher.launch(ImportDrives.start(context, device.id))
+                },
                 onChooseFolder = { folderLauncher.launch(null) },
-                onBack = onBack,
+                onRetry = controller::retryDevice,
+                onBack = back,
             )
         }
         ImportStage.Picker -> {
@@ -76,8 +90,8 @@ internal fun ImportRoute(onBack: () -> Unit) {
             val loader = controller.thumbnails
             ImportPickerContent(
                 state = controller.picker,
-                actions = controller.pickerActions,
-                thumbnail = { item -> loader?.load(item) },
+                actions = controller.pickerActions.copy(onChooseFolder = { folderLauncher.launch(null) }),
+                thumbnail = { item, sizePx -> loader?.load(item, sizePx) },
             )
         }
         ImportStage.Progress -> {
@@ -86,13 +100,32 @@ internal fun ImportRoute(onBack: () -> Unit) {
                 // Cancelled or never started: fall back to the first screen.
                 LaunchedEffect(Unit) { controller.backToSource() }
             } else {
-                val finished = state is ImportProgressUiState.Finished
-                BackHandler(enabled = finished) { ImportRunStore.publish(null); onBack() }
+                val done = { ImportRunStore.publish(null); onBack() }
+                // A running import goes on without the screen, and opening it again shows it.
+                BackHandler { if (state is ImportProgressUiState.Finished) done() else onBack() }
+                val lost = (state as? ImportProgressUiState.Finished)?.result is ImportResult.SourceLost
+                val reachable by produceState(false, lost) {
+                    while (lost) {
+                        value = controller.canResume()
+                        delay(1_500)
+                    }
+                }
                 ImportProgressContent(
                     state = state,
+                    imported = { media, sizePx -> ImportedPhotos.thumbnail(context, media, sizePx) },
                     onCancel = controller::cancelImport,
-                    onDone = { ImportRunStore.publish(null); onBack() },
+                    onDone = done,
                     onRetry = controller::resume,
+                    onViewPhotos = {
+                        scope.launch {
+                            val album = ImportedPhotos.album(context, state.run.destination)
+                            ImportRunStore.publish(null)
+                            if (album == null) onBack() else onOpenFolder(album)
+                        }
+                    },
+                    onLeave = onBack,
+                    reachable = reachable,
+                    notifies = remember { NotificationManagerCompat.from(context).areNotificationsEnabled() },
                 )
             }
         }

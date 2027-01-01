@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_tree_list">Lista de pastas</string>
+    <string name="remote_tree_full">Lista completa</string>
+    <string name="remote_tree_compact">Lista compacta</string>
+    <string name="remote_tree_hidden">Sem lista</string>
+    <string name="remote_tree_expand">Mostrar as pastas de %s</string>
+    <string name="remote_tree_collapse">Ocultar as pastas de %s</string>
+    <string name="remote_tree_failed">Não foi possível abrir %s. Tentar de novo</string>
+    <string name="remote_tree_inside">%1$s, em %2$s</string>
+</resources>

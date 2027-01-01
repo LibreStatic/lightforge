@@ -62,6 +62,8 @@ class OwnSyncRunner(context: Context, private val services: OwnSyncServices) {
                             )
                     )
                         return@withContext false
+                    var pinned: String? = null
+                    var jobId: String? = null
                     val token = RemoteCancellation()
                     cancellation = token
                     try {
@@ -69,6 +71,8 @@ class OwnSyncRunner(context: Context, private val services: OwnSyncServices) {
                             val work = async {
                                 operation = currentCoroutineContext()[Job]
                                 val job = store.job(current.jobId) ?: throw IOException()
+                                jobId = job.id
+                                pinned = job.profile.trustedHostKey
                                 fun check() {
                                     try {
                                         token.check()
@@ -98,8 +102,7 @@ class OwnSyncRunner(context: Context, private val services: OwnSyncServices) {
                                                 ?: throw RemoteStorageException(
                                                     RemoteFailure.UNSUPPORTED
                                                 )
-                                        if (!managed.capabilities.atomicPublish)
-                                            throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
+                                        managed.publishingProblem?.let { throw RemoteStorageException(it) }
                                         val source = services.sourceFactory(context)
                                         if (!current.approved) {
                                             val snapshot = source.scan(Uri.parse(job.tree), ::check)
@@ -172,6 +175,18 @@ class OwnSyncRunner(context: Context, private val services: OwnSyncServices) {
                                 is OwnSyncChanged -> "changed"
                                 else -> if (permission) "permission" else "io"
                             }
+                        // The new identity was accepted while this run was still at work with the old one.
+                        val accepted =
+                            error is RemoteStorageException &&
+                                (error.failure == RemoteFailure.IDENTITY_CHANGED ||
+                                    error.failure == RemoteFailure.IDENTITY_REQUIRED) &&
+                                jobId?.let(store::job)?.profile?.trustedHostKey != pinned
+                        if (accepted) {
+                            store.update(runId) {
+                                if (it.terminal) it else it.copy(status = OwnSyncStatus.Queued, failure = null)
+                            }
+                            return@withContext false
+                        }
                         store.update(runId) {
                             if (it.terminal) it
                             else
@@ -379,18 +394,21 @@ class OwnSyncRunner(context: Context, private val services: OwnSyncServices) {
                     }
                 if (digest != item.digest) throw OwnSyncChanged()
                 val staging = ".lightforge-sync-${runId}-${ownSyncUuid()}.partial"
+                val temporary = entry.path.dropLast(1) + staging
+                val residual = temporary.joinToString("/")
                 store.update(runId) { state ->
                     state.copy(
                         plan =
                             state.plan.map {
                                 if (it.id == entry.id) it.copy(staging = staging) else it
                             },
-                        residuals =
-                            (state.residuals +
-                                    entry.path.dropLast(1).plus(staging).joinToString("/"))
-                                .distinct(),
+                        residuals = (state.residuals + residual).distinct(),
                     )
                 }
+                fun settle(leftover: Leftover) {
+                    store.update(runId) { it.settle(residual, leftover) }
+                }
+                uploading({ remotePresent(root, temporary) }, ::settle) {
                 directory(root, entry.path.dropLast(1), true) { dir ->
                     if (dir.stat(entry.path.last()) != null) throw OwnSyncChanged()
                     dir.createExclusive(staging).use { output ->
@@ -406,11 +424,14 @@ class OwnSyncRunner(context: Context, private val services: OwnSyncServices) {
                             digest
                     )
                         throw OwnSyncChanged()
+                    // The final file is confirmed. The temporary name leaves the list only if the server shows it gone.
+                    settle(look { dir.stat(staging) != null })
                     val output = OwnSyncOutput(entry.id, item.key, item.path, entry.path, digest)
                     // Receipt first; a process death before plan.done is reconciled by its exact
                     // output id.
                     store.updateJob(initialJob.id) { it.copy(outputs = it.outputs + output) }
                     markDone(runId, entry.id)
+                }
                 }
                 local.delete()
             }
@@ -470,7 +491,24 @@ class OwnSyncRunner(context: Context, private val services: OwnSyncServices) {
                 markDone(runId, entry.id)
             }
         }
+        lookAgain(initialJob.id, root, check)
         store.update(runId) { it.copy(status = OwnSyncStatus.Completed) }
+    }
+
+    /** Earlier versions listed every temporary name. With the server at hand, look for each one again. */
+    private fun lookAgain(jobId: String, root: RemoteManagedConnection, check: () -> Unit) {
+        store.runs().filter { it.jobId == jobId && it.residuals.isNotEmpty() }.forEach { run ->
+            val seen =
+                run.residuals.filter(::ownTemporary).associateWith { residual ->
+                    check()
+                    look { remotePresent(root, residual.split('/')) }
+                }
+            runCatching {
+                store.update(run.id) { state ->
+                    seen.entries.fold(state) { now, (residual, leftover) -> now.settle(residual, leftover) }
+                }
+            }
+        }
     }
 
     private fun markDone(runId: String, entryId: String) {

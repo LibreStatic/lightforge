@@ -42,7 +42,7 @@ internal fun rememberViewerQrCodes(
                 null
             }
         }
-        if (stored == null) delay(QrScanSettleMillis)
+        if (stored.isNullOrEmpty()) delay(QrScanSettleMillis)
         codes = try {
             resolveQrCodes(stored) { source.scan(recognitionBitmap(ready.drawable)) }
         } catch (cancelled: CancellationException) {

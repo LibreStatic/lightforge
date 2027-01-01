@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="creation_continue_background">Continue in the background</string>
+    <string name="creation_leave_background_hint">You can leave: it keeps going, and we let you know when it’s ready.</string>
+</resources>

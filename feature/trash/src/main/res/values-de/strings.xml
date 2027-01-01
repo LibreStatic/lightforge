@@ -1,12 +1,16 @@
-<resources><string name="trash_title">Papierkorb</string><string name="trash_empty">Papierkorb leeren</string><string name="trash_empty_state">In den Papierkorb verschobene Elemente erscheinen hier bis zur Löschung.</string><string name="trash_restore">Wiederherstellen</string><string name="trash_delete_permanently">Endgültig löschen</string><string name="trash_expires_on">Automatische Löschung am %1$s</string><string name="trash_expiry_unknown">Löschdatum nicht verfügbar</string>    <string name="trash_empty_title">Der Papierkorb ist leer</string>
+<resources><string name="trash_title">Papierkorb</string><string name="trash_empty">Papierkorb leeren</string><string name="trash_empty_state">In den Papierkorb verschobene Elemente erscheinen hier bis zur Löschung.</string><string name="trash_restore">Wiederherstellen</string><string name="trash_delete_permanently">Endgültig löschen</string><string name="trash_expires_on">Automatische Löschung am %1$s</string>
+    <string name="trash_until">Bis %1$s</string><string name="trash_expiry_unknown">Löschdatum nicht verfügbar</string>    <string name="trash_empty_title">Der Papierkorb ist leer</string>
     <string name="trash_empty_description">Abbildung gelöschter Elemente</string>
     <string name="trash_unnamed_item">Unbenanntes Element</string>
-    <string name="trash_select">Auswählen</string><string name="trash_retention_info">Elemente bleiben bis zum vom System angegebenen Ablaufdatum im Android-Papierkorb, die am frühesten ablaufenden zuerst. Stelle sie vorher wieder her.</string><string name="trash_photo_description">Gelöschtes Foto</string><string name="trash_video_description">Gelöschtes Video</string>
+    <string name="trash_select">Auswählen</string><string name="trash_retention_info">Jedes Element zeigt, wie viele Tage bis zur endgültigen Löschung bleiben. Die am frühesten ablaufenden stehen zuerst. Stelle vorher wieder her, was du behalten möchtest.</string><string name="trash_photo_description">Gelöschtes Foto</string><string name="trash_video_description">Gelöschtes Video</string>
     <plurals name="trash_selected">
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
     </plurals>
     <string name="trash_expires_today">Läuft heute ab</string>
+    <!-- For small tiles: the shortest form of "3 days left" and "Expires today". -->
+    <string name="trash_days_left_short">%1$d T.</string>
+    <string name="trash_expires_today_short">Heute</string>
     <plurals name="trash_days_left">
         <item quantity="one">Noch %1$d Tag</item>
         <item quantity="other">Noch %1$d Tage</item>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_empty_folders_hide">Nascondi le cartelle vuote</string>
+    <string name="remote_empty_folders_hide_help">Non mostra le cartelle che non contengono nulla da vedere, neanche nelle cartelle al loro interno. Vengono nascoste solo quelle già controllate dall’app e non viene eliminato nulla.</string>
+    <plurals name="remote_empty_folders_hidden">
+        <item quantity="one">%,d cartella vuota è nascosta</item>
+        <item quantity="many">%,d cartelle vuote sono nascoste</item>
+        <item quantity="other">%,d cartelle vuote sono nascoste</item>
+    </plurals>
+    <string name="remote_empty_folders_hidden_body">Qui non ci sono ancora foto o video. Non è stato eliminato nulla.</string>
+    <string name="remote_empty_folders_show">Mostra cartelle vuote</string>
+</resources>

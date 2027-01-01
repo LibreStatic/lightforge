@@ -23,6 +23,7 @@ include(
     ":testdata",
     ":core:remotestorage",
     ":feature:remotebackup",
+    ":feature:remotealbums",
     ":feature:scheduledbackup",
     ":feature:importer",
     ":feature:ownsync",
@@ -76,6 +77,7 @@ include(
 
 include(":feature:localsharing")
 include(":feature:cast")
+include(":feature:audioplayer")
 include(":feature:picker")
 
 // Development-only Compose Driver harness for agent UI inspection (see tools/compose-driver/README.md).

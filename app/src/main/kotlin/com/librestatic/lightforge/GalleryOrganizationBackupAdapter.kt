@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.mediastore.typeForName
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -9,7 +10,9 @@ import com.librestatic.lightforge.core.database.*
 import com.librestatic.lightforge.core.mediastore.MediaStoreReader
 import com.librestatic.lightforge.core.mediastore.MediaStoreRecord
 import com.librestatic.lightforge.core.model.*
+import com.librestatic.lightforge.core.preferences.GalleryBackupCodec
 import com.librestatic.lightforge.core.preferences.GallerySettingsRepository
+import com.librestatic.lightforge.core.preferences.PortablePreferencesCodec
 import com.librestatic.lightforge.feature.settings.*
 import java.security.MessageDigest
 import java.util.Locale
@@ -63,7 +66,10 @@ class GalleryOrganizationBackupAdapter(
                         source.entry.bytes,
                     )
             }
-            val preferences = GallerySettingsRepository(app).exportJson().toString()
+            val settings = GallerySettingsRepository(app).exportJson()
+            // What is left of the limit of the settings; the margin is for the name of the part.
+            val room = PortablePreferencesCodec.MaxBytes - settings.toString().toByteArray(Charsets.UTF_8).size - 1024
+            val preferences = GalleryBackupCodec.settingsWithServers(settings, remoteServersSection(app, room))
             val snapshot =
                 database.withTransaction {
                     val base = repository.export(bindings, preferences)
@@ -124,13 +130,14 @@ class GalleryOrganizationBackupAdapter(
                         ),
                         count(
                             LocalBackupOrganizationKind.Archived,
-                            snapshot.decisions.count { it.archivedAtMillis != null },
+                            snapshot.decisions.count { it.archivedAtMillis != null } +
+                                snapshot.serverMarks.count { it.archivedAtMillis != null },
                         ),
                         count(LocalBackupOrganizationKind.DateRules, snapshot.memoryDates.size),
                         count(LocalBackupOrganizationKind.PersonRules, snapshot.memoryPeople.size),
                         count(
                             LocalBackupOrganizationKind.Favorites,
-                            snapshot.sources.count { it.isFavorite },
+                            snapshot.sources.count { it.isFavorite } + snapshot.serverMarks.count { it.isFavorite },
                         ),
                         count(
                             LocalBackupOrganizationKind.Preferences,
@@ -182,6 +189,65 @@ class GalleryOrganizationBackupAdapter(
         manifest: BackupManifest,
         options: LocalRestoreOrganizationOptions,
     ): LocalRestoreGallerySession = createRestore(operationId, sidecar, manifest, options, true)
+
+    /** Adds the files only; there is no organization to import, so the receipt counts none. */
+    override suspend fun resumePhotosRestore(
+        operationId: String,
+        manifest: BackupManifest,
+    ): LocalRestoreGallerySession = withContext(Dispatchers.IO) {
+        require(UUID.fromString(operationId).toString() == operationId)
+        val checked = BackupManifest.decode(manifest.encode())
+        require(checked.organization == null)
+        val receiptId = "photos-only:" + digest(checked.encode())
+        val expected = checked.entries.map { it.forGalleryRestore(operationId).sourceId }.toSet()
+        val receipts = database.galleryRestoreReceiptDao()
+        PhotosOnlyRestoreSession(
+            operationId,
+            GalleryRestoreMediaSession(
+                context = app,
+                operationId = operationId,
+                facts = emptyMap(),
+                commitMetadata = { id, restored ->
+                    database.withTransaction {
+                        val receipt = receipts.get(id)
+                        if (receipt != null) {
+                            require(receipt.snapshotId == receiptId)
+                        } else {
+                            require(
+                                restored.size == checked.entries.size &&
+                                    restored.map { it.entry.sourceId }.toSet() == expected
+                            )
+                            val media = restored.mapNotNull { item ->
+                                val key = item.key ?: return@mapNotNull null
+                                val record = reader.readOne(key) ?: error("Published copy is missing")
+                                require(
+                                    record.generationModified == item.generationModified &&
+                                        record.generationAdded == item.generationAdded &&
+                                        record.sizeBytes == item.entry.bytes &&
+                                        !record.isTrashed
+                                )
+                                record.portableEntity()
+                            }
+                            if (media.isNotEmpty()) database.libraryDao().upsertMedia(media)
+                            receipts.insert(
+                                GalleryRestoreReceiptEntity(
+                                    id,
+                                    receiptId,
+                                    restored.size,
+                                    0,
+                                    0,
+                                    System.currentTimeMillis(),
+                                )
+                            )
+                        }
+                        LocalRestoreGalleryResult(restored.size, 0, 0)
+                    }
+                },
+                isCommitted = { id -> receipts.get(id) != null },
+                resume = true,
+            ),
+        )
+    }
 
     private suspend fun createRestore(
         operationId: String,
@@ -310,7 +376,7 @@ class GalleryOrganizationBackupAdapter(
         require(checked.version == 2)
         val descriptor = requireNotNull(checked.organization)
         require(
-            descriptor.schemaVersion in 1..5 &&
+            descriptor.schemaVersion in 1..PortableOrganizationSnapshot.CurrentSchema &&
                 descriptor.bytes == bytes.size.toLong() &&
                 descriptor.sha256 == digest(bytes)
         )
@@ -322,10 +388,12 @@ class GalleryOrganizationBackupAdapter(
                 entries[source.sourceId]
                     ?: error("Organization references a file outside this backup")
             require(entry.sha256 == source.sha256 && entry.bytes == source.sizeBytes)
+            // A mislabelled file is listed in the backup with the type its name says, and in the library as what it is.
+            val named = typeForName(entry.name, if (source.kind == PortableMediaKind.Image) "image/*" else "video/*") == entry.mime
             require(
                 when (source.kind) {
-                    PortableMediaKind.Image -> entry.mime.startsWith("image/")
-                    PortableMediaKind.Video -> entry.mime.startsWith("video/")
+                    PortableMediaKind.Image -> entry.mime.startsWith("image/") || (named && entry.mime.startsWith("video/"))
+                    PortableMediaKind.Video -> entry.mime.startsWith("video/") || (named && entry.mime.startsWith("image/"))
                     PortableMediaKind.Document -> true
                 }
             )
@@ -426,7 +494,7 @@ internal fun MediaStoreRecord.portableEntity(): MediaItemEntity =
         dateTakenMillis,
         dateAddedSeconds,
         dateModifiedSeconds,
-        dateTakenMillis ?: dateAddedSeconds * 1000,
+        dateTakenMillis ?: com.librestatic.lightforge.core.database.undatedPlaceMillis(dateAddedSeconds, dateModifiedSeconds),
         generationAdded,
         generationModified,
         bucketId,

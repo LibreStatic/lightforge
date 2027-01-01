@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_mode_all_folders">Tous les dossiers</string>
+    <string name="remote_saving_full">Le téléphone est presque plein</string>
+    <string name="remote_saving_full_detail">Les photos et miniatures ne sont plus enregistrées ici. Celles déjà enregistrées restent visibles et les autres s’ouvrent depuis le serveur.</string>
+    <string name="remote_saving_small">Enregistrement des petites photos · %1$,d sur %2$,d</string>
+    <string name="remote_saving_no_limit">Sans limite</string>
+    <string name="remote_saving_floor_help">L’enregistrement s’arrête tant que le téléphone a environ 1 Go libre ou moins. Ce que vous ouvrez s’affiche toujours.</string>
+    <string name="remote_saving_used">%1$s utilisés</string>
+    <string name="remote_saving_thumbnails">Miniatures : %1$s</string>
+    <string name="remote_saving_photos">Photos complètes : %1$s</string>
+    <string name="remote_saving_videos">Débuts de vidéos : %1$s</string>
+    <string name="remote_saving_small_count">Petites photos enregistrées : %1$,d</string>
+    <string name="remote_net_roaming">Données mobiles en itinérance</string>
+    <string name="remote_net_photos">Télécharger les photos complètes à l’écran</string>
+    <string name="remote_net_photos_help">Ainsi que celles juste au-dessus et en dessous</string>
+    <string name="remote_net_small">Télécharger les petites photos</string>
+    <string name="remote_net_small_help">Moins de 100 Ko. Toutes celles du dossier ouvert, ou de tout l’album dans « Tous les fichiers ».</string>
+    <string name="remote_net_videos">Télécharger le début des vidéos à l’écran</string>
+    <string name="remote_net_videos_help">Les 5 premières secondes, pour une lecture immédiate</string>
+    <string name="remote_net_size">Plus grande photo téléchargée automatiquement</string>
+    <string name="remote_net_nothing">Seulement ce que vous ouvrez</string>
+    <string name="remote_net_sum_thumbnails">miniatures</string>
+    <string name="remote_net_sum_photos">photos jusqu’à %1$s</string>
+    <string name="remote_net_sum_small">petites photos</string>
+    <string name="remote_net_sum_videos">débuts de vidéos</string>
+    <string name="remote_net_by_itself">Automatiquement : %1$s</string>
+    <string name="remote_saving_levels_help">Tous les dossiers sous celui qui est ouvert. Si le serveur en a beaucoup, cela peut être long et utiliser plus de données.</string>
+    <string name="remote_mode_files_short">Fichiers</string>
+    <string name="remote_mode_folders_short">Sous-dossiers</string>
+</resources>

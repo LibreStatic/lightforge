@@ -30,6 +30,7 @@ androidComponents {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":feature:audioplayer"))
     implementation(project(":core:security"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:database"))
@@ -48,6 +49,9 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.credentials)
+    // Lets the password manager of Google Play services answer on Android 13 and lower.
+    implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.compose.bom))

@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.collage
 
+import androidx.compose.ui.platform.testTag
 import android.content.Intent
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -23,6 +24,7 @@ fun CreationGifContent(sessionId: String, title: String, sources: List<CreationG
     require(sessionId.isNotBlank() && sessionId.length <= 128)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val host = LocalCreationExportHost.current
     val identity = sources.map { it.identity }
     val savedSessionId = rememberSaveable(sessionId) { sessionId }
     val savedIdentity = rememberSaveable(sessionId, saver = listSaver<List<String>, String>(save = { it }, restore = { it })) { identity }
@@ -156,6 +158,7 @@ fun CreationGifContent(sessionId: String, title: String, sources: List<CreationG
         seconds = seconds,
         exportEnabled = editable && !previewError && !export.running,
         running = export.running,
+        exporting = export.running && export.exporting,
         progress = export.progress,
         showError = !valid || previewError || export.failed || openError,
         cancelled = export.cancelled,
@@ -176,7 +179,12 @@ fun CreationGifContent(sessionId: String, title: String, sources: List<CreationG
         onLater = { move(1) },
         onRemove = { playing = false; order = order.filterIndexed { i, _ -> i != index }; current = index.coerceAtMost(order.lastIndex) },
         onSeconds = { seconds = it },
-        onExport = { playing = false; controller.start(CreationGifRequest(sources, seconds), order) },
+        onExport = {
+            playing = false
+            val request = CreationGifRequest(sources, seconds)
+            if (controller.start(request, order)) host?.started(controller.export(CreationGifOrder(sessionId, request, order)))
+        },
+        onContinueInBackground = host?.let { { if (it.leave(sessionId)) onBack() else closeDraft() } },
         onCancelExport = { scope.launch { controller.cancelAndWait() } },
         onCheckPublication = controller::checkPublication,
         onKeepEditing = { scope.launch { controller.acknowledgeMissing() } },
@@ -185,7 +193,15 @@ fun CreationGifContent(sessionId: String, title: String, sources: List<CreationG
         onShare = { open(true) },
     )
     CreationGifEditorLayout(ui, actions, contentScroll, modifier)
-    if (exitDialog) AlertDialog(onDismissRequest = { exitDialog = false }, title = { Text(stringResource(R.string.creation_gif_leave)) }, text = { Text(stringResource(R.string.creation_gif_leave_hint)) },
-        confirmButton = { TextButton(onClick = { exitDialog = false; closeDraft() }) { Text(stringResource(R.string.creation_collage_leave_confirm)) } },
-        dismissButton = { TextButton(onClick = { exitDialog = false }) { Text(stringResource(R.string.creation_gif_keep)) } })
+    if (exitDialog) AlertDialog(onDismissRequest = { exitDialog = false }, title = { Text(stringResource(R.string.creation_gif_leave)) }, text = { Text(stringResource(if (host != null) R.string.creation_leave_background_hint else R.string.creation_gif_leave_hint)) },
+        confirmButton = {
+            if (host != null) TextButton(onClick = { exitDialog = false; if (host.leave(sessionId)) onBack() else closeDraft() },
+                modifier = Modifier.testTag("creation-gif-leave-background")) { Text(stringResource(R.string.creation_continue_background)) }
+            else TextButton(onClick = { exitDialog = false; closeDraft() }) { Text(stringResource(R.string.creation_collage_leave_confirm)) }
+        },
+        dismissButton = {
+            if (host != null) TextButton(onClick = { exitDialog = false; closeDraft() }) { Text(stringResource(R.string.creation_gif_cancel)) }
+            else TextButton(onClick = { exitDialog = false }) { Text(stringResource(R.string.creation_gif_keep)) }
+        })
+    LaunchedEffect(export.running) { if (!export.running) exitDialog = false }
 }

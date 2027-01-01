@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.settings
 
+import com.librestatic.lightforge.core.model.PortableOrganizationSnapshot
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -281,5 +282,21 @@ class LocalBackupOrganizationArchiveTest {
         port.checkLifetime = true
         LocalBackupArchive.restoreGallery(file, manifest, port)
         assertTrue(port.committed)
+    }
+
+    /** A backup with the cover of an album (4), tags (5), album folders (6) or marks on server photos (7) could not be made. */
+    @Test
+    fun everyKindOfOrganizationThatTheAppWritesMakesABackupThatComesBack() = temporary { root ->
+        for (version in 1..PortableOrganizationSnapshot.CurrentSchema) {
+            val port = Port().apply { sidecar = LocalBackupSidecar(byteArrayOf(5, 6, 7), schemaVersion = version) }
+            val archive = File(root, "organization-$version.zip")
+            val manifest = LocalBackupArchive.createOrganized(sources(), archive, port)
+            assertEquals(version, manifest.organization!!.schemaVersion)
+            assertEquals(manifest, LocalBackupArchive.inspect(archive))
+            assertEquals(2, LocalBackupArchive.restoreGallery(archive, manifest, port).files)
+            assertTrue(port.committed)
+        }
+        val port = Port().apply { sidecar = LocalBackupSidecar(byteArrayOf(5), PortableOrganizationSnapshot.CurrentSchema + 1) }
+        assertTrue(runCatching { LocalBackupArchive.createOrganized(sources(), File(root, "newer.zip"), port) }.isFailure)
     }
 }

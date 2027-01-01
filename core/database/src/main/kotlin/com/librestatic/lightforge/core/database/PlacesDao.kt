@@ -23,7 +23,8 @@ private const val PlacesViewport = """ AND COALESCE(o.latitude,e.latitude) BETWE
     AND (:endMillis IS NULL OR m.timelineSortMillis<:endMillis) """
 
 data class PlacesMediaRow(val volumeName: String,val mediaStoreId: Long,val latitude: Double,
-    val longitude: Double,val timelineSortMillis: Long,val generationModified: Long)
+    val longitude: Double,val timelineSortMillis: Long,val generationModified: Long,
+    val mediaType: Int,val displayName: String?,val durationMillis: Long,val isFavorite: Boolean,val needsProbe: Boolean)
 data class PlacesMediaSnapshot(val rows: List<PlacesMediaRow>,val total: Long)
 
 /** Geotagged media grouped into ~0.1 degree cells (about 11 km), for place suggestions. */
@@ -53,14 +54,27 @@ interface PlacesDao {
         ORDER BY m.volumeName,m.mediaStoreId LIMIT :limit""")
     suspend fun pendingExifPage(afterVolume:String,afterId:Long,limit:Int):List<MediaItemEntity>
 
-    @Query("SELECT DISTINCT CAST(strftime('%Y',m.timelineSortMillis/1000.0,'unixepoch') AS INTEGER)" + EligiblePlaces +
+    /** Every photo that has a usable position; only grows while locations are being read. */
+@Query("SELECT COUNT(*)" + EligiblePlaces)
+fun observeLocatedCount(): Flow<Int>
+
+/** Photos whose location has not been read yet, or could not be read; see [pendingExifPage]. */
+@Query("""SELECT COUNT(*) FROM media_items m LEFT JOIN media_exif_cache e
+ON e.volumeName=m.volumeName AND e.mediaStoreId=m.mediaStoreId
+WHERE m.isAccessible=1 AND m.isTrashed=0 AND m.mediaType=1
+AND NOT EXISTS(SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)
+AND (e.mediaStoreId IS NULL OR e.generationModified<>m.generationModified OR e.locationReadWithPermission=0)""")
+fun observeUnreadLocationCount(): Flow<Int>
+
+@Query("SELECT DISTINCT CAST(strftime('%Y',m.timelineSortMillis/1000.0,'unixepoch') AS INTEGER)" + EligiblePlaces +
         " AND strftime('%Y',m.timelineSortMillis/1000.0,'unixepoch') IS NOT NULL ORDER BY 1 DESC")
     suspend fun years(): List<Int>
 
     @Query("SELECT COUNT(*)" + EligiblePlaces + PlacesViewport)
     suspend fun count(south:Double,north:Double,west:Double,east:Double,startMillis:Long?,endMillis:Long?):Long
 
-    @Query("SELECT m.volumeName,m.mediaStoreId," + PlaceLat + " AS latitude," + PlaceLon + " AS longitude,m.timelineSortMillis,m.generationModified" +
+    @Query("SELECT m.volumeName,m.mediaStoreId," + PlaceLat + " AS latitude," + PlaceLon + " AS longitude,m.timelineSortMillis,m.generationModified," +
+        "m.mediaType,m.displayName,m.durationMillis,m.isFavorite,m.needsProbe" +
         EligiblePlaces + PlacesViewport + " ORDER BY m.timelineSortMillis DESC,m.volumeName,m.mediaStoreId LIMIT :limit")
     suspend fun page(south:Double,north:Double,west:Double,east:Double,startMillis:Long?,endMillis:Long?,limit:Int):List<PlacesMediaRow>
 

@@ -22,12 +22,11 @@
     <string name="picker_locked_title">Lightforge Studio ist gesperrt</string>
     <string name="picker_locked_body">Entsperre die App, um Fotos und Videos für eine andere App auszuwählen.</string>
     <string name="picker_unlock">Entsperren</string>
-    <string name="picker_lock_unavailable">Richte eine Displaysperre oder Biometrie ein, um Lightforge Studio zu entsperren.</string>
+    <string name="picker_lock_unavailable">Richte eine Displaysperre, einen Fingerabdruck oder ein Gesicht ein, um Lightforge Studio zu entsperren.</string>
     <string name="picker_error_title">Mediathek konnte nicht geladen werden</string>
     <string name="picker_error_body">Beim Lesen deiner Fotos und Videos ist ein Fehler aufgetreten.</string>
     <string name="picker_retry">Erneut versuchen</string>
     <string name="picker_photo">Foto</string>
-    <string name="picker_video">Video</string>
     <string name="picker_storage_root">Gerätespeicher</string>
     <string name="picker_library">Fotomediathek</string>
     <string name="picker_documents_summary">Fotos und Videos</string>

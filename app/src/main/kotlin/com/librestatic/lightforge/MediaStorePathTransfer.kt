@@ -106,7 +106,8 @@ internal class ResolverMediaStoreGateway(private val resolver: ContentResolver) 
     }.getOrDefault(false)
 
     override suspend fun copy(source: TransferSource, volumeName: String, relativePath: String): Boolean {
-        val collection = when (source.kind) {
+        // The copy keeps the name, so it goes where Android files a name like that.
+        val collection = when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(source.volumeName, source.key.mediaStoreId, source.kind)) {
             MediaKind.Video -> MediaStore.Video.Media.getContentUri(volumeName)
             else -> MediaStore.Images.Media.getContentUri(volumeName)
         }
@@ -138,7 +139,7 @@ internal class ResolverMediaStoreGateway(private val resolver: ContentResolver) 
     }
 
     private fun rowUri(source: TransferSource): Uri {
-        val base = when (source.kind) {
+        val base = when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(source.volumeName, source.key.mediaStoreId, source.kind)) {
             MediaKind.Video -> MediaStore.Video.Media.getContentUri(source.volumeName)
             else -> MediaStore.Images.Media.getContentUri(source.volumeName)
         }

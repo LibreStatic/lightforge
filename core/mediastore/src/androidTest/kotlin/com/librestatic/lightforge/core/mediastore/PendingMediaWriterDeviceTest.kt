@@ -102,6 +102,22 @@ class PendingMediaWriterDeviceTest {
     }
 
     @Test
+    fun publishedFileKeepsTheDateOfTheOriginal() = runBlocking {
+        val file = File(context.cacheDir, "dated-${System.nanoTime()}.jpg").apply { writeBytes(ByteArray(4096) { 5 }) }
+        var published: PublishedCopy? = null
+        try {
+            published = PendingMediaWriter(resolver).publishFile(file, spec("writer-dated.jpg"), modifiedMillis = 1_700_000_000_000)
+            val seconds = resolver.query(
+                published.uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null,
+            )!!.use { check(it.moveToFirst()); it.getLong(0) }
+            assertEquals(1_700_000_000L, seconds)
+        } finally {
+            published?.let { resolver.delete(it.uri, null, null) }
+            file.delete()
+        }
+    }
+
+    @Test
     fun processDeathRecoveryDeletesOnlyOwnedScopedPendingRows() {
         val path = "Pictures/LightforgeWriterTest/Recovery-${System.nanoTime()}/"
         val pending = checkNotNull(resolver.insert(

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_player_open">Abrir o reprodutor</string>
+    <string name="audio_player_play">Reproduzir</string>
+    <string name="audio_player_pause">Pausar</string>
+    <string name="audio_player_next">Próximo</string>
+    <string name="audio_player_previous">Anterior</string>
+    <string name="audio_player_close">Parar e fechar o reprodutor</string>
+    <string name="audio_player_failed">Não é possível reproduzir este arquivo</string>
+    <string name="audio_player_skipped">“%1$s” foi pulado: não é possível reproduzi-lo</string>
+</resources>

@@ -43,4 +43,15 @@ class MediaEditorLayoutChoicesTest {
         assertEquals(0.4f, reopened.mediaFraction!!, 0f)
         assertNull(MediaEditorLayoutChoices(store, mediaAspectBucket(2f), 2f).mediaFraction)
     }
+
+    @Test
+    fun aForgottenFractionIsAutomaticAgainAlsoAfterReopening() {
+        val store = InMemoryMediaEditorLayoutStore()
+        val bucket = mediaAspectBucket(tall)
+        val choices = MediaEditorLayoutChoices(store, bucket, tall)
+        choices.setMediaFraction(0.3f)
+        choices.setMediaFraction(Float.NaN)
+        assertNull(choices.mediaFraction)
+        assertNull(MediaEditorLayoutChoices(store, bucket, tall).mediaFraction)
+    }
 }

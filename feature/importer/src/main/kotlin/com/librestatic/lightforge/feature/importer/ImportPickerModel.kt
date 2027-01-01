@@ -30,6 +30,7 @@ private fun baseName(name: String) = name.substringBeforeLast('.', name).lowerca
  */
 fun buildTiles(sourceId: String, items: List<SourceItem>, ledger: ImportLedger): List<ImportTile> {
     val media = items.filter { it.kind != null }
+    val imported = ledger.imported(sourceId, media)
     val tiles = mutableListOf<ImportTile>()
     val consumed = HashSet<String>()
     val groups = media.groupBy { baseName(it.name) }
@@ -41,7 +42,7 @@ fun buildTiles(sourceId: String, items: List<SourceItem>, ledger: ImportLedger):
         val pair = group.size == raws.size + viewable.size && raws.size == 1 && viewable.isNotEmpty()
         val members = if (pair) group else listOf(item)
         consumed.addAll(members.map { it.handle })
-        tiles += ImportTile(members, members.all { ledger.isImported(sourceId, it) })
+        tiles += ImportTile(members, members.all { it in imported })
     }
     return tiles
 }
@@ -93,11 +94,8 @@ fun sanitizeDestination(text: String, deviceLabel: String): String {
     return if (segments.isEmpty()) ImportOptions.default(deviceLabel).destination else segments.joinToString("/")
 }
 
-enum class ImportTapOutcome { Start, ConfirmDelete, Nothing }
-
-/** What tapping Import does: nothing at 0 selected, a confirmation when sources will be deleted. */
-fun importTapOutcome(selectedCount: Int, options: ImportOptions): ImportTapOutcome = when {
-    selectedCount <= 0 -> ImportTapOutcome.Nothing
-    options.deleteAfterImport -> ImportTapOutcome.ConfirmDelete
-    else -> ImportTapOutcome.Start
+/** Chooses every new tile of [group], or none of them when all were already chosen. */
+fun toggleGroup(group: List<ImportTile>, selected: Set<String>): Set<String> {
+    val keys = preselectedKeys(group)
+    return if (selected.containsAll(keys)) selected - keys else selected + keys
 }

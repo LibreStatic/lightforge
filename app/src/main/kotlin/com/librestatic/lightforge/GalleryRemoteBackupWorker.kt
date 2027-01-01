@@ -31,14 +31,11 @@ import kotlinx.coroutines.withContext
 
 internal const val LocalNetworkPermission = "android.permission.ACCESS_LOCAL_NETWORK"
 
-internal fun ownStorageRequiresLanPermission(sdk: Int, target: Int): Boolean =
-    sdk >= 37 && target >= 37
+/** Whatever the app targets: Android 17 only grants it silently to older apps that do not declare it. */
+internal fun ownStorageRequiresLanPermission(sdk: Int): Boolean = sdk >= 37
 
 internal fun ownStorageNetworkAllowed(context: Context): Boolean =
-    !ownStorageRequiresLanPermission(
-        Build.VERSION.SDK_INT,
-        context.applicationInfo.targetSdkVersion,
-    ) || context.checkSelfPermission(LocalNetworkPermission) == PackageManager.PERMISSION_GRANTED
+    !ownStorageRequiresLanPermission(Build.VERSION.SDK_INT) || context.checkSelfPermission(LocalNetworkPermission) == PackageManager.PERMISSION_GRANTED
 
 class GalleryRemoteBackupWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
@@ -133,6 +130,7 @@ class GalleryRemoteBackupWorker(context: Context, parameters: WorkerParameters) 
                         bridge.existing(requestId)
                 },
                 { ownStorageNetworkAllowed(context) },
+                identityAccepted = { server, shown -> acceptServerIdentity(context, server, shown) },
             )
         }
 

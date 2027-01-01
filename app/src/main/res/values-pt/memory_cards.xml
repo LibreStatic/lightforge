@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_card_hidden">Cartão oculto</string>
+    <string name="memory_cards_off">Lembranças ocultas. Você pode ativá-las de novo em Configurações.</string>
+    <string name="memory_cards_undo">Desfazer</string>
+    <string name="memory_cards_shown_again">Os cartões ocultos voltaram a aparecer</string>
+</resources>

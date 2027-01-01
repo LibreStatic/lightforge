@@ -4,16 +4,18 @@ import com.librestatic.lightforge.core.preferences.LibraryFilter
 import com.librestatic.lightforge.core.preferences.LibrarySettings
 import com.librestatic.lightforge.core.preferences.LibrarySort
 import com.librestatic.lightforge.feature.photos.PhotosFilter
+import com.librestatic.lightforge.feature.photos.PictureFilters
 import com.librestatic.lightforge.feature.photos.PhotosGrouping
 import com.librestatic.lightforge.feature.photos.PhotosSort
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class PhotosHeaderSettingsTest {
     @Test
     fun everyHeaderChoiceRoundTripsThroughSettings() {
         val base = LibrarySettings()
-        PhotosFilter.entries.filter { it != PhotosFilter.All }.forEach {
+        PictureFilters.filter { it != PhotosFilter.All }.forEach {
             assertEquals(setOf(it), base.withPhotosFilterToggled(it).photosFilters())
         }
         PhotosGrouping.entries.forEach { assertEquals(it, base.withPhotosGrouping(it).photosGrouping()) }
@@ -45,8 +47,20 @@ class PhotosHeaderSettingsTest {
     }
 
     @Test
-    fun ordersTheMenuDoesNotOfferShowTheirFieldDefault() {
-        assertEquals(PhotosSort.Name, LibrarySettings(sort = LibrarySort.Name, ascending = false).photosSort())
-        assertEquals(PhotosSort.RecentlyModified, LibrarySettings(sort = LibrarySort.DateModified, ascending = true).photosSort())
+    fun everyOrderOfTheSettingsHasItsMenuEntry() {
+        for (sort in LibrarySort.entries) for (ascending in listOf(true, false)) {
+            val settings = LibrarySettings(sort = sort, ascending = ascending)
+            val again = settings.withPhotosSort(settings.photosSort())
+            assertEquals(sort, again.sort)
+            if (sort != LibrarySort.Random) assertEquals(ascending, again.ascending)
+        }
+    }
+
+    @Test
+    fun randomShufflesEachTimeAndLeavesNothingBehind() {
+        val first = LibrarySettings().withPhotosSort(PhotosSort.Random)
+        assertNotEquals(first.shuffleSeed, first.withPhotosSort(PhotosSort.Random).shuffleSeed)
+        // The timeline only takes its fast path when the settings equal the default ones.
+        assertEquals(LibrarySettings(), first.withPhotosSort(PhotosSort.Newest))
     }
 }

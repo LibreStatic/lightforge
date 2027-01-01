@@ -35,7 +35,7 @@ object XmpFileWriter {
         uri: Uri,
         annotations: XmpAnnotations,
         cacheDir: File,
-    ): XmpWriteResult = embedToDescriptor({ mode -> resolver.openFileDescriptor(uri, mode) }, annotations, cacheDir)
+    ): XmpWriteResult = embedToDescriptor({ mode -> resolver.openFileDescriptor(uri, mode) }, annotations, cacheDir, mediaPathOf(resolver, uri))
 
     /** Puts [previousPacket] back (null removes the XMP segment). */
     suspend fun restoreToUri(
@@ -46,13 +46,16 @@ object XmpFileWriter {
     ): XmpWriteResult = rewrite({ mode -> resolver.openFileDescriptor(uri, mode) }, cacheDir,
         transform = { bytes -> XmpJpeg.withPacket(bytes, previousPacket) },
         verify = { bytes -> XmpJpeg.packetOf(bytes).let { now -> if (previousPacket == null) now == null else now != null && now.contentEquals(previousPacket) } },
+        path = mediaPathOf(resolver, uri),
     )
 
     internal suspend fun embedToDescriptor(
         open: (String) -> ParcelFileDescriptor?,
         annotations: XmpAnnotations,
         cacheDir: File,
+        path: String? = null,
     ): XmpWriteResult = rewrite(open, cacheDir,
+        path = path,
         transform = { bytes -> XmpJpeg.embed(bytes, annotations) },
         verify = { bytes ->
             val read = XmpJpeg.read(bytes)
@@ -72,6 +75,7 @@ object XmpFileWriter {
         cacheDir: File,
         transform: (ByteArray) -> XmpEmbedResult,
         verify: (ByteArray) -> Boolean,
+        path: String?,
     ): XmpWriteResult = withContext(Dispatchers.IO) {
         val token = UUID.randomUUID().toString()
         val backup = File(cacheDir, "xmp-edit-$token.orig")
@@ -80,7 +84,11 @@ object XmpFileWriter {
             cacheDir.mkdirs()
             val source = try { open("r") } catch (e: IOException) { return@withContext XmpWriteResult.Skipped(XmpSkipReason.ReadOnly, e) }
                 ?: return@withContext XmpWriteResult.Skipped(XmpSkipReason.IoError)
-            source.use { FileInputStream(it.fileDescriptor).use { input -> backup.outputStream().use { out -> input.copyTo(out) } } }
+            val modified = source.use {
+                val time = PreservedModifiedTime.of(it, path)
+                FileInputStream(it.fileDescriptor).use { input -> backup.outputStream().use { out -> input.copyTo(out) } }
+                time
+            }
             ensureActive()
             if (backup.length() > XmpJpeg.MaximumFileBytes) return@withContext XmpWriteResult.Skipped(XmpSkipReason.FileTooLarge)
             val edited = when (val result = transform(backup.readBytes())) {
@@ -96,9 +104,9 @@ object XmpFileWriter {
                 return@withContext XmpWriteResult.Skipped(XmpSkipReason.ReadOnly, e)
             } ?: return@withContext XmpWriteResult.Skipped(XmpSkipReason.ReadOnly)
             try {
-                target.use { SafeExifRewrite.overwrite(it, work) }
+                target.use { SafeExifRewrite.overwrite(it, work, modified) }
             } catch (e: Exception) {
-                runCatching { open("rw")?.use { SafeExifRewrite.overwrite(it, backup) } }
+                runCatching { open("rw")?.use { SafeExifRewrite.overwrite(it, backup, modified) } }
                 return@withContext XmpWriteResult.Skipped(XmpSkipReason.IoError, e)
             }
             XmpWriteResult.Written(edited.previousPacket)

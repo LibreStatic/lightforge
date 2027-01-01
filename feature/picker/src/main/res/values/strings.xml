@@ -22,12 +22,11 @@
     <string name="picker_locked_title">Lightforge Studio is locked</string>
     <string name="picker_locked_body">Unlock to choose photos and videos for another app.</string>
     <string name="picker_unlock">Unlock</string>
-    <string name="picker_lock_unavailable">Set up a screen lock or biometrics to unlock Lightforge Studio.</string>
+    <string name="picker_lock_unavailable">Set up a screen lock, fingerprint or face to unlock Lightforge Studio.</string>
     <string name="picker_error_title">Couldn\'t load your library</string>
     <string name="picker_error_body">Something went wrong while reading your photos and videos.</string>
     <string name="picker_retry">Try again</string>
     <string name="picker_photo">Photo</string>
-    <string name="picker_video">Video</string>
     <string name="picker_storage_root">Device storage</string>
     <string name="picker_library">Photo library</string>
     <string name="picker_documents_root" translatable="false">Lightforge</string>

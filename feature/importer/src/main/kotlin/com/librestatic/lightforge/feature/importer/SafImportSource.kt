@@ -24,21 +24,21 @@ object SafTreeWalker {
         val out = mutableListOf<SourceItem>()
         val top = root.children()
         val dcim = top.filter { it.isDirectory && it.name.equals("DCIM", ignoreCase = true) }
-        for (dir in dcim) walk(dir, out)
+        for (dir in dcim) walk(dir, "", out)
         // The picked folder may itself be DCIM or a camera folder: files directly inside count too.
-        for (node in top) if (node !in dcim) walk(node, out)
+        for (node in top) if (node !in dcim) walk(node, "", out)
         return out
     }
 
-    private fun walk(node: SafNode, out: MutableList<SourceItem>) {
+    private fun walk(node: SafNode, parent: String, out: MutableList<SourceItem>) {
         if (node.name.startsWith(".")) return
         if (node.isDirectory) {
-            for (child in node.children()) walk(child, out)
+            for (child in node.children()) walk(child, "$parent/${node.name}", out)
             return
         }
         val mime = SourceMime.resolve(node.name, node.mimeType)
         if (SourceMime.kindOf(mime) == null) return
-        out += SourceItem(node.name, node.sizeBytes, node.lastModified, mime, node.handle)
+        out += SourceItem(node.name, node.sizeBytes, node.lastModified, mime, node.handle, parent.ifEmpty { "/" })
     }
 }
 
@@ -49,15 +49,32 @@ class SafImportSource(
     override val label: String,
 ) : ImportSource {
     override suspend fun list(): List<SourceItem> {
-        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
-        return SafTreeWalker.collect(DocumentNode(DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId), "", true, 0, 0, null))
+        val items = try {
+            SafTreeWalker.collect(DocumentNode(rootUri(), "", true, 0, 0, null))
+        } catch (e: IllegalArgumentException) {
+            throw IOException("Cannot read the folder", e)
+        }
+        // The provider answers with empty folders once the drive is gone, which would look like nothing to import.
+        if (!isConnected()) throw IOException("The storage device is not connected")
+        return items
     }
+
+    /** The picked folder itself: it cannot be found once its drive or card is taken out. */
+    override fun isConnected(): Boolean = try {
+        resolver.query(rootUri(), arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
+            ?.use { it.moveToFirst() } ?: false
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun rootUri(): Uri =
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
 
     override fun open(item: SourceItem): InputStream =
         resolver.openInputStream(Uri.parse(item.handle)) ?: throw IOException("Cannot open ${item.name}")
 
-    override fun thumbnail(item: SourceItem): ByteArray? = runCatching {
-        val bmp = DocumentsContract.getDocumentThumbnail(resolver, Uri.parse(item.handle), android.graphics.Point(256, 256), null)
+    override fun thumbnail(item: SourceItem, sizePx: Int): ByteArray? = runCatching {
+        val bmp = DocumentsContract.getDocumentThumbnail(resolver, Uri.parse(item.handle), android.graphics.Point(sizePx, sizePx), null)
         bmp?.let {
             val out = java.io.ByteArrayOutputStream()
             it.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)

@@ -27,6 +27,8 @@ import com.librestatic.lightforge.core.preferences.FolderSelectionTarget
 import com.librestatic.lightforge.core.preferences.withFolderPathSelected
 import com.librestatic.lightforge.feature.folders.FolderCardUi
 import com.librestatic.lightforge.feature.folders.FolderDeleteSummary
+import com.librestatic.lightforge.feature.folders.FolderFileFilter
+import com.librestatic.lightforge.feature.folders.FolderFileSort
 import com.librestatic.lightforge.feature.folders.FolderViewOptions
 import com.librestatic.lightforge.feature.folders.TreeRowUi
 import com.librestatic.lightforge.feature.folders.buildFolderTreeRows
@@ -99,6 +101,12 @@ data class FolderChrome(
     val canSearchInFolder: Boolean = false,
 )
 
+/** How the folder at [location] is shown; one without a choice of its own follows the latest one. */
+private fun optionsAt(saved: Map<String, String>, location: FolderLocation): FolderViewOptions =
+    FolderViewOptions.decode(saved[FolderViewOptions.keyOf(location)])
+        ?: FolderViewOptions.decode(saved[FolderViewOptions.keyOf(null)])
+        ?: FolderViewOptions()
+
 /** What shapes the cards of a level besides the tree: view options, search, pins and the folder rules. */
 private data class ViewInputs(
     val includeSubfolders: Boolean,
@@ -107,6 +115,7 @@ private data class ViewInputs(
     val query: String,
     val pinned: Set<String>,
     val showEvenIfHidden: Set<String>,
+    val audioWithPhotos: Boolean,
     val defaultSelected: Boolean,
     val rules: Map<FolderSelectionTarget, Boolean>,
     val covers: Map<String, MediaKey>,
@@ -141,9 +150,18 @@ class FolderExplorerViewModel @Inject constructor(
     private val diskTick = MutableStateFlow(0)
     private val library = MutableStateFlow<FolderLibrary?>(null)
 
+    /** Items the folder grids already hide, so the folder counts leave them out too; fed by [rememberFolderExplorerViewModel]. */
+    internal val hiddenLibraryItems = MutableStateFlow<Set<MediaKey>>(emptySet())
+
     // The view model is created at app start; the database (and any pending migration) opens on IO, on first collection.
+    // Folders that hold nothing but audio are here only while audio is looked for or mixed with the photos.
+    private val audioKinds = combine(settings.settings, savedState.getStateFlow<String?>(VolumeKey, null), savedState.getStateFlow<String?>(PathKey, null)) { all, volume, path ->
+        val options = optionsAt(all.operations.folderViewOptions, FolderLocation(volume, path))
+        if (all.audio.mixIntoLibrary || options.fileFilter == FolderFileFilter.Audio) all.audio.kinds else emptySet()
+    }.distinctUntilChanged()
+
     private val baseTree: Flow<TreeLoad> = reload.flatMapLatest {
-        flow<TreeLoad> { emitAll(repository.get().observeFolderTree().map { TreeLoad.Loaded(it) }) }
+        flow<TreeLoad> { emitAll(repository.get().observeFolderTree(hiddenLibraryItems, audioKinds).map { TreeLoad.Loaded(it) }) }
             .catch { emit(TreeLoad.Failed) }
     }.flowOn(Dispatchers.IO)
 
@@ -242,21 +260,20 @@ class FolderExplorerViewModel @Inject constructor(
     private val searchQuery = savedState.getStateFlow(SearchQueryKey, "")
 
     private val operations = settings.settings.map { it.operations }.distinctUntilChanged()
-    private val libraryRules = settings.settings.map { it.library.folderSelectionMode to it.library.folderRules }.distinctUntilChanged()
+    private val libraryRules = settings.settings
+        .map { Triple(it.library.folderSelectionMode, it.library.folderRules, it.audio.mixIntoLibrary) }.distinctUntilChanged()
 
     private val covers: Flow<Map<String, MediaKey>> = operations.map { ops -> decodeFolderCovers(ops.folderCovers) }.distinctUntilChanged()
 
     private val viewInputs: Flow<ViewInputs> = combine(
         combine(includeSubfolders, compactChains, ::Pair),
         combine(location, operations, searchOpen, searchQuery) { at, ops, open, query ->
-            val own = FolderViewOptions.decode(ops.folderViewOptions[FolderViewOptions.keyOf(at)])
-            val fallback = FolderViewOptions.decode(ops.folderViewOptions[FolderViewOptions.keyOf(null)])
-            Triple(own ?: fallback ?: FolderViewOptions(), ops.pinnedFolders to ops.showEvenIfHidden, if (open) query else "")
+            Triple(optionsAt(ops.folderViewOptions, at), ops.pinnedFolders to ops.showEvenIfHidden, if (open) query else "")
         },
         libraryRules,
         covers,
-    ) { (subfolders, compact), (options, sets, query), (mode, rules), covers ->
-        ViewInputs(subfolders, compact, options, query, sets.first, sets.second, mode == FolderSelectionMode.AllExceptExcluded, rules, covers)
+    ) { (subfolders, compact), (options, sets, query), (mode, rules, mixed), covers ->
+        ViewInputs(subfolders, compact, options, query, sets.first, sets.second, mixed, mode == FolderSelectionMode.AllExceptExcluded, rules, covers)
     }
 
     private val mutableSelectedFolders = MutableStateFlow<Set<String>>(emptySet())
@@ -285,6 +302,7 @@ class FolderExplorerViewModel @Inject constructor(
                     pinned = inputs.pinned,
                     showEvenIfHidden = inputs.showEvenIfHidden,
                     covers = inputs.covers,
+                    audioWithPhotos = inputs.audioWithPhotos,
                 )
             }
         }.flowOn(Dispatchers.Default)
@@ -292,9 +310,19 @@ class FolderExplorerViewModel @Inject constructor(
 
     /** The rows of the large-screen tree pane (plan 7.11); empty until the folder tree has loaded. */
     val treeRows: StateFlow<List<TreeRowUi>> =
-        combine(mergedTree, location, expandedTreeKeys, spaces, compactChains) { load, at, expanded, space, compact ->
+        combine(mergedTree, location, expandedTreeKeys, spaces, combine(viewInputs, overlayDetails, ::Pair)) { load, at, expanded, space, (inputs, details) ->
             val tree = (load as? TreeLoad.Loaded)?.tree
-            if (tree == null) emptyList() else buildFolderTreeRows(tree, at, expanded, space, compact)
+            if (tree == null) emptyList()
+            else buildFolderTreeRows(
+                tree, at, expanded, space, inputs.compactChains,
+                isRecordedHide = { target -> isRecorded(target, details.second) },
+                isExcluded = { volume, bucket, path ->
+                    !FolderSelectionPolicy.isSelected(inputs.defaultSelected, inputs.rules, volume, bucket ?: NoBucket, path)
+                },
+                pinned = inputs.pinned,
+                showEvenIfHidden = inputs.showEvenIfHidden,
+                covers = inputs.covers,
+            )
         }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -327,15 +355,14 @@ class FolderExplorerViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FolderChrome())
 
-    /** The paged files of the current folder; empty while there is none. */
-    val media: Flow<PagingData<TimelineMedia>> = combine(
+    /** The paged files of the current folder, with the folder they are of; null while there is none. */
+    internal val media = combine(
         uiState.map { (it as? FolderExplorerUiState.Folder)?.media }.distinctUntilChanged(),
         library,
-    ) { scope, lib -> scope to lib }
-        .flatMapLatest { (scope, lib) ->
-            if (scope == null || lib == null) flowOf(PagingData.empty()) else lib.media(scope.volumeName, scope.relativePath, scope.includeSubfolders, scope.filter, scope.sort)
+    ) { folder, lib -> if (folder == null || lib == null) null else folder to lib }
+        .pagesByKey(viewModelScope) { (folder, lib), scope ->
+            lib.media(folder.volumeName, folder.relativePath, folder.includeSubfolders, folder.filter, folder.sort).cachedIn(scope)
         }
-        .cachedIn(viewModelScope)
 
     private val mutableMessages = MutableSharedFlow<FolderMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<FolderMessage> = mutableMessages.asSharedFlow()
@@ -412,6 +439,7 @@ class FolderExplorerViewModel @Inject constructor(
     /** Stores how the folder being shown is sorted and laid out; folders without their own entry follow the latest. */
     fun setViewOptions(options: FolderViewOptions) {
         val at = location.value
+        if (options.fileSort == FolderFileSort.Random && options.shuffleSeed != currentViewOptions.shuffleSeed) AlbumShuffle.again()
         viewModelScope.launch {
             settings.update {
                 val map = it.operations.folderViewOptions + (FolderViewOptions.keyOf(at) to options.encode()) +
@@ -507,13 +535,9 @@ class FolderExplorerViewModel @Inject constructor(
     val coverTarget: StateFlow<FolderCardUi?> = mutableCoverTarget.asStateFlow()
 
     /** Everything in the folder being given a cover, and below it, newest first. */
-    val coverCandidates: Flow<PagingData<TimelineMedia>> = combine(mutableCoverTarget.map { it?.location }.distinctUntilChanged(), library) { at, lib -> at to lib }
-        .flatMapLatest { (at, lib) ->
-            val volume = at?.volumeName
-            val path = at?.relativePath
-            if (volume == null || path == null || lib == null) flowOf(PagingData.empty()) else lib.media(volume, path, true)
-        }
-        .cachedIn(viewModelScope)
+    internal val coverCandidates = combine(mutableCoverTarget.map { it?.location }.distinctUntilChanged(), library) { at, lib ->
+        if (at?.volumeName == null || at.relativePath == null || lib == null) null else at to lib
+    }.pagesByKey(viewModelScope) { (at, lib), scope -> lib.media(at.volumeName!!, at.relativePath!!, true).cachedIn(scope) }
 
     fun beginCover(card: FolderCardUi) {
         mutableCoverTarget.value = card
@@ -602,7 +626,11 @@ class FolderExplorerViewModel @Inject constructor(
         viewModelScope.launch { library.value?.refresh() }
     }
 
-    fun hide(card: FolderCardUi) = operate(FolderOp.Hide, card.location, listOf(card.location.relativePath)) { advanced.hideFolder(it) }
+    fun hide(card: FolderCardUi) = operate(FolderOp.Hide, card.location, listOf(card.location.relativePath)) {
+        // Nothing of a hidden folder stays kept for showing at once.
+        FolderViewCache.clearAll(context.noBackupFilesDir)
+        advanced.hideFolder(it)
+    }
 
     fun unhide(card: FolderCardUi) = operate(FolderOp.Unhide, card.location, listOf(card.location.relativePath)) { advanced.unhideFolder(it) }
 
@@ -768,5 +796,5 @@ object FolderExplorerModule {
     @Provides
     @Singleton
     fun folderTreeRepository(@ApplicationContext context: Context): FolderTreeRepository =
-        FolderTreeRepository(GalleryDatabaseFactory.open(context).libraryDao())
+        GalleryDatabaseFactory.open(context).let { FolderTreeRepository(it.libraryDao(), audio = it.audioDao()) }
 }

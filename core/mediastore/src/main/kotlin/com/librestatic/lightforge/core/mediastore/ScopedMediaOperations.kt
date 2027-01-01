@@ -142,14 +142,65 @@ object ScopedMediaOperations {
         }
     }
 
+    /**
+     * Throws [java.nio.file.FileAlreadyExistsException] where another file of the folder has [displayName]. For a rename
+     * the person typed: [rename] itself lets the media store add a number, as a batch of renames expects.
+     */
+    fun requireFreeName(resolver: ContentResolver, target: MediaActionTarget, displayName: String) {
+        val uri = target.mediaUri()
+        val name = validateDisplayName(displayName)
+        @Suppress("DEPRECATION")
+        val columns = arrayOf(MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH)
+        val (path, current, folder) = resolver.query(uri, columns, null, null, null)?.use {
+            if (it.moveToFirst()) Triple(it.getString(0), it.getString(1), it.getString(2)) else null
+        } ?: return
+        if (current == null) return
+        val taken = asksForTakenName(current, name) { wanted ->
+            path?.let { java.io.File(it).resolveSibling(wanted).exists() } == true ||
+                folder != null &&
+                resolver.query(
+                    MediaStore.Files.getContentUri(target.key.volumeName),
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ? COLLATE NOCASE",
+                    arrayOf(folder, wanted),
+                    null,
+                )?.use { it.count > 0 } == true
+        }
+        if (taken) throw java.nio.file.FileAlreadyExistsException(name)
+    }
+
     fun rename(resolver: ContentResolver, target: MediaActionTarget, displayName: String) {
+        val uri = target.mediaUri()
+        val name = validateDisplayName(displayName)
+        if (givesItsRightEnding(resolver, target, uri, name)) return renameFile(resolver, uri, name)
         val updated = resolver.update(
-            target.mediaUri(),
-            ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, validateDisplayName(displayName)) },
-            null,
-            null,
+            uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }, null, null,
         )
         check(updated == 1) { "The media could not be renamed" }
+    }
+
+    /** Whether [name] moves a mislabelled file to an ending of the kind it really is. */
+    private fun givesItsRightEnding(resolver: ContentResolver, target: MediaActionTarget, uri: Uri, name: String): Boolean {
+        val key = target.key
+        if (com.librestatic.lightforge.core.model.MislabelledMedia.find(key.volumeName, key.mediaStoreId) == null) return false
+        val listed = resolver.getType(uri) ?: return false
+        val named = typeForName(name, listed)
+        return named != listed && named.startsWith("video/") == (target.kind == MediaKind.Video)
+    }
+
+    /**
+     * Android's index cannot take that change: its collections refuse the other kind's type and keep the old ending
+     * behind the new one. The file itself is renamed instead, which the same permission allows, and Android then
+     * reads the type from the name. The item keeps its id.
+     */
+    private fun renameFile(resolver: ContentResolver, uri: Uri, name: String) {
+        @Suppress("DEPRECATION")
+        val path = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+        val from = java.io.File(requireNotNull(path) { "The media could not be renamed" })
+        // Never over another file: this throws where one has the name.
+        renameWithoutReplacing(from.toPath(), from.resolveSibling(name).toPath())
     }
 
     /**
@@ -169,6 +220,7 @@ object ScopedMediaOperations {
         if (target.kind != MediaKind.Image) return false
         return runCatching {
             resolver.openFileDescriptor(uri, "rw")?.use { descriptor ->
+                val modified = PreservedModifiedTime.of(descriptor, queryMediaPath(resolver, uri))
                 val exif = ExifInterface(descriptor.fileDescriptor)
                 val zone = TimeZone.getDefault()
                 val local = exifDateTime(dateTakenMillis, zone)
@@ -177,6 +229,7 @@ object ScopedMediaOperations {
                 exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, local)
                 exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, exifOffset(dateTakenMillis, zone))
                 exif.saveAttributes()
+                modified.restore(descriptor, descriptor.statSize)
                 true
             } ?: false
         }.getOrDefault(false)
@@ -214,7 +267,7 @@ object ScopedMediaOperations {
 }
 
 fun MediaActionTarget.mediaUri(): Uri = ContentUris.withAppendedId(
-    when (kind) {
+    when (com.librestatic.lightforge.core.model.MislabelledMedia.indexKind(key.volumeName, key.mediaStoreId, kind)) {
         MediaKind.Image -> MediaStore.Images.Media.getContentUri(key.volumeName)
         MediaKind.Video -> MediaStore.Video.Media.getContentUri(key.volumeName)
     },

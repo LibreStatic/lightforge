@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
@@ -413,16 +414,18 @@ internal fun ManualMomentImage(
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     key(media?.key, media?.generationModified) {
+        var failed by remember { mutableStateOf(false) }
         val bitmap by produceState<ImageBitmap?>(null) {
             if (media != null && media.kind == MediaKind.Image && !media.isTrashed) try {
                 value = loadImage(media, size)
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { value = null }
+            catch (_: Exception) { value = null; failed = true }
         }
         Box(modifier, contentAlignment = Alignment.Center) {
             val image = bitmap
             if (image != null) Image(image, contentDescription = null, contentScale = contentScale,
                 modifier = Modifier.fillMaxSize().then(if (tag != null) Modifier.testTag(tag) else Modifier))
+            else if (failed) BrokenMediaPlate(isVideo = false)
             else Icon(GalleryIcons.Image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(32.dp))
         }

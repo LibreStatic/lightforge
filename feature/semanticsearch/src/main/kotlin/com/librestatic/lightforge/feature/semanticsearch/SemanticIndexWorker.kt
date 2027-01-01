@@ -17,6 +17,9 @@ import androidx.work.workDataOf
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.database.SemanticEmbeddingEntity
 import com.librestatic.lightforge.core.ml.AndroidFullAnalysisEligibility
+import com.librestatic.lightforge.core.ml.FullAnalysisEligibility
+import com.librestatic.lightforge.core.ml.LocalAnalysisForegroundState
+import com.librestatic.lightforge.core.ml.MlBackoffWait
 import com.librestatic.lightforge.core.ml.UserHardwareWorkloadGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -24,6 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.time.Duration
 
 class SemanticIndexWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -33,22 +37,23 @@ class SemanticIndexWorker(context: Context, parameters: WorkerParameters) : Coro
             ?.let { runCatching { SemanticIndexMode.valueOf(it) }.getOrNull() }
             ?: SemanticIndexMode.FullLibrary
         if (UserHardwareWorkloadGate.isActive()) return@withContext Result.success()
-        val fullAnalysisEligibility = AndroidFullAnalysisEligibility(applicationContext)
-        if (mode == SemanticIndexMode.FullLibrary && !fullAnalysisEligibility.isEligible()) {
-            return@withContext Result.retry()
-        }
+        val eligibility = AndroidFullAnalysisEligibility(applicationContext)
+        if (!mode.mayRun(eligibility)) return@withContext continueWhenCharging(modelId, indexId, mode)
         val descriptor = SemanticModelCatalog.models.firstOrNull { it.id == modelId } ?: return@withContext Result.failure()
         val installed = SemanticModelStorage(applicationContext).installedModel(descriptor) ?: return@withContext Result.failure()
         val database = GalleryDatabaseFactory.open(applicationContext)
         val dao = database.semanticDao()
         try {
+            // Loading the model costs far more than this question, and most library changes bring nothing to read.
+            if (dao.pendingMedia(indexId, descriptor.version, 1).isEmpty()) {
+                complete(indexId, descriptor, dao, dao.embeddingCount(indexId))
+                return@withContext Result.success()
+            }
             LiteRtSemanticEmbeddingInference(applicationContext, installed).use { inference ->
                 var processed = 0L
                 while (!isStopped && processed < MaxItemsPerRun) {
                     if (UserHardwareWorkloadGate.isActive()) return@withContext Result.success()
-                    if (mode == SemanticIndexMode.FullLibrary && !fullAnalysisEligibility.isEligible()) {
-                        return@withContext Result.retry()
-                    }
+                    if (!mode.mayRun(eligibility)) return@withContext continueWhenCharging(modelId, indexId, mode)
                     val media = dao.pendingMedia(indexId, descriptor.version, ChunkSize)
                     if (media.isEmpty()) {
                         complete(indexId, descriptor, dao, dao.embeddingCount(indexId))
@@ -56,7 +61,7 @@ class SemanticIndexWorker(context: Context, parameters: WorkerParameters) : Coro
                     }
                     val embeddings = media.mapNotNull { item ->
                         val uri = ContentUris.withAppendedId(
-                            if (item.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) {
+                            if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(item.volumeName, item.mediaStoreId, item.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO)) {
                                 MediaStore.Video.Media.getContentUri(item.volumeName)
                             } else {
                                 MediaStore.Images.Media.getContentUri(item.volumeName)
@@ -107,7 +112,7 @@ class SemanticIndexWorker(context: Context, parameters: WorkerParameters) : Coro
                 WorkManager.getInstance(applicationContext).enqueueUniqueWork(
                     uniqueName(indexId),
                     ExistingWorkPolicy.APPEND,
-                    request(modelId, indexId, mode),
+                    request(modelId, indexId, mode, LocalAnalysisForegroundState.waitForNewWork()),
                 ).result.get()
                 Result.success()
             }
@@ -130,6 +135,19 @@ class SemanticIndexWorker(context: Context, parameters: WorkerParameters) : Coro
             }
             Result.failure(workDataOf(KeyError to (failure.message ?: failure::class.java.simpleName)))
         }
+    }
+
+    /**
+     * Leaves the rest to one request that waits for a charger. A retry would wake the app again and again
+     * to find the same answer. What is indexed stays, and the next run takes only what is missing.
+     */
+    private fun continueWhenCharging(modelId: String, indexId: String, mode: SemanticIndexMode): Result {
+        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+            uniqueName(indexId),
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            request(modelId, indexId, mode, MlBackoffWait.Charging),
+        ).result.get()
+        return Result.success()
     }
 
     private fun skipped(
@@ -184,14 +202,18 @@ class SemanticIndexWorker(context: Context, parameters: WorkerParameters) : Coro
             modelId: String,
             indexId: String,
             mode: SemanticIndexMode,
+            wait: MlBackoffWait? = null,
+            /** Lets changes that arrive close together share one run. */
+            delay: Duration = Duration.ZERO,
         ): OneTimeWorkRequest = OneTimeWorkRequestBuilder<SemanticIndexWorker>()
             .setConstraints(
                 Constraints.Builder()
                     .setRequiresBatteryNotLow(true)
                     .setRequiresStorageNotLow(true)
-                    .setRequiresCharging(false)
+                    .setRequiresCharging(wait == MlBackoffWait.Charging)
                     .build(),
             )
+            .setInitialDelay(delay)
             .setInputData(
                 workDataOf(
                     KeyModelId to modelId,
@@ -204,3 +226,9 @@ class SemanticIndexWorker(context: Context, parameters: WorkerParameters) : Coro
 }
 
 internal enum class SemanticIndexMode { FullLibrary, Incremental }
+
+/** Charging, or the app open: with enough battery for the whole library, with any for the photos that just arrived. */
+internal suspend fun SemanticIndexMode.mayRun(eligibility: FullAnalysisEligibility): Boolean = when (this) {
+    SemanticIndexMode.FullLibrary -> eligibility.isEligible()
+    SemanticIndexMode.Incremental -> eligibility.isEligibleForNew()
+}

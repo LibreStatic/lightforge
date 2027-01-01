@@ -17,6 +17,18 @@
     <string name="widget_person_content_description">Photo of %1$s</string>
     <string name="widget_person_preview_caption">Person name</string>
     <string name="widget_person_config_title">Choose a person</string>
-    <string name="widget_person_config_empty_title">No named people yet</string>
-    <string name="widget_person_config_empty_body">Name a person in People first, then add this widget again.</string>
+    <string name="widget_person_config_empty_title">No people yet</string>
+    <string name="widget_person_config_empty_body">Open People to look for faces in your photos. Then come back and add this widget again.</string>
+    <string name="widget_person_config_open_people">Open People</string>
+    <string name="widget_person_config_loading_title">Finding people</string>
+    <string name="widget_person_config_loading_body">This only takes a moment.</string>
+    <string name="widget_person_config_error_title">Could not load your people</string>
+    <string name="widget_person_config_error_body">Your photos are fine. Try again.</string>
+    <string name="widget_person_config_retry">Try again</string>
+    <string name="widget_person_config_close">Close</string>
+    <string name="widget_person_config_unnamed">Person</string>
+    <plurals name="widget_person_config_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
 </resources>

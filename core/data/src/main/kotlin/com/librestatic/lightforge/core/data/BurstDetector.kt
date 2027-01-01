@@ -16,7 +16,7 @@ data class BurstCandidate(
 data class BurstGroup(val groupKey: String, val members: List<BurstCandidate>, val cover: BurstCandidate)
 
 /**
- * Finds the exact burst a photo belongs to from its file name (Pixel, Motorola, Xiaomi, Samsung and generic
+ * Finds the exact burst a photo belongs to from its file name (Pixel, Motorola, Xiaomi, Samsung, OpenCineCam and generic
  * `_BURSTnnn` names) or a camera-written burst id. A group is never smaller than two photos and never
  * larger than [MaxBurstSize], so it can always be saved as a stack.
  */
@@ -29,12 +29,17 @@ object BurstDetector {
     private val suffixBurst = Regex("""^(.+?)_?BURST(\d{1,4})(_COVER)?$""", RegexOption.IGNORE_CASE)
     private val samsung = Regex("""^(\d{8}_\d{6})_(\d{3})$""")
 
+    /** OpenCineCam: one id per burst, then the number of the shot. */
+    private val openCineCam = Regex(
+        """^OCC_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})_(\d{2,4})$""", RegexOption.IGNORE_CASE,
+    )
+
     private class Parsed(val candidate: BurstCandidate, val key: String, val order: Long, val isCover: Boolean)
 
     /** True when the name alone could belong to a burst; used to skip everything else cheaply. */
     fun mightBeBurst(displayName: String?): Boolean {
         val stem = stem(displayName ?: return false)
-        return stem.contains("burst", ignoreCase = true) || samsung.matches(stem)
+        return stem.contains("burst", ignoreCase = true) || samsung.matches(stem) || openCineCam.matches(stem)
     }
 
     fun detect(candidates: List<BurstCandidate>): List<BurstGroup> {
@@ -45,6 +50,8 @@ object BurstDetector {
         }
         val groups = ArrayList<BurstGroup>()
         for ((key, parsedMembers) in byKey) {
+            // A single shot saved as both RAW and JPEG shares its number, and is not a burst.
+            if (key.startsWith("occ|") && parsedMembers.distinctBy { it.order }.size < 2) continue
             val ordered = parsedMembers.sortedWith(compareBy({ it.order }, { it.candidate.displayName }, { it.candidate.key.mediaStoreId }))
             val runs = if (key.startsWith("samsung|")) samsungRuns(ordered) else listOf(ordered)
             for (run in runs) {
@@ -75,6 +82,9 @@ object BurstDetector {
         suffixBurst.matchEntire(name)?.let {
             val order = it.groupValues[2].toLong()
             return Parsed(candidate, "burst|$folder|${it.groupValues[1]}", order, it.groupValues[3].isNotEmpty())
+        }
+        openCineCam.matchEntire(name)?.let {
+            return Parsed(candidate, "occ|$folder|${it.groupValues[1].lowercase()}", it.groupValues[2].toLong(), false)
         }
         samsung.matchEntire(name)?.let {
             return Parsed(candidate, "samsung|$folder|${it.groupValues[1]}", it.groupValues[2].toLong(), false)

@@ -12,8 +12,8 @@
     <string name="creation_gif_remove">Remove frame</string>
     <string name="creation_gif_duration">Time per frame</string>
     <string name="creation_gif_seconds">%1$d s</string>
-    <string name="creation_gif_note">Local GIF: 512 × 512 pixels, 256 colors, silent, repeating. Select 2–60 photos. Original files stay unchanged.</string>
-    <string name="creation_gif_error">A photo changed or is unavailable, or the operation failed. Check the selection and try again.</string>
+    <string name="creation_gif_note">The GIF is 512 × 512 pixels, silent and repeats. Pick 2–60 photos. Your original photos are never changed.</string>
+    <string name="creation_gif_error">A photo changed or is no longer available, or something went wrong. Check your selection and try again.</string>
     <string name="creation_gif_cancelled">Export cancelled; no incomplete copy was kept.</string>
     <string name="creation_gif_cancel">Cancel export</string>
     <string name="creation_gif_export">Export GIF</string>
@@ -26,5 +26,5 @@
     <string name="creation_gif_no_selection">Select 2–60 photos in Photos, then choose Create GIF.</string>
     <string name="creation_gif_frame_rate">Frame rate</string>
     <string name="creation_gif_fps">%1$d FPS</string>
-    <string name="creation_gif_fps_limit">GIF can\'t play %1$d FPS reliably, so this GIF will play at %2$d FPS, the format\'s practical limit.</string>
+    <string name="creation_gif_fps_limit">GIFs can’t play %1$d FPS smoothly, so this one will play at %2$d FPS, the fastest GIFs handle well.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.privatealbum
 
+import com.librestatic.lightforge.core.mediastore.libraryType
 import androidx.room.withTransaction
 import android.content.ContentResolver
 import android.content.Context
@@ -59,6 +60,34 @@ class PrivateAlbumRepository private constructor(
     suspend fun openSession() { if (session != null) session.open() else fixedViewerLease.open { AutoCloseable {} } }
     fun revokeSession() { if (session != null) session.revoke() else fixedViewerLease.revoke() }
     fun disposeSession() { if (session != null) session.dispose() else fixedViewerLease.dispose() }
+    /** Only the session owns the index files, so a fixed database is never reported as lost. */
+    suspend fun assessLoss(): PrivateAlbumLoss = session?.assessLoss() ?: PrivateAlbumLoss.NotLost
+    suspend fun startOver(confirmed: Boolean) = requireNotNull(session).startOver(confirmed)
+    private val notRecovering = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val recovering: kotlinx.coroutines.flow.StateFlow<Boolean> get() = session?.recovering ?: notRecovering
+    /** The person has confirmed and the album is being opened. */
+    val opening: kotlinx.coroutines.flow.StateFlow<Boolean> get() = session?.opening ?: notRecovering
+    /** A code was given and still waits for the person to confirm with the screen lock. */
+    val recoveryPending: kotlinx.coroutines.flow.StateFlow<Boolean> get() = session?.recoveryPending ?: notRecovering
+    /** Lives as long as the repository: the lock of the app can remove the screen while a file is read. */
+    internal val recoveryState by lazy { PrivateRecoveryState() }
+    /** Why the last attempt with a recovery code failed, told once; null when none did. */
+    fun takeRecoveryFailure(): Exception? = session?.takeRecoveryFailure()
+    fun requestRecovery(code: com.librestatic.lightforge.core.security.PrivateRecoveryCode) = requireNotNull(session).requestRecovery(code)
+    /** Creates the recovery code the first time. Needs a recent confirmation of the screen lock. */
+    suspend fun recoveryCode(): com.librestatic.lightforge.core.security.PrivateRecoveryCode {
+        val owner = requireNotNull(session)
+        return owner.withDatabase(write = true) { PrivateAlbumRecovery(context, owner.databaseName).prepareCode(it) }
+    }
+    private fun recoveryRecord() = PrivateRecoveryRecord(context, requireNotNull(session).databaseName)
+    suspend fun recoveryId(): String = withContext(Dispatchers.IO) { recoveryRecord().recoveryId() }
+    /** Null when the current code is not kept anywhere. */
+    suspend fun recoveryPlaces(): Set<PrivateRecoveryPlace>? = if (session == null) null else withContext(Dispatchers.IO) { recoveryRecord().savedPlaces() }
+    /** False when [recoveryId] is not the code of the current album. */
+    suspend fun markRecoverySaved(recoveryId: String, place: PrivateRecoveryPlace): Boolean =
+        withContext(Dispatchers.IO) { recoveryRecord().markSaved(recoveryId, place) }
+    suspend fun needsRecoveryReminder(): Boolean = session != null && withContext(Dispatchers.IO) { recoveryRecord().needsReminder() }
+    suspend fun dismissRecoveryReminder() = withContext(Dispatchers.IO) { recoveryRecord().dismissReminder() }
     suspend fun awaitSessionClosed() { session?.closeRevoked() }
     private fun worker(db: PrivateAlbumDatabase) = PrivateAlbumRepository(context, db, ioDispatcher).also {
         it.importDirectorySync = importDirectorySync
@@ -92,20 +121,27 @@ class PrivateAlbumRepository private constructor(
     }
 
     /** A key and the committed alias observed before its resolution; never recapture after work. */
-    class MasterKey internal constructor(val alias: String, val secretKey: SecretKey, internal val sessionEpoch: Long? = null)
+    class MasterKey internal constructor(val alias: String, val secretKey: SecretKey, internal val sessionEpoch: Long? = null) {
+        /** The key of the recovery code, read once for a whole batch: the security chip of some phones is slow. */
+        internal val recoveryCode = PrivateRecoveryCodeCache()
+    }
 
     suspend fun requireMasterKey(): SecretKey = requireMasterKeyBinding().secretKey
 
-    /** Resolve and exercise only the alias committed with this vault; never create or fall back. */
-    suspend fun requireMasterKeyBinding(): MasterKey {
+    /**
+     * Resolve and exercise only the alias committed with this vault; never create or fall back.
+     * [exercise] is false only when the caller uses the key right away, which fails in the same way.
+     */
+    suspend fun requireMasterKeyBinding(exercise: Boolean = true): MasterKey {
         if (session != null) {
             val epoch = session.epoch
-            return session.withDatabase(epoch) { worker(it).requireMasterKeyBinding().let { key -> MasterKey(key.alias, key.secretKey, epoch) } }
+            return session.withDatabase(epoch) { worker(it).requireMasterKeyBinding(exercise).let { key -> MasterKey(key.alias, key.secretKey, epoch) } }
         }
         return withContext(ioDispatcher) { database.withTransaction {
         val metadata = database.metadataDao().get()
         check(metadata?.isSetup == true) { "Private album setup is incomplete" }
         val key = PrivateAlbumCrypto.requireExistingMasterKey(requireNotNull(metadata.keyAlias))
+        if (!exercise) return@withTransaction MasterKey(metadata.keyAlias, key)
         val sample = database.privateMediaDao().getPage(1, 0).firstOrNull()
         if (sample != null) {
             PrivateAlbumCrypto.decryptDataKey(PrivateAlbumCrypto.EncryptedDataKey(sample.encryptedDataKey, sample.dataKeyIv), key)
@@ -162,7 +198,7 @@ class PrivateAlbumRepository private constructor(
     ): ImportResult = if (session != null) session.withDatabase(requireNotNull(masterKey.sessionEpoch), write = true) {
         worker(it).importFromUri(sourceUri, displayName, mimeType, mediaKind, width, height, durationMillis, masterKey)
     } else importFromUri(sourceUri, displayName, mimeType, mediaKind,
-        width, height, durationMillis, masterKey.secretKey, masterKey.alias)
+        width, height, durationMillis, masterKey.secretKey, masterKey.alias, masterKey.recoveryCode)
 
     /** Explicit-key fixture adapter; production writers use the bound-key overload. */
     internal suspend fun importFromUri(
@@ -175,6 +211,7 @@ class PrivateAlbumRepository private constructor(
         durationMillis: Long = 0,
         masterKey: SecretKey,
         expectedKeyAlias: String? = null,
+        recoveryCode: PrivateRecoveryCodeCache? = null,
     ): ImportResult = withContext(ioDispatcher) {
         val job = currentCoroutineContext()
         var containerFile: File? = null
@@ -190,6 +227,8 @@ class PrivateAlbumRepository private constructor(
             // A random name: nothing about the original (not even a hash of its name) leaks into the listing.
             containerFile = File(containerDir, "private_${java.util.UUID.randomUUID()}.ugpc")
                 .also { check(it.createNewFile()) { "Private container already exists" } }
+            // Now, while the album key is still authorized: a long video outlasts that window.
+            val recovery = PrivateAlbumRecovery.wrapper(database, masterKey, recoveryCode)?.invoke(dataKey, requireNotNull(containerFile).path)
             val input = resolver.openInputStream(sourceUri)
                 ?: return@withContext ImportResult(false, error = "Cannot open source URI")
 
@@ -249,7 +288,7 @@ class PrivateAlbumRepository private constructor(
                             check(current?.keyAlias == capturedKeyAlias && (expectedKeyAlias == null || current?.isSetup == true)) {
                                 "Private master key changed during import"
                             }
-                            database.privateMediaDao().insert(entity)
+                            database.privateMediaDao().insert(entity).also { PrivateAlbumRecovery.store(database, it, recovery) }
                         }
                         committed = true
                         ImportResult(success = true, mediaId = id)
@@ -276,12 +315,13 @@ class PrivateAlbumRepository private constructor(
 
     suspend fun importFromMedia(media: TimelineMedia, masterKey: MasterKey): ImportResult =
         if (session != null) session.withDatabase(requireNotNull(masterKey.sessionEpoch), write = true) { worker(it).importFromMedia(media, masterKey) }
-        else importFromMedia(media, masterKey.secretKey, masterKey.alias)
+        else importFromMedia(media, masterKey.secretKey, masterKey.alias, masterKey.recoveryCode)
 
     internal suspend fun importFromMedia(
         media: TimelineMedia,
         masterKey: SecretKey,
         expectedKeyAlias: String? = null,
+        recoveryCode: PrivateRecoveryCodeCache? = null,
     ): ImportResult {
         val target = MediaActionTarget(media.key, media.kind)
         val uri = target.mediaUri()
@@ -290,13 +330,14 @@ class PrivateAlbumRepository private constructor(
             sourceUri = uri,
             displayName = media.displayName
                 ?: "Lightforge-${media.key.mediaStoreId}.${if (media.kind == MediaKind.Video) "mp4" else "jpg"}",
-            mimeType = context.contentResolver.getType(uri) ?: fallbackMime,
+            mimeType = context.contentResolver.libraryType(uri) ?: fallbackMime,
             mediaKind = if (media.kind == MediaKind.Video) "video" else "image",
             width = media.width,
             height = media.height,
             durationMillis = media.durationMillis,
             masterKey = masterKey,
             expectedKeyAlias = expectedKeyAlias,
+            recoveryCode = recoveryCode,
         )
     }
 
@@ -336,7 +377,7 @@ class PrivateAlbumRepository private constructor(
                 suspend fun snapshot(db: PrivateAlbumDatabase): Pair<PrivateMediaEntity, SecretKey> = db.withTransaction {
                     val entity = requireNotNull(db.privateMediaDao().getById(mediaId)) { "Private source is missing" }
                     require(entity.mediaKind == "image" || entity.mediaKind == "video")
-                    val master = worker(db).requireMasterKeyBinding()
+                    val master = worker(db).requireMasterKeyBinding(exercise = false)
                     val key = PrivateAlbumCrypto.decryptDataKey(
                         PrivateAlbumCrypto.EncryptedDataKey(entity.encryptedDataKey, entity.dataKeyIv), master.secretKey,
                     )
@@ -372,6 +413,7 @@ class PrivateAlbumRepository private constructor(
                 fixedViewerLease.invalidateReaders()
                 database.privateMediaDao().getById(mediaId)?.let { entity ->
                     database.privateMediaDao().deleteById(mediaId)
+                    database.recoveryDao().deleteWrapper(mediaId)
                     File(entity.containerPath)
                 }
             }
@@ -389,6 +431,8 @@ class PrivateAlbumRepository private constructor(
             database.withTransaction {
                 fixedViewerLease.invalidateReaders()
                 database.privateMediaDao().deleteAll()
+                database.recoveryDao().deleteWrappers()
+                database.recoveryDao().delete()
                 database.metadataDao().delete()
             }
             containerDir.listFiles()?.forEach { check(it.delete()) { "Encrypted orphan cleanup requires retry" } }

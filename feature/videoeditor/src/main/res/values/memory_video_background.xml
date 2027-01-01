@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_video_background">Continue in the background</string>
+    <string name="memory_video_leave_title">Leave this screen?</string>
+    <string name="memory_video_leaving_background">You can leave: it keeps going, and we let you know when it’s ready.</string>
+    <string name="video_export_background">In background</string>
+    <string name="video_export_background_hint">You can keep using the app. The video appears in Photos when it is ready.</string>
+</resources>

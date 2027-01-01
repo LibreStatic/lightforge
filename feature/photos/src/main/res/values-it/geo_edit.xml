@@ -15,11 +15,11 @@
     <string name="geo_edit_result_changed">Posizione impostata: %d</string>
     <string name="geo_edit_result_restored">Ripristinati: %d</string>
     <string name="geo_edit_result_removed">Posizione rimossa: %d</string>
-    <string name="geo_edit_result_index_only">Solo in Lightforge: %d</string>
-    <string name="geo_edit_result_unsupported">Saltati, formato non supportato: %d</string>
-    <string name="geo_edit_result_read_only">Saltati, sola lettura: %d</string>
-    <string name="geo_edit_result_io_error">Saltati, impossibile scrivere: %d</string>
-    <string name="geo_edit_result_location_access">Saltati, serve l’accesso alla posizione per mantenerla: %d</string>
+    <string name="geo_edit_result_index_only">Salvato solo in Lightforge: %d</string>
+    <string name="geo_edit_result_unsupported">Saltati, il tipo di file non può memorizzare una posizione: %d</string>
+    <string name="geo_edit_result_read_only">Saltati, il file non può essere modificato: %d</string>
+    <string name="geo_edit_result_io_error">Saltati, impossibile salvare: %d</string>
+    <string name="geo_edit_result_location_access">Saltati, serve il permesso di posizione per mantenere la loro posizione: %d</string>
     <string name="geo_edit_result_not_changed">Non modificati: %d</string>
     <string name="geo_edit_result_none">Nessuna posizione è stata modificata</string>
     <plurals name="geo_edit_confirm_items">

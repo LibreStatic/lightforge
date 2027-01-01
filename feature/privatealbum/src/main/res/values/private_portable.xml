@@ -6,17 +6,17 @@
     <string name="private_portable_password_note">Use at least 12 characters. The password is not saved.</string>
     <string name="private_portable_password">Password</string>
     <string name="private_portable_confirm_password">Confirm password</string>
-    <string name="private_portable_prepare">Prepare and verify</string>
-    <string name="private_portable_progress">Verifying %1$d of %2$d…</string>
-    <plurals name="private_portable_review"><item quantity="one">%1$d verified item is ready. Originals stay unchanged. Restore adds encrypted copies to this private album.</item><item quantity="other">%1$d verified items are ready. Originals stay unchanged. Restore adds encrypted copies to this private album.</item></plurals>
+    <string name="private_portable_prepare">Prepare and check</string>
+    <string name="private_portable_progress">Checking %1$d of %2$d…</string>
+    <plurals name="private_portable_review"><item quantity="one">%1$d item checked and ready. Originals stay unchanged. Restoring adds copies to this private album.</item><item quantity="other">%1$d items checked and ready. Originals stay unchanged. Restoring adds copies to this private album.</item></plurals>
     <string name="private_portable_commit">Restore private copies</string>
     <plurals name="private_portable_restored"><item quantity="one">%1$d private copy restored.</item><item quantity="other">%1$d private copies restored.</item></plurals>
-    <plurals name="private_portable_previous"><item quantity="one">This backup was restored previously (%1$d item). This is a historical receipt; items you deleted are not restored again.</item><item quantity="other">This backup was restored previously (%1$d items). This is a historical receipt; items you deleted are not restored again.</item></plurals>
-    <string name="private_portable_saved">Encrypted backup saved and readback verified.</string>
+    <plurals name="private_portable_previous"><item quantity="one">This backup was restored before (%1$d item). Items you deleted since then will not be restored again.</item><item quantity="other">This backup was restored before (%1$d items). Items you deleted since then will not be restored again.</item></plurals>
+    <string name="private_portable_saved">Encrypted backup saved and checked.</string>
     <string name="private_portable_share">Share encrypted backup</string>
-    <string name="private_portable_error">The backup could not be verified. Check the password, document access and free space. No unverified items were added.</string>
+    <string name="private_portable_error">The backup couldn’t be checked. Make sure the password is right and you have free space, then try again. Nothing was added.</string>
     <string name="private_portable_cancel_title">Cancel this operation?</string>
-    <string name="private_portable_cancel_body">Uncommitted encrypted staging files will be removed. Your originals and previously restored items stay unchanged.</string>
+    <string name="private_portable_cancel_body">Files that were still being prepared will be removed. Your originals and items restored earlier stay unchanged.</string>
     <string name="private_portable_continue">Continue</string>
     <string name="private_portable_crop_title">Photos with a virtual crop</string>
     <string name="private_portable_crop_body">The backup keeps the complete original RAW files. Anyone who opens it with the password can uncover the full sensor image behind the virtual crop. To avoid that, export the photo as a final JPEG or PNG from the editor and add that to the album instead, or leave it out of the backup.</string>

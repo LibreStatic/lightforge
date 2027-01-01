@@ -1,0 +1,22 @@
+<resources>
+    <string name="repair_title">Este arquivo está danificado, mas talvez seja possível recuperá-lo</string>
+    <string name="repair_hint">Escolha um vídeo que funcione, gravado com a mesma câmera e as mesmas configurações. O original ficará intacto.</string>
+    <string name="repair_choose">Escolher outro vídeo</string>
+    <string name="repair_failed">Não foi possível recuperar. Tente outra gravação da mesma câmera.</string>
+    <string name="repair_working">Recuperando vídeo…</string>
+    <string name="repair_save">Salvar cópia</string>
+    <string name="repair_saved">Cópia salva em Movies/Lightforge.</string>
+    <string name="repair_save_failed">Não foi possível salvar a cópia. Verifique o espaço disponível e tente de novo.</string>
+    <string name="repair_temporary">Reparo temporário</string>
+    <string name="repair_silent">Reparo temporário sem som. Confira a imagem.</string>
+    <string name="repair_change">Tentar outro vídeo</string>
+    <string name="repair_check">A imagem está boa?</string>
+    <string name="repair_check_hint">Confira estas imagens antes de salvar. Sair do reprodutor durante o salvamento cancela a cópia.</string>
+    <string name="repair_warning">Algumas imagens parecem vazias ou quase de uma só cor. Se a imagem estiver ruim, tente outra gravação.</string>
+    <string name="repair_unchecked">Não foi possível conferir todas as imagens. Reproduza o vídeo antes de salvar.</string>
+    <string name="repair_connection">Não foi possível ler o vídeo do servidor. Confira a conexão e tente novamente.</string>
+    <string name="repair_retry">Tentar novamente</string>
+    <string name="repair_space">Espaço insuficiente. Libere espaço e tente novamente.</string>
+    <string name="repair_saving">Salvando a cópia… Sair do reprodutor cancela a cópia.</string>
+    <string name="repair_review">Conferir imagem</string>
+</resources>

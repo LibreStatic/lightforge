@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_albums_entry">Album sui tuoi server</string>
+    <string name="backup_summary_remote_albums">Guarda e gestisci le foto delle cartelle del tuo server</string>
+</resources>

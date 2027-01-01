@@ -96,4 +96,13 @@ class FaceToFaceGeometryTest {
         assertEquals(1000f, layout.second.bounds.left, 0f)
         assertEquals(0f, layout.second.bounds.width, 0f)
     }
+
+    @Test
+    fun topBarEndsFollowTheTurnOfEachHalf() {
+        val edges = WindowEdges(left = 1, top = 2, right = 3, bottom = 4)
+        assertEquals(1 to 3, topBarEnds(0, edges))
+        assertEquals(2 to 4, topBarEnds(90, edges))
+        assertEquals(3 to 1, topBarEnds(180, edges))
+        assertEquals(4 to 2, topBarEnds(270, edges))
+    }
 }

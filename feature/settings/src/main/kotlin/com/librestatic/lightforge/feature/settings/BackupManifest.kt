@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.settings
 
+import com.librestatic.lightforge.core.model.PortableOrganizationSnapshot
 import java.io.IOException
 import java.util.Base64
 import java.util.UUID
@@ -68,6 +69,8 @@ data class BackupManifest(
     companion object {
         const val PATH = "manifest.tsv"
         const val ORGANIZATION_PATH = "organization.lightforge"
+        /** Written with no sign and no zeros in front, so that a manifest has one way to be written. */
+        private val OrganizationSchemas = (1..PortableOrganizationSnapshot.CurrentSchema).map { it.toString() }.toSet()
         const val MAX_ENTRIES = 10_000
         const val MAX_MANIFEST_BYTES = 8 * 1024 * 1024
         const val MAX_ORGANIZATION_BYTES = 32 * 1024 * 1024
@@ -93,7 +96,7 @@ data class BackupManifest(
                     checkFormat(
                         fields.size == 5 &&
                             fields[0] == "O" &&
-                            fields[1] in setOf("1", "2", "3") &&
+                            fields[1] in OrganizationSchemas &&
                             fields[4] == ORGANIZATION_PATH
                     )
                     val size =

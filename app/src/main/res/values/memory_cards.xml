@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_card_hidden">Card hidden</string>
+    <string name="memory_cards_off">Memories hidden. You can turn them on again in Settings.</string>
+    <string name="memory_cards_undo">Undo</string>
+    <string name="memory_cards_shown_again">Hidden cards are shown again</string>
+</resources>

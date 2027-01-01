@@ -1,3 +1,4 @@
 <resources>
-  <string name="memory_discovery_failed">Neue Erinnerungen konnten nicht erstellt werden. Gespeicherte Geschichten bleiben verfügbar. Aktualisiere die Mediathek, um es erneut zu versuchen.</string>
+  <string name="memory_discovery_failed">Neue Erinnerungen konnten nicht erstellt werden. Deine gespeicherten Erinnerungen sind weiterhin da. Aktualisiere die Mediathek, um es erneut zu versuchen.</string>
+  <string name="memory_saved">Erinnerung gespeichert</string>
 </resources>

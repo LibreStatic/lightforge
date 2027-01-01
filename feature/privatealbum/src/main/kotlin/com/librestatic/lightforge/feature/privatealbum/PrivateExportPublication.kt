@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.privatealbum
 
+import com.librestatic.lightforge.core.mediastore.typeForName
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -106,12 +107,17 @@ internal class PrivateExportPublication(
         val id = UUID.randomUUID().toString()
         val extension = source.originalDisplayName.substringAfterLast('.', "bin").lowercase()
             .takeIf { it.matches(Regex("[a-z0-9]{1,10}")) } ?: "bin"
+        val exportName = "Lightforge-Private-$id.$extension"
+        // A file whose ending says the other kind goes out as the ending says, or Android would rename or refuse it.
+        val declared = typeForName(exportName, source.originalMimeType)
         val intent = PrivateExportReceiptEntity(id = id, mediaId = mediaId,
-            displayName = "Lightforge-Private-$id.$extension", mimeType = source.originalMimeType,
-            mediaKind = source.mediaKind, expectedSha256 = source.sha256.hex(), phase = "Intent",
+            displayName = exportName, mimeType = declared,
+            // The collection follows the declared type, even where the item was taken in under the other kind.
+            mediaKind = declared.substringBefore('/').takeIf { it == "image" || it == "video" } ?: source.mediaKind,
+            expectedSha256 = source.sha256.hex(), phase = "Intent",
             snapshotJson = null, createdAtMillis = System.currentTimeMillis())
         val spec = MediaWriteSpec(MediaStore.VOLUME_EXTERNAL_PRIMARY,
-            if (source.mediaKind == "video") MediaKind.Video else MediaKind.Image,
+            if (intent.mediaKind == "video") MediaKind.Video else MediaKind.Image,
             intent.displayName, intent.mimeType, outputPath(intent))
         currentCoroutineContext().ensureActive()
         database.withTransaction { check(dao.getForMedia(mediaId) == null); dao.insert(intent) }

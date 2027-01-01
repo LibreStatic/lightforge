@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
+import android.media.MediaDataSource
 import android.media.MediaExtractor
 import android.os.Build
 import android.media.MediaFormat
@@ -27,16 +28,51 @@ import java.io.IOException
  */
 internal class TechnicalMetadataReader(private val resolver: ContentResolver) {
 
-    fun video(uri: Uri): TechnicalMediaDetails? {
+    fun video(uri: Uri): TechnicalMediaDetails? = video(
+        object : VideoInput {
+            override fun <T : Any> open(block: (VideoInput.Opened) -> T?): T? =
+                resolver.openFileDescriptor(uri, "r")?.use { file ->
+                    block(VideoInput.Opened({ it.setDataSource(file.fileDescriptor) }, { it.setDataSource(file.fileDescriptor) }))
+                }
+        },
+    )
+
+    /** For a video without a file on the device. Only the parts that describe it are read; the caller closes [source]. */
+    fun video(source: MediaDataSource): TechnicalMediaDetails? {
+        // The system closes what it is given when it ends with it, and it is needed twice.
+        val shared = object : MediaDataSource() {
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) = source.readAt(position, buffer, offset, size)
+
+            override fun getSize() = source.size
+
+            override fun close() = Unit
+        }
+        return video(
+            object : VideoInput {
+                override fun <T : Any> open(block: (VideoInput.Opened) -> T?): T? =
+                    block(VideoInput.Opened({ it.setDataSource(shared) }, { it.setDataSource(shared) }))
+            },
+        )
+    }
+
+    /** Where a video is read from: a file, or a source of the app. */
+    private interface VideoInput {
+        class Opened(val extractor: (MediaExtractor) -> Unit, val retriever: (MediaMetadataRetriever) -> Unit)
+
+        /** Null when there is nothing to read. */
+        fun <T : Any> open(block: (Opened) -> T?): T?
+    }
+
+    private fun video(input: VideoInput): TechnicalMediaDetails? {
         val video = mutableListOf<VideoStream>()
         val audio = mutableListOf<AudioStream>()
         val other = mutableListOf<OtherStream>()
         var trackCount: Int? = null
         try {
-            resolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            input.open { opened ->
                 val extractor = MediaExtractor()
                 try {
-                    extractor.setDataSource(pfd.fileDescriptor)
+                    opened.extractor(extractor)
                     trackCount = extractor.trackCount
                     for (index in 0 until extractor.trackCount) {
                         val format = extractor.getTrackFormat(index)
@@ -56,16 +92,15 @@ internal class TechnicalMetadataReader(private val resolver: ContentResolver) {
         } catch (_: IOException) {
         } catch (_: RuntimeException) {
         }
-        val container = containerInfo(uri, trackCount)
+        val container = containerInfo(input, trackCount)
         val result = TechnicalMediaDetails(container, video, audio, other)
         return result.takeUnless { it.isEmpty }
     }
 
-    private fun containerInfo(uri: Uri, trackCount: Int?): ContainerInfo? {
+    private fun containerInfo(input: VideoInput, trackCount: Int?): ContainerInfo? {
         val retriever = MediaMetadataRetriever()
         try {
-            resolver.openFileDescriptor(uri, "r")?.use { retriever.setDataSource(it.fileDescriptor) }
-                ?: return null
+            input.open { it.retriever(retriever) } ?: return null
             fun text(key: Int) = runCatching { retriever.extractMetadata(key) }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
             return ContainerInfo(
                 mimeType = text(MediaMetadataRetriever.METADATA_KEY_MIMETYPE),

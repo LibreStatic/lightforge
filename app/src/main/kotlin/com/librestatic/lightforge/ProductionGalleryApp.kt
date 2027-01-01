@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.mediastore.mediaClip
 import androidx.compose.runtime.key
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 
@@ -102,8 +103,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.window.Dialog
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.LoadState
-import androidx.window.layout.FoldingFeature
-import androidx.window.layout.WindowInfoTracker
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -113,10 +112,11 @@ import com.librestatic.lightforge.core.editing.video.VideoExportPhase
 import com.librestatic.lightforge.core.data.GalleryHighlightKind
 import com.librestatic.lightforge.core.mediastore.MediaAction
 import com.librestatic.lightforge.core.mediastore.MediaActionPhase
-import com.librestatic.lightforge.core.mediastore.MediaActionTarget
 import com.librestatic.lightforge.core.mediastore.ScopedMediaOperations
 import com.librestatic.lightforge.core.mediastore.LocalShareSanitizer
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.LocalNavigationPanelSpace
+import com.librestatic.lightforge.core.designsystem.navigationPanelSideSpace
 import com.librestatic.lightforge.core.designsystem.GallerySidePanelMetrics
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveIconButton
@@ -127,9 +127,6 @@ import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryAnimatedContent
 import com.librestatic.lightforge.core.designsystem.GalleryAnimatedVisibility
 import com.librestatic.lightforge.core.designsystem.GalleryNavigationType
-import com.librestatic.lightforge.core.designsystem.GalleryAdaptiveLayoutInfo
-import com.librestatic.lightforge.core.designsystem.GalleryFoldInfo
-import com.librestatic.lightforge.core.designsystem.GalleryFoldOrientation
 import com.librestatic.lightforge.core.designsystem.GalleryMotionEdge
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
@@ -138,17 +135,13 @@ import com.librestatic.lightforge.core.designsystem.GalleryActionMenuContent
 import com.librestatic.lightforge.core.designsystem.GalleryActionMenuEntry
 import com.librestatic.lightforge.core.designsystem.GalleryActionMenuPopover
 import com.librestatic.lightforge.core.designsystem.GalleryActionMenuSection
-import com.librestatic.lightforge.core.designsystem.GalleryFloatingNavigationDefaults
-import com.librestatic.lightforge.core.designsystem.GalleryNavigationRailWidth
 import com.librestatic.lightforge.core.designsystem.GalleryNavigationThresholds
 import com.librestatic.lightforge.core.designsystem.LocalGalleryAdaptiveLayoutInfo
-import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.GrantLevel
 import com.librestatic.lightforge.core.model.TimelineMedia
@@ -160,24 +153,19 @@ import com.librestatic.lightforge.core.ml.LocalAnalysisOnboardingDecision
 import com.librestatic.lightforge.core.ml.UserHardwareWorkload
 import com.librestatic.lightforge.core.selection.SelectionSpec
 import com.librestatic.lightforge.core.selection.SelectionReducer
-import com.librestatic.lightforge.core.search.SearchConcept
-import com.librestatic.lightforge.core.search.SearchVocabulary
 import com.librestatic.lightforge.feature.album.AlbumContent
-import com.librestatic.lightforge.feature.album.AlbumWithSidePanel
 import com.librestatic.lightforge.feature.collections.CollectionsContent
 import com.librestatic.lightforge.feature.collections.MomentUnavailableContent
 import com.librestatic.lightforge.feature.collections.PeopleContent
 import com.librestatic.lightforge.feature.collections.PeopleUiState
 import com.librestatic.lightforge.core.raw.DngCameraFramingReader
 import com.librestatic.lightforge.core.raw.isRawMimeOrName
-import com.librestatic.lightforge.feature.details.DetailsContent
 import com.librestatic.lightforge.feature.details.VirtualCropInfo
 import com.librestatic.lightforge.feature.details.VirtualCropNote
 import com.librestatic.lightforge.feature.details.VirtualCropShareDialog
 import com.librestatic.lightforge.feature.permissions.PermissionCoordinator
 import com.librestatic.lightforge.feature.photos.TimelineFocusReturn
 import com.librestatic.lightforge.feature.photos.LibraryPhotosRoute
-import com.librestatic.lightforge.feature.photos.PhotoHighlightUi
 import com.librestatic.lightforge.feature.photos.AdaptivePagedPhotosTimeline
 import com.librestatic.lightforge.feature.photos.MediaCollectionGrid
 import com.librestatic.lightforge.feature.trash.TrashContent
@@ -185,7 +173,6 @@ import com.librestatic.lightforge.feature.viewer.VideoViewerController
 import com.librestatic.lightforge.feature.viewer.ViewerContent
 import com.librestatic.lightforge.feature.photoeditor.PhotoEditorContent
 import com.librestatic.lightforge.feature.videoeditor.VideoEditorContent
-import com.librestatic.lightforge.feature.search.SearchContent
 import com.librestatic.lightforge.feature.settings.AnalysisStatus
 import com.librestatic.lightforge.feature.settings.FaceAnalysisUiState
 import com.librestatic.lightforge.feature.settings.RecognitionSettingsContent
@@ -202,6 +189,7 @@ import com.librestatic.lightforge.feature.places.BundledGazetteer
 import com.librestatic.lightforge.core.designsystem.GalleryProgressSlot
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsOverflow
 
 internal enum class RootTab { Photos, Collections, Search }
 /** Maps only the exact public-image identity used by a saved Motion provider. */
@@ -213,7 +201,7 @@ internal fun publicationRecoveryMotionProviderKey(sourceIdentity: String?): Stri
 
 internal enum class SurfaceRoute {
     Root, Updates, DeviceFolders, Album, HighlightCollection, Viewer, PhotoEditor, VideoEditor,
-    Archive, Trash, Settings, About, Moment, MomentEdit, MemoryControls, MemoriesBrowser, AllAlbums, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries, Import,
+    Archive, Trash, Settings, About, Moment, MomentEdit, MemoryControls, MemoriesBrowser, AllAlbums, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, RemoteAlbums, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries, Import,
 }
 /** Routes whose grid owns the selection bar: Back clears the selection before leaving. */
 private val selectionGridRoutes = setOf(
@@ -231,7 +219,7 @@ internal const val SettingsSurfaceStateKey = "settings"
 
 /** Screens opened from inside Settings: returning from them must land on the section that opened them. */
 internal val SettingsChildRoutes = setOf(
-    SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup,
+    SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.RemoteAlbums,
     SurfaceRoute.LocalSharing, SurfaceRoute.OwnSync, SurfaceRoute.PetIdentity,
     SurfaceRoute.OfflinePlaces, SurfaceRoute.About,
 )
@@ -261,6 +249,7 @@ private sealed interface ViewerReturnDestination {
     data object People : ViewerReturnDestination
     data object Cleanup : ViewerReturnDestination
     data object Folders : ViewerReturnDestination
+    data object Stacks : ViewerReturnDestination
 }
 
 private val ViewerReturnDestinationSaver = listSaver<ViewerReturnDestination?, String>(
@@ -279,6 +268,7 @@ private val ViewerReturnDestinationSaver = listSaver<ViewerReturnDestination?, S
             ViewerReturnDestination.People -> listOf("people")
             ViewerReturnDestination.Cleanup -> listOf("cleanup")
             ViewerReturnDestination.Folders -> listOf("folders")
+            ViewerReturnDestination.Stacks -> listOf("stacks")
         }
     },
     restore = { saved ->
@@ -301,6 +291,7 @@ private val ViewerReturnDestinationSaver = listSaver<ViewerReturnDestination?, S
             "people" -> ViewerReturnDestination.People
             "cleanup" -> ViewerReturnDestination.Cleanup
             "folders" -> ViewerReturnDestination.Folders
+            "stacks" -> ViewerReturnDestination.Stacks
             else -> null
         }
     },
@@ -350,6 +341,7 @@ internal fun surfaceStateKey(
     SurfaceRoute.PublicationRecoveries -> "publication-recoveries"
     SurfaceRoute.LocalBackupTasks -> "local-backup-tasks"
     SurfaceRoute.RemoteBackup -> "remote-backup"
+    SurfaceRoute.RemoteAlbums -> "remote-albums"
     SurfaceRoute.LocalSharing -> "local-sharing"
     SurfaceRoute.PetIdentity -> "pet-identity"
     SurfaceRoute.OwnSync -> "own-sync"
@@ -432,9 +424,7 @@ internal fun ProductionGalleryApp(
     val viewerSourceChecking by viewModel.viewerSourceChecking.collectAsState()
     val viewerState by viewModel.viewerState.collectAsState()
     val selectedAlbum by viewModel.selectedAlbum.collectAsState()
-    val collectionLayoutWorking by viewModel.collectionLayoutWorking.collectAsState()
     val collectionLayoutFailed by viewModel.collectionLayoutFailed.collectAsState()
-    val collectionLayoutRevision by viewModel.collectionLayoutRevision.collectAsState()
     val albumCoverWorking by viewModel.albumCoverWorking.collectAsState()
     val albumCoverFailed by viewModel.albumCoverFailed.collectAsState()
     val albumCoverRevision by viewModel.albumCoverRevision.collectAsState()
@@ -446,10 +436,11 @@ internal fun ProductionGalleryApp(
     // iteration order IS tap order — this only surfaces it, it does not change the selection
     // model. Empty whenever the current selection is not eligible to become a PDF, so it never
     // shows misleading numbers on a selection headed somewhere else (album, trash, share, ...).
-    val pdfSelectionOrder = remember(selection, viewModel) {
+    val stackOfPhotos by viewModel.stackOfPhotos.collectAsState()
+    val pdfSelectionOrder = remember(selection, stackOfPhotos, viewModel) {
         val explicit = selection as? com.librestatic.lightforge.core.selection.SelectionSpec.Explicit
         if (explicit == null || viewModel.selectedPdfSources().isEmpty()) emptyMap()
-        else explicit.keys.withIndex().associate { (index, key) -> key to index + 1 }
+        else SelectionReducer.pickNumbers(explicit.keys, stackOfPhotos)
     }
     var pdfReturnToDocuments by rememberSaveable { mutableStateOf(false) }
     var pendingPdfSources by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -458,7 +449,7 @@ internal fun ProductionGalleryApp(
     val photoState by viewModel.photoState.collectAsState()
     val adjacentPhotoStates by viewModel.adjacentPhotoStates.collectAsState()
     val trashCount by viewModel.trashCount.collectAsState()
-    var initialStackId by rememberSaveable { mutableStateOf<String?>(null) }
+    val stacks = rememberStacksNavigation()
     val smartAlbumRepository by viewModel.smartAlbumRepository.collectAsState()
     val memoryExclusionRepository by viewModel.memoryExclusionRepository.collectAsState()
     val memoryVideoSessionId by viewModel.memoryVideoSessionId.collectAsState()
@@ -480,8 +471,6 @@ internal fun ProductionGalleryApp(
     val resultActionUnavailable by rememberUpdatedState(stringResource(R.string.viewer_action_unavailable))
 
     var memoryControlsReturnToMoment by rememberSaveable { mutableStateOf(false) }
-    val photoStackRepository by viewModel.photoStackRepository.collectAsState()
-    val stackError = stringResource(com.librestatic.lightforge.feature.collections.R.string.stacks_error)
     val documentRepository by viewModel.documentRepository.collectAsState()
     val documentCount by viewModel.documentCount.collectAsState()
     val documentError = stringResource(com.librestatic.lightforge.feature.collections.R.string.documents_error)
@@ -492,8 +481,6 @@ internal fun ProductionGalleryApp(
     val selectedHighlight by viewModel.selectedHighlight.collectAsState()
     val cheap by viewModel.cheapDetails.collectAsState()
     val exif by viewModel.exifDetails.collectAsState()
-    val search by viewModel.search.collectAsState()
-    val searchIndexReady by viewModel.searchIndexReady.collectAsState()
     val semanticModels by viewModel.semanticModels.collectAsState()
     val detectedContentEnabled by viewModel.detectedContentEnabled.collectAsState()
     val peopleAnalysis by viewModel.peopleAnalysis.collectAsState()
@@ -540,36 +527,18 @@ internal fun ProductionGalleryApp(
     val videoEditorSessionId by viewModel.videoEditorSessionId.collectAsState()
     val videoExports by viewModel.videoExports.collectAsState()
     val activeVideoExports = remember(videoExports) { activeVideoExportQueue(videoExports) }
-    val globalExportProgress = remember(activeVideoExports) {
-        activeVideoExportProgress(activeVideoExports)
-    }
     val activeExportDescription = activeVideoExports.takeIf { it.isNotEmpty() }?.let {
         pluralStringResource(R.plurals.video_exports_active, it.size, it.size)
     }
     val snackbarHostState = remember { SnackbarHostState() }
-    val selectionClearedMessage = stringResource(R.string.selection_count, 0L)
-    var previousSelectionCount by remember { mutableStateOf(selectionCount) }
-    LaunchedEffect(selectionCount) {
-        val previous = previousSelectionCount
-        previousSelectionCount = selectionCount
-        // The live count leaves composition at zero. A visible, polite Snackbar covers that
-        // terminal transition without a hidden focus target or an initial "0 selected" announcement.
-        // A new selection cancels a queued clear message through this effect's count key.
-        // Only screen-reader users need it; for everyone else it delays the action's own Snackbar.
-        val screenReaderOn = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-            ?.isTouchExplorationEnabled == true
-        if (previous > 0L && selectionCount == 0L && screenReaderOn) {
-            snackbarHostState.showSnackbar(selectionClearedMessage)
-        }
-    }
+    SelectionClearedAnnouncement(selectionCount, viewModel::takeMemorySavedFromSelection, snackbarHostState)
     val timeline = viewModel.timeline.collectAsLazyPagingItems()
     val timelineIndex by viewModel.timelineIndex.collectAsState()
     val physicalAlbums = viewModel.physicalAlbums.collectAsLazyPagingItems()
     val virtualAlbums = viewModel.virtualAlbums.collectAsLazyPagingItems()
-    val albumItems = viewModel.albumMedia.collectAsLazyPagingItems()
     val trashItems = viewModel.trash.collectAsLazyPagingItems()
     val archiveItems = viewModel.archive.collectAsLazyPagingItems()
-    val highlightItems = viewModel.highlightMedia.collectAsLazyPagingItems()
+    val highlightItems = rememberHighlightItems(viewModel)
     val activity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
     var appUnlocked by rememberSaveable { mutableStateOf(!gallerySettings.security.appLockEnabled) }
@@ -584,6 +553,7 @@ internal fun ProductionGalleryApp(
     AdvancedStorageMigrationPrompt(allowed = external == null && !(gallerySettings.security.appLockEnabled && !appUnlocked))
     val folderChrome by folderExplorer.chrome.collectAsState()
     var openStorageAccessPage by rememberSaveable { mutableStateOf(false) }
+    var openAnalysisPage by remember { mutableStateOf(false) }
     val folderLibrary = remember(viewModel) {
         object : FolderLibrary {
             override fun media(
@@ -633,26 +603,7 @@ internal fun ProductionGalleryApp(
             onFail = { lockPromptActive = false },
         )
     }
-    fun runDestructive(block: () -> Unit) {
-        if (!gallerySettings.security.destructiveActionLockEnabled) {
-            block()
-            return
-        }
-        val fragmentActivity = context as? FragmentActivity ?: return
-        if (!BiometricGate.canAuthenticate(context)) {
-            // No biometrics or device credential left to ask for: say so instead of failing silently.
-            android.widget.Toast.makeText(context, resources.getString(R.string.destructive_auth_unavailable), android.widget.Toast.LENGTH_LONG).show()
-            return
-        }
-        BiometricGate.authenticate(
-            activity = fragmentActivity,
-            title = destructiveAuthTitle,
-            subtitle = destructiveAuthBody,
-            onSuccess = block,
-            onError = {},
-            onFail = {},
-        )
-    }
+    fun runDestructive(block: () -> Unit) = context.runBehindDestructiveLock(gallerySettings.security.destructiveActionLockEnabled, block = block)
     LaunchedEffect(gallerySettings.security.appLockEnabled) {
         if (!gallerySettings.security.appLockEnabled) appUnlocked = true
         else if (!appUnlocked) requestAppUnlock()
@@ -682,6 +633,7 @@ internal fun ProductionGalleryApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var route by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
+    val openAnalysis = { openAnalysisPage = true; route = SurfaceRoute.Settings }
     val interruptedSaves by rememberInterruptedSaves(route == SurfaceRoute.PublicationRecoveries)
     val privateAlbumRepo = remember {
         PrivateAlbumRepository.sessionBacked(context.applicationContext)
@@ -745,29 +697,11 @@ internal fun ProductionGalleryApp(
         }
         return
     }
-    val foldInfo by if (activity != null) {
-        remember(activity, density) {
-            WindowInfoTracker.getOrCreate(context).windowLayoutInfo(activity).map { info ->
-                info.displayFeatures.filterIsInstance<FoldingFeature>()
-                    .firstOrNull(FoldingFeature::isSeparating)
-                    ?.let { feature ->
-                        GalleryFoldInfo(
-                            orientation = if (feature.orientation == FoldingFeature.Orientation.VERTICAL) {
-                                GalleryFoldOrientation.Vertical
-                            } else GalleryFoldOrientation.Horizontal,
-                            isSeparating = feature.isSeparating,
-                            left = with(density) { feature.bounds.left.toDp() },
-                            top = with(density) { feature.bounds.top.toDp() },
-                            right = with(density) { feature.bounds.right.toDp() },
-                            bottom = with(density) { feature.bounds.bottom.toDp() },
-                        )
-                    }
-            }
-        }.collectAsState(initial = null)
-    } else {
-        remember { kotlinx.coroutines.flow.flowOf<GalleryFoldInfo?>(null) }.collectAsState(initial = null)
-    }
+    val foldInfo = rememberFoldInfo(activity)
     var rootTab by rememberSaveable { mutableStateOf(RootTab.Photos) }
+    // A Collections tile such as Favorites shows its photos in Search; Back goes to Collections again.
+    var searchFromCollections by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(rootTab) { if (rootTab != RootTab.Search) searchFromCollections = false }
     val photosInputMode = androidx.compose.ui.platform.LocalInputModeManager.current
     val photosAccessibility = remember(context) {
         context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
@@ -821,19 +755,18 @@ internal fun ProductionGalleryApp(
     var showDetails by rememberSaveable { mutableStateOf(false) }
     var showCreateAlbum by rememberSaveable { mutableStateOf(false) }
     var showCreateMenu by rememberSaveable { mutableStateOf(false) }
+    // Whether the window showed the Collections list-detail last (rail hysteresis).
+    var listDetailMemory by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var pendingCreation by rememberSaveable { mutableStateOf<PendingCreation?>(null) }
-    // A pending creation belongs to the Photos grid: leaving it, or clearing a selection that was
-    // started for it, cancels the request instead of resurfacing it later out of context.
-    var pendingCreationSawSelection by remember { mutableStateOf(false) }
-    LaunchedEffect(pendingCreation, selectionCount) {
-        when {
-            pendingCreation == null -> pendingCreationSawSelection = false
-            selectionCount > 0 -> pendingCreationSawSelection = true
-            pendingCreationSawSelection -> pendingCreation = null
+    val creationPick = rememberCreationPick(
+        pendingCreation, selectionCount, onPhotos = route == SurfaceRoute.Root && rootTab == RootTab.Photos,
+    ) {
+        // Adding to an album starts in the album, so finishing or giving up goes back to it.
+        if (pendingCreation == PendingCreation.Album && route == SurfaceRoute.Root && rootTab == RootTab.Photos) {
+            rootTab = RootTab.Collections
+            route = if (listDetailMemory == true) SurfaceRoute.Root else SurfaceRoute.Album
         }
-    }
-    LaunchedEffect(route, rootTab) {
-        if (route != SurfaceRoute.Root || rootTab != RootTab.Photos) pendingCreation = null
+        pendingCreation = null
     }
     var trashSelectionMode by rememberSaveable { mutableStateOf(false) }
     var archiveSelectionMode by rememberSaveable { mutableStateOf(false) }
@@ -855,9 +788,7 @@ internal fun ProductionGalleryApp(
     var momentReturnToBrowser by rememberSaveable { mutableStateOf(false) }
     // An album opened from On device returns to that list; one opened from Collections returns to Collections.
     var albumReturnToDeviceFolders by rememberSaveable { mutableStateOf(false) }
-    // Whether the window showed the Collections list-detail last (rail hysteresis), and the list
-    // surface an album opened in its detail pane returns to from the viewer.
-    var listDetailMemory by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // The list surface an album opened in the list-detail pane returns to from the viewer.
     var listDetailReturn by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
     var placesReturnRoute by rememberSaveable { mutableStateOf(SurfaceRoute.Settings) }
     var placesReturnRootTab by rememberSaveable { mutableStateOf(RootTab.Photos) }
@@ -987,19 +918,42 @@ internal fun ProductionGalleryApp(
 
     fun openAllAlbums() { route = SurfaceRoute.AllAlbums }
     fun openDeviceFolders() { route = SurfaceRoute.DeviceFolders }
+    /** Shows [album] from its top, already with the filter and order remembered for it. */
+    fun showAlbum(album: AlbumSummary) {
+        val (storedFilter, storedSort) = AlbumViewPrefs.decode(
+            gallerySettings.operations.folderViewOptions[AlbumViewPrefs.keyOf(album.key)],
+        ) ?: AlbumViewPrefs.Default
+        filter = storedFilter
+        sort = storedSort
+        viewModel.selectAlbum(album, storedFilter, storedSort, reopen = true)
+    }
     /** In list-detail the album opens beside its list instead of replacing it; false when single-pane. */
     fun openAlbumInPane(album: AlbumSummary): Boolean {
         if (listDetailMemory != true || !collectionsListDetailSurface(route, rootTab)) return false
         if (album.key != selectedAlbum?.key) viewModel.clearSelection()
         listDetailReturn = route
-        viewModel.selectAlbum(album, filter, sort)
+        showAlbum(album)
         return true
     }
     fun openAlbumFromList(album: AlbumSummary) {
         if (openAlbumInPane(album)) return
         albumReturnToDeviceFolders = false
-        viewModel.selectAlbum(album, filter, sort)
+        showAlbum(album)
         route = SurfaceRoute.Album
+    }
+    /** Opens an album just made: its place is Collections, wherever the Create menu was. */
+    fun openCreatedAlbum(album: AlbumSummary) {
+        viewModel.clearSelection()
+        rootTab = RootTab.Collections
+        route = SurfaceRoute.Root
+        openAlbumFromList(album)
+    }
+    /** Lets the person pick, in Photos, what goes into the open album. */
+    fun pickPhotosForAlbum() {
+        viewModel.clearSelection()
+        rootTab = RootTab.Photos
+        route = SurfaceRoute.Root
+        pendingCreation = PendingCreation.Album
     }
     fun openMomentFromBrowser(moment: MomentEntity) {
         momentReturnToBrowser = true
@@ -1054,8 +1008,7 @@ internal fun ProductionGalleryApp(
     val privateImportSelection = remember { mutableStateMapOf<MediaKey, TimelineMedia>() }
     var privateImportProgress by remember { mutableStateOf<PrivateImportProgress?>(null) }
     var privateImportOutcome by remember { mutableStateOf<PrivateImportOutcome?>(null) }
-    // Viewer "Move to private album": the picker needs an unlocked session, so the item waits here.
-    var privatePendingImport by remember { mutableStateOf<TimelineMedia?>(null) }
+    val privatePendingImport = rememberPrivatePendingImport()
 
     LaunchedEffect(privateAlbumUnlocked) {
         if (!privateAlbumUnlocked) {
@@ -1064,16 +1017,13 @@ internal fun ProductionGalleryApp(
             if (route == SurfaceRoute.PrivateAlbumPicker) route = SurfaceRoute.PrivateAlbum
         }
     }
-    LaunchedEffect(privateAlbumUnlocked, route, privatePendingImport) {
-        val pending = privatePendingImport ?: return@LaunchedEffect
-        if (route != SurfaceRoute.PrivateAlbum) {
-            privatePendingImport = null
-        } else if (privateAlbumUnlocked && privateSession.accessToken() != null) {
-            privatePendingImport = null
-            privateImportSelection.clear()
-            privateImportSelection[pending.key] = pending
-            route = SurfaceRoute.PrivateAlbumPicker
-        }
+    PrivatePendingImportEffect(
+        privatePendingImport, route == SurfaceRoute.PrivateAlbum, privateAlbumUnlocked,
+        hasAccess = { privateSession.accessToken() != null },
+    ) { pending ->
+        privateImportSelection.clear()
+        privateImportSelection[pending.key] = pending
+        route = SurfaceRoute.PrivateAlbumPicker
     }
 
     val renderedRoute = availableSurfaceRoute(
@@ -1119,6 +1069,8 @@ internal fun ProductionGalleryApp(
     }
     LaunchedEffect(route, renderedRoute) {
         if (route != renderedRoute) {
+            // Search, Places and People look the photo up first: give up on the viewer only if none arrives.
+            if (route == SurfaceRoute.Viewer) delay(ViewerMediaWaitMillis)
             viewerReturnDestination = null
             showDetails = false
             route = renderedRoute
@@ -1131,7 +1083,8 @@ internal fun ProductionGalleryApp(
             return@LaunchedEffect
         }
         if (!item.metadataReady) return@LaunchedEffect
-        if (item.editMode) {
+        // A file the photo editor cannot open is shown instead of an empty editor.
+        if (item.editMode && (item.kind != MediaKind.Image || photoCanBeEdited(item.displayName, item.mimeType, null))) {
             viewModel.openExternalEditor()
             route = if (item.kind == MediaKind.Image) SurfaceRoute.PhotoEditor else SurfaceRoute.VideoEditor
         } else if (route == SurfaceRoute.Root) {
@@ -1164,7 +1117,7 @@ internal fun ProductionGalleryApp(
     }
 
     fun startPrivateImport() {
-        val batch = privateImportSelection.values.toList()
+        val batch = privateImportSelection.values.itemsOnThisDevice()
         val access = privateSession.accessToken() ?: return
         if (route != SurfaceRoute.PrivateAlbumPicker || batch.isEmpty() || privateImportProgress != null) return
         privateImportProgress = PrivateImportProgress(0, batch.size)
@@ -1172,7 +1125,7 @@ internal fun ProductionGalleryApp(
             val result = try {
                 com.librestatic.lightforge.feature.privatealbum.importPrivateBatch(
                     items = batch,
-                    resolveKey = { privateAlbumRepo.requireMasterKeyBinding() },
+                    resolveKey = { privateAlbumRepo.requireMasterKeyBinding(exercise = false) },
                     importOne = { media, key -> privateAlbumRepo.importFromMedia(media, key).success },
                     reauthenticate = ::reauthenticatePrivateImport,
                     hasAccess = { privateSession.hasAccess(access) && route == SurfaceRoute.PrivateAlbumPicker },
@@ -1181,6 +1134,7 @@ internal fun ProductionGalleryApp(
             } catch (cancelled: CancellationException) { privateImportProgress = null; throw cancelled }
             privateImportSelection.clear()
             privateImportProgress = null
+            viewModel.dropSaved(result.successful.mapTo(HashSet()) { it.key })
             // The album may already be locked, which hides the outcome dialog; a toast is still seen.
             if (result.interrupted) Toast.makeText(context, privateImportInterrupted, Toast.LENGTH_LONG).show()
             // A previously authorized import may finish, but must not reopen a route after exit/lock.
@@ -1198,6 +1152,7 @@ internal fun ProductionGalleryApp(
     val importSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri -> uri?.let(viewModel::importGallerySettings) }
+    SettingsImportServers(viewModel)
 
     fun openViewer(destination: ViewerReturnDestination, openMedia: () -> Unit) {
         photosFocusReturn = null
@@ -1273,6 +1228,7 @@ internal fun ProductionGalleryApp(
             ViewerReturnDestination.People -> route = SurfaceRoute.People
             ViewerReturnDestination.Cleanup -> route = SurfaceRoute.Cleanup
             ViewerReturnDestination.Folders -> route = SurfaceRoute.DeviceFolders
+            ViewerReturnDestination.Stacks -> { stacks.openList(); route = SurfaceRoute.Stacks }
             null -> route = SurfaceRoute.Root
         }
     }
@@ -1331,6 +1287,7 @@ internal fun ProductionGalleryApp(
             route == SurfaceRoute.MemoriesBrowser || route == SurfaceRoute.AllAlbums -> { rootTab = RootTab.Collections; route = SurfaceRoute.Root }
             route == SurfaceRoute.PublicationRecoveries -> { route = SurfaceRoute.Root }
             route == SurfaceRoute.Album && albumReturnToDeviceFolders -> route = SurfaceRoute.DeviceFolders
+            route == SurfaceRoute.Album && viewModel.albumReturnsToCleanup -> { viewModel.albumReturnsToCleanup = false; route = SurfaceRoute.Cleanup }
             route == SurfaceRoute.DeviceFolders && folderExplorer.navigateUp() -> Unit
             route == SurfaceRoute.LocalBackupTasks -> { backupReviewTaskId = null; route = if (backupTasksReturnRemote) SurfaceRoute.RemoteBackup else SurfaceRoute.LocalBackup }
             route == SurfaceRoute.OfflinePlaces -> leaveOfflinePlaces()
@@ -1361,11 +1318,12 @@ internal fun ProductionGalleryApp(
         } else handleBack()
     }
 
-    // Back from a secondary root tab returns to Photos first, per Material navigation guidance.
+    // Back from a secondary root tab returns to Photos first, per Material navigation guidance;
+    // results opened from a Collections tile return to Collections.
     BackHandler(
         enabled = renderedRoute == SurfaceRoute.Root && !showDetails && selectionCount == 0L && rootTab != RootTab.Photos && !paneAlbumOpen,
     ) {
-        rootTab = RootTab.Photos
+        rootTab = rootBackTarget(rootTab, searchFromCollections)
     }
 
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1538,16 +1496,31 @@ internal fun ProductionGalleryApp(
         viewModel.settingsNotice.collect { notice -> snackbarHostState.showSnackbar(notice) }
     }
     var confirmResetSettings by rememberSaveable { mutableStateOf(false) }
-    val exportFailedMessage = stringResource(R.string.video_export_failed)
     val exportCancelledMessage = stringResource(R.string.video_export_cancelled)
-    LaunchedEffect(viewModel, exportFailedMessage, exportCancelledMessage) {
+    EditorRefusedNotice(
+        viewModel.editorRefusals,
+        snackbarHostState,
+        onLeave = {
+            if (route == SurfaceRoute.PhotoEditor || route == SurfaceRoute.VideoEditor) {
+                val viewable = viewModel.currentMedia.value != null || viewModel.externalMedia.value != null
+                route = if (viewable) SurfaceRoute.Viewer else SurfaceRoute.Root
+            }
+        },
+        onRetry = { refused ->
+            val media = refused.retry
+            if (media != null && route == SurfaceRoute.Viewer && viewModel.currentMedia.value?.key == media.key) {
+                if (refused.video) viewModel.openVideoEditor(media) else viewModel.openPhotoEditor(media)
+                route = if (refused.video) SurfaceRoute.VideoEditor else SurfaceRoute.PhotoEditor
+            }
+        },
+    )
+    LaunchedEffect(viewModel, exportCancelledMessage) {
         var previous = viewModel.videoExports.value.associateBy(VideoExportJob::id)
         viewModel.videoExports.collect { jobs ->
             jobs.forEach { job ->
                 val message = when (videoExportTerminalAnnouncement(previous[job.id], job)) {
-                    VideoExportJobStatus.Failed -> exportFailedMessage
                     VideoExportJobStatus.Cancelled -> exportCancelledMessage
-                    else -> null // Completion already has its own actionable Snackbar below.
+                    else -> null // Completion has its own actionable Snackbar below, and a failure its card.
                 }
                 if (message != null) {
                     val contextualMessage = "${job.displayName}: $message"
@@ -1558,7 +1531,10 @@ internal fun ProductionGalleryApp(
             previous = jobs.associateBy(VideoExportJob::id)
         }
     }
-    TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
+    PhotoStackNoticesHost(viewModel, snackbarHostState, canView = route == SurfaceRoute.Root) {
+        openViewer(ViewerReturnDestination.Root(rootTab)) {}
+    }
+    TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash, route == SurfaceRoute.Trash, viewModel::settleHeldTrash)
     BatchRenameRoute(viewModel, snackbarHostState)
     DateEditHost(viewModel.dateEdit, snackbarHostState, viewModel.locationAccessGate)
     GeoEditHost(viewModel.geoEdit, viewModel.offlinePlacesController, snackbarHostState)
@@ -1604,7 +1580,6 @@ internal fun ProductionGalleryApp(
     // The navigation the window showed last, for the rail hysteresis; saved so a fold, unfold or
     // resize decides from where the window came from instead of flapping at the threshold.
     var lastNavigationType by rememberSaveable { mutableStateOf<GalleryNavigationType?>(null) }
-    var floatingNavHeight by remember { mutableStateOf(GalleryFloatingNavigationDefaults.MinHeight) }
     var shellBottomOverlay by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val adaptiveInfo = galleryAdaptiveLayoutInfo(maxWidth, foldInfo, maxHeight, lastNavigationType)
@@ -1623,7 +1598,8 @@ internal fun ProductionGalleryApp(
                     if (listDetail) listDetailReturn = move.route
                     move.rootTab?.let { rootTab = it }
                     route = move.route
-                } else if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album) {
+                } else if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album &&
+                    pendingCreation != PendingCreation.Album) {
                     // Widening onto Collections must not surface an album left open by single-pane browsing.
                     viewModel.clearAlbum()
                 }
@@ -1652,9 +1628,10 @@ internal fun ProductionGalleryApp(
                         viewModel.selectAlbum(album, filter, sort)
                     }
                 }
+                val albumPage = rememberAlbumPage(viewModel, album.key, filter, sort)
                 AlbumContent(
                     album,
-                    albumItems,
+                    albumPage.items,
                     loader,
                     filter,
                     sort,
@@ -1667,6 +1644,7 @@ internal fun ProductionGalleryApp(
                     },
                     onSortChange = {
                         sort = it
+                        if (it == AlbumSort.Random) AlbumShuffle.again()
                         viewModel.saveAlbumView(album.key, filter, sort)
                         viewModel.selectAlbum(album, filter, sort)
                     },
@@ -1691,6 +1669,11 @@ internal fun ProductionGalleryApp(
                     coverRevision = albumCoverRevision,
                     showHeader = false,
                     onSlideshow = { slideshowSource = SlideshowSource.Album(album, filter, sort) },
+                    onAddPhotos = ::pickPhotosForAlbum,
+                    audio = rememberAlbumAudio(viewModel, album, sort, albumPage.items),
+                    dates = albumPage.dates,
+                    loading = albumPage.loading,
+                    opening = albumPage.opening,
                     modifier = contentModifier,
                 )
             }
@@ -1710,14 +1693,12 @@ internal fun ProductionGalleryApp(
                 onAlbumClick = ::openAlbumFromList,
                 layoutOrder = gallerySettings.library.collectionOrder,
                 hiddenCollections = gallerySettings.library.hiddenCollections,
-                layoutWorking = collectionLayoutWorking,
                 layoutFailed = collectionLayoutFailed,
-                layoutRevision = collectionLayoutRevision,
                 onSaveLayout = viewModel::saveCollectionLayout,
                 onCreateAlbum = { showCreateAlbum = true },
                 onTrashClick = { route = SurfaceRoute.Trash },
                 onArchiveClick = { route = SurfaceRoute.Archive },
-                onLocalAnalysisClick = { route = SurfaceRoute.Settings },
+                onLocalAnalysisClick = openAnalysis,
                 peopleEnabled = true,
                 peopleCount = people.size.toLong(),
                 peopleCover = people.firstNotNullOfOrNull { it.coverKey },
@@ -1728,8 +1709,8 @@ internal fun ProductionGalleryApp(
                 dogCover = petSummary.dogCover,
                 catCover = petSummary.catCover,
                 onPetCollectionClick = { label ->
-                    viewModel.setSearchQuery(label)
-                    viewModel.search(label)
+                    viewModel.openPetCollection(label)
+                    searchFromCollections = true
                     rootTab = RootTab.Search
                 },
                 thumbnailLoader = thumbnails,
@@ -1742,21 +1723,23 @@ internal fun ProductionGalleryApp(
                 onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
                 onDocumentsClick = { route = SurfaceRoute.Documents },
                 qrPhotos = rememberQrPhotosEntry(viewModel),
-                onStacksClick = { initialStackId = null; route = SurfaceRoute.Stacks },
+                onStacksClick = { stacks.openList(); route = SurfaceRoute.Stacks },
                 onPdfStudioClick = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
                 collageLabel = stringResource(R.string.m6_collage),
                 onCollageClick = ::openCreationCollage,
                 onCleanupClick = { route = SurfaceRoute.Cleanup },
                 onImportClick = { route = SurfaceRoute.Import },
+                onPlacesClick = ::openOfflinePlaces,
                 showFavorites = true,
                 momentPlaceLabels = momentPlaceLabels,
                 albumFolders = rememberAlbumFolderSection(::openAlbumFromList, thumbnails),
+                remoteAlbums = rememberRemoteAlbumSection { route = SurfaceRoute.RemoteAlbums },
             )
         }
         val baseContent: @Composable (ScreenMotionKey) -> Unit = { activeKey ->
             when (activeKey.route) {
                 SurfaceRoute.Root -> when (activeKey.rootTab) {
-                    RootTab.Photos -> LibraryPhotosRoute(
+                    RootTab.Photos -> { val photosAudio = rememberPhotosAudio(viewModel, gallerySettings, choosing = pendingCreation != null); LibraryPhotosRoute(
                         focusReturn = photosFocusReturn.takeIf {
                             route == SurfaceRoute.Root && rootTab == RootTab.Photos && LocalSurfaceFocusReady.current
                         },
@@ -1764,12 +1747,14 @@ internal fun ProductionGalleryApp(
                             if (photosFocusReturn == request) photosFocusReturn = null
                         },
                         selectionMode = selectionCount > 0,
+                        choosing = pendingCreation != null,
                         scrubberIndex = timelineIndex,
                         onScrubberJump = viewModel::jumpTimeline,
-                        filters = gallerySettings.library.photosFilters(),
-                        onFilterToggle = { value ->
-                            viewModel.updateGallerySettings { it.copy(library = it.library.withPhotosFilterToggled(value)) }
-                        },
+                        onPositionChange = viewModel::onTimelinePositionChange,
+                        filters = photosAudio.filters,
+                        onFilterToggle = photosAudio.onToggle,
+                        audio = photosAudio.list,
+                        offeredFilters = photosAudio.offered,
                         grouping = gallerySettings.library.photosGrouping(),
                         onGroupingChange = { value ->
                             viewModel.updateGallerySettings { it.copy(library = it.library.withPhotosGrouping(value)) }
@@ -1782,15 +1767,13 @@ internal fun ProductionGalleryApp(
                             viewModel.updateGallerySettings { it.copy(library = it.library.withPhotosSort(value)) }
                         },
                         onSelectAll = viewModel::selectAllTimeline,
-                        onClearSelection = viewModel::clearSelection,
+                        onClearSelection = { pendingCreation = null; viewModel.clearSelection() },
                         onSelectDay = viewModel::selectDay,
                         onShareDay = { day ->
-                            viewModel.selectDay(day)
-                            if (gallerySettings.operations.shareWithoutLocationByDefault) viewModel.sanitizedSelectionShare()
-                            else viewModel.shareSelectionOriginals()
+                            viewModel.shareDay(day, gallerySettings.operations.shareWithoutLocationByDefault)
                         },
                         onCreateMemoryFromDay = { day ->
-                            appScope.launch { openManualMoment(viewModel.keysForDay(day).ifEmpty { return@launch }) }
+                            appScope.launch { openDayMemory(viewModel, day, snackbarHostState, context) { openManualMoment(it) } }
                         },
                         backgroundStatus = libraryBackgroundStatus(libraryMaintenance, peopleAnalysis, petAnalysis, faceAnalysisProgress, petAnalysisProgress, petIdentityProgress),
                         showStatusCards = showLibraryStatus,
@@ -1804,29 +1787,12 @@ internal fun ProductionGalleryApp(
                         onCreate = { showCreateMenu = true },
                         onOpenUpdates = { route = SurfaceRoute.Updates },
                         hasInterruptedSaves = interruptedSaves > 0,
-                        // The rail already has Create, Updates (with export progress) and Settings.
-                        showNavigationActions = adaptiveInfo.navigationType != GalleryNavigationType.Rail,
+                        showNavigationActions = true,
                         activeExportCount = activeVideoExports.size,
-                        activeExportProgress = globalExportProgress,
                         activeExportDescription = activeExportDescription,
                         onOpenExportQueue = { showVideoExportQueue = true },
-                        highlights = highlights.map { highlight ->
-                            PhotoHighlightUi(
-                                id = highlight.id,
-                                title = when (highlight.kind) {
-                                    GalleryHighlightKind.YearsAgo -> pluralStringResource(
-                                        R.plurals.highlight_years_ago,
-                                        highlight.yearsAgo ?: 1,
-                                        highlight.yearsAgo ?: 1,
-                                    )
-                                    GalleryHighlightKind.Selfies -> stringResource(R.string.highlight_selfies)
-                                },
-                                cover = highlight.cover,
-                                onClick = {
-                                    viewModel.openHighlight(highlight)
-                                    route = SurfaceRoute.HighlightCollection
-                                },
-                            )
+                        highlights = memoryCardItems(highlights, viewModel, snackbarHostState) {
+                            route = SurfaceRoute.HighlightCollection
                         },
                         onMediaClick = { media ->
                             if (media.isHiddenOverlay) {
@@ -1834,10 +1800,9 @@ internal fun ProductionGalleryApp(
                                 viewModel.hiddenOverlayRow(media.key)?.let { row ->
                                     openHiddenItem(row.contentUri, row.mimeType, ViewerReturnDestination.Root(RootTab.Photos))
                                 }
-                            } else if (selectionCount > 0) viewModel.toggleSelection(media)
-                            else if (media.stack != null) {
-                                initialStackId = requireNotNull(media.stack).id
-                                route = SurfaceRoute.Stacks
+                            } else if (selectionCount > 0 || pendingCreation != null) {
+                                viewModel.toggleSelection(media)
+                                creationPick.onPicked(viewModel.selectionCount.value)
                             } else openViewer(ViewerReturnDestination.Root(RootTab.Photos)) {
                                 photosViewerUsesWindow = photosAccessibility?.isTouchExplorationEnabled == true
                                 photosViewerOrigin = media.key.takeIf {
@@ -1853,109 +1818,51 @@ internal fun ProductionGalleryApp(
                         selectionOrder = { media -> pdfSelectionOrder[media.key] },
                         onMediaSelectionChange = { media, selected ->
                             // Hidden items are only listed: they are not in the library, so nothing can act on them.
-                            if (!media.isHiddenOverlay) viewModel.setMediaSelected(media, selected)
-                        },
-                        preferredColumns = gallerySettings.thumbnails.gridColumns.takeIf { it != com.librestatic.lightforge.core.preferences.AutoGridColumns },
-                        cropThumbnails = gallerySettings.thumbnails.cropToFill,
-                        onDensityChange = { columns ->
-                            viewModel.updateGallerySettings { current ->
-                                current.copy(thumbnails = current.thumbnails.copy(gridColumns = columns))
+                            if (!media.isHiddenOverlay) {
+                                viewModel.setMediaSelected(media, selected)
+                                creationPick.onPicked(viewModel.selectionCount.value)
                             }
                         },
-                    )
+                        preferredColumns = com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings.current.preferredColumns,
+                        cropThumbnails = gallerySettings.thumbnails.cropToFill,
+                        onDensityChange = rememberGridColumnsChange(viewModel),
+                    ) }
                     RootTab.Collections -> collectionsHome()
-                    RootTab.Search -> {
-                        val archivedKeys by viewModel.archivedMediaKeys.collectAsState()
-                        val searchHistory = rememberSearchHistory(gallerySettings, viewModel::updateGallerySettings)
-                        val searchSuggestions by viewModel.searchSuggestions.collectAsState()
-                        SearchContent(
-                            suggestions = searchSuggestions,
-                            onSuggestionSearch = { suggestion ->
-                                viewModel.setSearchQuery(suggestion)
-                                viewModel.search(suggestion)
-                            },
-                            onOpenPlace = ::openPlaceSuggestion,
-                            dateChipFor = viewModel::searchDateChip,
-                            recentSearches = searchHistory.items,
-                            onRecentSearch = { recent ->
-                                viewModel.setSearchQuery(recent)
-                                searchHistory.record(recent)
-                                viewModel.search(recent)
-                            },
-                            onRemoveRecent = searchHistory::remove,
-                            onClearRecents = searchHistory::clear,
-                            saveHistory = searchHistory.saving,
-                            onToggleSaveHistory = searchHistory::toggleSaving,
-                            query = search.query,
-                            hits = search.hits,
-                            loading = search.loading,
-                            terminal = search.terminal,
-                            partialIndex = !searchIndexReady,
-                            onRetry = { viewModel.search() },
-                            error = search.error,
-                            semanticUnavailable = search.semanticUnavailable,
-                            detectedContentEnabled = localAnalysisSwitches.isActive(com.librestatic.lightforge.core.ml.LocalAnalysisFeature.Content),
-                            thumbnailLoader = thumbnails,
-                            petCollection = when (SearchVocabulary.resolve(search.query.trim())) {
-                                SearchConcept.Dog -> "dog" to petSummary.dogCount
-                                SearchConcept.Cat -> "cat" to petSummary.catCount
-                                else -> null
-                            },
-                            // Pet searches read the collection's own labels, so re-running the
-                            // query here shows the collection's photos in place.
-                            onOpenPetCollection = { label ->
-                                viewModel.setSearchQuery(label)
-                                viewModel.search(label)
-                            },
-                            onOpenPlaces = ::openOfflinePlaces,
-                            onQueryChange = viewModel::setSearchQuery,
-                            onSearch = {
-                                searchHistory.record(search.query)
-                                viewModel.search()
-                            },
-                            onVoiceSearch = {
-                                runCatching {
-                                    voiceSearchLauncher.launch(
-                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                            putExtra(
-                                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                                            )
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault().toLanguageTag())
-                                        },
-                                    )
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        voiceSearchUnavailable,
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                                }
-                            },
-                            onPresetSearch = { preset ->
-                                if (SearchVocabulary.resolve(preset) == SearchConcept.Document) route = SurfaceRoute.Documents
-                                else viewModel.search(preset)
-                            },
-                            onLoadMore = viewModel::loadMoreSearch,
-                            onHit = { hit ->
-                                openViewer(ViewerReturnDestination.Root(RootTab.Search)) {
-                                    viewModel.openSearchHit(hit)
-                                }
-                            },
-                            // Enable = master + photo content and text only; people stays a separate opt-in.
-                            onEnableDetectedContent = { viewModel.setContentAnalysisEnabled(true) },
-                            onPauseDetectedContent = { viewModel.setAllLocalAnalysisEnabled(false) },
-                            peopleAnalysisEnabled = localAnalysisSwitches.isActive(com.librestatic.lightforge.core.ml.LocalAnalysisFeature.People),
-                            onEnablePeopleAnalysis = { viewModel.setPeopleAnalysisEnabled(true) },
-                            onDeleteDetectedContent = viewModel::deleteAllLocalAnalysisData,
-                            isArchived = { hit -> "${hit.key.volumeName}:${hit.key.mediaStoreId}" in archivedKeys },
-                        )
-                    }
+                    RootTab.Search -> SearchRoute(
+                        viewModel, gallerySettings, thumbnails,
+                        onOpenPlace = ::openPlaceSuggestion,
+                        onOpenPlaces = ::openOfflinePlaces,
+                        onOpenDocuments = { route = SurfaceRoute.Documents },
+                        onVoiceSearch = {
+                            runCatching {
+                                voiceSearchLauncher.launch(
+                                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(
+                                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                                        )
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault().toLanguageTag())
+                                    },
+                                )
+                            }.onFailure {
+                                Toast.makeText(
+                                    context,
+                                    voiceSearchUnavailable,
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                        },
+                        onOpenHit = { hit ->
+                            openViewer(ViewerReturnDestination.Root(RootTab.Search)) { viewModel.openSearchHit(hit) }
+                        },
+                    )
                 }
                 SurfaceRoute.Updates -> UpdatesRoute(
                     activityEvents,
-                    showTitle = adaptiveInfo.navigationType == GalleryNavigationType.Rail,
+                    showTitle = false,
                     interruptedSaves = interruptedSaves,
+                    engineState = engineState,
+                    onRequestAccess = ::requestAccess,
                     onNavigate = { target, toPhotosTab ->
                         if (toPhotosTab) rootTab = RootTab.Photos
                         route = target
@@ -1971,6 +1878,7 @@ internal fun ProductionGalleryApp(
                         route = SurfaceRoute.Settings
                     },
                     onOpenHiddenItem = { uri, mime -> openHiddenItem(uri, mime, ViewerReturnDestination.Folders) },
+                    onOpenServerFolder = { route = SurfaceRoute.RemoteAlbums },
                     onOpenMedia = { media, scope ->
                         openViewer(ViewerReturnDestination.Folders) {
                             viewModel.openFolderMedia(media, scope.volumeName, scope.relativePath, scope.includeSubfolders, scope.filter.toAlbumFilter(), scope.sort.toAlbumSort())
@@ -2001,27 +1909,25 @@ internal fun ProductionGalleryApp(
                     onOpenFiles = { album ->
                         if (!openAlbumInPane(album)) {
                             albumReturnToDeviceFolders = true
-                            viewModel.selectAlbum(album, filter, sort)
+                            showAlbum(album)
                             route = SurfaceRoute.Album
                         }
                     },
                 )
                 SurfaceRoute.Album -> selectedAlbum?.let { album ->
                     thumbnails?.let { loader ->
-                        AlbumWithSidePanel(
-                            selectedKey = album.key,
+                        AlbumWithSideList(
+                            album = album,
                             virtualAlbums = virtualAlbums,
                             physicalAlbums = physicalAlbums,
                             thumbnails = loader,
                             windowClass = adaptiveInfo.windowClass,
                             open = albumSidePanelOpen,
                             onOpenChange = ::setAlbumSidePanelOpen,
-                            onAlbumSelect = { next ->
-                                if (next.key != album.key) {
-                                    viewModel.clearSelection()
-                                    viewModel.selectAlbum(next, filter, sort)
-                                }
-                            },
+                            viewModel = viewModel,
+                            onShow = ::showAlbum,
+                            foldersEditable = advancedState.active,
+                            onSlideshow = { slideshowSource = it },
                             swipeEnabled = selectionCount == 0L && !albumCoverWorking,
                         ) { contentModifier -> albumPane(album, loader, contentModifier) }
                     }
@@ -2042,7 +1948,7 @@ internal fun ProductionGalleryApp(
                         },
                     )
                 } ?: currentMedia?.let { media ->
-                    ViewerRoute(
+                    LocalViewerRoute(
                         media,
                         viewerState.items,
                         photoState,
@@ -2073,13 +1979,18 @@ internal fun ProductionGalleryApp(
                         onSessionVideoMutedChange = { sessionVideoMuted = it },
                         trashContext = viewerReturnDestination == ViewerReturnDestination.Trash,
                         onMoveToPrivate = {
-                            privatePendingImport = media
+                            privatePendingImport.item = media
                             route = SurfaceRoute.PrivateAlbum
                         },
                         onSlideshow = { slideshowSource = SlideshowSource.Viewer(media, viewerState.items) },
+                        onOpenStacks = { stackId ->
+                            viewModel.clearSelection()
+                            stacks.openFromViewer(stackId)
+                            route = SurfaceRoute.Stacks
+                        },
                         onSearchText = { query ->
                             restoreViewerReturnDestination()
-                            viewModel.setSearchQuery(query)
+                            viewModel.searchForText(query)
                             rootTab = RootTab.Search
                             route = SurfaceRoute.Root
                         },
@@ -2092,11 +2003,10 @@ internal fun ProductionGalleryApp(
                 )
                 SurfaceRoute.PhotoEditor -> {
                     if (photoEditor == null && photoEditorOpening) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                            GalleryLoadingIndicator()
-                        }
+                        EditorOpening(remember { viewModel.editorOpeningPicture() }, onBack = ::handleBack)
                     }
                     photoEditor?.let { session ->
+                    PhotoEditorPlaceholder(remember(session.source) { viewModel.editorOpeningPicture() }) {
                     PhotoEditorContent(
                         state = session.content,
                         onBack = ::handleBack,
@@ -2137,13 +2047,17 @@ internal fun ProductionGalleryApp(
                         },
                     )
                     }
+                    }
                 }
                 SurfaceRoute.VideoEditor -> {
-                    if (videoEditor == null) {
+                    if (videoEditor == null && videoEditorOpening) {
+                        EditorOpening(remember { viewModel.editorOpeningPicture() }, onBack = ::handleBack)
+                    } else if (videoEditor == null) {
+                        // Only a draft restored after the app was closed gets here: it is kept, with a way back.
                         PublicMediaRecoveryContent(
                             title = stringResource(com.librestatic.lightforge.feature.videoeditor.R.string.video_editor_title),
-                            body = stringResource(if (videoEditorOpening) com.librestatic.lightforge.feature.photos.R.string.library_loading_body else R.string.external_unavailable),
-                            loading = videoEditorOpening, onBack = ::handleBack,
+                            body = stringResource(R.string.external_unavailable),
+                            loading = false, onBack = ::handleBack,
                         )
                     }
                     videoEditor?.let { session ->
@@ -2201,6 +2115,7 @@ internal fun ProductionGalleryApp(
                         onTrackAnnotation = viewModel::startVideoAnnotationTracking,
                         onCancelAnnotationTracking = viewModel::cancelVideoAnnotationTracking,
                         onCancelExport = viewModel::cancelVideoExport,
+                        onContinueInBackground = if (external?.editMode == true) null else ::leaveVideoEditor,
                         onOutputSettingsChange = viewModel::setVideoOutputSettings,
                         foldInfo = adaptiveInfo.foldInfo,
                     )
@@ -2209,7 +2124,7 @@ internal fun ProductionGalleryApp(
                 }
                 SurfaceRoute.AllAlbums -> AllAlbumsRoute(virtualAlbums, thumbnails, ::openAlbumFromList, ::leaveAllAlbums)
                 SurfaceRoute.MemoriesBrowser -> MemoriesBrowserRoute(momentRepository, thumbnails, momentPlaceLabels, ::openMomentFromBrowser, { openManualMoment() }, ::leaveAllAlbums)
-                SurfaceRoute.CreationGif -> CreationGifRoute(creationGifRestoring, creationGifSession, ::backKeepingCreationGif, ::closeCreationGif) { viewModel.creationGifExported() }
+                SurfaceRoute.CreationGif -> CreationGifRoute(viewModel, creationGifRestoring, creationGifSession, ::backKeepingCreationGif, ::closeCreationGif) { viewModel.creationGifExported() }
                 SurfaceRoute.PublicationRecoveries -> PublicationRecoveriesContent(
                     onBack = { route = SurfaceRoute.Root },
                     onTrackingRemoved = ::publicationTrackingRemoved,
@@ -2236,7 +2151,8 @@ internal fun ProductionGalleryApp(
                         com.librestatic.lightforge.feature.motionphotos.MotionPhotoContent(
                             input = com.librestatic.lightforge.feature.motionphotos.MotionPhotoInput(
                                 android.content.ContentUris.withAppendedId(
-                                    android.provider.MediaStore.Images.Media.getContentUri(snapshot.key.volumeName), snapshot.key.mediaStoreId),
+                                    (if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(snapshot.key.volumeName, snapshot.key.mediaStoreId, false)) android.provider.MediaStore.Video.Media.getContentUri(snapshot.key.volumeName)
+            else android.provider.MediaStore.Images.Media.getContentUri(snapshot.key.volumeName)), snapshot.key.mediaStoreId),
                                 snapshot.generationModified, snapshot.generationAdded),
                             sourceAvailable = sourceAvailable,
                             keyFrameTimeUs = cover?.timeUs,
@@ -2344,6 +2260,7 @@ internal fun ProductionGalleryApp(
                     controller?.let { RemoteBackupScreen(it, onBack = { route = SurfaceRoute.Settings }, onOpenLocalTask = { backupTasksReturnRemote = true; backupReviewTaskId = null; route = SurfaceRoute.LocalBackupTasks }) }
                         ?: MomentUnavailableContent(onBack = { route = SurfaceRoute.Settings })
                 }
+                SurfaceRoute.RemoteAlbums -> RemoteAlbumsRoute(onClose = { if (it == SurfaceRoute.Root) rootTab = RootTab.Collections; route = it })
                 SurfaceRoute.LocalBackupTasks -> com.librestatic.lightforge.feature.settings.LocalBackupTasksContent(
                     controller = viewModel.backupTaskController,
                     onReviewTask = { backupReviewTaskId = it; route = SurfaceRoute.LocalBackup },
@@ -2365,6 +2282,7 @@ internal fun ProductionGalleryApp(
                                 taskController = viewModel.backupTaskController,
                                 onOpenTasks = { backupReviewTaskId = null; route = SurfaceRoute.LocalBackupTasks },
                                 reviewTaskId = backupReviewTaskId,
+                                preferencesExtra = { RemoteServersRestoreCard(it) },
                                 onBack = { backupReviewTaskId = null; route = if (backupTasksReturnRemote) SurfaceRoute.RemoteBackup else SurfaceRoute.Settings },
                             )
                         }
@@ -2376,7 +2294,7 @@ internal fun ProductionGalleryApp(
                     if (rules != null && peopleRules != null) com.librestatic.lightforge.feature.collections.MemoryControlsContent(
                         repository = rules, peopleRepository = peopleRules, thumbnailLoader = thumbnails,
                         onBack = { route = if (memoryControlsReturnToMoment) SurfaceRoute.Moment else SurfaceRoute.Root },
-                        onAnalysis = { route = SurfaceRoute.Settings },
+                        onAnalysis = openAnalysis,
                     ) else MomentUnavailableContent(onBack = { route = SurfaceRoute.Root })
                 }
                 SurfaceRoute.Moment -> selectedMoment?.let { moment ->
@@ -2407,6 +2325,7 @@ internal fun ProductionGalleryApp(
                         },
                         completedItems = peopleAnalysis.completedItems,
                         people = people,
+                        loading = !viewModel.peopleRead.collectAsState().value,
                         selectedPerson = selectedPerson,
                         selectedMembers = selectedPersonMembers,
                         me = me,
@@ -2449,7 +2368,7 @@ internal fun ProductionGalleryApp(
                     onSelectionChange = viewModel::setMediaSelected,
                 )
                 SurfaceRoute.Archive -> when {
-                    archiveCount == 0L -> GalleryStateContent(
+                    viewModel.archiveTotal.collectAsState().value == 0L -> GalleryStateContent(
                         title = stringResource(R.string.archive_empty),
                         body = stringResource(R.string.archive_empty_body),
                         illustrationDescription = stringResource(R.string.archive_title),
@@ -2495,6 +2414,7 @@ internal fun ProductionGalleryApp(
                     val petIdentitySettings by viewModel.petIdentitySettings.collectAsState()
                     RecognitionSettingsContent(
                         adaptiveInfo = adaptiveInfo,
+                        hiddenMemoryCards = hiddenMemoryRow(viewModel, snackbarHostState),
                         state = FaceAnalysisUiState(
                             consentGranted = peopleAnalysis.consentGranted,
                             paused = peopleAnalysis.paused,
@@ -2548,6 +2468,7 @@ internal fun ProductionGalleryApp(
                         onExportSettings = { exportSettingsLauncher.launch("lightforge-backup.json") },
                         onLocalBackup = { backupTasksReturnRemote = false; route = SurfaceRoute.LocalBackup },
                         onRemoteBackup = { route = SurfaceRoute.RemoteBackup },
+                        onRemoteAlbums = rememberRemoteAlbumSettings { route = SurfaceRoute.RemoteAlbums },
                         onLocalSharing = { route = SurfaceRoute.LocalSharing },
                         onPetIdentity = { route = SurfaceRoute.PetIdentity },
                         petIdentity = petIdentitySettings,
@@ -2610,6 +2531,8 @@ internal fun ProductionGalleryApp(
                         onSemanticAutomaticSelection = viewModel::useAutomaticSemanticModel,
                         onOpenAbout = { route = SurfaceRoute.About },
                         storageAccess = rememberStorageAccessSettings(),
+                        openAnalysis = openAnalysisPage,
+                        onAnalysisOpened = { openAnalysisPage = false },
                         openStorageAccess = openStorageAccessPage,
                         onStorageAccessOpened = { openStorageAccessPage = false },
                         showHeader = false,
@@ -2623,6 +2546,7 @@ internal fun ProductionGalleryApp(
                 SurfaceRoute.PrivateAlbum -> PrivateAlbumContent(
                     repository = privateAlbumRepo,
                     onBack = ::leavePrivateAlbum,
+                    onReadyChange = { privatePendingImport.albumReady = it },
                     onUnlockRequest = { onSuccess, onError ->
                         val fragmentActivity = context as? FragmentActivity
                         if (fragmentActivity == null || !BiometricGate.canAuthenticate(context)) {
@@ -2662,7 +2586,7 @@ internal fun ProductionGalleryApp(
                             runCatching {
                                 privateAlbumRepo.exportToMediaStore(
                                     mediaId,
-                                    privateAlbumRepo.requireMasterKeyBinding(),
+                                    privateAlbumRepo.requireMasterKeyBinding(exercise = false),
                                 ) ?: error(privateExportFailed)
                             }.onSuccess {
                                 if (route == SurfaceRoute.PrivateAlbum && privateSession.hasAccess(access)) onSuccess()
@@ -2733,7 +2657,7 @@ internal fun ProductionGalleryApp(
                             entries = timeline,
                             thumbnailLoader = requireNotNull(thumbnails),
                             modifier = Modifier.fillMaxSize(),
-                            preferredColumns = gallerySettings.thumbnails.gridColumns.takeIf { it != com.librestatic.lightforge.core.preferences.AutoGridColumns },
+                            preferredColumns = com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings.current.preferredColumns,
                             cropThumbnails = gallerySettings.thumbnails.cropToFill,
                             onMediaClick = { media ->
                                 updatePrivateImportSelection(
@@ -2742,6 +2666,7 @@ internal fun ProductionGalleryApp(
                                 )
                             },
                             onMediaSelectionChange = ::updatePrivateImportSelection,
+                            details = gallerySettings.thumbnails.showTileDetails,
                             isMediaSelected = { privateImportSelection.containsKey(it.key) },
                         )
                     }
@@ -2750,7 +2675,7 @@ internal fun ProductionGalleryApp(
                 SurfaceRoute.SmartAlbums -> smartAlbumRepository?.let { repository ->
                     com.librestatic.lightforge.feature.collections.SmartAlbumsContent(
                         repository = repository, thumbnailLoader = thumbnails,
-                        onBack = { route = SurfaceRoute.Root }, onAnalysis = { route = SurfaceRoute.Settings },
+                        onBack = { route = SurfaceRoute.Root }, onAnalysis = openAnalysis,
                     )
                 }
                 SurfaceRoute.Cleanup -> CleanupRoute(
@@ -2758,14 +2683,15 @@ internal fun ProductionGalleryApp(
                     onOpenViewer = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
                     onOpenFolder = ::openAlbumFromList,
                 )
-                SurfaceRoute.Import -> ImportRoute(onBack = { route = SurfaceRoute.Root })
-                SurfaceRoute.Stacks -> photoStackRepository?.let { repository ->
-                    BurstAwarePhotoStacks(
-                        viewModel, repository, thumbnails, initialStackId,
-                        onBack = { initialStackId = null; route = SurfaceRoute.Root },
-                        onAnalysis = { route = SurfaceRoute.Settings },
-                    )
-                }
+                SurfaceRoute.Import -> ImportRoute(onBack = { route = SurfaceRoute.Root }, onOpenFolder = ::openAlbumFromList)
+                SurfaceRoute.Stacks -> StacksRoute(
+                    stacks, viewModel, thumbnails,
+                    onLeave = { route = SurfaceRoute.Root },
+                    onReturnToViewer = { route = SurfaceRoute.Viewer },
+                    onViewerGone = ::restoreViewerReturnDestination,
+                    onStackOpened = { openViewer(ViewerReturnDestination.Stacks) {} },
+                    onAnalysis = openAnalysis,
+                )
                 SurfaceRoute.Documents -> documentRepository?.let { repository ->
                     com.librestatic.lightforge.feature.collections.DocumentsContent(
                         repository = repository,
@@ -2789,7 +2715,8 @@ internal fun ProductionGalleryApp(
                         onPdf = { keys ->
                             pendingPdfRequestId = java.util.UUID.randomUUID().toString()
                             pendingPdfSources = ArrayList(keys.map { key ->
-                                android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.getContentUri(key.volumeName), key.mediaStoreId).toString()
+                                android.content.ContentUris.withAppendedId((if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(key.volumeName, key.mediaStoreId, false)) android.provider.MediaStore.Video.Media.getContentUri(key.volumeName)
+            else android.provider.MediaStore.Images.Media.getContentUri(key.volumeName)), key.mediaStoreId).toString()
                             })
                             pdfReturnToDocuments = true
                             route = SurfaceRoute.PdfStudio
@@ -2858,16 +2785,17 @@ internal fun ProductionGalleryApp(
                     onBackKeepingRecovery = { rootTab = collageReturnRootTab; route = collageReturnRoute },
                     onExported = { viewModel.creationCollageExported() },
                     onOpen = { uri -> launchResult(ScopedMediaOperations.viewIntent(uri, "image/png").apply {
-                        clipData = android.content.ClipData.newUri(context.contentResolver, null, uri)
+                        clipData = context.contentResolver.mediaClip(null, uri)
                     }) },
                     onShare = { uri -> launchResult(Intent(Intent.ACTION_SEND).apply {
                         type = "image/png"
                         putExtra(Intent.EXTRA_STREAM, uri)
-                        clipData = android.content.ClipData.newUri(context.contentResolver, null, uri)
+                        clipData = context.contentResolver.mediaClip(null, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }) },
                 )
                 } ?: Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                    LeaveWhenMadeInBackground(viewModel, CreationKind.Collage, ::closeCollage)
                     Column(Modifier.fillMaxSize()) {
                         GalleryTopAppBar(
                             title = stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_collage_title),
@@ -2896,12 +2824,13 @@ internal fun ProductionGalleryApp(
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                 GalleryAnimatedVisibility(
                     // Moment keeps library selection for Back, but owns its chrome and top inset.
-                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentEdit, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
+                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && !(activeRoute == SurfaceRoute.Stacks && stacks.selectingIn == null) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentEdit, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.RemoteAlbums, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
                     edge = GalleryMotionEdge.Bottom,
                 ) {
                     when (activeRoute) {
                         SurfaceRoute.Trash -> ContextSelectionActions(
                             count = selectionCount,
+                            selection = viewModel.selectionPlaces,
                             primaryIcon = GalleryIcons.RestoreFromTrash,
                             primaryLabel = stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_restore),
                             onPrimary = {
@@ -2921,6 +2850,7 @@ internal fun ProductionGalleryApp(
                         )
                         SurfaceRoute.Archive -> ContextSelectionActions(
                             count = selectionCount,
+                            selection = viewModel.selectionPlaces,
                             primaryIcon = GalleryIcons.Unarchive,
                             primaryLabel = stringResource(R.string.archive_unarchive),
                             onPrimary = { archiveSelectionMode = false; viewModel.setSelectionArchived(false) },
@@ -2937,6 +2867,7 @@ internal fun ProductionGalleryApp(
                         )
                         else -> SelectionActions(
                             count = selectionCount,
+                            selection = viewModel.selectionPlaces,
                             canShare = selectionCount in 1L..500L,
                             showShareLimitNote = selectionCount > 500,
                             onSelectAll = {
@@ -2945,7 +2876,10 @@ internal fun ProductionGalleryApp(
                                     viewModel.selectAllAlbum(requireNotNull(selectedAlbum), filter, sort)
                                 } else if (activeRoute == SurfaceRoute.DeviceFolders && folderScope != null) {
                                     viewModel.selectAllFolderMedia(folderScope.volumeName, folderScope.relativePath, folderScope.includeSubfolders)
-                                } else viewModel.selectAllTimeline()
+                                } else if (activeRoute == SurfaceRoute.Root && rootTab == RootTab.Search) {
+                                    viewModel.selectAllSearchHits()
+                                } else if (activeRoute == SurfaceRoute.Stacks) stacks.selectingIn?.let(viewModel::selectAllOfStack)
+                                else viewModel.selectAllTimeline()
                             },
                             onFavorite = viewModel::toggleSelectionFavorite,
                             onSlideshow = { slideshowSource = SlideshowSource.Selection },
@@ -2969,13 +2903,8 @@ internal fun ProductionGalleryApp(
                                     viewModel.shareSelectionOriginals()
                                 }
                             },
-                            onStack = {
-                                appScope.launch {
-                                    val id = viewModel.createSelectedPhotoStack()
-                                    if (id == null) snackbarHostState.showSnackbar(stackError)
-                                    else { initialStackId = id; route = SurfaceRoute.Stacks }
-                                }
-                            },
+                            onStack = viewModel::stackSelection,
+                            canStack = activeRoute != SurfaceRoute.Stacks,
                             onDocuments = {
                                 appScope.launch {
                                     if (viewModel.organizeSelectedDocuments()) route = SurfaceRoute.Documents
@@ -3001,6 +2930,11 @@ internal fun ProductionGalleryApp(
                             onCreateCollage = ::openCreationCollage,
                             pendingCreation = pendingCreation?.takeIf { activeRoute == SurfaceRoute.Root },
                             onCancelPendingCreation = { pendingCreation = null },
+                            // Once they are in, the selection empties and that leads back to the album.
+                            onAddToOpenAlbum = {
+                                (selectedAlbum?.key as? com.librestatic.lightforge.core.model.AlbumKey.Virtual)
+                                    ?.let { viewModel.addSelectionToVirtualAlbum(it.albumId) }
+                            },
                             onClear = viewModel::clearSelection,
                         )
                     }
@@ -3017,11 +2951,12 @@ internal fun ProductionGalleryApp(
                             PendingCreation.Memory -> manualSelectionHint
                             PendingCreation.MemoryVideo -> videoSelectionHint
                             PendingCreation.Gif -> gifSelectionHint
+                            PendingCreation.Album -> stringResource(R.string.album_pick_hint)
                             PendingCreation.Collage -> stringResource(
                                 collageRejectionMessage(CollageRejection.NothingSelected, 0).stringRes,
                             )
                         },
-                        onCancel = { pendingCreation = null },
+                        onCancel = creationPick::cancel,
                     )
                 }
             }
@@ -3072,8 +3007,7 @@ internal fun ProductionGalleryApp(
                         text = { Column {
                             Text(stringResource(R.string.move_copy_review_body))
                             Text(review.displayName ?: draft.name)
-                            Text(review.destinationUri)
-                            Text(stringResource(R.string.move_verified_review_identity, review.bytes, review.sha256))
+                            Text(stringResource(R.string.move_verified_review_identity, android.text.format.Formatter.formatFileSize(context, review.bytes)))
                         } },
                         confirmButton = { Column {
                             TextButton(onClick = { viewModel.verifiedMove.retryReviewedCopy() }, enabled = !moveState.busy,
@@ -3157,7 +3091,6 @@ internal fun ProductionGalleryApp(
                     title = { Text(stringResource(R.string.move_verified_review)) },
                     text = { Column {
                         Text(stringResource(R.string.move_verified_review_body))
-                        Text(stringResource(R.string.move_verified_review_identity, review.bytes, review.sha256))
                     } },
                     confirmButton = {
                         TextButton(onClick = { viewModel.verifiedMove.preserveReviewedCorruption() },
@@ -3191,11 +3124,7 @@ internal fun ProductionGalleryApp(
             viewerReturnDestination == ViewerReturnDestination.Root(RootTab.Photos), external != null,
         )
         val scaffoldRoute = if (accessibleViewerWindow) SurfaceRoute.Root else renderedRoute
-        // On rail layouts Settings sits beside the navigation rail, so the scaffold owns the status
-        // bar inset and the settings header must not apply it a second time.
-        val settingsBesideRail = scaffoldRoute == SurfaceRoute.Settings &&
-            adaptiveInfo.navigationType == GalleryNavigationType.Rail
-        val internalTopBarRoute = surfaceOwnsTopBar(scaffoldRoute) && !settingsBesideRail
+        val internalTopBarRoute = surfaceOwnsTopBar(scaffoldRoute)
         // One shell inset for every screen: system bars plus the launcher taskbar (tappable
         // element), so no screen ends under the taskbar on tablets and desktop windows.
         val shellInsets = ScaffoldDefaults.contentWindowInsets.union(WindowInsets.tappableElement)
@@ -3204,23 +3133,14 @@ internal fun ProductionGalleryApp(
             internalTopBarRoute -> shellInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             else -> shellInsets
         }
-        // The rail stays beside every library and collection screen; focal tasks hide it.
-        val showsLibraryNavigation = surfaceShowsNavigationRail(scaffoldRoute)
-        val showsRail = adaptiveInfo.navigationType == GalleryNavigationType.Rail && showsLibraryNavigation
-        // Compact windows float the navigation over root screens only. It stays put while the
-        // content scrolls, and steps aside for selection (its own bar) and the keyboard.
+        // The floating panel stays with the library; focal tasks and setup screens take the whole window.
+        val panelAllowed = surfaceShowsNavigationPanel(scaffoldRoute) && selectionCount == 0L && !accessibleViewerWindow
         val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        val floatingNavVisible = adaptiveInfo.navigationType == GalleryNavigationType.Floating &&
-            scaffoldRoute == SurfaceRoute.Root && selectionCount == 0L && !imeVisible
-        val floatingNavChrome = if (floatingNavVisible) {
-            GalleryFloatingNavigationDefaults.BottomGap + floatingNavHeight
-        } else 0.dp
-        // Create opens as a popover anchored to its entry on the rail and in short windows, and as
+        // Create opens as a popover anchored to its entry in wide and short windows, and as
         // a bottom sheet on compact windows tall enough for one.
         val createAsPopover = adaptiveInfo.navigationType == GalleryNavigationType.Rail ||
             windowHeight < GalleryNavigationThresholds.RailMinHeight
-        val createAnchorVisible = if (adaptiveInfo.navigationType == GalleryNavigationType.Rail) showsRail
-        else floatingNavVisible
+        val createAnchorVisible = panelAllowed && !imeVisible
         LaunchedEffect(createAsPopover, createAnchorVisible) {
             if (createAsPopover && !createAnchorVisible) showCreateMenu = false
         }
@@ -3240,16 +3160,13 @@ internal fun ProductionGalleryApp(
                 onDismissRequest = { showCreateMenu = false },
                 title = createMenuTitle,
                 sections = createSections,
-                // Beside the rail the menu opens next to Create rather than over the rail.
-                offset = if (adaptiveInfo.navigationType == GalleryNavigationType.Rail) {
-                    DpOffset(GalleryNavigationRailWidth, (-64).dp)
-                } else DpOffset(0.dp, 0.dp),
             )
         }
         fun selectRoot(destination: RootTab) {
             viewModel.clearSelection()
             archiveSelectionMode = false
             trashSelectionMode = false
+            searchFromCollections = false
             rootTab = destination
             route = SurfaceRoute.Root
         }
@@ -3269,8 +3186,10 @@ internal fun ProductionGalleryApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
                 ) {
-                    GallerySnackbarHost(snackbarHostState)
-                    GalleryAnimatedVisibility(
+                    GallerySnackbarHost(snackbarHostState, overBlack = renderedRoute == SurfaceRoute.Viewer)
+                    if (renderedRoute != SurfaceRoute.Viewer) BackgroundWorkStatus(viewModel)
+                    AudioMiniPlayer(renderedRoute)
+                    ExportStatusPlace(inViewer = renderedRoute == SurfaceRoute.Viewer) { GalleryAnimatedVisibility(
                         visible = hasUndismissedExport &&
                             !(renderedRoute == SurfaceRoute.VideoEditor &&
                                 videoEditor?.content?.isExporting == true),
@@ -3289,12 +3208,11 @@ internal fun ProductionGalleryApp(
                                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                             )
                         }
-                    }
+                    } }
                 }
         }
-        val routeBarInPane = adaptiveInfo.navigationType == GalleryNavigationType.Rail && showsLibraryNavigation
-        val routeTopBar: @Composable () -> Unit = {
-                when (scaffoldRoute) {
+        val routeTopBar: @Composable (SurfaceRoute) -> Unit = { barRoute ->
+                when (barRoute) {
                     SurfaceRoute.Root -> Unit
                     SurfaceRoute.Album -> GalleryTopAppBar(
                         title = selectedAlbum?.name ?: stringResource(com.librestatic.lightforge.feature.album.R.string.album_untitled),
@@ -3305,6 +3223,14 @@ internal fun ProductionGalleryApp(
                         onBack = { viewModel.clearSelection(); handleBack() },
                         navigationContentDescription = stringResource(R.string.nav_back),
                         actions = {
+                            if (selectedAlbum?.key is com.librestatic.lightforge.core.model.AlbumKey.Virtual && selectionCount == 0L) {
+                                IconButton(onClick = ::pickPhotosForAlbum, modifier = Modifier.testTag("album-add-photos")) {
+                                    Icon(
+                                        GalleryIcons.Plus,
+                                        contentDescription = stringResource(com.librestatic.lightforge.feature.album.R.string.album_add_photos),
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = { setAlbumSidePanelOpen(!albumSidePanelOpen) },
                                 modifier = Modifier.testTag("album-side-panel-toggle"),
@@ -3319,7 +3245,7 @@ internal fun ProductionGalleryApp(
                             }
                         },
                     )
-                    SurfaceRoute.Updates -> if (adaptiveInfo.navigationType != GalleryNavigationType.Rail) GalleryTopAppBar(
+                    SurfaceRoute.Updates -> GalleryTopAppBar(
                         title = stringResource(com.librestatic.lightforge.feature.collections.R.string.updates_title),
                         onBack = { route = SurfaceRoute.Root },
                         navigationContentDescription = stringResource(R.string.nav_back),
@@ -3362,6 +3288,7 @@ internal fun ProductionGalleryApp(
                                 TextButton(onClick = { archiveSelectionMode = true }) {
                                     Text(stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_select))
                                 }
+                                MediaTileDetailsOverflow()
                             }
                         },
                     )
@@ -3378,6 +3305,7 @@ internal fun ProductionGalleryApp(
                         } ?: stringResource(R.string.nav_photos),
                         onBack = { viewModel.clearSelection(); route = SurfaceRoute.Root },
                         navigationContentDescription = stringResource(R.string.nav_back),
+                        actions = { if (selectionCount == 0L) MediaTileDetailsOverflow() },
                     )
                     SurfaceRoute.Trash -> GalleryTopAppBar(
                         title = stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_title),
@@ -3410,6 +3338,9 @@ internal fun ProductionGalleryApp(
                                                 trashMenuExpanded = false
                                                 viewModel.restoreAllTrash()
                                             },
+                                        )
+                                        com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItem(
+                                            onDone = { trashMenuExpanded = false },
                                         )
                                         GalleryMenuItem(
                                             text = stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_empty),
@@ -3444,125 +3375,60 @@ internal fun ProductionGalleryApp(
                             ) {
                                 Text(stringResource(com.librestatic.lightforge.feature.privatealbum.R.string.private_picker_add))
                             }
+                            MediaTileDetailsOverflow()
                         },
                     )
                     else -> Unit
                 }
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalGalleryAdaptiveLayoutInfo provides adaptiveInfo) {
+        val barAndControls = withRouteTopBar(routeTopBar, controls, shown = !accessibleViewerWindow)
+        androidx.compose.runtime.CompositionLocalProvider(LocalGalleryAdaptiveLayoutInfo provides adaptiveInfo, providesAudioTile(viewModel), providesVideosArriving(viewModel)) {
+        NavigationPanelHost(
+            settings = gallerySettings.navigationPanel,
+            allowed = panelAllowed,
+            section = markedSection(rootTab, searchFromCollections),
+            screen = scaffoldRoute to rootTab,
+            createOpen = showCreateMenu && createAsPopover,
+            onSection = ::selectRoot,
+            onCreate = { showCreateMenu = true },
+            createMenu = createPopover,
+        ) {
         Scaffold(
             snackbarHost = {
                 if (!accessibleViewerWindow) {
-                    Box(Modifier.padding(bottom = floatingNavChrome + shellBottomOverlay)) { globalStatus() }
+                    Box(Modifier.shellStatusSystemInset(scaffoldRoute).navigationPanelSideSpace().padding(bottom = shellStatusBottomInset(0.dp, shellBottomOverlay, selectionCount > 0 || pendingCreation != null, snackbarHostState))) { globalStatus() }
                 }
             },
             contentWindowInsets = contentInsets,
             containerColor = if (scaffoldRoute == SurfaceRoute.Viewer) Color.Black
+            else if (editorIsOpening(scaffoldRoute, photoEditor == null, videoEditor == null)) EditorBackdrop
             else MaterialTheme.colorScheme.background,
-            // In rail layouts the route's bar is drawn inside the content pane (see below) so the
-            // rail never shifts down when a route with a top bar opens.
-            topBar = { if (!routeBarInPane) routeTopBar() },
         ) { padding ->
-            if (adaptiveInfo.navigationType == GalleryNavigationType.Rail) {
-                Row(Modifier.fillMaxSize().padding(padding)) {
-                    if (showsRail) {
-                        GalleryExpandedRail(
-                            route = scaffoldRoute,
-                            selectedRoot = rootTab,
-                            onRoot = ::selectRoot,
-                            onCreate = { showCreateMenu = true },
-                            createMenu = createPopover,
-                            // Routes that draw their own top bar leave the status bar inset to it;
-                            // the rail beside them applies it itself.
-                            modifier = if (internalTopBarRoute) {
-                                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                            } else Modifier,
-                            activeExportCount = activeVideoExports.size,
-                            activeExportProgress = globalExportProgress,
-                            activeExportDescription = activeExportDescription,
-                            onOpenExportQueue = { showVideoExportQueue = true },
-                            onRoute = { destination ->
-                                if (destination == SurfaceRoute.MemoryControls) memoryControlsReturnToMoment = false
-                                if (destination == SurfaceRoute.Stacks) initialStackId = null
-                                pdfReturnToDocuments = false
-                                viewModel.clearSelection()
-                                archiveSelectionMode = false
-                                trashSelectionMode = false
-                                route = destination
-                            },
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        if (routeBarInPane) {
-                            // The scaffold already applied the status bar inset to this Row.
-                            androidx.compose.runtime.CompositionLocalProvider(
-                                com.librestatic.lightforge.core.designsystem.LocalGalleryTopBarWindowInsets provides WindowInsets(0, 0, 0, 0),
-                            ) { routeTopBar() }
-                        }
-                        AnimatedSurfaceBody(
-                            key = ScreenMotionKey(
-                                scaffoldRoute,
-                                rootTab,
-                                surfaceStateKey(scaffoldRoute, rootTab, selectedAlbum, selectedHighlight?.id, creationGifSessionId, creationCollageSessionId, memoryVideoSessionId, manualMomentSessionId, viewerRestoreSnapshot?.identity, videoEditorSessionId),
-                            ),
-                            modifier = Modifier.weight(1f),
-                            stateHolder = surfaceStateHolder,
-                            bottomControlsStartInset = if (listDetail && collectionsListDetailSurface(scaffoldRoute, rootTab)) {
-                                collectionsListDetailControlsInset(windowWidth)
-                            } else 0.dp,
-                            controls = { activeRoute -> if (!accessibleViewerWindow) controls(activeRoute) },
-                            bottomControls = { activeRoute -> if (!accessibleViewerWindow) bottomControls(activeRoute) },
-                            onBottomOverlayHeight = { shellBottomOverlay = it },
-                            content = if (settingsBesideRail) { activeRoute ->
-                                androidx.compose.runtime.CompositionLocalProvider(
-                                    com.librestatic.lightforge.core.designsystem.LocalGalleryTopBarWindowInsets provides WindowInsets(0, 0, 0, 0),
-                                ) { content(activeRoute) }
-                            } else content,
-                        )
-                    }
-                }
-            } else {
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                    AnimatedSurfaceBody(
-                        key = ScreenMotionKey(
-                            scaffoldRoute,
-                            rootTab,
-                            surfaceStateKey(scaffoldRoute, rootTab, selectedAlbum, selectedHighlight?.id, creationGifSessionId, creationCollageSessionId, memoryVideoSessionId, manualMomentSessionId, viewerRestoreSnapshot?.identity, videoEditorSessionId),
-                        ),
-                        modifier = Modifier.fillMaxSize().then(
-                            if (scaffoldRoute == SurfaceRoute.Root) Modifier.rootTabSwipe(rootTab, ::selectRoot)
-                            else Modifier,
-                        ),
-                        stateHolder = surfaceStateHolder,
-                        controls = { activeRoute -> if (!accessibleViewerWindow) controls(activeRoute) },
-                        bottomControls = { activeRoute -> if (!accessibleViewerWindow) bottomControls(activeRoute) },
-                        bottomChromeHeight = floatingNavChrome,
-                        onBottomOverlayHeight = { shellBottomOverlay = it },
-                        content = { activeKey ->
-                            // Photos pads its own grid; the other root tabs end above the navigation.
-                            if (activeKey.route == SurfaceRoute.Root && activeKey.rootTab != RootTab.Photos) {
-                                Box(Modifier.padding(bottom = galleryBottomContentPadding())) { content(activeKey) }
-                            } else content(activeKey)
-                        },
-                    )
-                    val density = LocalDensity.current
-                    GalleryAnimatedVisibility(
-                        visible = floatingNavVisible,
-                        edge = GalleryMotionEdge.Bottom,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    ) {
-                        GalleryShellFloatingNavigation(
-                            selectedRoot = rootTab,
-                            onRoot = ::selectRoot,
-                            onCreate = { showCreateMenu = true },
-                            createMenu = createPopover,
-                            modifier = Modifier
-                                .padding(bottom = GalleryFloatingNavigationDefaults.BottomGap)
-                                .onSizeChanged { floatingNavHeight = with(density) { it.height.toDp() } },
-                        )
-                    }
-                }
+            val shellSurface = rememberShellSurface()
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                shellSurface(ShellSurface(
+                    key = ScreenMotionKey(
+                        scaffoldRoute,
+                        rootTab,
+                        surfaceStateKey(scaffoldRoute, rootTab, selectedAlbum, selectedHighlight?.id, creationGifSessionId, creationCollageSessionId, memoryVideoSessionId, manualMomentSessionId, viewerRestoreSnapshot?.identity, videoEditorSessionId),
+                    ),
+                    modifier = Modifier.fillMaxSize().then(
+                        if (scaffoldRoute == SurfaceRoute.Root && adaptiveInfo.navigationType == GalleryNavigationType.Floating) {
+                            Modifier.rootTabSwipe(rootTab, ::selectRoot)
+                        } else Modifier,
+                    ),
+                    stateHolder = surfaceStateHolder,
+                    bottomControlsStartInset = if (listDetail && collectionsListDetailSurface(scaffoldRoute, rootTab)) {
+                        collectionsListDetailControlsInset(windowWidth)
+                    } else 0.dp,
+                    controls = barAndControls,
+                    bottomControls = { activeRoute -> if (!accessibleViewerWindow) bottomControls(activeRoute) },
+                    onBottomOverlayHeight = { shellBottomOverlay = it },
+                    // Every list pads its own end, so it passes under the floating panel.
+                    content = content,
+                ))
             }
+        }
         }
         }
         if (showCreateMenu && !createAsPopover) {
@@ -3601,7 +3467,7 @@ internal fun ProductionGalleryApp(
                         ),
                         modifier = Modifier.fillMaxSize(),
                         stateHolder = surfaceStateHolder,
-                        controls = controls,
+                        controls = barAndControls,
                         bottomControls = bottomControls,
                         content = content,
                     )
@@ -3693,14 +3559,16 @@ internal fun ProductionGalleryApp(
             value = newAlbumName,
             onValue = { newAlbumName = it; createAlbumFailed = false },
             error = createAlbumFailed,
+            hint = if (reopenAddToAlbum) null else stringResource(R.string.album_create_hint),
             onDismiss = { showCreateAlbum = false; reopenAddToAlbum = false; createAlbumFailed = false },
             onConfirm = {
                 viewModel.createVirtualAlbum(newAlbumName) { created ->
-                    if (created) {
+                    if (created != null) {
                         newAlbumName = ""
                         createAlbumFailed = false
                         showCreateAlbum = false
                         if (reopenAddToAlbum) { reopenAddToAlbum = false; showAddToAlbum = true }
+                        else openCreatedAlbum(created)
                     } else {
                         createAlbumFailed = true
                     }
@@ -3896,6 +3764,10 @@ internal fun ProductionGalleryApp(
             } else null,
         )
     }
+    if (route == SurfaceRoute.Root && external == null && currentMedia == null &&
+        activity?.intent?.action == android.content.Intent.ACTION_MAIN &&
+        localAnalysisOnboarding != LocalAnalysisOnboardingDecision.Pending
+    ) GalleryReleaseNews()
     if (
         localAnalysisOnboarding == LocalAnalysisOnboardingDecision.Pending &&
         access.images != GrantLevel.None &&
@@ -4138,7 +4010,41 @@ private fun VideoExportPhase.queueLabelResource(): Int = when (this) {
     VideoExportPhase.Completed -> R.string.video_export_complete
 }
 
-private val LocalSurfaceFocusReady = androidx.compose.runtime.staticCompositionLocalOf { true }
+internal val LocalSurfaceFocusReady = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+private const val ViewerMediaWaitMillis = 2_000L
+
+/** What the shell passes to [AnimatedSurfaceBody]; see [rememberShellSurface]. */
+private data class ShellSurface(
+    val key: ScreenMotionKey,
+    val modifier: Modifier,
+    val stateHolder: SaveableStateHolder,
+    val controls: @Composable (SurfaceRoute) -> Unit,
+    val bottomControls: @Composable (SurfaceRoute) -> Unit,
+    val bottomControlsStartInset: Dp = 0.dp,
+    val onBottomOverlayHeight: (Dp) -> Unit,
+    val content: @Composable (ScreenMotionKey) -> Unit,
+)
+
+/**
+ * The current screen as movable content: opening a foldable or rotating swaps the floating navigation
+ * for the rail, and the screen moves between both layouts instead of starting over at its top.
+ */
+@Composable
+private fun rememberShellSurface(): @Composable (ShellSurface) -> Unit = remember {
+    androidx.compose.runtime.movableContentOf<ShellSurface> { surface ->
+        AnimatedSurfaceBody(
+            key = surface.key,
+            modifier = surface.modifier,
+            stateHolder = surface.stateHolder,
+            controls = surface.controls,
+            bottomControls = surface.bottomControls,
+            bottomControlsStartInset = surface.bottomControlsStartInset,
+            onBottomOverlayHeight = surface.onBottomOverlayHeight,
+            content = surface.content,
+        )
+    }
+}
 
 @Composable
 internal fun AnimatedSurfaceBody(
@@ -4147,12 +4053,12 @@ internal fun AnimatedSurfaceBody(
     stateHolder: SaveableStateHolder,
     controls: @Composable (SurfaceRoute) -> Unit,
     bottomControls: @Composable (SurfaceRoute) -> Unit = {},
-    bottomChromeHeight: Dp = 0.dp,
     /** Keeps the bottom controls clear of a list pane on the start side (Collections list-detail). */
     bottomControlsStartInset: Dp = 0.dp,
     onBottomOverlayHeight: (Dp) -> Unit = {},
     content: @Composable (ScreenMotionKey) -> Unit,
 ) {
+    com.librestatic.lightforge.feature.photoeditor.PhotoEditorSystemBars(active = key.route == SurfaceRoute.PhotoEditor)
     GalleryAnimatedContent(
         targetState = key,
         modifier = modifier,
@@ -4166,11 +4072,10 @@ internal fun AnimatedSurfaceBody(
         ) {
         var bottomOverlayHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
-        // Content clears the screen's bottom controls and, over a root screen, the floating
-        // navigation by ContentClearance (inset + cluster + 24 dp).
-        val contentBottomPadding = if (bottomChromeHeight > 0.dp) {
-            bottomOverlayHeight + bottomChromeHeight + GalleryFloatingNavigationDefaults.ContentClearance
-        } else bottomOverlayHeight
+        // Content clears the screen's bottom controls and the floating navigation panel.
+        val contentBottomPadding = rememberSteadyBottomPadding(
+            maxOf(MiniPlayerSpace.height + bottomOverlayHeight, LocalNavigationPanelSpace.current.bottom),
+        )
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 controls(activeKey.route)
@@ -4188,7 +4093,8 @@ internal fun AnimatedSurfaceBody(
             }
             Box(
                 Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
-                    .padding(start = bottomControlsStartInset, bottom = bottomChromeHeight)
+                    .padding(start = bottomControlsStartInset)
+                    .navigationPanelSideSpace()
                     .fillMaxWidth()
                     .onSizeChanged {
                         bottomOverlayHeight = with(density) { it.height.toDp() }
@@ -4206,6 +4112,7 @@ internal fun AnimatedSurfaceBody(
 @Composable
 private fun ContextSelectionActions(
     count: Long,
+    selection: kotlinx.coroutines.flow.StateFlow<SelectionPlaces>,
     primaryIcon: ImageVector,
     primaryLabel: String,
     onPrimary: () -> Unit,
@@ -4215,15 +4122,21 @@ private fun ContextSelectionActions(
     onSelectAll: () -> Unit,
     onClear: () -> Unit,
 ) {
+    val places by selection.collectAsState()
+    val deviceOnly = rememberDeviceOnlyActions(places)
     // The shared contextual bar: centred in the content pane, close + count, then the actions.
     com.librestatic.lightforge.core.designsystem.GallerySelectionBar(
         count = count,
         onClear = onClear,
         clearLabel = stringResource(R.string.selection_clear),
         clearTestTag = "selection-count-clear",
-        actions = listOf(
+        actions = listOfNotNull(
             com.librestatic.lightforge.core.designsystem.GallerySelectionAction(primaryLabel, primaryIcon, onPrimary),
-            com.librestatic.lightforge.core.designsystem.GallerySelectionAction(secondaryLabel, secondaryIcon, onSecondary),
+            // The second one moves or deletes the files.
+            if (places.onDevice == 0) null
+            else com.librestatic.lightforge.core.designsystem.GallerySelectionAction(
+                secondaryLabel, secondaryIcon, deviceOnly.ask(secondaryLabel, trash = true, onSecondary),
+            ),
             com.librestatic.lightforge.core.designsystem.GallerySelectionAction(
                 stringResource(R.string.selection_select_all), GalleryIcons.Check, onSelectAll, inline = false,
             ),
@@ -4234,6 +4147,7 @@ private fun ContextSelectionActions(
 @Composable
 private fun SelectionActions(
     count: Long,
+    selection: kotlinx.coroutines.flow.StateFlow<SelectionPlaces>,
     canShare: Boolean,
     showShareLimitNote: Boolean = false,
     onSelectAll: () -> Unit,
@@ -4256,6 +4170,8 @@ private fun SelectionActions(
     onClear: () -> Unit,
     onDocuments: () -> Unit,
     onStack: () -> Unit,
+    /** False where the photos already share a stack. */
+    canStack: Boolean = true,
     onPdfStudio: () -> Unit,
     canCreatePdf: Boolean,
     canCreateMemory: Boolean,
@@ -4266,26 +4182,30 @@ private fun SelectionActions(
     onCreateCollage: () -> Unit,
     pendingCreation: PendingCreation? = null,
     onCancelPendingCreation: () -> Unit = {},
+    onAddToOpenAlbum: () -> Unit = {},
 ) {
+    val places by selection.collectAsState()
+    val deviceOnly = rememberDeviceOnlyActions(places)
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {
         // The creation the user came to make sits above the bar, so the bar keeps its width
         // for the everyday actions on compact phones.
-        pendingCreation?.let { creation ->
+        pendingCreation?.takeIf { places.onDevice > 0 }?.let { creation ->
             val enabled = when (creation) {
                 PendingCreation.Memory, PendingCreation.MemoryVideo -> canCreateMemory
                 PendingCreation.Gif -> canCreateGif
-                PendingCreation.Collage -> true
+                PendingCreation.Collage, PendingCreation.Album -> true
             }
             GalleryExpressiveButton(
-                onClick = when (creation) {
+                onClick = deviceOnly.ask(pendingCreationTitle(creation), action = when (creation) {
                     PendingCreation.Memory -> onCreateMemory
                     PendingCreation.MemoryVideo -> onCreateMemoryVideo
                     PendingCreation.Gif -> onCreateGif
                     PendingCreation.Collage -> onCreateCollage
-                },
+                    PendingCreation.Album -> onAddToOpenAlbum
+                }),
                 enabled = enabled,
                 modifier = Modifier.padding(top = 12.dp).heightIn(min = 48.dp)
                     .semantics { testTagsAsResourceId = true }.testTag("selection-pending-create"),
@@ -4296,14 +4216,22 @@ private fun SelectionActions(
             }
         }
         val action = { label: String, icon: ImageVector, onClick: () -> Unit, enabled: Boolean, inline: Boolean, tag: String? ->
-            com.librestatic.lightforge.core.designsystem.GallerySelectionAction(label, icon, onClick, enabled, inline, tag)
+            // Only what the app itself remembers can be done to the items of servers too.
+            val everywhere = onClick === onFavorite || onClick === onArchive || onClick === onSelectAll
+            com.librestatic.lightforge.core.designsystem.GallerySelectionAction(
+                label, icon, if (everywhere) onClick else deviceOnly.ask(label, trash = onClick === onTrash, onClick), enabled, inline, tag,
+            )
         }
         com.librestatic.lightforge.core.designsystem.GallerySelectionBar(
             count = count,
             onClear = onClear,
             clearLabel = stringResource(R.string.selection_clear),
             clearTestTag = "selection-count-clear",
-            actions = listOfNotNull(
+            actions = if (places.onDevice == 0) listOf(
+                action(stringResource(R.string.selection_favorite), GalleryIcons.Heart, onFavorite, true, true, null),
+                action(stringResource(R.string.archive_move), GalleryIcons.Archive, onArchive, true, true, null),
+                action(stringResource(R.string.selection_select_all), GalleryIcons.Check, onSelectAll, true, false, null),
+            ) else listOfNotNull(
                 // Everyday actions, inline while they fit (in this order), then in the overflow.
                 action(stringResource(R.string.selection_add_album), GalleryIcons.Album, onAddToAlbum, true, true, null),
                 // "Create PDF" is common enough from a receipt or document selection to stay one tap away.
@@ -4329,7 +4257,7 @@ private fun SelectionActions(
                 ),
                 action(
                     stringResource(com.librestatic.lightforge.feature.collections.R.string.stacks_create),
-                    GalleryIcons.Collections, onStack, canCreatePdf && count >= 2, false, null,
+                    GalleryIcons.Collections, onStack, canStack && canCreatePdf && count >= 2, false, null,
                 ),
                 action(
                     stringResource(com.librestatic.lightforge.feature.collections.R.string.documents_organize),
@@ -4368,7 +4296,7 @@ private fun SelectionActions(
                 action(stringResource(R.string.selection_delete), GalleryIcons.Trash, onDelete, true, false, null),
             ),
         )
-        if (showShareLimitNote) {
+        if (showShareLimitNote && places.onDevice > 0) {
             // Floats over media, so it needs its own container pair to stay legible.
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -4399,7 +4327,7 @@ private fun ChooseAlbumDialog(
         text = {
             // Scrolls so a long album list stays reachable inside the dialog's bounded height.
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (albums.isEmpty()) GalleryInlineEmpty(stringResource(R.string.selection_no_albums))
+                if (albums.isEmpty()) GalleryInlineEmpty(stringResource(R.string.selection_no_albums), icon = GalleryIcons.Album)
                 albums.forEach { album ->
                     TextButton(onClick = { onSelect(album) }) {
                         Text(album.name ?: stringResource(com.librestatic.lightforge.feature.album.R.string.album_untitled))
@@ -4469,7 +4397,10 @@ private fun ExternalViewer(
                     media.mimeType ?: if (media.kind == MediaKind.Image) "image/*" else "video/*",
                 )
             }.onSuccess { Toast.makeText(context, copyComplete, Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_LONG).show() }
+                .onFailure {
+                    android.util.Log.w("ProductionGalleryApp", "Media action failed", it)
+                    Toast.makeText(context, actionUnavailable, Toast.LENGTH_LONG).show()
+                }
         }
     }
     fun launchExternal(intent: Intent) {
@@ -4489,7 +4420,7 @@ private fun ExternalViewer(
         launchExternal(Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, media.uri)
-            clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, media.uri)
+            clipData = context.contentResolver.mediaClip(media.displayName, media.uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
     }
@@ -4509,11 +4440,14 @@ private fun ExternalViewer(
                     launchExternal(Intent(Intent.ACTION_SEND).apply {
                         type = asset.mimeType
                         putExtra(Intent.EXTRA_STREAM, asset.uri)
-                        clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, asset.uri)
+                        clipData = context.contentResolver.mediaClip(media.displayName, asset.uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     })
                 }
-                .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_LONG).show() }
+                .onFailure {
+                    android.util.Log.w("ProductionGalleryApp", "Media action failed", it)
+                    Toast.makeText(context, actionUnavailable, Toast.LENGTH_LONG).show()
+                }
         }
     }
     ViewerContent(
@@ -4530,11 +4464,14 @@ private fun ExternalViewer(
         },
         onShareSanitized = ::shareSanitized,
         onDetails = { showDetails = true },
-        onEdit = onEdit,
+        // Vector files opened from another app have no pixels for the editor either.
+        onEdit = onEdit.takeUnless {
+            media.kind == MediaKind.Image && !photoCanBeEdited(media.displayName, media.mimeType, photo)
+        },
         onRename = null,
         onCopy = { copyLauncher.launch(null) },
         onMove = null,
-        onOpenWith = { launchExternal(ScopedMediaOperations.viewIntent(media.uri, mime)) },
+        onOpenWith = { context.launchChooser(ScopedMediaOperations.viewIntent(media.uri, mime)) },
         onSetAs = if (media.kind == MediaKind.Image) ({ launchExternal(ScopedMediaOperations.setAsIntent(media.uri, mime)) }) else null,
         onPrint = if (media.kind == MediaKind.Image) ({ ScopedMediaOperations.printImage(context, media.uri, media.displayName ?: "Lightforge") }) else null,
         onRepairDate = null,
@@ -4548,8 +4485,11 @@ private fun ExternalViewer(
         onCancelSlowMotionSave = viewModel::cancelQuickSlowMotionSave,
         slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
         textRecognizer = rememberViewerTextRecognizer(),
+        textSource = rememberViewerTextSource(viewModel),
         qrSource = rememberViewerQrSource(viewModel),
         sphereSource = rememberViewerSphereSource(viewModel),
+        viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
+        videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
         modifier = Modifier.fillMaxSize(),
     )
     val cropped = virtualCrop
@@ -4565,7 +4505,7 @@ private fun ExternalViewer(
                     launchExternal(Intent(Intent.ACTION_SEND).apply {
                         type = asset.mimeType
                         putExtra(Intent.EXTRA_STREAM, asset.uri)
-                        clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, asset.uri)
+                        clipData = context.contentResolver.mediaClip(media.displayName, asset.uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     })
                 } catch (cancelled: CancellationException) {
@@ -4621,440 +4561,6 @@ internal fun PublicMediaRecoveryContent(title: String, body: String, loading: Bo
             Text(body, Modifier.padding(24.dp))
         }
     }
-}
-
-/**
- * Owns the controller created for one file. If the file changes on the frame the controller is
- * assigned, no composition ever observes it, so the effect keyed on it would never close it; closing
- * it when this holder is forgotten (or abandoned) covers that window. `close()` is idempotent.
- */
-private class VideoControllerHolder : androidx.compose.runtime.RememberObserver {
-    val controller = mutableStateOf<VideoViewerController?>(null)
-    override fun onRemembered() = Unit
-    override fun onForgotten() { controller.value?.close() }
-    override fun onAbandoned() { controller.value?.close() }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ViewerRoute(
-    media: TimelineMedia,
-    mediaItems: List<TimelineMedia>,
-    photoState: com.librestatic.lightforge.feature.viewer.PhotoLoadState?,
-    adjacentPhotoStates: Map<com.librestatic.lightforge.core.model.MediaKey, com.librestatic.lightforge.feature.viewer.PhotoLoadState.Ready>,
-    thumbnailLoader: com.librestatic.lightforge.core.thumbnail.ThumbnailLoader?,
-    viewModel: GalleryViewModel,
-    showDetails: Boolean,
-    adaptiveInfo: GalleryAdaptiveLayoutInfo,
-    onTreeOperation: (Boolean) -> Unit,
-    onShowDetails: () -> Unit,
-    onHideDetails: () -> Unit,
-    onBack: () -> Unit,
-    onEdit: () -> Unit,
-    onMotionPhoto: () -> Unit,
-    onShareSanitized: () -> Unit,
-    gazetteer: OfflineGazetteer? = null,
-    sessionVideoMuted: Boolean? = null,
-    onSessionVideoMutedChange: (Boolean?) -> Unit = {},
-    trashContext: Boolean = false,
-    onMoveToPrivate: () -> Unit = {},
-    onSlideshow: () -> Unit = {},
-    onSearchText: ((String) -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    val viewerSnapshot by viewModel.viewerRestoreSnapshot.collectAsState()
-    val recoveredViewer by viewModel.viewerRecovered.collectAsState()
-    val currentSnapshot = viewerSnapshot?.takeIf { it.key == media.key && it.generationModified == media.generationModified }
-    var hasMotion by remember(media.key, media.generationModified) { mutableStateOf(false) }
-    LaunchedEffect(media.key, media.generationModified, trashContext, currentSnapshot?.generationAdded) {
-        hasMotion = !trashContext && media.kind == MediaKind.Image && currentSnapshot != null &&
-            com.librestatic.lightforge.feature.motionphotos.MotionPhotoSession.inspect(context,
-                com.librestatic.lightforge.feature.motionphotos.MotionPhotoInput(viewModel.mediaUri(media), media.generationModified, currentSnapshot.generationAdded))
-    }
-    val coroutineScope = rememberCoroutineScope()
-    val cheap by viewModel.cheapDetails.collectAsState()
-    val exif by viewModel.exifDetails.collectAsState()
-    val detectedText by viewModel.detectedText.collectAsState()
-    val technical by viewModel.technicalDetails.collectAsState()
-    // Swiping clears the previous item's details, so reload them for the new one while the panel is open.
-    LaunchedEffect(media.key, media.generationModified, showDetails) {
-        if (showDetails) viewModel.loadDetails()
-    }
-    val quickSlowMotionSave by viewModel.quickSlowMotionSave.collectAsState()
-    val gallerySettings by viewModel.gallerySettings.collectAsState()
-    val destructiveAuthTitle = stringResource(R.string.destructive_auth_title)
-    val destructiveAuthBody = stringResource(R.string.destructive_auth_body)
-    val chooserTitle = stringResource(R.string.viewer_choose_app)
-    val actionUnavailable = stringResource(R.string.viewer_action_unavailable)
-    var renameDialogVisible by rememberSaveable(media.key) { mutableStateOf(false) }
-    var renameValue by rememberSaveable(media.key) { mutableStateOf(media.displayName.orEmpty()) }
-    val target = remember(media.key, media.kind) { MediaActionTarget(media.key, media.kind) }
-    val wildcardMime = if (media.kind == MediaKind.Video) "video/*" else "image/*"
-    fun launchExternal(intent: Intent) {
-        runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
-            .onFailure { Toast.makeText(context, actionUnavailable, Toast.LENGTH_SHORT).show() }
-    }
-    fun runViewerDestructive(block: () -> Unit) {
-        if (!gallerySettings.security.destructiveActionLockEnabled) {
-            block()
-            return
-        }
-        val fragmentActivity = context as? FragmentActivity ?: return
-        if (!BiometricGate.canAuthenticate(context)) {
-            // No biometrics or device credential left to ask for: say so instead of failing silently.
-            android.widget.Toast.makeText(context, resources.getString(R.string.destructive_auth_unavailable), android.widget.Toast.LENGTH_LONG).show()
-            return
-        }
-        BiometricGate.authenticate(
-            activity = fragmentActivity,
-            title = destructiveAuthTitle,
-            subtitle = destructiveAuthBody,
-            onSuccess = block,
-            onError = {},
-            onFail = {},
-        )
-    }
-    val viewerHostView = androidx.compose.ui.platform.LocalView.current
-    val viewerWindow = (viewerHostView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-        ?: (context as? Activity)?.window
-    DisposableEffect(viewerWindow, gallerySettings.playback.maximumBrightness) {
-        val window = viewerWindow
-        val previous = window?.attributes?.screenBrightness
-        if (gallerySettings.playback.maximumBrightness) {
-            window?.attributes = window?.attributes?.apply { screenBrightness = 1f }
-        }
-        onDispose {
-            if (previous != null) window.attributes = window.attributes.apply { screenBrightness = previous }
-        }
-    }
-    val placeName = remember(exif) {
-        val location = (exif as? com.librestatic.lightforge.core.model.ExifLoadResult.Ready)?.details?.location
-        if (location != null && gazetteer != null) {
-            gazetteer.reverseGeocode(location.latitude, location.longitude)?.city?.name
-        } else null
-    }
-    // Building and preparing ExoPlayer (and claiming a hardware decoder) on the frame the open
-    // transition starts made heavy videos stutter; wait until the surface has settled and let the
-    // thumbnail poster carry the motion in the meantime.
-    val surfaceSettled = LocalSurfaceFocusReady.current
-    val controllerHolder = remember(media.key) { VideoControllerHolder() }
-    var createdVideoController by controllerHolder.controller
-    if (media.kind == MediaKind.Video) LaunchedEffect(media.key, surfaceSettled) {
-        if (!surfaceSettled || createdVideoController != null) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        createdVideoController = VideoViewerController(context, initialLooping = gallerySettings.playback.loopVideos).also {
-            it.select(
-                viewModel.mediaUri(media),
-                autoplay = gallerySettings.playback.autoplayVideos && !recoveredViewer,
-                startMuted = sessionVideoMuted ?: gallerySettings.playback.startVideosMuted,
-            )
-        }
-    }
-    // Effects below key on and dispose this composition's controller, never a later state value.
-    val videoController = createdVideoController
-    val onAddSubtitleFile = rememberVideoSubtitleRoute(videoController, media, viewModel)
-    LaunchedEffect(videoController, gallerySettings.playback.loopVideos) {
-        videoController?.setLooping(gallerySettings.playback.loopVideos)
-    }
-    var restoredVideoPosition by remember(media.key) { mutableStateOf(false) }
-    LaunchedEffect(videoController, media.key, gallerySettings.playback.rememberVideoPosition) {
-        val controller = videoController ?: return@LaunchedEffect
-        if (gallerySettings.playback.rememberVideoPosition) {
-            viewModel.restoredVideoPosition(media).takeIf { it > 0L }?.let(controller::seekTo)
-        }
-        restoredVideoPosition = true
-    }
-    LaunchedEffect(videoController, media.key, restoredVideoPosition) {
-        val controller = videoController ?: return@LaunchedEffect
-        if (!restoredVideoPosition) return@LaunchedEffect
-        while (true) {
-            delay(5_000L)
-            viewModel.saveVideoPosition(media, controller.currentPositionMillis())
-        }
-    }
-    val interpolationEngine = gallerySettings.playback.frameInterpolationEngine.toInterpolationEngine()
-    val slowMotionSession = if (media.kind == MediaKind.Video) remember(media.key, interpolationEngine) {
-        com.librestatic.lightforge.feature.viewer.HoldSlowMotionSession(
-            context,
-            viewModel.mediaUri(media),
-            interpolationEngine,
-        )
-    } else null
-    LaunchedEffect(slowMotionSession, videoController) {
-        val session = slowMotionSession ?: return@LaunchedEffect
-        val controller = videoController ?: return@LaunchedEffect
-        while (true) {
-            session.prepare(controller.currentPositionMillis())
-            delay(1_000L)
-        }
-    }
-    // The session outlives the controller's null -> ready transition: closing it with the controller
-    // key cancelled its scope before the first hold, leaving "Preparing AI slow motion" forever.
-    DisposableEffect(slowMotionSession) {
-        onDispose { slowMotionSession?.close() }
-    }
-    DisposableEffect(videoController) {
-        onDispose {
-            videoController?.let { viewModel.saveVideoPosition(media, it.currentPositionMillis()) }
-            videoController?.close()
-        }
-    }
-    LaunchedEffect(videoController) {
-        viewModel.hardwareVolumeKeys.collect { videoController?.unmute(); onSessionVideoMutedChange(false) }
-    }
-    val mediaArchived by remember(media.key) { viewModel.isArchived(media) }
-        .collectAsState(initial = false)
-    val mediaFavorite by remember(media.key) { viewModel.isFavorite(media) }
-        .collectAsState(initial = media.isFavorite)
-    val archiveLabel = stringResource(if (mediaArchived) R.string.archive_unarchive else R.string.archive_move)
-    // Restore/Delete from the trash viewer leaves the item stale in this list; close on completion.
-    var trashActionPending by remember(media.key) { mutableStateOf(false) }
-    // Moving to trash from the library leaves the photo stale too: advance to its neighbour,
-    // captured before the list drops the row, or close when it was the last one (V-05).
-    var advanceAfterTrash by remember(media.key) { mutableStateOf(false) }
-    var trashNeighbour by remember(media.key) { mutableStateOf<TimelineMedia?>(null) }
-    val systemActionState by viewModel.systemAction.collectAsState()
-    LaunchedEffect(trashActionPending, advanceAfterTrash, systemActionState?.phase) {
-        when (systemActionState?.phase) {
-            com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete -> {
-                if (trashActionPending) {
-                    trashActionPending = false
-                    onBack()
-                } else if (advanceAfterTrash) {
-                    advanceAfterTrash = false
-                    // Reload the window so the trashed row leaves the pager and filmstrip too.
-                    trashNeighbour?.let { viewModel.selectViewerMediaAfterTrash(it, media.key) } ?: onBack()
-                }
-            }
-            is com.librestatic.lightforge.core.mediastore.MediaActionPhase.Cancelled,
-            is com.librestatic.lightforge.core.mediastore.MediaActionPhase.RequestFailed -> {
-                trashActionPending = false
-                advanceAfterTrash = false
-            }
-            else -> Unit
-        }
-    }
-    val viewerDetailsState = com.librestatic.lightforge.feature.viewer.rememberViewerDetailsState()
-    val sharedView = rememberSharedViewState(
-        media = media,
-        photoState = photoState,
-        videoController = videoController,
-        thumbnailLoader = thumbnailLoader,
-        appearance = gallerySettings.appearance,
-        trashContext = trashContext,
-        adaptiveInfo = adaptiveInfo,
-    )
-    val onCast = rememberViewerCastAction(media, mediaItems, viewModel, gallerySettings.playback.castToTv && !trashContext, gallerySettings.operations.shareWithoutLocationByDefault)
-    val viewer: @Composable () -> Unit = {
-        ViewerContent(
-            media = media,
-            mediaItems = mediaItems,
-            backgroundAudio = gallerySettings.playback.backgroundAudio,
-            onCast = onCast,
-            photoState = photoState,
-            adjacentPhotoStates = adjacentPhotoStates,
-            videoController = videoController,
-            thumbnailLoader = thumbnailLoader,
-            isFavorite = mediaFavorite,
-            onBack = onBack,
-            // A trashed item only offers Restore, Delete permanently and Details.
-            onToggleFavorite = if (trashContext) null else ({ viewModel.beginSystemAction(media, MediaAction.Favorite(!mediaFavorite)) }),
-            onShare = if (trashContext) null else ({
-                if (gallerySettings.operations.shareWithoutLocationByDefault) {
-                    onShareSanitized()
-                } else {
-                    viewModel.shareOriginal(media)
-                }
-            }),
-            onDetails = onShowDetails,
-            onEdit = onEdit.takeUnless { trashContext },
-            onMotionPhoto = onMotionPhoto.takeIf { hasMotion },
-            motionPhotoLabel = stringResource(com.librestatic.lightforge.feature.motionphotos.R.string.motion_title),
-            onRename = if (trashContext) null else ({
-                renameValue = media.displayName.orEmpty()
-                renameDialogVisible = true
-            }),
-            onCopy = if (trashContext) null else ({ onTreeOperation(false) }),
-            onMove = if (trashContext) null else ({ onTreeOperation(true) }),
-            onOpenWith = if (trashContext) null else ({ launchExternal(ScopedMediaOperations.viewIntent(target, wildcardMime)) }),
-            onSetAs = if (trashContext) null else ({ launchExternal(ScopedMediaOperations.setAsIntent(target, wildcardMime)) }),
-            onPrint = if (trashContext) null else ({
-                runCatching { ScopedMediaOperations.printImage(context, target, media.displayName ?: "Lightforge") }
-                    .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_SHORT).show() }
-            }),
-            onRepairDate = if (trashContext) null else ({ viewModel.openDateEdit(listOf(target)) }),
-            onEditLocation = if (trashContext) null else ({ viewModel.openGeoEdit(listOf(target)) }),
-            onShareSanitized = onShareSanitized.takeUnless { trashContext },
-            onTrash = {
-                runViewerDestructive {
-                    trashActionPending = trashContext
-                    if (!trashContext) {
-                        val index = mediaItems.indexOfFirst { it.viewerId == media.viewerId }
-                        trashNeighbour = if (index < 0) null
-                            else mediaItems.getOrNull(index + 1) ?: mediaItems.getOrNull(index - 1)
-                        advanceAfterTrash = true
-                    }
-                    viewModel.beginSystemAction(media, MediaAction.Trash(!trashContext))
-                }
-            },
-            onDelete = if (trashContext) ({
-                runViewerDestructive {
-                    trashActionPending = true
-                    viewModel.beginSystemAction(media, MediaAction.Delete)
-                }
-            }) else null,
-            deleteActionLabel = if (trashContext) {
-                stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_delete_permanently)
-            } else null,
-            onArchive = if (trashContext) null else ({
-                viewModel.setMediaArchived(media, !mediaArchived)
-                onBack()
-            }),
-            archiveActionLabel = if (trashContext) null else archiveLabel,
-            onMoveToPrivate = onMoveToPrivate.takeUnless { trashContext },
-            onSelectMedia = { selected ->
-                mediaItems.firstOrNull { it.viewerId == selected.viewerId }?.let(viewModel::selectViewerMedia)
-            },
-            trashActionLabel = if (trashContext) {
-                stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_restore)
-            } else null,
-            onContentTap = { videoController?.let { it.unmute(); onSessionVideoMutedChange(false) } },
-            slowMotionSession = slowMotionSession,
-            onSaveSlowMotionClip = { clip ->
-                viewModel.saveQuickSlowMotionClip(media, clip.startMillis, clip.endMillis)
-            },
-            slowMotionSaveProgress = quickSlowMotionSave.progress,
-            onCancelSlowMotionSave = viewModel::cancelQuickSlowMotionSave,
-            slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
-            gestureSettings = gallerySettings.gestures,
-            viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
-            onMuteToggle = { muted -> onSessionVideoMutedChange(muted) },
-            playbackSpeed = gallerySettings.playback.videoPlaybackSpeed,
-            onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
-            onAddSubtitleFile = onAddSubtitleFile,
-            videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
-            textRecognizer = rememberViewerTextRecognizer(),
-            qrSource = rememberViewerQrSource(viewModel),
-            textSource = rememberViewerTextSource(viewModel),
-            sphereSource = rememberViewerSphereSource(viewModel),
-            onSearchText = onSearchText,
-            searchMatch = rememberViewerSearchMatch(viewModel, media.key),
-            detailsState = viewerDetailsState,
-            modifier = Modifier.fillMaxSize(),
-            onSlideshow = onSlideshow.takeUnless { trashContext },
-            onSaveFrame = if (trashContext) null else { positionMs -> viewModel.saveVideoFrame(media, positionMs) },
-            onShowOnOuterDisplay = sharedView.onShowOnOuterDisplay,
-            onFaceToFace = sharedView.onFaceToFace,
-            outerDisplayActive = sharedView.outerDisplayActive,
-            onStopOuterDisplay = sharedView.onStopOuterDisplay,
-            onPhotoZoomChanged = sharedView.onPhotoZoomChanged,
-        )
-    }
-    if (sharedView.faceToFace) {
-        com.librestatic.lightforge.feature.viewer.shared.FaceToFaceViewer(
-            media = media,
-            mediaItems = mediaItems,
-            photoState = photoState,
-            adjacentPhotoStates = adjacentPhotoStates,
-            videoController = videoController,
-            thumbnailLoader = thumbnailLoader,
-            foldInfo = adaptiveInfo.foldInfo,
-            onSelectMedia = { selected ->
-                mediaItems.firstOrNull { it.viewerId == selected.viewerId }?.let(viewModel::selectViewerMedia)
-            },
-            onExit = sharedView.onExitFaceToFace,
-            modifier = Modifier.fillMaxSize(),
-        )
-    } else com.librestatic.lightforge.feature.viewer.ViewerDetailsScaffold(
-        open = showDetails,
-        onOpen = onShowDetails,
-        onClose = onHideDetails,
-        sidePanel = adaptiveInfo.supportsTwoPane,
-        state = viewerDetailsState,
-        foldInfo = adaptiveInfo.foldInfo,
-        viewer = viewer,
-        details = { padding ->
-            val details = cheap
-            if (details == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { GalleryLoadingIndicator() }
-            } else {
-                // Only a RAW can carry a DNG virtual crop; the note stays whatever the warning setting says.
-                val virtualCrop by produceState<VirtualCropInfo?>(null, media.key, details.key, details.mimeType, details.displayName) {
-                    value = null
-                    if (details.key == media.key && media.kind == MediaKind.Image && isRawMimeOrName(details.mimeType, details.displayName)) {
-                        value = DngCameraFramingReader.read(context.contentResolver, viewModel.mediaUri(media))
-                            ?.takeIf { it.isMeaningful }
-                            ?.let { VirtualCropInfo(it.fullWidth, it.fullHeight, it.cropWidth, it.cropHeight) }
-                    }
-                }
-                DetailsContent(
-                    details,
-                    exif,
-                    false,
-                    viewModel::loadDetails,
-                    detectedText,
-                    modifier = Modifier.fillMaxSize(),
-                    technical = technical,
-                    placeName = placeName,
-                    showTitle = false,
-                    contentPadding = padding,
-                    virtualCrop = virtualCrop,
-                    annotations = rememberDetailsAnnotations(viewModel.annotations, media.key),
-                )
-            }
-        },
-    )
-    if (renameDialogVisible) com.librestatic.lightforge.feature.folders.RenameFileDialog(
-        title = stringResource(R.string.viewer_rename),
-        fieldLabel = stringResource(R.string.viewer_file_name),
-        value = renameValue,
-        onValueChange = { renameValue = it },
-        confirmLabel = stringResource(R.string.viewer_rename),
-        confirmEnabled = runCatching { ScopedMediaOperations.validateDisplayName(renameValue) }.isSuccess,
-        onConfirm = {
-            runCatching { viewModel.requestRename(media, renameValue) }
-                .onSuccess { renameDialogVisible = false }
-                .onFailure { Toast.makeText(context, it.message ?: actionUnavailable, Toast.LENGTH_SHORT).show() }
-        },
-        usePatternLabel = stringResource(R.string.batch_rename_use_pattern),
-        onUsePattern = { renameDialogVisible = false; viewModel.openBatchRename(media.key) },
-        cancelLabel = stringResource(android.R.string.cancel),
-        onDismiss = { renameDialogVisible = false },
-    )
-}
-
-@Composable
-private fun AlbumNameDialog(
-    value: String,
-    onValue: (String) -> Unit,
-    error: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val normalized = value.trim().replace(Regex("\\s+"), " ")
-    val tooLong = normalized.length > com.librestatic.lightforge.core.data.GalleryAlbumRepository.MaxAlbumNameLength
-    val message = when {
-        tooLong -> R.string.album_create_too_long
-        error -> R.string.album_create_failed
-        else -> null
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.album_create_title)) },
-        text = {
-            androidx.compose.material3.OutlinedTextField(
-                value = value,
-                onValueChange = onValue,
-                label = { Text(stringResource(R.string.album_name)) },
-                isError = message != null,
-                supportingText = message?.let { { Text(stringResource(it)) } },
-                singleLine = true,
-            )
-        },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = normalized.isNotEmpty() && !tooLong) { Text(stringResource(R.string.album_create)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.album_cancel)) } },
-    )
 }
 
 /**

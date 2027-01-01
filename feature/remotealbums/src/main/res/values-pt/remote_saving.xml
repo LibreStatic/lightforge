@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_mode_all_folders">Todas as pastas</string>
+    <string name="remote_saving_full">O telefone está quase cheio</string>
+    <string name="remote_saving_full_detail">Fotos e miniaturas não estão mais sendo salvas aqui. As que já estavam salvas continuam visíveis e as demais abrem do servidor.</string>
+    <string name="remote_saving_small">Salvando fotos pequenas · %1$,d de %2$,d</string>
+    <string name="remote_saving_no_limit">Sem limite</string>
+    <string name="remote_saving_floor_help">O salvamento pausa enquanto o telefone tiver cerca de 1 GB livre ou menos. O que você abrir continua aparecendo.</string>
+    <string name="remote_saving_used">%1$s em uso</string>
+    <string name="remote_saving_thumbnails">Miniaturas: %1$s</string>
+    <string name="remote_saving_photos">Fotos completas: %1$s</string>
+    <string name="remote_saving_videos">Inícios de vídeos: %1$s</string>
+    <string name="remote_saving_small_count">Fotos pequenas salvas: %1$,d</string>
+    <string name="remote_net_roaming">Dados móveis em roaming</string>
+    <string name="remote_net_photos">Baixar completas as fotos na tela</string>
+    <string name="remote_net_photos_help">Também as que estão logo acima e abaixo</string>
+    <string name="remote_net_small">Baixar as fotos pequenas</string>
+    <string name="remote_net_small_help">Com menos de 100 KB. Todas as da pasta aberta, ou as do álbum inteiro em “Todos os arquivos”.</string>
+    <string name="remote_net_videos">Baixar o início dos vídeos na tela</string>
+    <string name="remote_net_videos_help">Os primeiros 5 segundos, para começarem na hora</string>
+    <string name="remote_net_size">Maior foto baixada automaticamente</string>
+    <string name="remote_net_nothing">Só o que você abrir</string>
+    <string name="remote_net_sum_thumbnails">miniaturas</string>
+    <string name="remote_net_sum_photos">fotos de até %1$s</string>
+    <string name="remote_net_sum_small">fotos pequenas</string>
+    <string name="remote_net_sum_videos">inícios de vídeos</string>
+    <string name="remote_net_by_itself">Automaticamente: %1$s</string>
+    <string name="remote_saving_levels_help">Todas as pastas abaixo da aberta. Se o servidor tiver muitas, pode demorar e usar mais dados.</string>
+    <string name="remote_mode_files_short">Arquivos</string>
+    <string name="remote_mode_folders_short">Subpastas</string>
+</resources>

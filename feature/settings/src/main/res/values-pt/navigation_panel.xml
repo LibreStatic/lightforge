@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_panel_title">Painel de navegação</string>
+    <string name="navigation_panel_side">Lado do painel de navegação</string>
+    <string name="navigation_panel_side_right">Direita</string>
+    <string name="navigation_panel_side_left">Esquerda</string>
+    <string name="navigation_panel_names_start">Mostrar os nomes do painel ao abrir o app</string>
+    <string name="navigation_panel_names_change">Mostrar os nomes do painel ao mudar de seção</string>
+    <string name="navigation_panel_scroll">Painel de navegação durante a rolagem</string>
+    <string name="navigation_panel_scroll_hide">Ocultar</string>
+    <string name="navigation_panel_scroll_dim">Apenas esmaecer</string>
+    <string name="navigation_panel_scroll_keep">Manter visível</string>
+    <string name="navigation_panel_scroll_summary">Role para cima ou vá ao início para trazê-lo de volta.</string>
+    <string name="navigation_panel_idle">Esmaecer o painel quando você não toca na tela</string>
+    <string name="navigation_panel_idle_summary">Qualquer toque o traz de volta.</string>
+    <string name="navigation_panel_idle_after">Tempo até esmaecer o painel</string>
+    <plurals name="navigation_panel_seconds">
+        <item quantity="one">%d segundo</item>
+        <item quantity="many">%d segundos</item>
+        <item quantity="other">%d segundos</item>
+    </plurals>
+</resources>

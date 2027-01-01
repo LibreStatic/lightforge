@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,10 +30,13 @@ import androidx.compose.ui.window.DialogProperties
 import com.librestatic.lightforge.core.model.GeoCoordinate
 import com.librestatic.lightforge.core.model.GeoEditMode
 import com.librestatic.lightforge.feature.photos.R as PhotosR
+import com.librestatic.lightforge.feature.places.BundledBasemap
 import com.librestatic.lightforge.feature.places.LocationPickerMap
 import com.librestatic.lightforge.feature.places.LocationPickerScreen
 import com.librestatic.lightforge.feature.places.LocationPickerState
 import com.librestatic.lightforge.feature.places.OfflinePlacesController
+import java.io.File
+import kotlinx.coroutines.CancellationException
 
 /**
  * The batch location edit surfaces, wired to [controller]: the picker, the confirmation with the privacy line,
@@ -86,10 +92,23 @@ internal fun GeoEditHost(controller: GeoEditController, offlinePlaces: OfflinePl
 private fun GeoEditPicker(state: GeoEditPickerState, controller: GeoEditController, offlinePlaces: OfflinePlacesController) {
     val packs by offlinePlaces.packs.collectAsState()
     val dark = isSystemInDarkTheme()
-    // Same rule as the Places screen: an installed pack and a renderer that can draw it, else search and coordinates only.
-    val map = remember(packs, dark) {
-        packs.firstOrNull()?.takeIf { offlinePlaces.deviceFacts().rendererCompatible }
-            ?.let { LocationPickerMap(it, offlinePlaces.file(it), dark) }
+    // Same rule as the Places screen: an installed pack or the world map, and a renderer that can draw it, else search and coordinates only.
+    val context = LocalContext.current
+    val world by produceState<File?>(null, context) {
+        value = try {
+            BundledBasemap.file(context)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w("GeoEdit", "The bundled map could not be prepared", failure)
+            null
+        }
+    }
+    val map = remember(packs, world, dark) {
+        if (!offlinePlaces.deviceFacts().rendererCompatible) null
+        else packs.firstOrNull()?.let { LocationPickerMap(it, offlinePlaces.file(it), dark) }
+            // The map of the world that comes with the app, as in the Places screen.
+            ?: world?.let { LocationPickerMap(BundledBasemap.pack, it, dark) }
     }
     val pickerState = remember(state) {
         LocationPickerState(

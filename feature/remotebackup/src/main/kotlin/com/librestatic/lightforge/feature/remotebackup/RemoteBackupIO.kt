@@ -26,6 +26,10 @@ internal object RemoteBackupIO {
 
     fun requireUploadCapability(connection: com.librestatic.lightforge.core.remotestorage.RemoteConnection) {
         val capabilities = connection.capabilities
+        if (connection.writeRefused)
+            throw com.librestatic.lightforge.core.remotestorage.RemoteStorageException(
+                com.librestatic.lightforge.core.remotestorage.RemoteFailure.PERMISSION
+            )
         if (!capabilities.atomicPublish || !capabilities.encrypted || !capabilities.signed)
             throw com.librestatic.lightforge.core.remotestorage.RemoteStorageException(
                 com.librestatic.lightforge.core.remotestorage.RemoteFailure.UNSUPPORTED

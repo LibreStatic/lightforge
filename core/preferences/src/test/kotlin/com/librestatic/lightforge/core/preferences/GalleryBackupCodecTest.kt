@@ -31,4 +31,28 @@ class GalleryBackupCodecTest {
         root.getJSONArray("favorites").put(JSONObject().put("mediaKind", "document"))
         assertTrue(GalleryBackupCodec.decode(root).favorites.isEmpty())
     }
+
+    @Test
+    fun theSettingsOfACompleteBackupStillReadWithTheServersBesideThem() {
+        val servers = org.json.JSONObject().put("version", 1).put("servers", org.json.JSONArray())
+        val settings = org.json.JSONObject("""{"schemaVersion":1,"playback":{}}""")
+        val text = GalleryBackupCodec.settingsWithServers(settings, servers)
+        // What versions without this part do with it: read the fields they know and nothing else.
+        val plain = GalleryBackupCodec.settingsWithServers(org.json.JSONObject("""{"schemaVersion":1,"playback":{}}"""), null)
+        assertEquals(
+            PortablePreferencesCodec.decode(plain.toByteArray()).values,
+            PortablePreferencesCodec.decode(text.toByteArray()).values,
+        )
+        assertEquals(1, GalleryBackupCodec.parse(text).getJSONObject(GalleryBackupCodec.RemoteServersKey).getInt("version"))
+    }
+
+    @Test
+    fun countsWhatASettingsFileHolds() {
+        val favorite = FavoriteBackupRecord("external_primary", 1L, "image", "a.jpg", "image/jpeg", 2L, null, 3L, null)
+        val remote = JSONObject("""{"servers":[{"id":"a"}],"albums":[{"id":"x"},{"id":"y"}]}""")
+        val text = GalleryBackupCodec.encode(JSONObject(), listOf(favorite), 1L, remote).toString()
+
+        assertEquals(GalleryBackupCounts(servers = 1, albums = 2, favorites = 1), GalleryBackupCodec.count(text))
+        assertEquals(GalleryBackupCounts(0, 0, 0), GalleryBackupCodec.count("""{"schemaVersion":1}"""))
+    }
 }

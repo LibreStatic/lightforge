@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photos_sort_modified_oldest">Date changed, oldest first</string>
+    <string name="photos_sort_name_desc">Name, Z to A</string>
+    <string name="photos_sort_name_exact_asc">Name, A to Z (10 before 2)</string>
+    <string name="photos_sort_name_exact_desc">Name, Z to A (2 before 10)</string>
+    <string name="photos_sort_folder_asc">Folder, A to Z</string>
+    <string name="photos_sort_folder_desc">Folder, Z to A</string>
+    <string name="photos_sort_smallest">Smallest first</string>
+    <string name="photos_sort_random">Random order</string>
+    <string name="scrubber_grid_handle">Scroll quickly through the list</string>
+</resources>

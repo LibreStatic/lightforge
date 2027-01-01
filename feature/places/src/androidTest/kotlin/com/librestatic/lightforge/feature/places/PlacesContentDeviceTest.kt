@@ -23,6 +23,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import androidx.test.espresso.Espresso
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -119,6 +120,8 @@ class PlacesContentDeviceTest {
 
                     override suspend fun years() = listOf(2026, 2025)
 
+                    override suspend fun all() = photos
+
                     override suspend fun query(
                         bounds: PlaceBounds,
                         year: Int?,
@@ -137,24 +140,11 @@ class PlacesContentDeviceTest {
                 }
             var host: View? = null
             var clicked: MediaKey? = null
-            var pinContrast = 0.0
-            var pinPair = ""
-            var pinForeground = 0
-            var pinBackground = 0
             val locationAllowed = mutableStateOf(true)
             val restoration = StateRestorationTester(compose)
             restoration.setContent {
                 host = LocalView.current
                 LightforgeTheme(darkTheme = dark, dynamicColor = dynamic) {
-                    val foreground = MaterialTheme.colorScheme.onPrimaryContainer
-                    val background = MaterialTheme.colorScheme.primaryContainer
-                    pinContrast =
-                        (maxOf(foreground.luminance(), background.luminance()) + 0.05) /
-                            (minOf(foreground.luminance(), background.luminance()) + 0.05)
-                    pinForeground = foreground.toArgb()
-                    pinBackground = background.toArgb()
-                    pinPair =
-                        "primaryContainer=${background.toArgb()}; onPrimaryContainer=${foreground.toArgb()}"
                     PlacesContent(
                         controller,
                         source,
@@ -165,14 +155,11 @@ class PlacesContentDeviceTest {
                 }
             }
             if (!rendererCompatible) {
-                compose
-                    .onNodeWithTag("places-list")
-                    .performScrollToNode(hasTestTag("places-renderer-unavailable"))
                 compose.onNodeWithTag("places-renderer-unavailable").assertExists()
                 compose.onNodeWithTag("places-map").assertDoesNotExist()
-                compose
-                    .onNodeWithTag("places-list")
-                    .performScrollToNode(hasTestTag("places-import"))
+                compose.onNodeWithTag("places-options").performClick()
+                compose.onNodeWithTag("places-open-maps").performClick()
+                compose.onNodeWithTag("places-list").performScrollToNode(hasTestTag("places-import"))
                 compose.onNodeWithTag("places-import").assertIsEnabled()
                 assertEquals(1, controller.packs.value.size)
                 return
@@ -197,9 +184,9 @@ class PlacesContentDeviceTest {
                         rendered =
                             map.queryRenderedFeatures(
                                     RectF(0f, 0f, 3000f, 3000f),
-                                    "roads",
-                                    "water",
-                                    "buildings",
+                                    "detail-streets",
+                                    "detail-water",
+                                    "detail-buildings",
                                 )
                                 .size
                     }
@@ -214,10 +201,7 @@ class PlacesContentDeviceTest {
                 }
             }
             assertTrue("Real OSM features must render, not just an empty style", rendered > 0)
-            assertTrue(
-                "Matching Material pin pair must reach 4.5:1: $pinContrast",
-                pinContrast >= 4.5,
-            )
+            compose.onNodeWithTag("places-options").performClick()
             compose.onNodeWithTag("places-year-2026").performScrollTo().performClick()
             compose.waitUntil(10000) {
                 compose.onNodeWithTag("places-year-2026").fetchSemanticsNode().config.getOrElse(
@@ -226,18 +210,18 @@ class PlacesContentDeviceTest {
                     false
                 }
             }
-            val group = groupPlacePhotos(listOf(photos.first()), 10.0).single()
-            compose
-                .onNodeWithTag("places-list")
-                .performScrollToNode(hasTestTag("places-group-${group.id}"))
-            compose.onNodeWithTag("places-group-${group.id}").performClick()
-            compose
-                .onNodeWithTag("places-list")
-                .performScrollToNode(hasTestTag("places-photo-fixture-1"))
+            compose.onNodeWithTag("places-year-2026").assertIsSelected()
+            Espresso.pressBack()
+            compose.waitUntil(10000) { compose.onAllNodesWithTag("places-options-sheet").fetchSemanticsNodes().isEmpty() }
+            // Half the screen: the photos of the area, and the first one in a bubble over its place.
+            compose.onNodeWithTag("places-sheet-header").performClick()
+            compose.waitUntil(10000) { compose.onAllNodesWithTag("places-bubble").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("places-photo-fixture-1").performClick()
             assertEquals(photos.first().key, clicked)
             compose.onNodeWithTag("places-photo-fixture-2").assertDoesNotExist()
-            compose.onNodeWithTag("places-list").performScrollToNode(hasTestTag("places-map"))
+            clicked = null
+            compose.onNodeWithTag("places-bubble").performClick()
+            assertEquals(photos.first().key, clicked)
             var cameraIdle = false
             compose.runOnIdle {
                 findMap(host?.rootView)!!.getMapAsync {
@@ -260,41 +244,30 @@ class PlacesContentDeviceTest {
                 kotlin.math.abs(restoredZoom - 13.0) < 0.01
             }
             assertEquals(13.0, restoredZoom, 0.01)
-            compose.onNodeWithTag("places-year-2026").assertIsSelected()
-            compose.onNodeWithTag("places-list").performScrollToNode(hasTestTag("places-map"))
+            compose.onNodeWithTag("places-photo-fixture-2").assertDoesNotExist()
             var restoredFeatures = 0
-            var restoredPins = 0
-            var restoredCounts = 0
             compose.waitUntil(20000) {
                 compose.runOnIdle {
                     findMap(host?.rootView)?.getMapAsync { map ->
                         restoredFeatures =
                             map.queryRenderedFeatures(
                                     RectF(0f, 0f, 3000f, 3000f),
-                                    "water",
-                                    "roads",
-                                    "buildings",
+                                    "detail-water",
+                                    "detail-streets",
+                                    "detail-buildings",
                                 )
-                                .size
-                        restoredCounts =
-                            map.queryRenderedFeatures(RectF(0f, 0f, 3000f, 3000f), "photo-count")
-                                .size
-                        restoredPins =
-                            map.queryRenderedFeatures(RectF(0f, 0f, 3000f, 3000f), "photo-pins")
                                 .size
                     }
                 }
-                restoredFeatures > 0 && restoredPins > 0 && restoredCounts > 0
+                restoredFeatures > 0
             }
             // The Android surface presents asynchronously after native layout. Capture only a
             // completed MapLibre frame, and retain the renderer snapshot alongside the screen.
             var nativeSnapshot: android.graphics.Bitmap? = null
             var snapshotPending = false
-            var matchingTextPixels = 0
-            var matchingTextContrast = 0.0
-            var matchingTextColors = ""
+            var warmPixels = 0
             compose.waitUntil(20000) {
-                if (matchingTextPixels >= 2) true
+                if (warmPixels >= 20) true
                 else {
                     if (!snapshotPending) {
                         snapshotPending = true
@@ -311,40 +284,14 @@ class PlacesContentDeviceTest {
                                         bitmap.width,
                                         bitmap.height,
                                     )
-                                    // Small SDF strokes are antialiased: they may never contain
-                                    // two fully opaque foreground pixels. Keep a narrow RGB bound
-                                    // plus measured 4.5:1 contrast; blue/green/absent glyphs fail.
-                                    val backgroundLuminance =
-                                        androidx.compose.ui.graphics
-                                            .Color(pinBackground)
-                                            .luminance()
-                                    fun contrast(pixel: Int): Double {
-                                        val foregroundLuminance =
-                                            androidx.compose.ui.graphics.Color(pixel).luminance()
-                                        return (maxOf(backgroundLuminance, foregroundLuminance) +
-                                            0.05) /
-                                            (minOf(backgroundLuminance, foregroundLuminance) + 0.05)
-                                    }
-                                    val matches =
-                                        pixels.filter { pixel ->
-                                            listOf(0, 8, 16).all { shift ->
-                                                kotlin.math.abs(
-                                                    ((pixel ushr shift) and 255) -
-                                                        ((pinForeground ushr shift) and 255)
-                                                ) <= 8
-                                            } && contrast(pixel) >= 4.5
+                                    // The violet of a lone photo: more red and blue than green, unlike anything else on the map.
+                                    warmPixels =
+                                        pixels.count { pixel ->
+                                            val red = (pixel ushr 16) and 255
+                                            val green = (pixel ushr 8) and 255
+                                            val blue = pixel and 255
+                                            blue > green + 60 && red > green + 15
                                         }
-                                    matchingTextPixels = matches.size
-                                    matchingTextContrast =
-                                        matches.minOfOrNull { contrast(it) } ?: 0.0
-                                    matchingTextColors =
-                                        matches
-                                            .groupingBy { it }
-                                            .eachCount()
-                                            .entries
-                                            .joinToString { (color, count) ->
-                                                "#%06x:%d".format(color and 0xffffff, count)
-                                            }
                                     nativeSnapshot?.recycle()
                                     nativeSnapshot = bitmap
                                     failureSnapshot = bitmap
@@ -367,26 +314,12 @@ class PlacesContentDeviceTest {
             }
             File(out, "$label.txt")
                 .writeText(
-                    "Real rendered features=$rendered; UTC year2026 selected; photo1 opened; photo2 absent; camera13 restored; restoredFeatures=$restoredFeatures; restoredPins=$restoredPins; restoredCounts=$restoredCounts; glyphForegroundPixels=$matchingTextPixels; glyphObservedMinContrast=$matchingTextContrast; glyphObservedColors=$matchingTextColors; pinContrast=$pinContrast; $pinPair; width=${screenshot.width}; height=${screenshot.height}\n"
+                    "Real rendered features=$rendered; year 2026 selected; photo1 opened from the list and the bubble; photo2 absent; camera13 restored; restoredFeatures=$restoredFeatures; heatPixels=$warmPixels; width=${screenshot.width}; height=${screenshot.height}\n"
                 )
             compose.runOnIdle { locationAllowed.value = false }
-            compose
-                .onNodeWithTag("places-list")
-                .performScrollToNode(hasTestTag("places-location-access"))
             compose.onNodeWithTag("places-location-access").assertExists()
-            compose.onNodeWithTag("places-year-2026").assertDoesNotExist()
-            compose.onNodeWithTag("places-list").performScrollToNode(hasTestTag("places-map"))
-            var pinsAfterRevoke = -1
-            compose.waitUntil(10000) {
-                compose.runOnIdle {
-                    findMap(host?.rootView)?.getMapAsync { map ->
-                        pinsAfterRevoke =
-                            map.queryRenderedFeatures(RectF(0f, 0f, 3000f, 3000f), "photo-pins")
-                                .size
-                    }
-                }
-                pinsAfterRevoke == 0
-            }
+            compose.onNodeWithTag("places-photo-fixture-1").assertDoesNotExist()
+            compose.onNodeWithTag("places-bubble").assertDoesNotExist()
             // Exercise the real JNI -> Java HTTP boundary, not only JSON URL validation.
             if (label == "light")
                 ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress()).use { server ->

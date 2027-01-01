@@ -13,7 +13,7 @@
     <string name="analysis_progress_preparing">Preparing analysis…</string>
     <string name="analysis_wait_battery">Waiting for battery</string>
     <string name="analysis_wait_heat">Paused while the device cools down</string>
-    <string name="pet_identity_summary_not_set_up">Not set up — download the model</string>
+    <string name="pet_identity_summary_not_set_up">Not set up — download the files</string>
     <string name="show_library_status">Show status on Photos</string>
-    <string name="show_library_status_summary">Shows indexing and analysis progress cards at the top of Photos</string>
+    <string name="show_library_status_summary">Shows progress for scanning and analyzing your library at the top of Photos</string>
 </resources>

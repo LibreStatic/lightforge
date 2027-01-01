@@ -27,6 +27,8 @@ data class SelectionCapabilities(
     val resetCover: Boolean = false,
     val shortcut: Boolean = false,
     val properties: Boolean = false,
+    /** Photos can show a hidden folder, or stop doing it. */
+    val showEvenIfHidden: Boolean = false,
 )
 
 /**
@@ -52,11 +54,13 @@ fun selectionCapabilities(
     val allUnhidable = allHidden && selected.all { it.isHiddenByApp }
     val hideable = advanced && !inAndroidTree && !standard && selected.none { it.isHidden || it.isEmptyDirectory }
     val folderOps = advanced && !inAndroidTree
+    // The storage itself is no folder that can be left out of the library or opened from the home screen.
+    val inStorage = selected.all { it.location.relativePath != null }
     return SelectionCapabilities(
         pin = !allPinned,
         unpin = allPinned,
-        exclude = !allExcluded,
-        include = allExcluded,
+        exclude = inStorage && !allExcluded,
+        include = inStorage && allExcluded,
         hide = hideable,
         unhide = advanced && !inAndroidTree && allUnhidable,
         copy = folderOps && selected.none { it.isEmptyDirectory },
@@ -66,8 +70,9 @@ fun selectionCapabilities(
         addToAlbum = selected.any { it.itemCount > 0 } || hasFiles,
         cover = single && selected.single().itemCount > 0,
         resetCover = single && selected.single().hasCustomCover,
-        shortcut = single && canPinShortcut,
+        shortcut = single && canPinShortcut && inStorage,
         properties = true,
+        showEvenIfHidden = single && folderOps && allHidden && selected.single().location.relativePath != null,
     )
 }
 

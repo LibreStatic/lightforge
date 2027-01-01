@@ -9,7 +9,9 @@ import com.librestatic.lightforge.core.designsystem.GallerySnackbarHost
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
@@ -23,13 +25,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
@@ -39,7 +44,22 @@ import androidx.paging.compose.itemKey
 import com.librestatic.lightforge.core.data.DocumentCategory
 import com.librestatic.lightforge.core.data.GalleryDocumentRepository
 import com.librestatic.lightforge.core.database.DocumentRow
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
+import com.librestatic.lightforge.core.designsystem.LocalThumbnailTileSettings
+import com.librestatic.lightforge.core.designsystem.BrokenMediaPlate
+import com.librestatic.lightforge.core.designsystem.MediaGridTile
+import com.librestatic.lightforge.core.designsystem.MediaGridTilePlaceholder
+import com.librestatic.lightforge.core.designsystem.MediaTileDetailsMenuItem
+import com.librestatic.lightforge.core.designsystem.MediaTilePicture
+import com.librestatic.lightforge.core.designsystem.headerInset
+import com.librestatic.lightforge.core.designsystem.mediaTileDescription
+import com.librestatic.lightforge.core.designsystem.mediaTileSemantics
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePicture
+import com.librestatic.lightforge.core.designsystem.rememberMediaTilePress
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.isOnDevice
+import com.librestatic.lightforge.core.model.isServer
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 import kotlinx.coroutines.CancellationException
@@ -47,6 +67,7 @@ import kotlinx.coroutines.launch
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryDropdownMenu
 import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
+import com.librestatic.lightforge.core.designsystem.GalleryNoticePage
 
 private fun DocumentRow.key() = MediaKey(media.volumeName, media.mediaStoreId)
 
@@ -143,6 +164,8 @@ fun DocumentsContent(
             focused?.mediaKey()?.let { repository.observe(it).collect { row -> value = row } }
         }
     BackHandler(focused != null) { focused = null }
+    // Back ends the selection before it leaves the screen, as in Photos.
+    BackHandler(focused == null && selection.isNotEmpty()) { selection = arrayListOf() }
     val controls: @Composable ColumnScope.() -> Unit = {
         Text(
             stringResource(R.string.documents_hint),
@@ -156,14 +179,15 @@ fun DocumentsContent(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (!(category == DocumentCategory.All && rows.itemCount == 0))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DocumentCategory.entries.forEach { filter ->
-                FilterChip(
-                    selected = category == filter,
-                    onClick = { categoryName = filter.name },
-                    label = { Text(stringResource(filter.label())) },
-                )
+        if (!(category == DocumentCategory.All && rows.itemCount == 0)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DocumentCategory.entries.forEach { filter ->
+                    FilterChip(
+                        selected = category == filter,
+                        onClick = { categoryName = filter.name },
+                        label = { Text(stringResource(filter.label())) },
+                    )
+                }
             }
         }
         Text(
@@ -218,14 +242,43 @@ fun DocumentsContent(
                         icon = GalleryIcons.Archive,
                         testTag = "documents-auto-archive",
                     )
+                    MediaTileDetailsMenuItem(onDone = { showMore = false })
                 }
             }
         }
     }
+    var deviceOnly by remember { mutableStateOf<DeviceOnlyQuestion?>(null) }
+    deviceOnly?.let { asked ->
+        AlertDialog(
+            onDismissRequest = { deviceOnly = null },
+            title = { Text(asked.label) },
+            text = {
+                Text(
+                    pluralStringResource(R.plurals.documents_mixed_action, asked.onDevice, asked.onDevice) + " " +
+                        pluralStringResource(R.plurals.documents_mixed_servers, asked.onServers, asked.onServers),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deviceOnly = null
+                        asked.action()
+                    },
+                    modifier = Modifier.testTag("documents-mixed-confirm"),
+                ) { Text(asked.label) }
+            },
+            dismissButton = { TextButton(onClick = { deviceOnly = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
     val selectionBarVisible = focused == null && selection.isNotEmpty()
     val selectionBar: @Composable BoxScope.() -> Unit = {
         if (selectionBarVisible) {
-            val pdfLabel = stringResource(R.string.documents_prepare_pdf, selection.size)
+            // A PDF and a memory are made from files of the device. The ones of servers stay selected.
+            val (here, onServers) = selection.partition { it.mediaKey().isOnDevice }
+            fun onlyHere(label: String, action: () -> Unit) {
+                if (onServers.isEmpty()) action() else deviceOnly = DeviceOnlyQuestion(label, here.size, onServers.size, action)
+            }
+            val pdfLabel = stringResource(R.string.documents_prepare_pdf, here.size)
             val momentLabel = stringResource(R.string.manual_moment_title)
             com.librestatic.lightforge.core.designsystem.GallerySelectionBar(
                 count = selection.size.toLong(),
@@ -237,20 +290,22 @@ fun DocumentsContent(
                             label = pdfLabel,
                             icon = GalleryIcons.PictureAsPdf,
                             onClick = {
-                                mutate {
-                                    onPdf(repository.pdfKeys(selection.map { it.mediaKey() }))
-                                    selection = arrayListOf()
+                                onlyHere(pdfLabel) {
+                                    mutate {
+                                        onPdf(repository.pdfKeys(here.map { it.mediaKey() }))
+                                        selection = ArrayList(onServers)
+                                    }
                                 }
                             },
                             enabled = !busy,
                             testTag = "documents-create-pdf",
-                        ),
-                        onCreateMemory?.let { create ->
+                        ).takeIf { here.isNotEmpty() },
+                        onCreateMemory?.takeIf { here.isNotEmpty() }?.let { create ->
                             com.librestatic.lightforge.core.designsystem.GallerySelectionAction(
                                 label = momentLabel,
                                 icon = GalleryIcons.AutoAwesome,
-                                onClick = { create(selection.map { it.mediaKey() }) },
-                                enabled = !busy && selection.size in 1..120,
+                                onClick = { onlyHere(momentLabel) { create(here.map { it.mediaKey() }) } },
+                                enabled = !busy && here.size in 1..120,
                                 testTag = "documents-create-memory",
                             )
                         },
@@ -328,10 +383,14 @@ fun DocumentsContent(
             actions = topBarActions,
             windowInsets = WindowInsets(0, 0, 0, 0),
         )
-        Column(Modifier.weight(1f).fillMaxWidth().widthIn(max = 1200.dp).padding(horizontal = 16.dp)) {
+        val stateOnly = rows.itemCount == 0 &&
+            (rows.loadState.refresh is LoadState.Error || rows.loadState.refresh is LoadState.NotLoading)
+        // The photo grid sets its own margins; everything else on this page keeps the usual one.
+        val gridShown = focused == null && !noDocumentsAtAll && !stateOnly
+        Column(
+            Modifier.weight(1f).fillMaxWidth().widthIn(max = 1200.dp).padding(horizontal = if (gridShown) 0.dp else 16.dp),
+        ) {
             if (focused == null) {
-                val stateOnly = rows.itemCount == 0 &&
-                    (rows.loadState.refresh is LoadState.Error || rows.loadState.refresh is LoadState.NotLoading)
                 // The controls take their own height (capped so the state stays visible) and the state
                 // fills everything below them, so it centers in the leftover space.
                 if (noDocumentsAtAll) noDocumentsState(Modifier.weight(1f).fillMaxWidth())
@@ -366,7 +425,9 @@ fun DocumentsContent(
             } else {
                 val row = detail
                 if (row == null)
-                    Text(stringResource(R.string.documents_unavailable), Modifier.padding(16.dp))
+                    GalleryNoticePage(Modifier.weight(1f), PaddingValues(16.dp)) {
+                        Text(stringResource(R.string.documents_unavailable), textAlign = TextAlign.Center)
+                    }
                 else
                     Column(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -399,43 +460,49 @@ fun DocumentsContent(
                                     )
                                 }
                         }
-                        Text(
-                            stringResource(R.string.documents_text),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            row.ocrText?.takeIf { it.isNotBlank() }
-                                ?: stringResource(R.string.documents_no_text),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        val documentsTextLabel = stringResource(R.string.documents_text)
-                        OutlinedButton(
-                            enabled = !row.ocrText.isNullOrBlank(),
-                            onClick = {
-                                val clip =
-                                    ClipData.newPlainText(
-                                        documentsTextLabel,
-                                        row.ocrText,
-                                    )
-                                clip.description.extras =
-                                    android.os.PersistableBundle().apply {
-                                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                        // Nobody looks for text in photos of servers, and a PDF is made from files of the device.
+                        if (row.key().isOnDevice) {
+                            Text(
+                                stringResource(R.string.documents_text),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                row.ocrText?.takeIf { it.isNotBlank() }
+                                    ?: stringResource(R.string.documents_no_text),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            val documentsTextLabel = stringResource(R.string.documents_text)
+                            OutlinedButton(
+                                enabled = !row.ocrText.isNullOrBlank(),
+                                onClick = {
+                                    val clip =
+                                        ClipData.newPlainText(
+                                            documentsTextLabel,
+                                            row.ocrText,
+                                        )
+                                    clip.description.extras =
+                                        android.os.PersistableBundle().apply {
+                                            putBoolean("android.content.extra.IS_SENSITIVE", true)
+                                        }
+                                    context
+                                        .getSystemService(ClipboardManager::class.java)
+                                        .setPrimaryClip(clip)
+                                    // Android 13+ shows its own clipboard confirmation.
+                                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+                                        scope.launch { snackbar.showSnackbar(copied) }
                                     }
-                                context
-                                    .getSystemService(ClipboardManager::class.java)
-                                    .setPrimaryClip(clip)
-                                scope.launch { snackbar.showSnackbar(copied) }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.documents_copy))
-                        }
-                        Button(
-                            enabled = !busy,
-                            onClick = { mutate { onPdf(repository.pdfKeys(listOf(row.key()))) } },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.documents_prepare_pdf, 1))
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.documents_copy))
+                            }
+                            Button(
+                                enabled = !busy,
+                                onClick = { mutate { onPdf(repository.pdfKeys(listOf(row.key()))) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.documents_prepare_pdf, 1))
+                            }
                         }
                         OutlinedButton(
                             enabled = !busy,
@@ -513,7 +580,8 @@ fun DocumentsContent(
 }
 
 /**
- * The documents list as the shared media grid: square thumbnails, name and category underneath.
+ * The documents as the shared photo grid: plain squares, or cards with the name and the category in the
+ * detailed view. A tap opens a document; a long press starts a selection, and then a tap adds or removes.
  * [header] (the filter controls on compact windows) scrolls away as the grid's first full-width item.
  */
 @Composable
@@ -528,68 +596,130 @@ internal fun DocumentsGrid(
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
 ) {
-    com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid(
+    val density = LocalDensity.current.density
+    AdaptiveMediaGrid(
         modifier = modifier,
-        minCellSize = DocumentMinCellSize,
         bottomPadding = bottomPadding,
-    ) {
-        if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
+        details = LocalThumbnailTileSettings.current.showDetails,
+    ) { layout ->
+        val sizePx = layout.cellSizePx(density)
+        // Beside the filters the grid has no page margin of its own to match.
+        val inset = if (header != null) Modifier.padding(horizontal = layout.headerInset) else Modifier
+        if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { Box(inset) { header() } }
         if (rows.loadState.refresh is LoadState.Loading && rows.itemCount == 0)
-            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator() }
+            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator(inset) }
         if (rows.loadState.refresh is LoadState.Error)
-            item(span = { GridItemSpan(maxLineSpan) }) { GalleryLoadErrorRow({ rows.retry() }) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Box(inset) { GalleryLoadErrorRow({ rows.retry() }) } }
         items(rows.itemCount, key = rows.itemKey { it.key().saved() }) { index ->
-            rows[index]?.let { row ->
-                val id = row.key().saved()
-                val name = row.media.displayName ?: stringResource(R.string.documents_untitled)
-                Card(
-                    Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    Box {
-                        DocumentImage(
-                            row,
-                            thumbnailLoader,
-                            Modifier.fillMaxWidth().aspectRatio(1f).clickable { onOpen(id) },
-                        )
-                        Checkbox(
-                            checked = id in selection,
-                            enabled = !busy && (id in selection || selection.size < 24),
-                            onCheckedChange = { selected ->
-                                onSelectionChange(ArrayList(if (selected) selection + id else selection - id))
-                            },
-                            modifier = Modifier.align(Alignment.TopStart).semantics { contentDescription = name },
-                        )
-                    }
-                    Column(
-                        Modifier.fillMaxWidth().clickable { onOpen(id) }.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            stringResource((row.category?.let { DocumentCategory.valueOf(it) } ?: DocumentCategory.Suggested).label()) +
-                                if (row.archived) " · " + stringResource(R.string.documents_archived) else "",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
+            val row = rows[index]
+            if (row == null) MediaGridTilePlaceholder()
+            else DocumentTile(
+                row = row,
+                loader = thumbnailLoader,
+                sizePx = sizePx,
+                selection = selection,
+                enabled = !busy,
+                onOpen = onOpen,
+                onSelectionChange = onSelectionChange,
+            )
         }
         if (rows.loadState.append is LoadState.Loading)
-            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator() }
+            item(span = { GridItemSpan(maxLineSpan) }) { GalleryIndeterminateProgressIndicator(inset) }
         if (rows.loadState.append is LoadState.Error)
-            item(span = { GridItemSpan(maxLineSpan) }) { GalleryLoadErrorRow({ rows.retry() }) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Box(inset) { GalleryLoadErrorRow({ rows.retry() }) } }
     }
 }
 
-/** Documents carry a name and a category, so their cells are wider than a photo thumbnail. */
-private val DocumentMinCellSize = 150.dp
+/** An action that leaves the photos of servers alone, which says so before it starts. */
+private class DeviceOnlyQuestion(val label: String, val onDevice: Int, val onServers: Int, val action: () -> Unit)
+
+/** The most documents one selection can hold; the pages of one PDF. */
+internal const val MaxSelectedDocuments = 24
+
+/** [selection] with [id] added or removed. A full selection does not take more. */
+internal fun toggledDocument(selection: List<String>, id: String): List<String> = when {
+    id in selection -> selection - id
+    selection.size < MaxSelectedDocuments -> selection + id
+    else -> selection
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DocumentTile(
+    row: DocumentRow,
+    loader: ThumbnailLoader?,
+    sizePx: Int,
+    selection: List<String>,
+    enabled: Boolean,
+    onOpen: (String) -> Unit,
+    onSelectionChange: (ArrayList<String>) -> Unit,
+) {
+    val media = row.media
+    val (bitmap, failed) = rememberMediaTilePicture(loader, ThumbnailRequest(row.key(), media.generationModified, sizePx, sizePx))
+    val id = row.key().saved()
+    val name = media.displayName ?: stringResource(R.string.documents_untitled)
+    val category = stringResource((row.category?.let { DocumentCategory.valueOf(it) } ?: DocumentCategory.Suggested).label())
+    val isVideo = media.mediaType == 3
+    val selected = id in selection
+    val selecting = selection.isNotEmpty()
+    val canToggle = enabled && (selected || selection.size < MaxSelectedDocuments)
+    val open = { onOpen(id) }
+    val toggle = { if (canToggle) onSelectionChange(ArrayList(toggledDocument(selection, id))) }
+    val description = mediaTileDescription(
+        base = "$name, $category",
+        isFavorite = media.isFavorite,
+        displayName = media.displayName,
+        isVideo = isVideo,
+        isArchived = row.archived,
+        failed = failed,
+        onServer = row.key().isServer,
+    )
+    val selectedPage = if (selected) stringResource(R.string.documents_selected_page, selection.indexOf(id) + 1) else null
+    val press = rememberMediaTilePress()
+    val hovered by press.source.collectIsHoveredAsState()
+    MediaGridTile(
+        press = press,
+        mediaKey = row.key(),
+        kind = if (isVideo) MediaKind.Video else MediaKind.Image,
+        title = name,
+        displayName = media.displayName,
+        isFavorite = media.isFavorite,
+        durationMillis = media.durationMillis,
+        bitmap = bitmap,
+        failed = failed,
+        sizePx = sizePx,
+        modifier = Modifier
+            .testTag("document-tile-$id")
+            // Before mediaTileSemantics, which clears everything set after it.
+            .semantics {
+                // The number on the photo is its page in the PDF.
+                if (selectedPage != null) stateDescription = selectedPage
+                // A full selection takes no more documents; the ones in it can still be removed.
+                if (selecting && !canToggle) disabled()
+            }
+            .mediaTileSemantics(
+                description = description,
+                selected = selected,
+                selectionMode = selecting,
+                onOpen = open,
+                onToggleSelection = toggle,
+            )
+            .combinedClickable(
+                interactionSource = press.source,
+                indication = press.indication,
+                onClick = { if (selecting) toggle() else open() },
+                onLongClick = toggle,
+            ),
+        supportingText = category,
+        isArchived = row.archived,
+        selected = selected,
+        selectionOrder = if (selected) selection.indexOf(id) + 1 else null,
+        selecting = selecting && canToggle,
+        hovered = hovered && !selecting && canToggle,
+        onAffordanceToggle = toggle,
+        placeholderIcon = GalleryIcons.Image,
+    )
+}
 
 @Composable
 private fun DocumentImage(row: DocumentRow, loader: ThumbnailLoader?, modifier: Modifier) =
@@ -603,24 +733,27 @@ internal fun DocumentImage(
     modifier: Modifier,
 ) {
     val request = remember(key, generation) { ThumbnailRequest(key, generation, 512, 512) }
-    val bitmap by
-        produceState<android.graphics.Bitmap?>(null, request, loader) {
-            value = null
+    val picture by
+        produceState(MediaTilePicture(null), request, loader) {
+            value = MediaTilePicture(null)
             try {
-                value = loader?.load(request)
+                value = MediaTilePicture(loader?.load(request))
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+                value = MediaTilePicture(null, failed = true)
+            }
         }
     Surface(
         modifier,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
-        val image = bitmap
+        val image = picture.bitmap
         if (image == null)
             Box(contentAlignment = Alignment.Center) {
-                Icon(
+                if (picture.failed) BrokenMediaPlate(isVideo = false)
+                else Icon(
                     com.librestatic.lightforge.core.designsystem.GalleryIcons.Image,
                     stringResource(R.string.documents_photo),
                     modifier = Modifier.size(24.dp),

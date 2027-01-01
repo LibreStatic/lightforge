@@ -22,14 +22,21 @@ import androidx.media3.common.text.Cue
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import com.librestatic.lightforge.core.legacyvideo.LegacyMediaSourceFactory
 import com.librestatic.lightforge.core.legacyvideo.LegacyRenderersFactory
 import com.librestatic.lightforge.core.preferences.TrackLanguages
+import com.librestatic.lightforge.feature.audioplayer.PlayingSound
 import com.librestatic.lightforge.feature.viewer.shared.MirroredVideoRenderer
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
 
 sealed interface VideoViewerState {
     data object Idle : VideoViewerState
@@ -59,7 +66,13 @@ sealed interface VideoViewerState {
         /** The A-B repeat region of this viewing; while [AbLoop.isActive] it replaces [isLooping]. */
         val abLoop: AbLoop = AbLoop.None,
     ) : VideoViewerState
-    data class Failure(val uri: Uri, val unsupported: Boolean, val errorCode: Int) : VideoViewerState
+    data class Failure(
+        val uri: Uri,
+        val unsupported: Boolean,
+        val errorCode: Int,
+        /** The server stopped answering: the file may well be fine, and [VideoViewerController.retry] goes on. */
+        val connectionLost: Boolean = false,
+    ) : VideoViewerState
     data object Released : VideoViewerState
 }
 
@@ -68,8 +81,20 @@ internal interface VideoEngine {
         fun onReady(durationMillis: Long, isPlaying: Boolean)
         fun onPlayingChanged(isPlaying: Boolean, durationMillis: Long)
         fun onVideoAspectRatioChanged(aspectRatio: Float)
-        fun onFailure(errorCode: Int, unsupported: Boolean)
+        /**
+         * [damaged] when the contents of the video caused it, so another part may still play. [durationMillis] is 0
+         * when it is not known; it can be known before the video was ever ready.
+         */
+        fun onFailure(errorCode: Int, unsupported: Boolean, damaged: Boolean = false, durationMillis: Long = 0)
+        /** The sound goes on but no picture came out since [goodUntilMillis], although there should be one. */
+        fun onPictureFrozen(goodUntilMillis: Long, durationMillis: Long) = Unit
+        /** Went back to the start by itself: of the video, or of the A-B region. */
+        fun onRestarted() = Unit
         fun onDecoderChanged(codecName: String, softwareOnly: Boolean) = Unit
+        /** Whether it should be playing but has to wait for more of the video. */
+        fun onWaitingChanged(waiting: Boolean) = Unit
+        /** Whether there is too little loaded to play, paused or not. */
+        fun onBufferingChanged(buffering: Boolean) = Unit
         fun onFirstFrameRendered() = Unit
         /** Playback reached the end of the media (never fired while repeating). */
         fun onEnded() = Unit
@@ -86,6 +111,15 @@ internal interface VideoEngine {
     fun pause()
     fun setScrubbingModeEnabled(enabled: Boolean)
     fun seekTo(positionMillis: Long)
+
+    /**
+     * Goes on from the first key frame at or after [positionMillis], loading the video again if an error stopped it.
+     * Stays paused if it was. Returns false when this video cannot jump.
+     */
+    fun skipTo(positionMillis: Long): Boolean = false
+
+    /** Whether it plays as soon as it can, also while it waits or after an error; null when it is not known. */
+    fun wantsToPlay(): Boolean? = null
     fun stopAndClear()
     fun release()
     fun attachSurface(surfaceView: SurfaceView?)
@@ -130,6 +164,10 @@ internal interface VideoEngine {
     fun setAbLoop(loop: AbLoop) = Unit
     fun setVideoEffects(effects: List<Effect>)
     fun currentPositionMillis(): Long
+    /** Up to where the video is loaded, for one that is read from a server; null for any other. */
+    fun loadedMillis(): Long? = null
+    /** Whether something else can read the same video now without taking the server from the player. */
+    fun hasServerToSpare(): Boolean = true
 
     /** Presentation time of the frame most recently rendered, or null when it is not known. */
     fun lastRenderedFrameMillis(): Long? = null
@@ -142,6 +180,8 @@ internal interface VideoEngine {
 }
 
 /** Owns exactly one player/decoder chain for the entire viewer surface. */
+internal const val ServerWaitNoticeMillis = 15_000L
+
 class VideoViewerController internal constructor(
     private val engine: VideoEngine,
     initialLooping: Boolean = false,
@@ -155,14 +195,56 @@ class VideoViewerController internal constructor(
         Media3VideoEngine(context.applicationContext, VideoPipeline(videoEffects = enableVideoEffects)),
         initialLooping,
         enableVideoEffects,
-    )
+    ) {
+        val own = context.applicationContext as? OwnVideos ?: return
+        isServerGone = own::isServerGone
+        tryServerAgain = own::tryServerAgain
+        isServerVideo = own::isServerVideo
+    }
 
     private val mutableState = MutableStateFlow<VideoViewerState>(VideoViewerState.Idle)
     val state: StateFlow<VideoViewerState> = mutableState
 
     /** Called on the main thread when playback reaches the end; never while looping. */
     var onPlaybackEnded: (() -> Unit)? = null
+    internal fun renderedPositionMillis(): Long? = if (released) null else engine.lastRenderedFrameMillis()
+
+    internal fun leaveRepair() {
+        val uri = activeUri ?: return
+        if (released) return
+        engine.stopAndClear()
+        (engine as? Media3VideoEngine)?.repair = null
+        playbackReady = false
+        mutableWaiting.value = false
+        stuckOnServer.value = false
+        mutableState.value = VideoViewerState.Failure(uri, false, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED)
+    }
+
+    /** Retry the same item with a per-player overlay. Its library identity and controls stay intact. */
+    internal fun playRepair(uri: Uri, source: RepairPlayback): Boolean {
+        val media = engine as? Media3VideoEngine ?: return false
+        if (released || activeUri != uri || state.value !is VideoViewerState.Failure) return false
+        media.repair = uri to source
+        select(uri, autoplay = true, startMuted = muted)
+        return true
+    }
+
     private var activeUri: Uri? = null
+    internal var isServerGone: (Uri) -> Boolean = { false }
+    internal var tryServerAgain: (Uri) -> Unit = {}
+    private var lostAtMillis = 0L
+    private var lostWhilePlaying = false
+
+    /** After the server stopped answering: plays the same video again from where it was. */
+    @MainThread
+    fun retry() {
+        val failure = state.value as? VideoViewerState.Failure ?: return
+        if (released || !failure.connectionLost || activeUri != failure.uri) return
+        tryServerAgain(failure.uri)
+        val position = lostAtMillis
+        select(failure.uri, activePoster, autoplay = lostWhilePlaying, startMuted = muted)
+        if (position > 0) engine.seekTo(position)
+    }
     private var activePoster: Bitmap? = null
     private var muted = false
     /** Speed the user picked; every loaded video and every hold release goes back to it. */
@@ -174,8 +256,34 @@ class VideoViewerController internal constructor(
     private var audioPreferenceApplied = false
     private var textPreferenceApplied = false
     private var pendingTextId: String? = null
+
+    /** Positions of the audio and subtitle tracks to choose again once a reloaded video lists its tracks. */
+    private var pendingAudioIndex: Int? = null
+    private var pendingTextIndex: Int? = null
     private var externalSubtitleCount = 0
     private val mutableCues = MutableStateFlow<List<Cue>>(emptyList())
+    private val mutableWaiting = MutableStateFlow(false)
+    /** Whether the video should be playing but waits for more of it: at the start, after moving, or in the middle. */
+    val waiting: StateFlow<Boolean> = mutableWaiting
+
+    internal var isServerVideo: (Uri) -> Boolean = { false }
+    private val stuckOnServer = MutableStateFlow(false)
+
+    /**
+     * Whether a video of a server has been loading for [ServerWaitNoticeMillis] without a break. Only to say so: nothing
+     * about loading, retrying or failing depends on it.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val longServerWait: Flow<Boolean> = stuckOnServer
+        .transformLatest { stuck ->
+            emit(false)
+            if (stuck) {
+                delay(ServerWaitNoticeMillis)
+                emit(true)
+            }
+        }
+        .distinctUntilChanged()
+
     /** Subtitle cues to draw over the video right now. */
     val cues: StateFlow<List<Cue>> = mutableCues
 
@@ -194,8 +302,11 @@ class VideoViewerController internal constructor(
     private var usedSoftwareDecoder = false
     private var firstFrameRendered = false
     private var scrubbing = false
+    /** It played to the end and nobody moved from there. */
+    private var atEnd = false
     private var pipeline = VideoPipeline(videoEffects = videoEffectsRequested)
     private var recoveries = 0
+    private val damagedStretches = DamagedStretches()
     private var videoEffects: List<Effect>? = null
     private var refreshAnchorMillis: Long? = null
     private var refreshPending = false
@@ -206,7 +317,9 @@ class VideoViewerController internal constructor(
             override fun onReady(durationMillis: Long, isPlaying: Boolean) {
                 playbackReady = true
                 playbackIsPlaying = isPlaying
+                soundChanged()
                 playbackDurationMillis = durationMillis.coerceAtLeast(0)
+                damagedStretches.onReady(engine.currentPositionMillis())
                 updateReady(durationMillis, isPlaying)
                 if (refreshPending) {
                     refreshPending = false
@@ -215,6 +328,7 @@ class VideoViewerController internal constructor(
             }
             override fun onPlayingChanged(isPlaying: Boolean, durationMillis: Long) {
                 playbackIsPlaying = isPlaying
+                soundChanged()
                 playbackDurationMillis = durationMillis.coerceAtLeast(0)
                 updateReady(durationMillis, isPlaying)
             }
@@ -222,7 +336,13 @@ class VideoViewerController internal constructor(
                 playbackAspectRatio = aspectRatio.takeIf { it.isFinite() && it > 0f }
                 if (playbackReady) updateReady(playbackDurationMillis, playbackIsPlaying)
             }
-            override fun onFailure(errorCode: Int, unsupported: Boolean) {
+            override fun onWaitingChanged(waiting: Boolean) {
+                mutableWaiting.value = waiting
+            }
+            override fun onBufferingChanged(buffering: Boolean) {
+                stuckOnServer.value = buffering && activeUri?.let(isServerVideo) == true
+            }
+            override fun onFailure(errorCode: Int, unsupported: Boolean, damaged: Boolean, durationMillis: Long) {
                 val uri = activeUri ?: return
                 if (backgroundAudio) {
                     // A recovery rebuilds the player, which the media session still wraps; end the
@@ -231,10 +351,30 @@ class VideoViewerController internal constructor(
                     playbackIsPlaying = false
                     endBackgroundAudio()
                 }
+                // Whatever comes next, a new try or the final message, is a new wait.
+                stuckOnServer.value = false
                 if (recover(uri, errorCode)) return
-                mutableState.value = VideoViewerState.Failure(uri, unsupported, errorCode)
+                if (damaged && skipDamaged(durationMillis)) {
+                    playbackReady = false
+                    return
+                }
+                // Media3 numbers 2000 to 2999 are reading errors.
+                val lost = !damaged && errorCode in 2000..2999 && isServerGone(uri)
+                if (lost) {
+                    lostAtMillis = engine.currentPositionMillis()
+                    lostWhilePlaying = engine.wantsToPlay() ?: playbackIsPlaying
+                }
+                mutableState.value = VideoViewerState.Failure(uri, unsupported, errorCode, lost)
             }
+            override fun onPictureFrozen(goodUntilMillis: Long, durationMillis: Long) {
+                // With nowhere left to jump the sound simply goes on.
+                if (activeUri != null && !scrubbing && !backgroundAudio) skipDamaged(durationMillis, goodUntilMillis)
+            }
+            override fun onRestarted() = damagedStretches.reset()
             override fun onEnded() {
+                atEnd = true
+                // Otherwise it plays on by itself as soon as someone moves back, and a short video is over again at once.
+                if (!scrubbing) engine.pause()
                 onPlaybackEnded?.invoke()
             }
             override fun onFirstFrameRendered() {
@@ -268,6 +408,7 @@ class VideoViewerController internal constructor(
         check(!released)
         endScrubbing()
         engine.stopAndClear()
+        stuckOnServer.value = false
         activeUri = uri
         activePoster = poster
         muted = startMuted
@@ -280,6 +421,7 @@ class VideoViewerController internal constructor(
         usedSoftwareDecoder = false
         firstFrameRendered = false
         recoveries = 0
+        damagedStretches.reset()
         externalSubtitleCount = 0
         resetTracks()
         // The region belongs to one viewing, so the next video starts without one.
@@ -304,7 +446,8 @@ class VideoViewerController internal constructor(
         if (released || recoveries >= VideoPlaybackRecovery.MaxRecoveries) return false
         val next = VideoPlaybackRecovery.next(pipeline, errorCode) ?: return false
         val position = engine.currentPositionMillis()
-        val wasPlaying = playbackIsPlaying
+        // An error already stopped it, so whether it is playing right now says nothing.
+        val wasPlaying = engine.wantsToPlay() ?: playbackIsPlaying
         if (!engine.rebuild(next)) return false
         recoveries++
         pipeline = next
@@ -326,6 +469,15 @@ class VideoViewerController internal constructor(
         return true
     }
 
+    /** Jumps over a stretch that cannot be played. Returns false when there is nowhere left to go. */
+    private fun skipDamaged(durationMillis: Long, goodUntilMillis: Long? = null): Boolean {
+        if (released) return false
+        val position = engine.currentPositionMillis()
+        val duration = durationMillis.takeIf { it > 0 } ?: playbackDurationMillis
+        val target = damagedStretches.next(position, duration, goodUntilMillis ?: position) ?: return false
+        return engine.skipTo(target)
+    }
+
     // UI callbacks from a previous composition can still fire after the viewer moved to another file,
     // so commands on a released controller are ignored.
     @MainThread fun play() { if (!released) engine.play() }
@@ -342,6 +494,7 @@ class VideoViewerController internal constructor(
         if (released || !scrubbing) return
         scrubbing = false
         engine.setScrubbingModeEnabled(false)
+        if (atEnd) engine.pause()
     }
     @MainThread
     fun setLooping(enabled: Boolean) {
@@ -384,11 +537,25 @@ class VideoViewerController internal constructor(
         mutableState.value = ready.copy(abLoop = next)
     }
     @MainThread fun currentPositionMillis(): Long = if (released) 0 else engine.currentPositionMillis()
+
+    /** Up to where a video of a server is loaded; null for one of the device, which is all here. */
+    @MainThread fun loadedMillis(): Long? = if (released) null else engine.loadedMillis()
+
+    /** Always for a video of the device. On a server, once all of it is loaded or when the server is much faster than it. */
+    @MainThread fun hasServerToSpare(): Boolean = !released && engine.hasServerToSpare()
+
+    /** The audio player and a video that is heard take turns. */
+    private fun soundChanged() {
+        if (playbackIsPlaying && !muted && !released) PlayingSound.videoStarted(this) { pause() }
+        else PlayingSound.videoStopped(this)
+    }
+
     @MainThread
     fun mute() {
         if (released || muted) return
         muted = true
         engine.setVolume(0f)
+        soundChanged()
         val ready = mutableState.value as? VideoViewerState.Ready ?: return
         mutableState.value = ready.copy(isMuted = true)
     }
@@ -396,11 +563,18 @@ class VideoViewerController internal constructor(
     fun unmute() {
         if (released || !muted) return
         muted = false
+        soundChanged()
         engine.setVolume(1f)
         val ready = mutableState.value as? VideoViewerState.Ready ?: return
         mutableState.value = ready.copy(isMuted = false)
     }
-    @MainThread fun seekTo(positionMillis: Long) { if (!released) engine.seekTo(positionMillis.coerceAtLeast(0)) }
+    @MainThread
+    fun seekTo(positionMillis: Long) {
+        if (released) return
+        atEnd = false
+        damagedStretches.reset()
+        engine.seekTo(positionMillis.coerceAtLeast(0))
+    }
     @MainThread fun setVolume(volume: Float) { if (!released) engine.setVolume(volume.coerceIn(0f, 1f)) }
     @MainThread fun setPlaybackSpeed(speed: Float) {
         if (released) return
@@ -442,7 +616,15 @@ class VideoViewerController internal constructor(
     fun addSubtitleFile(uri: Uri, displayName: String, mimeType: String, language: String?, show: Boolean) {
         if (released || activeUri == null) return
         val id = "external:${externalSubtitleCount++}"
-        if (show) pendingTextId = id else textPreferenceApplied = false
+        // The player reloads the video to add the file and forgets which tracks were chosen. The video's own
+        // tracks keep their order, with added files after them, so the choices can be found again by position.
+        pendingAudioIndex = tracks.audio.indexOfFirst { it.selected }.takeIf { it >= 0 } ?: pendingAudioIndex
+        if (show) {
+            pendingTextId = id
+        } else {
+            val shown = tracks.text.indexOfFirst { it.selected }
+            if (shown >= 0) pendingTextIndex = shown else textPreferenceApplied = false
+        }
         engine.addSubtitle(ExternalSubtitle(uri, id, displayName, language, mimeType))
     }
 
@@ -451,13 +633,28 @@ class VideoViewerController internal constructor(
         audioPreferenceApplied = false
         textPreferenceApplied = false
         pendingTextId = null
+        pendingTextIndex = null
+        pendingAudioIndex = null
         mutableCues.value = emptyList()
     }
 
     /** Switches to the saved language once per video, without touching what the user picks afterwards. */
     private fun applyTrackPreferences() {
+        pendingAudioIndex?.let { index ->
+            val chosen = tracks.audio.getOrNull(index) ?: return@let
+            pendingAudioIndex = null
+            audioPreferenceApplied = true
+            if (!chosen.selected) engine.selectAudioTrack(chosen)
+        }
+        pendingTextIndex?.let { index ->
+            val shown = tracks.text.getOrNull(index) ?: return@let
+            pendingTextIndex = null
+            if (!shown.selected) engine.selectTextTrack(shown)
+        }
         pendingTextId?.let { id ->
-            val added = tracks.text.firstOrNull { it.id == id } ?: return@let
+            // Joining files to a video puts the file's position in front of the id ("1:external:0").
+            val added = tracks.text.firstOrNull { it.id == id || it.id.endsWith(":$id") } ?: return@let
+            pendingTextIndex = null
             pendingTextId = null
             textPreferenceApplied = true
             engine.selectTextTrack(added)
@@ -484,6 +681,7 @@ class VideoViewerController internal constructor(
     fun seekBy(deltaMillis: Long) {
         if (released) return
         val maximum = playbackDurationMillis.takeIf { it > 0 } ?: Long.MAX_VALUE
+        damagedStretches.reset()
         engine.seekTo((engine.currentPositionMillis() + deltaMillis).coerceIn(0L, maximum))
     }
     /** True while the player belongs to the background media session (see [BackgroundAudio]). */
@@ -595,6 +793,7 @@ class VideoViewerController internal constructor(
             BackgroundAudio.release(this)
         }
         released = true
+        PlayingSound.videoStopped(this)
         activeUri = null
         activePoster = null
         playbackReady = false
@@ -607,6 +806,8 @@ class VideoViewerController internal constructor(
         engine.listener = null
         engine.stopAndClear()
         engine.release()
+        mutableWaiting.value = false
+        stuckOnServer.value = false
         mutableState.value = VideoViewerState.Released
     }
 
@@ -678,6 +879,22 @@ private class Media3VideoEngine(
     private var abLoop = AbLoop.None
     private var abLoopMessage: androidx.media3.exoplayer.PlayerMessage? = null
     @Volatile private var lastRenderedFrameUs = C.TIME_UNSET
+    @Volatile var repair: Pair<Uri, RepairPlayback>? = null
+    private val serverMeter = ServerVideoMeter()
+    private var loadControl: ServerVideoLoadControl? = null
+    /** Where to jump once the video is loaded again: only then does the player know where its key frames are. */
+    private var pendingSkipMillis: Long? = null
+    private val pictureWatch = FrozenPictureWatch()
+    private var checkingMissedFrames = false
+    private var frozenReportedFor = -1
+    private var missedFramesCheckedAt = C.TIME_UNSET
+    private val pictureCheck = object : Runnable {
+        override fun run() {
+            if (!player.isPlaying) return
+            checkPicture()
+            mainHandler.postDelayed(this, PictureCheckMillis)
+        }
+    }
     private var player = createPlayer()
 
     private fun createPlayer(): ExoPlayer = ExoPlayer.Builder(
@@ -685,7 +902,12 @@ private class Media3VideoEngine(
         LegacyRenderersFactory(context)
             .setMediaCodecSelector(decoderSelector)
             .setEnableDecoderFallback(true),
-    ).setMediaSourceFactory(LegacyMediaSourceFactory.create(context))
+    ).setMediaSourceFactory(LegacyMediaSourceFactory.create(
+        OwnVideoDataSource.Factory(context, serverMeter) { uri ->
+            repair?.takeIf { it.first == uri }?.second?.open() ?: context.ownVideo(uri)
+        },
+    ))
+        .setLoadControl(ServerVideoLoadControl(serverMeter).also { loadControl = it })
         // Audio focus is only taken while the background session owns the player, so a muted or
         // autoplaying clip in the viewer never interrupts the user's music.
         .setAudioAttributes(MovieAudioAttributes, false)
@@ -694,6 +916,7 @@ private class Media3VideoEngine(
 
     override fun rebuild(pipeline: VideoPipeline): Boolean {
         val previous = player
+        forgetPlayback()
         previous.stop()
         previous.clearVideoSurface()
         previous.release()
@@ -732,13 +955,36 @@ private class Media3VideoEngine(
                         // B sat at the very end of the media, where no position message fires.
                         player.seekTo(start)
                         player.play()
+                        listener?.onRestarted()
                     } else {
                         listener?.onEnded()
                     }
                 }
             }
 
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (this@Media3VideoEngine.player === player && events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
+                    listener?.onWaitingChanged(player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+                    listener?.onBufferingChanged(player.playbackState == Player.STATE_BUFFERING)
+                }
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (this@Media3VideoEngine.player !== player) return
+                pictureWatch.reset()
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) listener?.onRestarted()
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (this@Media3VideoEngine.player === player) {
+                    mainHandler.removeCallbacks(pictureCheck)
+                    pictureWatch.reset()
+                    if (isPlaying) mainHandler.postDelayed(pictureCheck, PictureCheckMillis)
+                }
                 listener?.onPlayingChanged(isPlaying, player.duration.coerceAtLeast(0))
             }
 
@@ -759,6 +1005,10 @@ private class Media3VideoEngine(
             override fun onTracksChanged(tracks: Tracks) {
                 if (this@Media3VideoEngine.player !== player) return
                 this@Media3VideoEngine.tracks = tracks
+                pendingSkipMillis?.takeIf { !tracks.isEmpty && player.playbackState != Player.STATE_IDLE }?.let { target ->
+                    pendingSkipMillis = null
+                    seekToKeyFrame(target)
+                }
                 listener?.onTracksChanged(mapTracks(tracks, player))
             }
 
@@ -774,8 +1024,12 @@ private class Media3VideoEngine(
                 // Posted: recovery may release this very player, which must not happen while it
                 // is still dispatching its own listener callbacks.
                 val unsupported = error.errorCode in UnsupportedErrorCodes
+                val damaged = DamagedStretches.causedBy(error.errorCode, error.cause, serverMeter.videoBytes > 0)
                 mainHandler.post {
-                    if (this@Media3VideoEngine.player === player) listener?.onFailure(error.errorCode, unsupported)
+                    // The error is gone when another video was loaded in the meantime.
+                    if (this@Media3VideoEngine.player === player && player.playerError === error) {
+                        listener?.onFailure(error.errorCode, unsupported, damaged, player.duration.coerceAtLeast(0))
+                    }
                 }
             }
         })
@@ -797,13 +1051,35 @@ private class Media3VideoEngine(
                 }
                 listener?.onDecoderChanged(decoderName, softwareOnly)
             }
+
+            // Whether a video is shown in HDR depends on these, and they tell a file of a server from the same one here.
+            override fun onVideoInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: androidx.media3.common.Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
+            ) {
+                android.util.Log.i(
+                    "VideoPlayback",
+                    "format ${format.sampleMimeType} ${format.codecs} ${format.width}x${format.height} color ${format.colorInfo} " +
+                        "effects ${pipeline.videoEffects} mirror ${mirror != null} server ${serverMeter.videoBytes > 0}",
+                )
+            }
         })
     }
 
     override fun setMedia(uri: Uri) {
         lastRenderedFrameUs = C.TIME_UNSET
+        forgetPlayback()
         mediaUri = uri
+        serverMeter.reset()
+        loadControl?.reset()
         player.setMediaItem(mediaItem(uri))
+    }
+
+    override fun hasServerToSpare(): Boolean {
+        val loaded = loadedMillis() ?: return true
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return false
+        return loaded >= duration - 500 || serverMeter.isFasterThan(duration)
     }
 
     private var mediaUri: Uri? = null
@@ -869,19 +1145,104 @@ private class Media3VideoEngine(
     override fun addSubtitle(subtitle: ExternalSubtitle) {
         val uri = mediaUri ?: return
         externalSubtitles += subtitle
-        val position = player.currentPosition.coerceAtLeast(0)
+        val position = if (isAtEnd()) 0L else player.currentPosition.coerceAtLeast(0)
         player.setMediaItem(mediaItem(uri), position)
         player.prepare()
     }
     override fun prepare() = player.prepare()
     override fun play() {
-        if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+        if (isAtEnd()) player.seekToDefaultPosition()
         player.play()
     }
+
+    /**
+     * The video finished. Coming back to the app seeks again to the last frame, and the player then reports
+     * itself as ready instead of ended, so the position counts too.
+     */
+    private fun isAtEnd(): Boolean = player.playbackState == Player.STATE_ENDED ||
+        (player.duration != C.TIME_UNSET && player.duration > 0 && player.currentPosition >= player.duration)
     override fun pause() = player.pause()
     override fun setScrubbingModeEnabled(enabled: Boolean) = player.setScrubbingModeEnabled(enabled)
-    override fun seekTo(positionMillis: Long) = player.seekTo(positionMillis)
+    override fun seekTo(positionMillis: Long) {
+        pendingSkipMillis = null
+        player.seekTo(positionMillis)
+    }
+    override fun wantsToPlay(): Boolean = player.playWhenReady
+
+    override fun skipTo(positionMillis: Long): Boolean {
+        // A video without an index goes back to its start on every seek.
+        if (!player.isCurrentMediaItemSeekable) return false
+        android.util.Log.w("VideoPlayback", "skipping a damaged stretch at ${player.currentPosition} to ${positionMillis} ms")
+        if (player.playbackState == Player.STATE_IDLE) {
+            pendingSkipMillis = positionMillis
+            player.seekTo(positionMillis)
+            player.prepare()
+        } else {
+            seekToKeyFrame(positionMillis)
+        }
+        return true
+    }
+
+    /** Decoding starts at the key frame itself, so nothing before it is read. Later seeks are exact again. */
+    private fun seekToKeyFrame(positionMillis: Long) {
+        player.setSeekParameters(SeekParameters.NEXT_SYNC)
+        player.seekTo(positionMillis)
+        player.setSeekParameters(SeekParameters.EXACT)
+    }
+
+    /** Stops everything that belongs to the video that was playing. */
+    private fun forgetPlayback() {
+        pendingSkipMillis = null
+        missedFramesCheckedAt = C.TIME_UNSET
+        mainHandler.removeCallbacks(pictureCheck)
+        pictureWatch.reset()
+    }
+
+    private fun hasVisibleOutput(): Boolean = mirror != null || textureView?.isAvailable == true ||
+        surfaceView?.holder?.surface?.isValid == true
+
+    private fun checkPicture() {
+        val counters = player.videoDecoderCounters
+        if (counters == null || counters.decoderInitCount <= counters.decoderReleaseCount || !hasVisibleOutput()) {
+            pictureWatch.reset()
+            return
+        }
+        counters.ensureUpdated()
+        val position = player.currentPosition
+        val outputs = counters.renderedOutputBufferCount + counters.skippedOutputBufferCount + counters.droppedBufferCount
+        when (pictureWatch.check(android.os.SystemClock.elapsedRealtime(), position, counters.queuedInputBufferCount, outputs)) {
+            FrozenPictureWatch.Verdict.Fine -> Unit
+            FrozenPictureWatch.Verdict.Frozen -> reportFrozen()
+            FrozenPictureWatch.Verdict.Suspect -> lookForMissedFrames(position)
+        }
+    }
+
+    private fun reportFrozen() {
+        if (frozenReportedFor == pictureWatch.generation) return
+        frozenReportedFor = pictureWatch.generation
+        listener?.onPictureFrozen(pictureWatch.goodUntilMillis, player.duration.coerceAtLeast(0))
+    }
+
+    /** Reads the file apart from the player, never one of a server: that would take the connection from it. */
+    private fun lookForMissedFrames(position: Long) {
+        val uri = mediaUri ?: return
+        val generation = pictureWatch.generation
+        if (checkingMissedFrames || frozenReportedFor == generation || serverMeter.videoBytes > 0) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (missedFramesCheckedAt != C.TIME_UNSET && now - missedFramesCheckedAt < MissedFramesEveryMillis) return
+        missedFramesCheckedAt = now
+        checkingMissedFrames = true
+        val from = pictureWatch.goodUntilMillis
+        kotlin.concurrent.thread(name = "missed-frames", isDaemon = true) {
+            val missed = MissedFrames.exist(context, uri, from, position)
+            mainHandler.post {
+                checkingMissedFrames = false
+                if (missed && pictureWatch.generation == generation) reportFrozen()
+            }
+        }
+    }
     override fun stopAndClear() {
+        forgetPlayback()
         player.stop()
         player.clearMediaItems()
         externalSubtitles.clear()
@@ -894,6 +1255,7 @@ private class Media3VideoEngine(
             .build()
     }
     override fun release() {
+        forgetPlayback()
         player.release()
         val renderer = mirror ?: return
         unhookPrimary()
@@ -1045,7 +1407,10 @@ private class Media3VideoEngine(
         val start = abLoop.startMillis ?: return
         val end = abLoop.endMillis ?: return
         val current = player
-        abLoopMessage = current.createMessage { _, _ -> current.seekTo(start) }
+        abLoopMessage = current.createMessage { _, _ ->
+            current.seekTo(start)
+            listener?.onRestarted()
+        }
             .setLooper(android.os.Looper.getMainLooper())
             .setPosition(end)
             .setDeleteAfterDelivery(false)
@@ -1055,12 +1420,16 @@ private class Media3VideoEngine(
         if (pipeline.videoEffects) player.setVideoEffects(effects)
     }
     override fun currentPositionMillis(): Long = player.currentPosition.coerceAtLeast(0)
+    override fun loadedMillis(): Long? = player.bufferedPosition.coerceAtLeast(0).takeIf { serverMeter.videoBytes > 0 }
     override fun lastRenderedFrameMillis(): Long? =
         lastRenderedFrameUs.takeIf { it != C.TIME_UNSET && it >= 0 }?.let { it / 1_000 }
 
     private companion object {
         /** Output key of the on-screen SurfaceView while mirroring. */
         val PrimaryOutputKey = Any()
+
+        const val PictureCheckMillis = 1_000L
+        const val MissedFramesEveryMillis = 5_000L
 
         val UnsupportedErrorCodes = setOf(
             PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,

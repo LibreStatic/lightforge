@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_view_separate">Dossiers séparés des photos</string>
+    <string name="remote_view_folder">Dossier %1$s</string>
+    <!-- The parameter is a time in the past as Android writes it, such as "3 min. ago". -->
+    <string name="remote_view_updated">Mis à jour %1$s</string>
+    <string name="remote_view_updated_now">Mis à jour à l’instant</string>
+    <string name="remote_view_updating">Mise à jour…</string>
+    <string name="remote_view_reading">Lecture du dossier</string>
+    <string name="remote_view_opening">Ouverture du dossier</string>
+    <string name="remote_view_nothing_new">Rien de nouveau</string>
+    <plurals name="remote_view_new_items">
+        <item quantity="one">%,d nouvel élément</item>
+        <item quantity="many">%,d nouveaux éléments</item>
+        <item quantity="other">%,d nouveaux éléments</item>
+    </plurals>
+    <plurals name="remote_view_folders">
+        <item quantity="one">%,d dossier</item>
+        <item quantity="many">%,d dossiers</item>
+        <item quantity="other">%,d dossiers</item>
+    </plurals>
+    <string name="remote_mode_all_files_here">Tous les fichiers de ce dossier</string>
+    <string name="remote_other_files">Garder les autres fichiers dans les dossiers</string>
+    <string name="remote_other_files_help">Un fichier dont le nom n’est pas clair garde sa place pendant que l’appli regarde ce que c’est. Si ce n’est ni une photo ni une vidéo, il disparaît de l’écran. Avec cette option, il reste, avec une icône de document.</string>
+    <string name="remote_other_file">Fichier qui n’est ni une photo ni une vidéo : %1$s</string>
+    <string name="remote_checking_file">Vérification de ce fichier : %1$s</string>
+    <string name="remote_sort_taken_newest">Date de prise de vue, plus récents d’abord</string>
+    <string name="remote_sort_taken_oldest">Date de prise de vue, plus anciens d’abord</string>
+    <string name="remote_folder_actions">Actions pour %1$s</string>
+    <plurals name="remote_folder_arriving">
+        <item quantity="one">Lecture d’un gros dossier : %1$d fichier pour l’instant.</item>
+        <item quantity="many">Lecture d’un gros dossier : %1$d de fichiers pour l’instant.</item>
+        <item quantity="other">Lecture d’un gros dossier : %1$d fichiers pour l’instant.</item>
+    </plurals>
+    <plurals name="remote_folder_arriving_unsorted">
+        <item quantity="one">Lecture d’un gros dossier : %1$d fichier pour l’instant. Ils s’affichent comme le serveur les envoie et seront triés à la fin.</item>
+        <item quantity="many">Lecture d’un gros dossier : %1$d de fichiers pour l’instant. Ils s’affichent comme le serveur les envoie et seront triés à la fin.</item>
+        <item quantity="other">Lecture d’un gros dossier : %1$d fichiers pour l’instant. Ils s’affichent comme le serveur les envoie et seront triés à la fin.</item>
+    </plurals>
+    <string name="remote_together_open">Voir tous les albums ensemble</string>
+    <string name="remote_together_title">Tous vos serveurs</string>
+    <string name="remote_together_settings">Réglages de vos serveurs</string>
+    <plurals name="remote_together_albums">
+        <item quantity="one">%1$d album sur votre serveur</item>
+        <item quantity="many">%1$d albums sur vos serveurs</item>
+        <item quantity="other">%1$d albums sur vos serveurs</item>
+    </plurals>
+    <string name="remote_audio_only_title">Il n’y a que de l’audio ici</string>
+    <string name="remote_audio_only_body">Ce dossier ne contient ni photos ni vidéos.</string>
+    <string name="remote_audio_only_action">Afficher l’audio</string>
+    <string name="remote_together_full">Ces albums contiennent plus de photos et de vidéos que ce qui peut être affiché à la fois. Vous en voyez %1$,d.</string>
+    <string name="remote_sort_short_taken">Date de prise de vue</string>
+    <string name="remote_sort_short_changed">Date de modification</string>
+    <string name="remote_sort_short_size">Taille</string>
+    <string name="remote_sort_short_folder">Dossier</string>
+    <string name="remote_sort_short_random">Au hasard</string>
+</resources>

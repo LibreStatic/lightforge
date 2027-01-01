@@ -1,6 +1,7 @@
 <resources>
     <string name="video_duration_description">Vidéo, durée %1$s</string>
     <string name="video_duration_pending_description">Vidéo, lecture de la durée</string>
+    <string name="video_start_arriving_description">préparation de la lecture</string>
     <string name="media_tile_archived">Archivé</string>
     <string name="media_tile_favorite_description">Favori</string>
     <string name="media_tile_file_type_description">Type de fichier %1$s</string>
@@ -15,6 +16,10 @@
     <string name="media_tile_action_select">Sélectionner</string>
     <string name="media_tile_action_deselect">Désélectionner</string>
     <string name="media_tile_action_open">Ouvrir</string>
+    <string name="media_tile_show_details">Afficher les détails</string>
+    <string name="media_tile_whole">Afficher les photos entières</string>
+    <string name="media_tile_whole_supporting">Rien n’est coupé. Les photos qui ne sont pas carrées laissent un espace vide autour.</string>
+    <string name="media_tile_broken">Impossible d’afficher ce fichier</string>
     <!-- Media editors -->
     <string name="editor_slider_reset">Réinitialiser %1$s</string>
     <string name="editor_zoom_reset">Réinitialiser le zoom</string>
@@ -31,4 +36,5 @@
     <string name="media_editor_resize_panels">Redimensionner les panneaux d’aperçu et de montage</string>
     <string name="media_editor_show_all_controls">Afficher toutes les commandes</string>
     <string name="media_editor_restore_split">Rétablir la taille précédente</string>
+    <string name="media_tile_on_server">Sur votre serveur</string>
 </resources>

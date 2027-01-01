@@ -162,7 +162,7 @@ class ExternalVideoExportAccessAppDeviceTest {
                 try {
                     check(callbackSeen.compareAndSet(false, true)) { "Publication observer invoked more than once" }
                     check(job.inputUri == uri.toString())
-                    val expected = File(context.cacheDir, "video-export-${job.id}.mp4")
+                    val expected = File(context.noBackupFilesDir, "pending-work/video-${job.id}/parts/result.mp4")
                     check(file.canonicalFile == expected.canonicalFile && file.isFile && file.length() in 1L..33_554_432L)
                     val renderHash = withContext(Dispatchers.IO) {
                         file.inputStream().use { input ->

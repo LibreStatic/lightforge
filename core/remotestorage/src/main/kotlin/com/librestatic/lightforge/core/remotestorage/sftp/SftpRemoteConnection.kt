@@ -22,12 +22,20 @@ internal class SftpRemoteConnection(
     override val identity: String,
     private val owner: SftpRemoteConnection? = null,
 ) : RemoteManagedConnection {
-    private var publicationVerified = false
+    private var publication: Publication? = null
     private var closed = false
     private val probeResiduals = mutableSetOf<String>()
     override val residualNames: List<String> get() = probeResiduals.toList()
     override val capabilities: RemoteCapabilities
-        get() = RemoteCapabilities(publicationVerified, encrypted = true, signed = true)
+        get() = RemoteCapabilities(publication != null, encrypted = true, signed = true)
+
+    /** How a finished file gets its final name without ever replacing another one. */
+    private enum class Publication {
+        Hardlink,
+
+        /** OpenSSH before 5.7 has no hard links to ask for, but its rename makes one: it fails when the name is taken. */
+        Rename,
+    }
 
     private fun check() {
         cancellation.check()
@@ -38,7 +46,7 @@ internal class SftpRemoteConnection(
         check()
         return try { block() } catch (error: Exception) {
             cancellation.check()
-            throw sftpFailure(error)
+            throw sftpFailure(error) { sftpIsFull(sftp, root) }
         }
     }
 
@@ -86,8 +94,9 @@ internal class SftpRemoteConnection(
         val entry = stat(name) ?: throw RemoteStorageException(RemoteFailure.NOT_FOUND)
         if (!entry.regularFile || offset > entry.size) throw RemoteStorageException(RemoteFailure.INVALID_PATH)
         val handle = sftp.open(SftpPaths.child(root, name), EnumSet.of(OpenMode.READ))
+        // Asks for the pieces ahead of time: one request at a time would crawl over Wi-Fi.
+        val ahead = handle.ReadAheadRemoteFileInputStream(Ahead, offset, entry.size - offset)
         object : InputStream() {
-            var position = offset
             var ended = false
             override fun read(): Int {
                 val one = ByteArray(1)
@@ -97,9 +106,8 @@ internal class SftpRemoteConnection(
                 require(start >= 0 && length >= 0 && start <= bytes.size - length)
                 if (ended) throw RemoteStorageException(RemoteFailure.CONNECTION)
                 if (length == 0) return@operation 0
-                val count = handle.read(position, bytes, start, minOf(length, 32_768))
-                if (count > 0) position = Math.addExact(position, count.toLong())
-                count
+                check()
+                ahead.read(bytes, start, minOf(length, Piece))
             }
             override fun close() {
                 if (!ended) { ended = true; handle.close() }
@@ -119,8 +127,9 @@ internal class SftpRemoteConnection(
             if (runCatching { sftp.lstat(path) }.isSuccess) throw RemoteStorageException(RemoteFailure.ALREADY_EXISTS)
             throw error
         }
+        // Several pieces travel at once; what the server answered to each one is checked in flush and close.
+        val pieces = handle.RemoteFileOutputStream(0, Ahead)
         object : OutputStream() {
-            var position = 0L
             var ended = false
             override fun write(value: Int) = write(byteArrayOf(value.toByte()), 0, 1)
             override fun write(bytes: ByteArray, start: Int, length: Int) = operation {
@@ -130,25 +139,56 @@ internal class SftpRemoteConnection(
                 val end = start + length
                 while (at < end) {
                     check()
-                    val count = minOf(32_768, end - at)
-                    handle.write(position, bytes, at, count)
-                    position = Math.addExact(position, count.toLong())
+                    val count = minOf(Piece, end - at)
+                    pieces.write(bytes, at, count)
                     at += count
                 }
             }
+            override fun flush() = operation { pieces.flush() }
             override fun close() {
-                if (!ended) { ended = true; handle.close() }
+                if (ended) return
+                ended = true
+                operation { handle.use { pieces.flush() } }
             }
         }
     }
 
     override fun publishNoReplace(staging: String, destination: String, expected: RemoteDigest) = operation {
-        if (!publicationVerified) throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
+        val how = publication ?: throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
         require(staging != destination)
         verifyDigest(staging, expected)
-        hardlink(staging, destination)
+        give(how, staging, destination)
         verifyDigest(destination, expected)
-        // Deliberately preserve staging. A lost response never causes deletion of either data copy.
+        if (how == Publication.Hardlink) discardPublishedStaging(staging, expected)
+    }
+
+    private fun give(how: Publication, staging: String, destination: String) =
+        when (how) {
+            Publication.Hardlink -> hardlink(staging, destination)
+            Publication.Rename -> rename(staging, destination)
+        }
+
+    /** The plain rename of the protocol, never the one that replaces. */
+    private fun rename(staging: String, destination: String) {
+        val target = SftpPaths.child(root, destination)
+        verifyRoot()
+        try {
+            sftp.rename(SftpPaths.child(root, staging), target, emptySet<RenameFlags>())
+        } catch (error: SFTPException) {
+            if (runCatching { sftp.lstat(target) }.isSuccess) throw RemoteStorageException(RemoteFailure.ALREADY_EXISTS)
+            throw error
+        }
+    }
+
+    /**
+     * Removes the second name of a file whose published name was just read back in full. Any failure before
+     * that point keeps both names. The archive is already safe here, so a failed removal is not an error.
+     */
+    private fun discardPublishedStaging(staging: String, expected: RemoteDigest) {
+        runCatching {
+            val entry = stat(staging) ?: return
+            if (entry.regularFile && entry.size == expected.size) sftp.rm(SftpPaths.child(root, staging))
+        }
     }
 
     private fun hardlink(staging: String, destination: String) {
@@ -167,7 +207,12 @@ internal class SftpRemoteConnection(
 
     internal fun probePublication() {
         val engine = sftp.sftpEngine
-        if (engine.getServerExtensionData("hardlink", "openssh.com") != "1") return
+        val how = when {
+            engine.getServerExtensionData("hardlink", "openssh.com") == "1" -> Publication.Hardlink
+            // Other servers may look first and rename later, which is not the same promise.
+            ssh.transport.serverVersion.orEmpty().startsWith("OpenSSH_") -> Publication.Rename
+            else -> return
+        }
         val id = UUID.randomUUID().toString()
         val staging = ".lightforge-sftp-probe-$id.part"
         val collision = ".lightforge-sftp-probe-$id.collision"
@@ -190,15 +235,20 @@ internal class SftpRemoteConnection(
             verifyDigest(collision, sentinel)
             val exclusiveFailed = runCatching { createExclusive(collision).use { } }.isFailure
             verifyDigest(collision, sentinel)
-            val collisionFailed = runCatching { hardlink(staging, collision) }.isFailure
+            val collisionFailed = runCatching { give(how, staging, collision) }.isFailure
             verifyDigest(collision, sentinel)
             verifyDigest(staging, expected)
             if (!exclusiveFailed || !collisionFailed) throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
             probeResiduals += destination
-            hardlink(staging, destination)
+            give(how, staging, destination)
             owned[destination] = expected
             verifyDigest(destination, expected)
-            publicationVerified = true
+            if (how == Publication.Rename) {
+                if (stat(staging) != null) throw RemoteStorageException(RemoteFailure.UNSUPPORTED)
+                owned -= staging
+                probeResiduals -= staging
+            }
+            publication = how
         } catch (error: Exception) {
             failure = if (runCatching { cancellation.check() }.isFailure)
                 RemoteFailure.CANCELLED else sftpFailure(error).failure
@@ -211,6 +261,8 @@ internal class SftpRemoteConnection(
                     if (stat(name) == null) probeResiduals -= name
                 }
             }
+            // A name is written down before its file is made, and a full server may never make it. Nothing is removed here.
+            for (name in probeResiduals.toList()) runCatching { if (stat(name) == null) probeResiduals -= name }
             bytes.fill(0)
             other.fill(0)
         }
@@ -257,7 +309,7 @@ internal class SftpRemoteConnection(
         }
         SftpRemoteConnection(ssh, sftp, sockets, cancellation, path, identity, this).also {
             it.verifyRoot()
-            it.publicationVerified = publicationVerified
+            it.publication = publication
         }
     }
 
@@ -280,6 +332,9 @@ internal class SftpRemoteConnection(
     }
 
     companion object {
+        private const val Piece = 32_768
+        private const val Ahead = 16
+
         private fun remoteEntry(name: String, attrs: FileAttributes): RemoteEntry {
             if (!attrs.has(FileAttributes.Flag.SIZE) || attrs.size < 0) throw RemoteStorageException(RemoteFailure.CONFLICT)
             return RemoteEntry(name, attrs.size, Math.multiplyExact(attrs.mtime, 1000), attrs.type == FileMode.Type.REGULAR)

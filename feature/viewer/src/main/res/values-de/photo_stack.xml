@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_stack_main_photo">Hauptfoto</string>
+    <string name="photo_stack_options">Hauptfoto ändern oder Stapel bearbeiten</string>
+    <string name="photo_stack_position">Foto %1$d von %2$d</string>
+    <string name="photo_stack_position_main">Hauptfoto, %1$d von %2$d</string>
+    <string name="photo_stack_set_main">Als Hauptfoto festlegen</string>
+    <string name="photo_stack_keep_only">Dieses behalten, Rest löschen</string>
+    <string name="photo_stack_remove">Aus Stapel entfernen</string>
+    <string name="photo_stack_ungroup">Stapel auflösen</string>
+    <string name="photo_stack_select_several">Mehrere auswählen</string>
+    <string name="photo_stack_manage">Stapel verwalten</string>
+    <string name="photo_stack_keep_only_body">Das Foto, das du gerade ansiehst, bleibt, wo es ist. Die anderen kannst du aus dem Papierkorb zurückholen.</string>
+    <string name="photo_stack_keep_only_confirm">In den Papierkorb</string>
+    <string name="photo_stack_main_changed">Hauptfoto geändert</string>
+    <string name="photo_stack_removed">Foto aus dem Stapel entfernt</string>
+    <string name="photo_stack_ungrouped">Die Fotos sind nicht mehr gestapelt</string>
+    <string name="photo_stack_view">Ansehen</string>
+    <string name="photo_stack_undo">Rückgängig</string>
+    <string name="photo_stack_failed">Das hat nicht geklappt. Vielleicht hat sich der Stapel geändert. Versuche es noch einmal.</string>
+    <string name="photo_stack_unavailable">Diese Fotos sind gerade nicht verfügbar.</string>
+    <string name="photo_stack_select_title">Fotos in diesem Stapel</string>
+    <plurals name="photo_stack_keep_only_title">
+        <item quantity="one">%1$d Foto in den Papierkorb verschieben?</item>
+        <item quantity="other">%1$d Fotos in den Papierkorb verschieben?</item>
+    </plurals>
+    <plurals name="photo_stack_created">
+        <item quantity="one">%1$d Foto gestapelt</item>
+        <item quantity="other">%1$d Fotos gestapelt</item>
+    </plurals>
+</resources>

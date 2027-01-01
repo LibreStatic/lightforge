@@ -152,7 +152,7 @@ class PrivateEncryptedIndexDeviceTest {
             fixture.open().withDatabase { db ->
                 assertItem(expected, db.privateMediaDao().getById(expected.id))
                 assertMetadata(metadata, db.metadataDao().get())
-                assertEquals(3, db.openHelper.readableDatabase.version)
+                assertEquals(5, db.openHelper.readableDatabase.version)
             }
             fixture.assertEncryptedBytes()
         }
@@ -218,7 +218,7 @@ class PrivateEncryptedIndexDeviceTest {
                     assertItem(expected, db.privateMediaDao().getById(41))
                     assertMetadata(metadata, db.metadataDao().get())
                     assertEquals(1, db.privateMediaDao().count())
-                    assertEquals(3, db.openHelper.readableDatabase.version)
+                    assertEquals(5, db.openHelper.readableDatabase.version)
                     assertNull(db.portableRestoreDao().getReceiptByArchiveSha("a".repeat(64)))
                     nextId = db.privateMediaDao().insert(expected.copy(id = 0))
                     assertTrue("AUTOINCREMENT must preserve deleted high ids", nextId > 9001)
@@ -255,15 +255,9 @@ class PrivateEncryptedIndexDeviceTest {
                     old.metadataDao().upsert(metadata)
                     old.portableRestoreDao().insertReceipt(receipt)
                 }
-            // The current Room class is v3. Reconstruct the exact historical v2 input rather
-            // than accidentally testing plaintext v3 (which the production converter rejects).
-            android.database.sqlite.SQLiteDatabase.openDatabase(fixture.databaseFile.path, null,
-                android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { legacy ->
-                legacy.execSQL("DROP TABLE private_key_rewrap")
-                legacy.execSQL("DROP TABLE private_key_protection")
-                legacy.execSQL("DROP TABLE room_master_table")
-                legacy.version = 2
-            }
+            // The current Room class is newer. Reconstruct the exact historical v2 input rather
+            // than accidentally testing a newer plaintext index (which the production converter rejects).
+            downgradeToPlaintextVersionTwo(fixture.databaseFile)
             assertTrue(
                 fixture.databaseFile
                     .readBytes()

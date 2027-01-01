@@ -1,13 +1,17 @@
-<resources><string name="trash_title">Corbeille</string><string name="trash_empty">Vider la corbeille</string><string name="trash_empty_state">Les éléments placés dans la corbeille apparaîtront ici jusqu’à leur suppression.</string><string name="trash_restore">Restaurer</string><string name="trash_delete_permanently">Supprimer définitivement</string><string name="trash_expires_on">Suppression automatique le %1$s</string><string name="trash_expiry_unknown">Date de suppression indisponible</string>    <string name="trash_empty_title">La corbeille est vide</string>
+<resources><string name="trash_title">Corbeille</string><string name="trash_empty">Vider la corbeille</string><string name="trash_empty_state">Les éléments placés dans la corbeille apparaîtront ici jusqu’à leur suppression.</string><string name="trash_restore">Restaurer</string><string name="trash_delete_permanently">Supprimer définitivement</string><string name="trash_expires_on">Suppression automatique le %1$s</string>
+    <string name="trash_until">Jusqu’au %1$s</string><string name="trash_expiry_unknown">Date de suppression indisponible</string>    <string name="trash_empty_title">La corbeille est vide</string>
     <string name="trash_empty_description">Illustration des éléments supprimés</string>
     <string name="trash_unnamed_item">Élément sans titre</string>
-    <string name="trash_select">Sélectionner</string><string name="trash_retention_info">Les éléments restent dans la corbeille Android jusqu’à la date d’expiration indiquée par le système, les plus proches de l’expiration en premier. Restaurez-les avant cette date.</string><string name="trash_photo_description">Photo supprimée</string><string name="trash_video_description">Vidéo supprimée</string>
+    <string name="trash_select">Sélectionner</string><string name="trash_retention_info">Chaque élément indique combien de jours il reste avant sa suppression définitive. Les plus proches de l’échéance apparaissent en premier. Restaurez avant cela ce que vous voulez garder.</string><string name="trash_photo_description">Photo supprimée</string><string name="trash_video_description">Vidéo supprimée</string>
     <plurals name="trash_selected">
         <item quantity="one">%1$d sélectionné</item>
         <item quantity="many">%1$d sélectionnés</item>
         <item quantity="other">%1$d sélectionnés</item>
     </plurals>
     <string name="trash_expires_today">Expire aujourd’hui</string>
+    <!-- For small tiles: the shortest form of "3 days left" and "Expires today". -->
+    <string name="trash_days_left_short">%1$d j</string>
+    <string name="trash_expires_today_short">Auj.</string>
     <plurals name="trash_days_left">
         <item quantity="one">%1$d jour restant</item>
         <item quantity="many">%1$d jours restants</item>

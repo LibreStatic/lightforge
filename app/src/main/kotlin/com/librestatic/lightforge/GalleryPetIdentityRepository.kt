@@ -363,12 +363,14 @@ class GalleryPetIdentityRepository(
                             rows.all {
                                 it.identityId == null &&
                                     !it.excluded &&
-                                    it.species == edit.species.ordinal
+                                    (it.species == edit.species.ordinal ||
+                                        it.species == PetSpecies.Uncertain.ordinal)
                             }
                         )
                         noPhotoCollision(rows)
                         val new = newIdentity(edit.species, edit.name)
-                        change(rows) { it.copy(identityId = new.id) }
+                        // Naming the group is the person's answer for the ones still Uncertain.
+                        change(rows) { it.copy(identityId = new.id, species = new.species) }
                     }
                     is PetEdit.Rename -> {
                         val old = identity(edit.identityId)
@@ -550,7 +552,8 @@ class GalleryPetIdentityRepository(
         PetMediaSource(
             MediaKey(volume, id),
             modified,
-            ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume), id),
+            ContentUris.withAppendedId((if (com.librestatic.lightforge.core.model.MislabelledMedia.indexedAsVideo(volume, id, false)) MediaStore.Video.Media.getContentUri(volume)
+            else MediaStore.Images.Media.getContentUri(volume)), id),
             added,
         )
 

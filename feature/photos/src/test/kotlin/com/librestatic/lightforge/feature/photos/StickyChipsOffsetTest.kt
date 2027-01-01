@@ -32,4 +32,13 @@ class StickyChipsOffsetTest {
     @Test fun continuousAcrossTheHeaderBoundary() {
         assertEquals(stickyChipsY(200f, 199f, -100f), stickyChipsY(200f, 201f, -100f) + 1f, 1.01f)
     }
+
+    @Test fun coverFollowsTheRowSoTheFloatingDateNeverHidesBehindIt() {
+        // At the top: the header and the row. Scrolled away: nothing. Back on the first scroll up: the row alone.
+        assertEquals(300, stickyChipsCover(200f, 100f, 0f, 0f))
+        assertEquals(0, stickyChipsCover(200f, 100f, 1_000f, -100f))
+        assertEquals(40, stickyChipsCover(200f, 100f, 1_000f, -60f))
+        assertEquals(100, stickyChipsCover(200f, 100f, Int.MAX_VALUE.toFloat(), 0f))
+        assertEquals(0, stickyChipsCover(200f, 0f, 0f, 0f))
+    }
 }

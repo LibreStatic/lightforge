@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.viewer
 
+import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,6 +33,13 @@ class WidePanoramaPolicyTest {
         assertEquals(1f, WidePanoramaPolicy.fillScale(2600f, 1000f, 2400f, 1000f, 8f), 0f)
         assertEquals(1f, WidePanoramaPolicy.fillScale(4000f, 3000f, 1000f, 2000f, 8f), 0f)
         assertEquals(1f, WidePanoramaPolicy.fillScale(10000f, 2000f, 0f, 0f, 8f), 0f)
+    }
+
+    @Test
+    fun leadingEdgeOffsetPutsTheLeftEdgeAtTheScreenEdge() {
+        // 10000 x 2000 filled on a 1000 x 2000 screen is 10000 wide: half of the 9000 left over.
+        assertEquals(4500f, WidePanoramaPolicy.leadingEdgeOffset(10000f, 2000f, Size(1000f, 2000f), 10f), 1e-2f)
+        assertEquals(0f, WidePanoramaPolicy.leadingEdgeOffset(10000f, 2000f, Size(1000f, 2000f), 1f), 0f)
     }
 
     @Test

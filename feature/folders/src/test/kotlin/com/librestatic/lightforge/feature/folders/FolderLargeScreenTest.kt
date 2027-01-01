@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.folders
 
+import com.librestatic.lightforge.core.model.folders.FolderPicture
 import androidx.compose.ui.input.key.Key
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.folders.FolderNode
@@ -53,12 +54,50 @@ class FolderLargeScreenTest {
     }
 
     @Test
+    fun foldersWithoutAPathKeepUniqueKeysAndTheirNames() {
+        val withPathless = tree(
+            Row(primary, "DCIM/Camera/", 1, 5),
+            Row(primary, "", 8, 13),
+            Row(primary, "", 9, 2),
+        )
+        val rows = buildFolderTreeRows(withPathless, FolderLocation.Start, setOf(treeKeyOf(loc(null))))
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+        assertEquals(1, rows.count { it.name == null })
+        assertEquals(setOf("8", "9", "DCIM/Camera"), rows.mapNotNull { it.name }.toSet())
+    }
+
+    @Test
     fun expandedRowShowsItsFoldersOneLevelDeeper() {
         val rows = buildFolderTreeRows(library, FolderLocation.Start, setOf(treeKeyOf(loc(null))))
         val below = rows.filter { it.volumeName == primary && it.depth == 1 }
         assertEquals(listOf("DCIM", "Pictures/Trips/Paris"), below.map { it.name })
         assertTrue(rows.first { it.volumeName == primary && it.depth == 0 }.expanded)
         assertEquals(loc("Pictures/Trips/Paris/"), below.last().location)
+    }
+
+    @Test
+    fun aRowSaysTheSameOfItsFolderAsTheCard() {
+        val camera = loc("DCIM/Camera/")
+        val open = setOf(treeKeyOf(loc(null)), treeKeyOf(loc("DCIM/")))
+        val rows = buildFolderTreeRows(library, FolderLocation.Start, open)
+        val row = rows.first { it.location == camera }
+        assertEquals("with what is inside its folders", 8L, row.itemCount)
+        assertEquals(102L, row.newestMillis)
+        assertEquals(camera, row.card?.location)
+        assertEquals(8L, row.card?.itemCount)
+        assertNull("a storage has no actions", rows.first { it.name == null }.card)
+    }
+
+    @Test
+    fun theChosenCoverGoesBeforeTheNewestPictures() {
+        fun stats(vararg newest: FolderPicture) = FolderStats(1, 5, 5, 0, 50, 1, 100, 1000, true, newest = newest.toList())
+        val node = FolderNode(primary, "Trips/", "Trips", stats(FolderPicture(1, 50), FolderPicture(2, 40), FolderPicture(3, 30)), emptyList())
+        val tree = FolderTree.from(listOf(node))
+        fun pictures(covers: Map<String, MediaKey>) =
+            buildFolderTreeRows(tree, FolderLocation.Start, setOf(treeKeyOf(loc(null))), covers = covers).first { it.name == "Trips" }.card!!.pictures
+        assertEquals(listOf(1L, 2L, 3L), pictures(emptyMap()).map { it.mediaStoreId })
+        val chosen = mapOf(pinKeyOf(loc("Trips/"))!! to MediaKey(primary, 3))
+        assertEquals("once, and first", listOf(3L, 1L, 2L), pictures(chosen).map { it.mediaStoreId })
     }
 
     @Test

@@ -3,9 +3,9 @@
     <string name="backup_summary_local_sharing">Envie fotos e vídeos diretamente para um telemóvel Android próximo</string>
     <string name="backup_summary_own_sync">Mantenha pastas escolhidas sincronizadas com o seu próprio servidor</string>
     <string name="backup_summary_offline_places">Consulte nomes de locais sem ligação</string>
-    <string name="backup_summary_remote_backup">Copie originais selecionados para o seu servidor SFTP ou SMB</string>
+    <string name="backup_summary_remote_backup">Copia suas fotos e vídeos novos para o seu próprio servidor e os recupera quando você precisar</string>
     <string name="backup_summary_local_backup">Guarde originais selecionados neste dispositivo ou numa unidade USB e restaure-os</string>
-    <string name="backup_summary_export">Guarde as suas definições e favoritos num ficheiro</string>
+    <string name="backup_summary_export">Guarde as suas definições e favoritos num ficheiro. Se você adicionou servidores, o arquivo guarda seus álbuns e os endereços e nomes de usuário deles, nunca senhas nem chaves.</string>
     <string name="backup_summary_import">Carregue definições e favoritos de um ficheiro exportado</string>
     <string name="backup_summary_reset">Repõe todas as definições no valor original</string>
     <string name="pet_hide_dog_summary">Remove as etiquetas de cães da pesquisa e das coleções</string>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pdf_library_sort_oldest">Plus anciens d’abord</string>
+    <string name="pdf_library_sort_name_desc">Nom, de Z à A</string>
+    <string name="pdf_library_sort_name_exact_asc">Nom, de A à Z (10 avant 2)</string>
+    <string name="pdf_library_sort_name_exact_desc">Nom, de Z à A (2 avant 10)</string>
+    <string name="pdf_library_sort_most_pages">Le plus de pages d’abord</string>
+    <string name="pdf_library_sort_fewest_pages">Le moins de pages d’abord</string>
+</resources>

@@ -77,6 +77,7 @@ class RemoteBackupRunner(context: Context, private val services: RemoteBackupSer
                                 )
                     )
                         return@withContext true
+                    var again = false
                     val token = RemoteCancellation()
                     activeToken = token
                     if (stopped) throw CancellationException("Worker stopped")
@@ -143,6 +144,14 @@ class RemoteBackupRunner(context: Context, private val services: RemoteBackupSer
                                                 failure = "PERMISSION",
                                             )
                                         }
+                                    // The new identity was accepted while this one was still at work with the old one.
+                                    error is RemoteStorageException &&
+                                        (error.failure == RemoteFailure.IDENTITY_CHANGED ||
+                                            error.failure == RemoteFailure.IDENTITY_REQUIRED) &&
+                                        state.profile.trustedHostKey != initial.profile.trustedHostKey -> {
+                                        again = true
+                                        store.update(id) { it.copy(status = RemoteBackupStatus.Queued) }
+                                    }
                                     error is RemoteStorageException ->
                                         store.update(id) {
                                             it.copy(
@@ -163,7 +172,7 @@ class RemoteBackupRunner(context: Context, private val services: RemoteBackupSer
                                                             RemoteBackupStatus.WaitingConnection
                                                         else -> RemoteBackupStatus.Failed
                                                     },
-                                                failure = error.failure.name,
+                                                failure = error.taskFailure(),
                                                 observedHostKey = error.observedHostKey,
                                                 residuals =
                                                     (it.residuals + error.residualNames)
@@ -188,7 +197,7 @@ class RemoteBackupRunner(context: Context, private val services: RemoteBackupSer
                         activeToken = null
                         activeJob = null
                     }
-                    true
+                    !again
                 }
             }
         }
@@ -302,7 +311,8 @@ class RemoteBackupRunner(context: Context, private val services: RemoteBackupSer
             }
             return
         }
-        if (!services.networkAllowed()) throw RemoteStorageException(RemoteFailure.PERMISSION)
+        // The network the person allows is a matter of this device, not of the server.
+        if (!services.networkAllowed()) throw SecurityException()
         val credentials =
             services.credentials.load(task.profile.id)
                 ?: throw RemoteStorageException(RemoteFailure.AUTHENTICATION)
@@ -440,3 +450,9 @@ class RemoteBackupRunner(context: Context, private val services: RemoteBackupSer
             }
         }
 }
+
+/** [Refused] is the server turning the write down; "PERMISSION" stays for what this device does not allow. */
+internal fun RemoteStorageException.taskFailure(): String =
+    if (failure == RemoteFailure.PERMISSION) Refused else failure.name
+
+internal const val Refused = "REFUSED"

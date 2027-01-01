@@ -11,7 +11,7 @@ import com.librestatic.lightforge.core.preferences.AppearanceSettings
 
 /**
  * Shared RemoteViews for the On this day and Person widgets. Photo state: full-bleed photo with a
- * caption bar (surface / onSurface). Empty state: app icon plus short text on surface / onSurface.
+ * caption bar (surface / onSurface), or without the bar when there is no caption. Empty state: app icon plus short text on surface / onSurface.
  */
 internal object MemoryWidgetRenderer {
     fun render(
@@ -31,7 +31,7 @@ internal object MemoryWidgetRenderer {
             pureBlack = appearance.isPureBlack(systemDark),
             dynamicColor = true,
         )
-        val showPhoto = bitmap != null && caption != null
+        val showPhoto = bitmap != null
         return RemoteViews(context.packageName, R.layout.widget_memory).apply {
             setInt(R.id.widget_background, "setColorFilter", colors.surface.toArgb())
             setInt(R.id.widget_caption, "setBackgroundColor", colors.surface.toArgb())
@@ -43,7 +43,7 @@ internal object MemoryWidgetRenderer {
             setImageViewBitmap(R.id.widget_image, bitmap)
             setContentDescription(R.id.widget_image, contentDescription)
             setViewVisibility(R.id.widget_image, if (showPhoto) View.VISIBLE else View.GONE)
-            setViewVisibility(R.id.widget_caption, if (showPhoto) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.widget_caption, if (showPhoto && caption != null) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.widget_empty, if (showPhoto) View.GONE else View.VISIBLE)
         }
     }

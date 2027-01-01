@@ -1,4 +1,4 @@
-<resources><string name="album_untitled">Untitled album</string><string name="album_volume_unavailable">Storage unavailable</string><string name="album_volume_unavailable_body">Reconnect the storage device to view this album.</string><string name="album_all">All</string><string name="album_photos">Photos</string><string name="album_videos">Videos</string><string name="album_newest">Newest first</string><string name="album_oldest">Oldest first</string><string name="album_empty">This album is empty</string><string name="album_empty_body">Media added to this album will appear here.</string><string name="album_photo">Photo</string><string name="album_video">Video</string>
+<resources><string name="album_untitled">Untitled album</string><string name="album_volume_unavailable">Storage unavailable</string><string name="album_volume_unavailable_body">Reconnect the storage device to view this album.</string><string name="album_all">All</string><string name="album_photos">Photos</string><string name="album_videos">Videos</string><string name="album_audio">Audio</string><string name="album_newest">Newest first</string><string name="album_oldest">Oldest first</string><string name="album_empty">This album is empty</string><string name="album_empty_body">Media added to this album will appear here.</string><string name="album_no_match">Nothing matches this filter</string><string name="album_no_match_body">Choose All to see the whole album.</string><string name="album_photo">Photo</string><string name="album_video">Video</string>
     <string name="album_rename">Rename album</string>
     <string name="album_rename_title">Rename album</string>
     <string name="album_rename_body">This changes only the album name. Your photos and videos stay where they are.</string>
@@ -33,4 +33,7 @@
     <string name="album_cover_action">Choose cover</string>
     <string name="album_rename_folder">Rename folder</string>
     <string name="album_slideshow">Slideshow</string>
+    <string name="album_add_photos">Add photos</string>
+    <string name="album_empty_add_body">Choose the photos and videos you want to keep together.</string>
+    <string name="album_side_panel_more">Options for %1$s</string>
 </resources>

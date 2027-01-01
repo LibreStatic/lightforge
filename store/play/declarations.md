@@ -37,7 +37,7 @@ Notes for the review team (paste into the instructions field, optional but helpf
 - Grant photo and video access (all or selected) on first launch. The app needs a device with some photos and videos; an empty library only shows empty states.
 - Optional features that need the network are off by default: semantic-search and pet-recognition model downloads (Settings > Smart features), and offline map packages.
 - Private album and app lock use the reviewer device's biometric or screen-lock credential. A device with a screen lock set is needed to exercise them; no separate password exists.
-- Backup to "your own servers" (SFTP/SMB) and Android-to-Android sharing need a user-provided server or second device and are not required to review the rest of the app.
+- Backup to and albums from "your own servers" (SFTP/SMB/WebDAV/FTP) and Android-to-Android sharing need a user-provided server or second device and are not required to review the rest of the app.
 
 ## Content rating (IARC questionnaire)
 
@@ -80,7 +80,7 @@ Summary answer: **no user data is collected or shared with the developer or any 
 | Console question | Answer |
 |---|---|
 | Does your app collect or share any of the required user data types? | **No** |
-| Is all of the user data collected by your app encrypted in transit? | Not applicable (no data collected). If forced to answer: Yes. Cleartext traffic is disabled (`cleartextTrafficPermitted=false`); model downloads use HTTPS with signature/SHA-256 verification; SFTP/SMB/local-network transfers are encrypted. |
+| Is all of the user data collected by your app encrypted in transit? | Not applicable (no data collected). If forced to answer: Yes. Cleartext traffic is disabled (`cleartextTrafficPermitted=false`); model downloads use HTTPS with signature/SHA-256 verification; SFTP/SMB/WebDAV/FTPS/local-network transfers are encrypted. The exception is plain FTP to the user's own server, which the user picks after a warning. |
 | Do you provide a way for users to request that their data be deleted? | Not applicable (no data collected). In-app, users can delete all analysis data, downloaded models, and trash/private items themselves. Uninstalling removes all app data. |
 | Committed to the Play Families Policy? | No (audience is 13+, no under-13 groups) |
 | Independent security review (MASA)? | No |
@@ -94,8 +94,8 @@ Summary answer: **no user data is collected or shared with the developer or any 
 | Financial info | No | No | Purchase is handled by Google Play; the app never sees payment data |
 | Health and fitness | No | No | |
 | Messages | No | No | |
-| Photos and videos | No | No | Processed locally only. Sending originals to another device or to a user-configured SFTP/SMB server is an explicit user action to a destination the user controls; the developer never receives them. |
-| Audio files | No | No | Optional local music track in the video editor stays on device |
+| Photos and videos | No | No | Processed locally only. Sending originals to another device or to a user-configured SFTP/SMB/WebDAV/FTP server is an explicit user action to a destination the user controls; the developer never receives them. |
+| Audio files | No | No | Optional local music track in the video editor stays on device. From build 253 (not sent yet) the app also lists and plays the audio of the device; the list stays on device, and the files only leave it in a backup the person sets up to their own server, off by default |
 | Files and docs | No | No | PDF Studio works on local files |
 | Calendar / Contacts | No | No | No permission requested |
 | App activity (interactions, search history, installed apps, in-app content) | No | No | Search queries stay on device |
@@ -107,7 +107,7 @@ Summary answer: **no user data is collected or shared with the developer or any 
 ### Reasoning notes and judgement calls **[CONFIRM]**
 
 1. **Network requests that reveal an IP address.** When the user starts a download, the device contacts: GitHub Releases (`github.com/LibreStatic/lightforge-models`) for semantic-search and pet-recognition models, `storage.googleapis.com` (object-detector model), and `build.protomaps.com` (optional map package). Those hosts see the device IP like any web server. Play's definition counts data as "collected" only when transmitted to the developer or a third party that the app sends user data to; fetching a public static file with no user payload is treated as not collecting user data. The developer operates no server that receives requests. Conservative alternative: declare nothing, and explain in the privacy policy (done).
-2. **Own-server backup and mirror (SFTP/SMB) and Android-to-Android transfer.** Photos leave the device, but only to a server or device the user configures and controls. Play exempts transfers initiated by the user to a destination the user chooses, but reviewers may ask. Keep the in-app disclosure explicit and the wording in the privacy policy as written.
+2. **Own-server backup, mirror and remote albums (SFTP/SMB/WebDAV/FTP) and Android-to-Android transfer.** Photos leave the device, but only to a server or device the user configures and controls. Play exempts transfers initiated by the user to a destination the user chooses, but reviewers may ask. Keep the in-app disclosure explicit and the wording in the privacy policy as written.
 3. **Google Play services / ML Kit.** Face detection and text recognition use ML Kit bundled in the APK (no model download). The Firelog uploader is removed. Google Play services itself may collect its own diagnostics independent of this app; that is not attributed to the developer under Play's rules (SDKs bundled in the app are). **[CONFIRM]** by inspecting the merged release manifest and network traffic of the release build once.
 4. **Crash data from Play Console (Android vitals)** is collected by Google for opted-in users, not by the app. No declaration needed.
 
@@ -125,6 +125,8 @@ Summary answer: **no user data is collected or shared with the developer or any 
 | `POST_NOTIFICATIONS` | Progress for long exports, backups and syncs only. |
 | `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_DATA_SYNC` | Foreground-service declaration: long-running downloads, sync/backup and local sharing receive. Provide a short video showing the user-started task and its notification. |
 | `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Foreground-service declaration: video and PDF export, memory-video rendering. Provide a short video. |
+| `READ_MEDIA_AUDIO` (from build 253) | **Not sent yet.** No declaration form is known for this permission; check **App content** for a new one when the first bundle that includes it is uploaded **[CONFIRM]**. What the person sees: nothing is asked at install or in onboarding. Android asks only when the person opens the audio of the device or turns on something that needs it in Settings, and refusing leaves photos and videos working as before. Text if it is asked for: "Lightforge lists the audio files on the device next to the person's photos and videos and plays them inside the app. The person can also choose to include them in a backup to a server of their own; this is off by default. The list is kept on the device. Audio files are never sent to the developer or to anyone else." |
+| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | **Not sent yet**, and the API rejects a release with an undeclared service type: upload it as a draft, fill in the form in the Console, then send it. Use case: **media playback**. What the person sees: they tap an audio file, or turn on background sound for a video. A player bar shows in the app, and a playback notification with previous, play or pause and next stays while it plays, also with the screen off. It stops when the person closes the player or swipes the app away. Text for the form: "The person starts an audio file or a video and expects it to keep playing when they leave the app or turn off the screen, with controls in the notification, on the lock screen and on headphones. The service runs only for playback the person started. If it were interrupted or delayed, the sound would stop in the middle of the file." Video to record: tap an audio file, go to the home screen, pause and go on from the notification, turn the screen off and on, close the player and show that the notification is gone. |
 | Exact alarms, VPN, accessibility, SMS/call log, background location | Not used. |
 | Health apps, financial features, government apps, news | See below. |
 

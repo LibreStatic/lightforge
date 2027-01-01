@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_sort_modified_newest">Date de modification, plus récents d’abord</string>
+    <string name="album_sort_modified_oldest">Date de modification, plus anciens d’abord</string>
+    <string name="album_sort_name_exact_asc">Nom, de A à Z (10 avant 2)</string>
+    <string name="album_sort_name_exact_desc">Nom, de Z à A (2 avant 10)</string>
+    <string name="album_sort_folder_asc">Dossier, de A à Z</string>
+    <string name="album_sort_folder_desc">Dossier, de Z à A</string>
+    <string name="album_sort_random">Ordre aléatoire</string>
+</resources>

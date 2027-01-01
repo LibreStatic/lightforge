@@ -17,7 +17,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 
-enum class ScanState { Running, PausedPermission, Complete }
+enum class ScanState {
+    Running,
+    PausedPermission,
+    Complete,
+
+    /** A finished index of a volume that is not connected now; its rows are hidden until it returns. */
+    Disconnected,
+}
 
 data class ScanProgress(
     val volumeName: String,
@@ -70,6 +77,10 @@ class RoomMediaIndexStore(private val dao: LibraryDao) : IncrementalMediaIndexSt
         dao.accessibleIdsUnderPrefix(volumeName, "")
     override suspend fun markMediaIdsInaccessible(volumeName: String, ids: List<Long>): Int =
         dao.markMediaIdsInaccessible(volumeName, ids)
+    override suspend fun checkpoints(): List<MediaStoreCheckpointEntity> = dao.checkpoints()
+    override suspend fun hideVolume(checkpoint: MediaStoreCheckpointEntity): Int = dao.hideVolume(checkpoint)
+    override suspend fun revealMedia(volumeName: String, ids: List<Long>): Int =
+        dao.revealReappearedMedia(volumeName, ids)
     override suspend fun deleteMedia(volumeName: String, id: Long): Int =
         dao.deleteMedia(volumeName, id)
     override suspend fun upsertHintedMedia(items: List<MediaItemEntity>) = dao.upsertMedia(items)
@@ -195,7 +206,7 @@ internal fun MediaStoreRecord.toEntity(scanId: Long): MediaItemEntity = MediaIte
     dateTakenMillis = dateTakenMillis,
     dateAddedSeconds = dateAddedSeconds,
     dateModifiedSeconds = dateModifiedSeconds,
-    timelineSortMillis = dateTakenMillis ?: dateAddedSeconds * 1_000,
+    timelineSortMillis = dateTakenMillis ?: com.librestatic.lightforge.core.database.undatedPlaceMillis(dateAddedSeconds, dateModifiedSeconds),
     generationAdded = generationAdded,
     generationModified = generationModified,
     bucketId = bucketId,

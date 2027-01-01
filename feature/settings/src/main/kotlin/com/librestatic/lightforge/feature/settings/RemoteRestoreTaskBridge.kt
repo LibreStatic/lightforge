@@ -83,7 +83,6 @@ class RemoteRestoreTaskBridge(
         withContext(Dispatchers.IO) {
             require(LocalBackupTaskStore.validId(requestId))
             require(gallery || destination != null)
-            require(!gallery || manifest.organization != null)
             val id =
                 UUID.nameUUIDFromBytes(("remote-restore-v1:" + requestId).toByteArray()).toString()
             val manifestSha = LocalBackupTaskSnapshots.manifestSha(manifest)

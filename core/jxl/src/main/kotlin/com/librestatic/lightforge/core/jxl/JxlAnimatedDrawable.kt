@@ -115,6 +115,8 @@ class JxlAnimatedDrawable private constructor(
         waitingForFrame = false
         executor = Executors.newSingleThreadExecutor { r -> Thread(r, "jxl-animation").apply { isDaemon = true } }
         invalidateSelf()
+        // Without this the first frame stays up for good: advance() is only ever driven by tick.
+        main.postDelayed(tick, current.durationMs.toLong())
         skipFirstFrameThenDecode()
     }
 

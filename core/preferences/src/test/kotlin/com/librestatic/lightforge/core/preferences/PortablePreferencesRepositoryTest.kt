@@ -1,6 +1,9 @@
 package com.librestatic.lightforge.core.preferences
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import com.librestatic.lightforge.core.model.AudioKind
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -106,15 +109,18 @@ class PortablePreferencesRepositoryTest {
         // original key names, so older exports restore them.
         val bytes =
             payload(
-                """{"playback":{"loopVideos":true,"videoScrubbingMode":"Filmstrip"},"gestures":{"pinchZoom":false,"photoMaxZoom":3.5,"onboardingShown":false,"rotatePhotos":false},"thumbnails":{"animateMedia":true,"showFileType":false,"markFavorites":false}}"""
+                """{"playback":{"loopVideos":true,"videoScrubbingMode":"LegacySeekBar"},"gestures":{"pinchZoom":false,"photoMaxZoom":3.5,"onboardingShown":false,"rotatePhotos":false,"panoramasFillScreen":true,"movePhotoPastEdges":false},"thumbnails":{"featurePhotos":false,"animateMedia":true,"showFileType":false,"markFavorites":false}}"""
             )
         val review = repo.review(bytes, UUID.randomUUID().toString())
-        assertEquals(8, review.differences.size)
+        assertEquals(11, review.differences.size)
         repo.apply(bytes, review, review.availableGroups)
         val after = repo.settings.first()
+        assertTrue(after.gestures.panoramasFillScreen)
+        assertFalse(after.gestures.movePhotoPastEdges)
+        assertFalse(after.thumbnails.featurePhotos)
         assertTrue(after.playback.loopVideos)
         assertTrue(after.playback.autoplayVideos)
-        assertEquals(VideoScrubbingMode.Filmstrip, after.playback.videoScrubbingMode)
+        assertEquals(VideoScrubbingMode.LegacySeekBar, after.playback.videoScrubbingMode)
         assertFalse(after.gestures.pinchZoom)
         assertEquals(30, after.gestures.videoSkipSeconds)
         assertEquals(3.5f, after.gestures.photoMaxZoom)
@@ -144,6 +150,40 @@ class PortablePreferencesRepositoryTest {
         assertEquals("true", difference.importedValue)
         repo.apply(bytes, review, review.availableGroups)
         assertTrue(repo.settings.first().gestures.swipeUpForDetails)
+    }
+
+    @Test
+    fun viewerGesturesPersistAndImportWhileOlderExportsKeepThem() = test { repo, _ ->
+        fun GestureSettings.added() =
+            listOf(tapSidesToChange, oneToOneZoom, oneFingerZoom, videoTapTimesToSkip, videoDragToSeek)
+        val defaults = listOf(true, false, true, true, false)
+        val opposite = defaults.map { !it }
+        assertEquals(defaults, repo.settings.first().gestures.added())
+        repo.update {
+            it.copy(
+                gestures = it.gestures.copy(
+                    tapSidesToChange = false,
+                    oneToOneZoom = true,
+                    oneFingerZoom = false,
+                    videoTapTimesToSkip = false,
+                    videoDragToSeek = true,
+                ),
+            )
+        }
+        assertEquals(opposite, repo.settings.first().gestures.added())
+
+        val older = payload("""{"gestures":{"pinchZoom":false}}""")
+        val olderReview = repo.review(older, UUID.randomUUID().toString())
+        repo.apply(older, olderReview, olderReview.availableGroups)
+        assertEquals(opposite, repo.settings.first().gestures.added())
+
+        val bytes = payload(
+            """{"gestures":{"tapSidesToChange":true,"oneToOneZoom":false,"oneFingerZoom":true,"videoTapTimesToSkip":true,"videoDragToSeek":false}}""",
+        )
+        val review = repo.review(bytes, UUID.randomUUID().toString())
+        assertEquals(5, review.differences.size)
+        repo.apply(bytes, review, review.availableGroups)
+        assertEquals(defaults, repo.settings.first().gestures.added())
     }
 
     @Test
@@ -276,6 +316,56 @@ class PortablePreferencesRepositoryTest {
         assertEquals(true, repo.exportJson().getJSONObject("playback").getBoolean("backgroundAudio"))
         repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("backgroundAudio", false)))
         assertEquals(false, repo.settings.first().playback.backgroundAudio)
+    }
+
+    @Test
+    fun audioStaysApartPlaysTheFolderAndIsNotCopiedUntilChosen() = test { repo, _ ->
+        val defaults = repo.settings.first().audio
+        assertFalse(defaults.mixIntoLibrary)
+        assertTrue(defaults.queueFolder)
+        assertFalse(defaults.includeInBackups)
+        assertEquals(setOf(AudioKind.Music, AudioKind.Recording, AudioKind.VoiceNote), defaults.kinds)
+    }
+
+    @Test
+    fun everyAudioChoiceIsKeptAndTravelsInAnExport() = test { repo, _ ->
+        val chosen = AudioSettings(
+            mixIntoLibrary = true, queueFolder = false,
+            kinds = setOf(AudioKind.Ringtone, AudioKind.Music), includeInBackups = true,
+        )
+        repo.update { it.copy(audio = chosen) }
+        assertEquals(chosen, repo.settings.first().audio)
+        val exported = repo.exportJson()
+        repo.update { it.copy(audio = AudioSettings()) }
+        assertEquals(AudioSettings(), repo.settings.first().audio)
+        repo.importJson(exported)
+        assertEquals(chosen, repo.settings.first().audio)
+        // An export made before audio existed.
+        repo.importJson(org.json.JSONObject("""{"playback":{"loopVideos":true}}"""))
+        assertEquals(AudioSettings(), repo.settings.first().audio)
+    }
+
+    @Test
+    fun noKindOfAudioAtAllMeansTheUsualOnes() = test { repo, _ ->
+        repo.update { it.copy(audio = it.audio.copy(kinds = emptySet())) }
+        assertEquals(AudioKind.Default, repo.settings.first().audio.kinds)
+        repo.importJson(org.json.JSONObject("""{"audio":{"kinds":"hologram"}}"""))
+        assertEquals(AudioKind.Default, repo.settings.first().audio.kinds)
+    }
+
+    @Test
+    fun audioChoicesAreReviewedByGroupInAPortableImport() = test { repo, _ ->
+        val bytes = payload("""{"audio":{"mixIntoLibrary":true,"queueFolder":false,"kinds":"ringtone,hologram,music","includeInBackups":true}}""")
+        val review = repo.review(bytes, UUID.randomUUID().toString())
+        assertEquals("music,ringtone", review.differences.single { it.field == PortablePreferenceField.AudioKinds }.importedValue)
+        repo.apply(bytes, review, setOf(PortablePreferenceGroup.Presentation))
+        assertEquals(
+            AudioSettings(true, queueFolder = true, kinds = setOf(AudioKind.Music, AudioKind.Ringtone), includeInBackups = true),
+            repo.settings.first().audio,
+        )
+        failure(PortablePreferencesFailure.InvalidPayload) {
+            repo.review(payload("""{"audio":{"kinds":"hologram"}}"""), UUID.randomUUID().toString())
+        }
     }
 
     @Test
@@ -431,6 +521,104 @@ class PortablePreferencesRepositoryTest {
         assertEquals(false, repo.settings.first().library.albumSidePanelOpen)
         repo.update { it.copy(library = it.library.copy(albumSidePanelOpen = null)) }
         assertNull(repo.settings.first().library.albumSidePanelOpen)
+    }
+
+    @Test
+    fun spacingAndCornersStartAsTheyWereAndTravelWithThePresentationGroup() = test { repo, _ ->
+        fun GallerySettings.look() = thumbnails.spacing to thumbnails.roundedCorners
+        assertEquals(GridSpacing.Small to false, repo.settings.first().look())
+        repo.update { it.copy(thumbnails = it.thumbnails.copy(spacing = GridSpacing.Large, roundedCorners = true)) }
+        assertEquals(GridSpacing.Large to true, repo.settings.first().look())
+        val exported = repo.exportJson()
+        repo.reset()
+        assertEquals(GridSpacing.Small to false, repo.settings.first().look())
+        repo.importJson(exported)
+        assertEquals(GridSpacing.Large to true, repo.settings.first().look())
+        // A file from before these settings keeps the current choice.
+        val other = payload("""{"thumbnails":{"gridColumns":4}}""")
+        repo.apply(other, repo.review(other, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Presentation))
+        assertEquals(GridSpacing.Large to true, repo.settings.first().look())
+        val none = payload("""{"thumbnails":{"spacing":"None","roundedCorners":false}}""")
+        repo.apply(none, repo.review(none, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Presentation))
+        assertEquals(GridSpacing.None to false, repo.settings.first().look())
+    }
+
+    @Test
+    fun tileDetailsDefaultsOffRoundTripsAndTravelsWithThePresentationGroup() = test { repo, _ ->
+        assertFalse(repo.settings.first().thumbnails.showTileDetails)
+        repo.update { it.copy(thumbnails = it.thumbnails.copy(showTileDetails = true)) }
+        assertTrue(repo.settings.first().thumbnails.showTileDetails)
+        val exported = repo.exportJson()
+        repo.reset()
+        assertFalse(repo.settings.first().thumbnails.showTileDetails)
+        repo.importJson(exported)
+        assertTrue(repo.settings.first().thumbnails.showTileDetails)
+        // A partial file without the field keeps the current choice.
+        val other = payload("""{"thumbnails":{"gridColumns":4}}""")
+        repo.apply(other, repo.review(other, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Presentation))
+        assertTrue(repo.settings.first().thumbnails.showTileDetails)
+        val off = payload("""{"thumbnails":{"showTileDetails":false}}""")
+        repo.apply(off, repo.review(off, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Presentation))
+        assertFalse(repo.settings.first().thumbnails.showTileDetails)
+    }
+
+    @Test
+    fun gridScreensStayOnTheDeviceAndSurviveImportsThatDoNotChangeTheCount() = test { repo, _ ->
+        val outside = GridScreen.of(1080, 2520, 2.75f)
+        val inside = GridScreen.of(2232, 2484, 2.75f)
+        repo.update { it.copy(thumbnails = it.thumbnails.copy(gridColumns = 5)) }
+        repo.rememberGridScreen(outside)
+        repo.rememberGridScreen(inside)
+        repo.update { it.copy(thumbnails = it.thumbnails.withColumnsOn(inside, 9)) }
+        suspend fun columns() = repo.settings.first().thumbnails.let { it.columnsOn(outside) to it.columnsOn(inside) }
+        assertEquals(5 to 9, columns())
+
+        val exported = repo.exportJson()
+        assertFalse(exported.toString().contains("gridScreens"))
+        repo.importJson(exported)
+        assertEquals(5 to 9, columns())
+        val other = payload("""{"playback":{"loopVideos":true}}""")
+        repo.apply(other, repo.review(other, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Playback))
+        assertEquals(5 to 9, columns())
+
+        // Another count belongs to the screen in use when it is imported.
+        val count = payload("""{"thumbnails":{"gridColumns":4}}""")
+        repo.apply(count, repo.review(count, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Presentation))
+        repo.rememberGridScreen(inside)
+        assertEquals(AutoGridColumns to 4, columns())
+
+        val off = payload("""{"thumbnails":{"gridColumnsPerScreen":false}}""")
+        repo.apply(off, repo.review(off, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Presentation))
+        assertEquals(4 to 4, columns())
+    }
+
+    @Test
+    fun tileDetailsKeepTheChoiceMadeWhenItOnlyCoveredSearch() = runBlocking {
+        val directory = kotlin.io.path.createTempDirectory("tile-details").toFile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val store = PreferenceDataStoreFactory.create(scope = scope) { File(directory, "test.preferences_pb") }
+        try {
+            val legacy = booleanPreferencesKey("thumbnails.search_result_details")
+            store.edit { it[legacy] = true }
+            val repo = GallerySettingsRepository(store)
+            assertTrue(repo.settings.first().thumbnails.showTileDetails)
+            // An unrelated change moves the choice to its new place.
+            repo.update { it.copy(thumbnails = it.thumbnails.copy(gridColumns = 4)) }
+            assertTrue(repo.settings.first().thumbnails.showTileDetails)
+            assertNull(store.data.first()[legacy])
+            repo.update { it.copy(thumbnails = it.thumbnails.copy(showTileDetails = false)) }
+            assertFalse(repo.settings.first().thumbnails.showTileDetails)
+
+            val older = payload("""{"thumbnails":{"searchResultDetails":true}}""")
+            repo.apply(older, repo.review(older, UUID.randomUUID().toString()), setOf(PortablePreferenceGroup.Presentation))
+            assertTrue(repo.settings.first().thumbnails.showTileDetails)
+            repo.reset()
+            repo.importJson(org.json.JSONObject("""{"thumbnails":{"searchResultDetails":true}}"""))
+            assertTrue(repo.settings.first().thumbnails.showTileDetails)
+        } finally {
+            scope.coroutineContext[Job]!!.cancelAndJoin()
+            directory.deleteRecursively()
+        }
     }
 
     @Test

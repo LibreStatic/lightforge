@@ -30,6 +30,22 @@ class PdfLibraryScreenTest {
     }
 
     @Test
+    fun `every sort has its own order`() {
+        val projects = listOf(
+            row("1", "Invoice 10", 30).copy(pageCount = 4), row("2", "Invoice 2", 10).copy(pageCount = 9), row("3", "Áccount", 20).copy(pageCount = 1),
+        )
+        fun order(sort: PdfLibrarySort) = filterAndSortProjects(projects, "", sort).map { it.id }
+        assertEquals(listOf("1", "3", "2"), order(PdfLibrarySort.Recent))
+        assertEquals(listOf("2", "3", "1"), order(PdfLibrarySort.Oldest))
+        assertEquals(listOf("3", "2", "1"), order(PdfLibrarySort.Name))
+        assertEquals(listOf("1", "2", "3"), order(PdfLibrarySort.NameDescending))
+        assertEquals(listOf("3", "1", "2"), order(PdfLibrarySort.NameExact))
+        assertEquals(listOf("2", "1", "3"), order(PdfLibrarySort.NameExactDescending))
+        assertEquals(listOf("2", "1", "3"), order(PdfLibrarySort.MostPages))
+        assertEquals(listOf("3", "1", "2"), order(PdfLibrarySort.FewestPages))
+    }
+
+    @Test
     fun `empty query returns every project`() {
         val projects = listOf(row("1", "A", 1), row("2", "B", 2))
         assertEquals(2, filterAndSortProjects(projects, "", PdfLibrarySort.Recent).size)

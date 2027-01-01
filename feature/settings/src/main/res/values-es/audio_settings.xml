@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_audio_mixed">Mostrar el audio con las fotos y los videos</string>
+    <string name="portable_audio_kinds">Audio que se muestra</string>
+    <string name="portable_audio_in_backups">Copiar también el audio</string>
+    <string name="portable_audio_queue_folder">Reproducir el resto de la carpeta</string>
+    <string name="audio_kind_music">Música</string>
+    <string name="audio_kind_recordings">Grabaciones</string>
+    <string name="audio_kind_voice_notes">Notas de voz</string>
+    <string name="audio_kind_spoken">Pódcasts y audiolibros</string>
+    <string name="audio_kind_ringtones">Tonos de llamada</string>
+    <string name="audio_kind_system_sounds">Sonidos de notificación y alarma</string>
+    <string name="settings_card_audio">Audio</string>
+    <string name="settings_audio_mixed_summary">El audio también aparece en Fotos y en los álbumes. Si está desactivado, queda en su propio filtro Audio.</string>
+    <string name="settings_audio_queue_folder_summary">Al tocar un audio, después suenan los que le siguen en la carpeta. Si está desactivado, solo suena ese archivo.</string>
+    <string name="settings_audio_kinds_done">Listo</string>
+</resources>

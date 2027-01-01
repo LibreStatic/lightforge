@@ -72,19 +72,14 @@ class StackTimelineContentDeviceTest {
                             )
                         }
                         val entries =
-                            remember(selected.value, coverId.value) {
+                            remember(coverId.value) {
                                     flowOf(
                                         PagingData.from<TimelineEntry>(
-                                            if (selected.value)
-                                                (1L..3L).map { TimelineEntry.Media(media(it)) }
-                                            else
-                                                listOf(
-                                                    TimelineEntry.Media(
-                                                        cover.copy(
-                                                            key = MediaKey("fixture", coverId.value)
-                                                        )
-                                                    )
+                                            listOf(
+                                                TimelineEntry.Media(
+                                                    cover.copy(key = MediaKey("fixture", coverId.value))
                                                 )
+                                            )
                                         )
                                     )
                                 }
@@ -159,7 +154,7 @@ class StackTimelineContentDeviceTest {
             compose.onNodeWithTag("media_fixture_2").assertIsSelected()
             compose
                 .onNodeWithTag("timeline-stack-saved", useUnmergedTree = true)
-                .assertDoesNotExist()
+                .assertIsDisplayed()
             capture("selection")
             assertTrue(ratios.get().all { it >= 4.5 })
             android.util.Log.i(

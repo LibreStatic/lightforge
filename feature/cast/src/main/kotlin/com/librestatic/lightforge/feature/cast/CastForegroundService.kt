@@ -29,6 +29,7 @@ class CastForegroundService : Service() {
     private var server: CastMediaServer? = null
     private var runtime: CastRuntime? = null
     private var engine: JupnpCastEngine? = null
+    private var mediaSession: CastMediaSession? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -73,10 +74,12 @@ class CastForegroundService : Service() {
         } catch (e: java.io.IOException) {
             UnavailableRendererControl(e)
         }
-        val session = CastSession(control, mediaServer, queue, newScope)
+        val session = CastSession(control, mediaServer, queue, newScope, log = { android.util.Log.i("CastSession", it) })
         val newRuntime = CastRuntime(launch.device, session, launch.slideshowIntervalMs, newScope)
         runtime = newRuntime
         CastController.attach(newRuntime)
+        mediaSession = CastMediaSession(this, CastController.state, newScope, Commands)
+            .also { CastController.mediaSession.value = it.token }
         newScope.launch {
             session.state.filter { it is CastState.Ended || it is CastState.Error }.collect { finish() }
         }
@@ -109,6 +112,11 @@ class CastForegroundService : Service() {
     private fun teardown() {
         scope?.cancel()
         scope = null
+        mediaSession?.let {
+            CastController.mediaSession.value = null
+            it.close()
+        }
+        mediaSession = null
         server?.close()
         server = null
         engine?.close()
@@ -176,6 +184,16 @@ class CastForegroundService : Service() {
             Intent(this, CastForegroundService::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+
+    private object Commands : CastCommands {
+        override fun adjustVolume(deltaPercent: Int) = CastController.adjustVolume(deltaPercent)
+        override fun setVolume(percent: Int) = CastController.setVolume(percent)
+        override fun togglePlayPause() = CastController.togglePlayPause()
+        override fun next() = CastController.next()
+        override fun previous() = CastController.previous()
+        override fun seekTo(positionMs: Long) = CastController.seekTo(positionMs)
+        override fun stop() = CastController.stop()
+    }
 
     companion object {
         const val ACTION_START = "com.librestatic.lightforge.feature.cast.START"

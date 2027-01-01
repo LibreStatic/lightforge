@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tap_sides">Tocca i lati per cambiare foto</string>
+    <string name="settings_tap_sides_summary">Un tocco vicino al lato sinistro o destro dello schermo mostra la foto o il video precedente o successivo.</string>
+    <string name="settings_one_to_one_zoom">Due doppi tocchi per le dimensioni reali</string>
+    <string name="settings_one_to_one_zoom_summary">Il primo doppio tocco ingrandisce, il secondo mostra la foto a dimensioni reali e il terzo torna indietro.</string>
+    <string name="settings_one_finger_zoom">Zoom con un dito</string>
+    <string name="settings_one_finger_zoom_summary">Tocca due volte, tieni il dito sullo schermo e muovilo in alto o in basso.</string>
+    <string name="settings_video_tap_times">Tocca i tempi di un video per saltare</string>
+    <string name="settings_video_tap_times_summary">Tocca il tempo attuale di un video per tornare indietro, o la durata totale per andare avanti.</string>
+    <string name="settings_video_drag_seek">Trascina di lato per scorrere un video</string>
+    <string name="settings_video_drag_seek_summary">Con questa opzione, scorrere di lato su un video non passa a un altro. Tocca i lati dello schermo o usa la striscia.</string>
+    <string name="settings_summary_tap_sides">Tocchi sui lati</string>
+</resources>

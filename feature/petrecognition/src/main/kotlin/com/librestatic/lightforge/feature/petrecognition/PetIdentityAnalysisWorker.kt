@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -20,6 +21,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.librestatic.lightforge.core.ml.AndroidFullAnalysisEligibility
+import com.librestatic.lightforge.core.ml.LocalAnalysisForegroundState
 import com.librestatic.lightforge.core.ml.AndroidThermalStatusProvider
 import com.librestatic.lightforge.core.ml.MlBackoffWait
 import com.librestatic.lightforge.core.ml.MlExecutionController
@@ -73,9 +75,9 @@ class PetIdentityAnalysisWorker(context: Context, parameters: WorkerParameters) 
         if (!summary.enabled || summary.modelFingerprint != PetModelCatalog.Fingerprint || !models.installed()) return@withContext Result.success()
         val forced = inputData.getBoolean(KeyForce, false)
         // Species labels narrow the sources a lot, so let a running species pass finish first, and
-        // poll in the background in case it completes while the app is closed.
+        // look again later in case it completes while the app is closed. Then it needs a charger, as this does.
         if (!forced && MlScheduler(applicationContext).controlState(MlTaskType.ImageLabels).let { it.consentGranted && it.requested }) {
-            enqueueNext(null, forced = false, delay = SpeciesPassWait)
+            enqueueNext(LocalAnalysisForegroundState.waitForNewWork(), forced = false, delay = SpeciesPassWait)
             return@withContext Result.success()
         }
         val controller = MlExecutionController(AndroidThermalStatusProvider(applicationContext), AndroidFullAnalysisEligibility(applicationContext))
@@ -158,7 +160,12 @@ class PetIdentityAnalysisWorker(context: Context, parameters: WorkerParameters) 
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofSeconds(30))
             val initialDelay = delay ?: ThermalHoldWait.takeIf { wait == MlBackoffWait.Thermal }
             if (initialDelay != null) builder.setInitialDelay(initialDelay)
-            if (expedited && initialDelay == null) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            if (expedited && initialDelay == null) {
+                // Expedited work accepts only network and storage constraints; build() throws for a battery one.
+                // The analysis loop checks the battery and the temperature by itself.
+                builder.setConstraints(Constraints.Builder().setRequiresStorageNotLow(constraints.requiresStorageNotLow()).build())
+                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            }
             return builder.build()
         }
 

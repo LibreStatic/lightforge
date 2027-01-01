@@ -239,4 +239,62 @@ class ViewerGestureRulesTest {
         assertFalse(isTwoFingerTap(3, 120L, 0f, 8f))
         assertFalse(isTwoFingerTap(2, -1L, 0f, 8f))
     }
+
+    @Test fun `a side without its own drag starts a swipe`() {
+        fun side(x: Float, left: Boolean, right: Boolean) = isViewerSwipeStart(x, 1_000f, width, height, 300f, false, false, left, right)
+        assertTrue(side(100f, left = true, right = false))
+        assertFalse(side(800f, left = true, right = false))
+        assertTrue(side(800f, left = false, right = true))
+        assertFalse(side(100f, left = false, right = true))
+    }
+
+    @Test fun `only a narrow band at each side changes the item`() {
+        // 1080 px at 2.625: a seventh is 154 px, inside the limits.
+        assertEquals(-1, viewerTapSide(150f, 1_080f, 2.625f))
+        assertEquals(0, viewerTapSide(160f, 1_080f, 2.625f))
+        assertEquals(0, viewerTapSide(540f, 1_080f, 2.625f))
+        assertEquals(1, viewerTapSide(930f, 1_080f, 2.625f))
+        // A wide screen does not grow it past 120 dp, a tiny one keeps the thirds.
+        assertEquals(0, viewerTapSide(250f, 2_400f, 2f))
+        assertEquals(-1, viewerTapSide(29f, 90f, 1f))
+        assertEquals(0, viewerTapSide(31f, 90f, 1f))
+        assertEquals(0, viewerTapSide(0f, 0f, 1f))
+    }
+
+    @Test fun `real size takes its turn after the first zoom and only when it differs`() {
+        // A photo of 4000 px shown 1000 px wide: four times is its real size.
+        assertEquals(4f, realSizeScale(4_000, 3_000, 1_000f, 8f)!!, 0f)
+        assertEquals(3f, realSizeScale(4_000, 3_000, 1_000f, 3f)!!, 0f)
+        assertNull(realSizeScale(1_000, 700, 1_000f, 8f))
+        assertNull(realSizeScale(0, 0, 1_000f, 8f))
+
+        assertEquals(2.5f, doubleTapTargetWithRealSize(1f, 2.5f, 4f), 0f)
+        assertEquals(4f, doubleTapTargetWithRealSize(2.5f, 2.5f, 4f), 0f)
+        assertEquals(1f, doubleTapTargetWithRealSize(4f, 2.5f, 4f), 0f)
+        assertEquals(1f, doubleTapTargetWithRealSize(3.1f, 2.5f, 4f), 0f)
+        assertEquals(1f, doubleTapTargetWithRealSize(2.5f, 2.5f, null), 0f)
+        assertEquals(1f, doubleTapTargetWithRealSize(2.5f, 2.5f, 2.51f), 0f)
+    }
+
+    @Test fun `one finger down zooms in and up zooms out`() {
+        assertEquals(2f, fingerZoomFactor(240f, 2f), 0.001f)
+        assertEquals(0.5f, fingerZoomFactor(-240f, 2f), 0.001f)
+        assertEquals(1f, fingerZoomFactor(0f, 2f), 0f)
+    }
+
+    @Test fun `the whole width is the whole video`() {
+        assertEquals(35_000L, dragSeekTargetMillis(5_000L, 500f, 1_000f, 60_000L))
+        assertEquals(0L, dragSeekTargetMillis(5_000L, -500f, 1_000f, 60_000L))
+        assertEquals(60_000L, dragSeekTargetMillis(50_000L, 500f, 1_000f, 60_000L))
+    }
+
+    @Test fun `quick taps at one side go on with each other`() {
+        val run = ViewerSideTapRun(1, 1_000L)
+        assertTrue(continuesSideTaps(run, 1, 1_100L))
+        assertTrue(continuesSideTaps(run, 1, 1_600L))
+        assertFalse(continuesSideTaps(run, 1, 1_601L))
+        assertFalse(continuesSideTaps(run, -1, 1_100L))
+        assertFalse(continuesSideTaps(run, 0, 1_100L))
+        assertFalse(continuesSideTaps(null, 1, 1_100L))
+    }
 }

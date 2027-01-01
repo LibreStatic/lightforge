@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_picker_title">Elegir otro video</string>
+    <string name="repair_picker_hint">Elige un MP4 grabado con la misma cámara.</string>
+    <string name="repair_picker_local">En este dispositivo</string>
+    <string name="repair_picker_servers">Servidores guardados</string>
+    <string name="repair_picker_server">Servidor</string>
+    <string name="repair_picker_no_servers">No se ha añadido ningún servidor.</string>
+    <string name="repair_picker_servers_error">No se pudieron leer los servidores guardados.</string>
+    <string name="repair_picker_loading_servers">Buscando servidores guardados…</string>
+    <string name="repair_picker_loading">Buscando videos…</string>
+    <string name="repair_picker_loading_folder">Abriendo carpeta…</string>
+    <string name="repair_picker_empty_local">No hay otros videos MP4 en este dispositivo.</string>
+    <string name="repair_picker_empty_folder">No hay otros videos MP4 en esta carpeta.</string>
+    <string name="repair_picker_other_folder">Otras</string>
+    <string name="repair_picker_local_error">No se pudieron leer los videos de este dispositivo. Vuelve a intentarlo.</string>
+    <string name="repair_picker_permission">Permite el acceso a los videos en Ajustes y vuelve a intentarlo.</string>
+    <string name="repair_picker_remote_error">No se pudo abrir esta carpeta. Revisa la conexión y vuelve a intentarlo.</string>
+    <string name="repair_picker_retry">Reintentar</string>
+    <string name="repair_picker_cancel">Cancelar</string>
+    <string name="repair_picker_back">Volver</string>
+    <string name="repair_picker_truncated">Solo se muestran los primeros videos de esta carpeta.</string>
+    <plurals name="repair_picker_video_count">
+        <item quantity="one">%d video</item>
+        <item quantity="many">%d videos</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+</resources>

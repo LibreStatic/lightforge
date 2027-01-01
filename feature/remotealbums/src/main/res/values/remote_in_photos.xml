@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_in_photos">In Photos</string>
+    <string name="remote_in_photos_all">Show server folders in Photos</string>
+    <string name="remote_in_photos_all_help">Their photos and videos appear among the ones on this device, by date. Each folder can be turned off in the settings of its server.</string>
+    <string name="remote_in_photos_on">Its photos and videos are also in Photos.</string>
+    <string name="remote_in_photos_off">Only in Collections.</string>
+    <string name="remote_in_photos_cut">This folder has more than %1$s photos and videos, so Photos shows only a part. To see everything, open the folder, or add the folders inside it one by one.</string>
+</resources>

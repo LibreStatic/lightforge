@@ -8,19 +8,59 @@ import org.junit.Test
 
 class VideoExportQueueTest {
     @Test
-    fun systemInterruptionRequeuesTheExportWithoutStalePublishingState() {
+    fun beingInterruptedKeepsWhatWasReached() {
         val interrupted = job(VideoExportJobStatus.Running).copy(
             phase = VideoExportPhase.Publishing,
             progressPermille = 930,
-            pendingUri = "content://media/pending/1",
             error = "stale",
         ).afterWorkerInterruption()
 
         assertEquals(VideoExportJobStatus.Queued, interrupted.status)
-        assertEquals(VideoExportPhase.Preparing, interrupted.phase)
-        assertEquals(0, interrupted.progressPermille)
-        assertNull(interrupted.pendingUri)
+        assertEquals(VideoExportPhase.Publishing, interrupted.phase)
+        assertEquals(930, interrupted.progressPermille)
         assertNull(interrupted.error)
+    }
+
+    @Test
+    fun anotherTryStartsWithoutTheOldFailure() {
+        val again = job(VideoExportJobStatus.Failed).copy(progressPermille = 700, error = "No space").queuedAgain("work-2")
+
+        assertEquals(VideoExportJobStatus.Queued, again.status)
+        assertEquals("work-2", again.workId)
+        assertEquals(0, again.progressPermille)
+        assertNull(again.error)
+        // The same name is what keeps a second file from being added.
+        assertEquals("output.mp4", again.displayName)
+    }
+
+    @Test
+    fun onlyUnfinishedExportsThatNothingRunsAreQueuedAgainOldestFirst() {
+        fun of(id: String, status: VideoExportJobStatus, created: Long) =
+            job(status).copy(id = id, workId = "work-$id", createdAtMillis = created)
+        val jobs = listOf(
+            of("late", VideoExportJobStatus.Running, 9), of("early", VideoExportJobStatus.Queued, 2),
+            of("alive", VideoExportJobStatus.Running, 3), of("done", VideoExportJobStatus.Completed, 1),
+            of("failed", VideoExportJobStatus.Failed, 1), of("cancelled", VideoExportJobStatus.Cancelled, 1),
+        )
+
+        val again = videoExportsToQueueAgain(jobs, nowMillis = 100_000) { id ->
+            if (id == "work-alive") QueuedVideoExport(running = true, startsAtMillis = Long.MAX_VALUE) else null
+        }
+        assertEquals(listOf("early", "late"), again.map { it.id })
+    }
+
+    @Test
+    fun exportsTheSystemMeansToRunMuchLaterStartNowInTheSameOrder() {
+        fun of(id: String, created: Long) = job(VideoExportJobStatus.Queued).copy(id = id, workId = id, createdAtMillis = created)
+        val jobs = listOf(of("second", 2), of("first", 1))
+        fun again(first: QueuedVideoExport) = videoExportsToQueueAgain(jobs, nowMillis = 100_000) { id ->
+            // The second one is behind the first: it has no time of its own.
+            if (id == "first") first else QueuedVideoExport(running = false, startsAtMillis = Long.MAX_VALUE)
+        }.map { it.id }
+
+        assertEquals(listOf("first", "second"), again(QueuedVideoExport(running = false, startsAtMillis = 285_000)))
+        assertEquals(emptyList<String>(), again(QueuedVideoExport(running = false, startsAtMillis = 99_000)))
+        assertEquals(emptyList<String>(), again(QueuedVideoExport(running = true, startsAtMillis = 285_000)))
     }
 
     @Test

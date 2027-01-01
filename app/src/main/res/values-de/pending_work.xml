@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pending_work_photo_title">Dein Foto wurde nicht gespeichert</string>
+    <string name="pending_work_video_title">Dein Video wurde nicht gespeichert</string>
+    <string name="pending_work_gif_title">Dein GIF wurde nicht erstellt</string>
+    <string name="pending_work_collage_title">Deine Collage wurde nicht erstellt</string>
+    <string name="pending_work_memory_title">Dein Erinnerungsvideo wurde nicht erstellt</string>
+    <string name="pending_work_no_space">Es ist nicht genug Platz frei. Gib etwa %1$s frei und versuche es noch einmal.</string>
+    <string name="pending_work_no_space_unknown">Es ist nicht genug Platz frei. Lösche etwas, das du nicht brauchst, und versuche es noch einmal.</string>
+    <string name="pending_work_no_memory">Deinem Handy ist der Arbeitsspeicher ausgegangen. Schließe andere Apps und versuche es noch einmal.</string>
+    <string name="pending_work_original_missing">Das Original wurde nicht gefunden. Wenn es im Papierkorb oder auf einer entfernten Speicherkarte ist, hole es zurück und versuche es noch einmal.</string>
+    <string name="pending_work_photo_missing">Eines der Fotos wurde nicht gefunden. Wenn es im Papierkorb oder auf einer entfernten Speicherkarte ist, hole es zurück und versuche es noch einmal.</string>
+    <string name="pending_work_photo_changed">Eines der Fotos hat sich geändert, seit du es ausgewählt hast. Versuche es noch einmal, um es so zu verwenden, wie es jetzt ist.</string>
+    <string name="pending_work_music_missing">Die ausgewählte Musik wurde nicht gefunden. Hole das Lied zurück und versuche es noch einmal.</string>
+    <string name="pending_work_original_damaged">Das Original kann nicht gelesen werden. Prüfe, ob es sich öffnen lässt, und versuche es noch einmal.</string>
+    <string name="pending_work_no_access">Lightforge darf das Original nicht öffnen. Erlaube in den Einstellungen deines Handys den Zugriff auf Fotos und Videos und versuche es noch einmal.</string>
+    <string name="pending_work_keeps_crashing">Lightforge hat sich zweimal an derselben Stelle von selbst geschlossen. Starte dein Handy neu und versuche es noch einmal.</string>
+    <string name="pending_work_unsupported">Dein Handy kann es so nicht speichern. Versuche es noch einmal oder bearbeite es mit anderen Einstellungen.</string>
+    <string name="pending_work_unknown">Etwas ist schiefgelaufen. Versuche es noch einmal.</string>
+    <string name="pending_work_retry">Noch einmal versuchen</string>
+    <string name="pending_work_discard">Verwerfen</string>
+    <string name="pending_work_discard_title">Verwerfen?</string>
+    <string name="pending_work_discard_text">Was du gerade erstellt hast, geht verloren. Deine Originalfotos und -videos bleiben, wie sie sind.</string>
+    <string name="pending_work_keep">Behalten</string>
+</resources>

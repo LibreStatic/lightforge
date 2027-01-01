@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.preferences
 
+import com.librestatic.lightforge.core.model.AudioKind
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -23,6 +24,8 @@ enum class PortablePreferenceField(
     val group: PortablePreferenceGroup,
     val section: String,
     val key: String,
+    /** The name of the field in older exports. */
+    val legacyKey: String? = null,
 ) {
     CollectionOrder(PortablePreferenceGroup.Presentation, "library", "collectionOrder"),
     HiddenCollections(PortablePreferenceGroup.Presentation, "library", "hiddenCollections"),
@@ -31,14 +34,30 @@ enum class PortablePreferenceField(
     Filter(PortablePreferenceGroup.Presentation, "library", "filter"),
     Grouping(PortablePreferenceGroup.Presentation, "library", "grouping"),
     Crop(PortablePreferenceGroup.Presentation, "thumbnails", "cropToFill"),
+    FeaturePhotos(PortablePreferenceGroup.Presentation, "thumbnails", "featurePhotos"),
+    Memories(PortablePreferenceGroup.Presentation, "thumbnails", "showMemories"),
     Animate(PortablePreferenceGroup.Presentation, "thumbnails", "animateMedia"),
     Duration(PortablePreferenceGroup.Presentation, "thumbnails", "showVideoDuration"),
     FileType(PortablePreferenceGroup.Presentation, "thumbnails", "showFileType"),
     Favorites(PortablePreferenceGroup.Presentation, "thumbnails", "markFavorites"),
     Columns(PortablePreferenceGroup.Presentation, "thumbnails", "gridColumns"),
+    ColumnsPerScreen(PortablePreferenceGroup.Presentation, "thumbnails", "gridColumnsPerScreen"),
+    TileDetails(PortablePreferenceGroup.Presentation, "thumbnails", "showTileDetails", legacyKey = "searchResultDetails"),
+    Spacing(PortablePreferenceGroup.Presentation, "thumbnails", "spacing"),
+    RoundedCorners(PortablePreferenceGroup.Presentation, "thumbnails", "roundedCorners"),
     Palette(PortablePreferenceGroup.Presentation, "appearance", "palette"),
     Mode(PortablePreferenceGroup.Presentation, "appearance", "mode"),
     PureBlack(PortablePreferenceGroup.Presentation, "appearance", "pureBlack"),
+    AudioMixed(PortablePreferenceGroup.Presentation, "audio", "mixIntoLibrary"),
+    AudioKinds(PortablePreferenceGroup.Presentation, "audio", "kinds"),
+    AudioInBackups(PortablePreferenceGroup.Presentation, "audio", "includeInBackups"),
+    PanelSide(PortablePreferenceGroup.Presentation, "navigationPanel", "side"),
+    PanelNamesAtStart(PortablePreferenceGroup.Presentation, "navigationPanel", "namesAtStart"),
+    PanelNamesOnChange(PortablePreferenceGroup.Presentation, "navigationPanel", "namesOnChange"),
+    PanelOnScroll(PortablePreferenceGroup.Presentation, "navigationPanel", "onScroll"),
+    PanelDimWhenIdle(PortablePreferenceGroup.Presentation, "navigationPanel", "dimWhenIdle"),
+    PanelIdleSeconds(PortablePreferenceGroup.Presentation, "navigationPanel", "idleSeconds"),
+    AudioQueueFolder(PortablePreferenceGroup.Playback, "audio", "queueFolder"),
     Autoplay(PortablePreferenceGroup.Playback, "playback", "autoplayVideos"),
     Muted(PortablePreferenceGroup.Playback, "playback", "startVideosMuted"),
     Loop(PortablePreferenceGroup.Playback, "playback", "loopVideos"),
@@ -64,6 +83,8 @@ enum class PortablePreferenceField(
     VideoSeek(PortablePreferenceGroup.Gestures, "gestures", "videoSeek"),
     Rotate(PortablePreferenceGroup.Gestures, "gestures", "rotatePhotos"),
     PhotoZoom(PortablePreferenceGroup.Gestures, "gestures", "photoMaxZoom"),
+    PanoramasFillScreen(PortablePreferenceGroup.Gestures, "gestures", "panoramasFillScreen"),
+    MovePhotoPastEdges(PortablePreferenceGroup.Gestures, "gestures", "movePhotoPastEdges"),
     VideoZoom(PortablePreferenceGroup.Gestures, "gestures", "videoMaxZoom"),
     SkipSeconds(PortablePreferenceGroup.Gestures, "gestures", "videoSkipSeconds"),
     SwipeUp(PortablePreferenceGroup.Gestures, "gestures", "swipeUpForDetails"),
@@ -77,7 +98,12 @@ enum class PortablePreferenceField(
     DoubleTapLeft(PortablePreferenceGroup.Gestures, "gestures", "videoDoubleTapLeft"),
     DoubleTapCenter(PortablePreferenceGroup.Gestures, "gestures", "videoDoubleTapCenter"),
     DoubleTapRight(PortablePreferenceGroup.Gestures, "gestures", "videoDoubleTapRight"),
-    TwoFingerPlayPause(PortablePreferenceGroup.Gestures, "gestures", "videoTwoFingerPlayPause");
+    TwoFingerPlayPause(PortablePreferenceGroup.Gestures, "gestures", "videoTwoFingerPlayPause"),
+    TapSides(PortablePreferenceGroup.Gestures, "gestures", "tapSidesToChange"),
+    OneToOneZoom(PortablePreferenceGroup.Gestures, "gestures", "oneToOneZoom"),
+    OneFingerZoom(PortablePreferenceGroup.Gestures, "gestures", "oneFingerZoom"),
+    VideoTapTimes(PortablePreferenceGroup.Gestures, "gestures", "videoTapTimesToSkip"),
+    VideoDragSeek(PortablePreferenceGroup.Gestures, "gestures", "videoDragToSeek");
 
     internal fun validate(value: Any): String {
         if (this == CollectionOrder || this == HiddenCollections) {
@@ -85,15 +111,23 @@ enum class PortablePreferenceField(
             val ids = CollectionLayoutPolicy.decode(value)
             return if (this == HiddenCollections) ids.sorted().joinToString(",") else value
         }
+        if (this == AudioKinds) {
+            require(value is String)
+            // Kinds a newer version added are left out; without any known one there is nothing to restore.
+            return AudioKindsCodec.encode(AudioKindsCodec.decode(value).also { require(it.isNotEmpty()) })
+        }
         val allowed =
             when (this) {
                 Sort -> LibrarySort.entries.map { it.name }
                 Filter -> LibraryFilter.entries.map { it.name }
                 Grouping -> LibraryGrouping.entries.map { it.name }
+                Spacing -> GridSpacing.entries.map { it.name }
                 Scrubbing -> VideoScrubbingMode.entries.map { it.name }
                 InterpolationEngine -> FrameInterpolationEngine.entries.map { it.name }
                 Palette -> ThemePalette.entries.map { it.name }
                 Mode -> ThemeMode.entries.map { it.name }
+                PanelSide -> NavigationPanelSide.entries.map { it.name }
+                PanelOnScroll -> NavigationPanelScroll.entries.map { it.name }
                 SlideshowTransitionStyle -> SlideshowTransition.entries.map { it.name }
                 HoldLeft, HoldCenter, HoldRight -> VideoHoldAction.entries.map { it.name }
                 SlowMotionDrag -> SlowMotionDragMode.entries.map { it.name }
@@ -104,6 +138,11 @@ enum class PortablePreferenceField(
         if (allowed != null) {
             require(value is String && value in allowed) { "Invalid enum: $name" }
             return value
+        }
+        if (this == PanelIdleSeconds) {
+            require(value is Number && value.toDouble() % 1.0 == 0.0 &&
+                value.toInt() in NavigationPanelSettings.IdleSeconds) { "Invalid number: $name" }
+            return value.toInt().toString()
         }
         if (this in setOf(Columns, SkipSeconds, PhotoZoom, VideoZoom, FastSpeed, SlideshowInterval)) {
             require(value is Number) { "Invalid number: $name" }
@@ -130,10 +169,11 @@ enum class PortablePreferenceField(
             Sort,
             Filter,
             Grouping,
-            Scrubbing, InterpolationEngine, Palette, Mode, CollectionOrder, HiddenCollections,
+            Scrubbing, Spacing, InterpolationEngine, Palette, Mode, CollectionOrder, HiddenCollections, AudioKinds,
             SlideshowTransitionStyle,
             HoldLeft, HoldCenter, HoldRight, SlowMotionDrag,
-            DoubleTapLeft, DoubleTapCenter, DoubleTapRight -> value
+            DoubleTapLeft, DoubleTapCenter, DoubleTapRight, PanelSide, PanelOnScroll -> value
+            PanelIdleSeconds,
             Columns,
             SkipSeconds,
             SlideshowInterval -> value.toInt()
@@ -142,6 +182,12 @@ enum class PortablePreferenceField(
             FastSpeed -> value.toFloat()
             else -> value.toBooleanStrict()
         }
+}
+
+internal object AudioKindsCodec {
+    fun encode(kinds: Set<AudioKind>): String = AudioKind.entries.filter { it in kinds }.joinToString(",") { it.key }
+
+    fun decode(value: String): Set<AudioKind> = AudioKind.fromKeys(value.split(','))
 }
 
 data class PortablePreferenceDifference(
@@ -269,8 +315,9 @@ object PortablePreferencesCodec {
                 PortablePreferenceField.entries.forEach { field ->
                     if (json.has(field.section)) {
                         val section = json.getJSONObject(field.section)
-                        if (section.has(field.key))
-                            put(field, field.validate(section.get(field.key)))
+                        val key = listOfNotNull(field.key, field.legacyKey).firstOrNull(section::has)
+                        if (key != null)
+                            put(field, field.validate(section.get(key)))
                     }
                 }
             }

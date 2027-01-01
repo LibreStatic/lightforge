@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_sort_name_exact">Nombre (10 antes que 2)</string>
+    <string name="settings_sort_folder">Carpeta</string>
+    <string name="settings_sort_random">Orden aleatorio</string>
+</resources>

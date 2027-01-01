@@ -217,10 +217,9 @@ class CastMiscTest {
     }
 
     @Test
-    fun localNetworkPermissionOnlyOnApi37Targets() {
-        assertFalse(CastLocalNetwork.isRequired(36, 37))
-        assertFalse(CastLocalNetwork.isRequired(37, 36))
-        assertTrue(CastLocalNetwork.isRequired(37, 37))
+    fun localNetworkPermissionFromAndroid17On() {
+        assertFalse(CastLocalNetwork.isRequired(36))
+        assertTrue(CastLocalNetwork.isRequired(37))
     }
 
     @Test

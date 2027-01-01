@@ -1,10 +1,10 @@
-<resources><string name="viewer_favorite">Favorito</string><string name="viewer_unfavorite">Quitar favorito</string><string name="viewer_share">Compartir</string><string name="viewer_share_private">Compartir sin ubicación</string><string name="viewer_details">Detalles</string><string name="viewer_edit">Editar</string><string name="viewer_trash">Enviar a papelera</string><string name="viewer_pill_delete">Eliminar</string><string name="viewer_pill_restore">Restaurar</string><string name="viewer_unsupported">El formato está dañado o no es compatible.</string><string name="viewer_play">Reproducir</string><string name="viewer_pause">Pausar</string><string name="viewer_unmute">Activar sonido</string><string name="viewer_mute">Silenciar</string><string name="viewer_enable_loop">Activar repetición del video</string><string name="viewer_disable_loop">Desactivar repetición del video</string><string name="viewer_photo_description">Visor de foto</string><string name="viewer_video_description">Visor de video</string><string name="viewer_back">Atrás</string><string name="viewer_more">Más opciones</string><string name="viewer_thumbnail_photo">Foto, %1$s</string><string name="viewer_thumbnail_video">Video, %1$s</string><string name="viewer_video_timeline_position">Línea de tiempo del video, %1$s de %2$s</string><string name="viewer_close_video_timeline">Cerrar línea de tiempo del video</string>    <string name="viewer_slow_motion_buffering">Preparando cámara lenta con IA…</string>
+<resources><string name="viewer_favorite">Favorito</string><string name="viewer_unfavorite">Quitar favorito</string><string name="viewer_share">Compartir</string><string name="viewer_share_private">Compartir sin ubicación</string><string name="viewer_details">Detalles</string><string name="viewer_edit">Editar</string><string name="viewer_trash">Enviar a papelera</string><string name="viewer_pill_delete">Eliminar</string><string name="viewer_pill_restore">Restaurar</string><string name="viewer_unsupported">El formato está dañado o no es compatible.</string><string name="viewer_play">Reproducir</string><string name="viewer_pause">Pausar</string><string name="viewer_unmute">Activar sonido</string><string name="viewer_mute">Silenciar</string><string name="viewer_enable_loop">Activar repetición del video</string><string name="viewer_disable_loop">Desactivar repetición del video</string><string name="viewer_photo_description">Visor de foto</string><string name="viewer_video_description">Visor de video</string><string name="viewer_back">Atrás</string><string name="viewer_more">Más opciones</string><string name="viewer_thumbnail_photo">Foto, %1$s</string><string name="viewer_thumbnail_video">Video, %1$s</string><string name="viewer_video_timeline_position">Línea de tiempo del video, %1$s de %2$s</string><string name="viewer_show_video_frames">Mostrar cuadros del video</string><string name="viewer_hide_video_frames">Ocultar cuadros del video</string>    <string name="viewer_slow_motion_buffering">Preparando cámara lenta con IA…</string>
     <string name="viewer_slow_motion_preview">Vista previa de cámara lenta con IA</string>
     <string name="viewer_save_slow_motion_clip">Guardar clip lento</string>
     <string name="viewer_dismiss_slow_motion_clip">Descartar clip lento</string>
     <string name="viewer_slow_motion_saved">Clip en cámara lenta guardado</string>
     <string name="viewer_slow_motion_save_failed">No se pudo guardar el clip en cámara lenta</string>
-<string name="viewer_rename">Renombrar</string><string name="viewer_copy_to">Copiar a carpeta</string><string name="viewer_move_to">Mover a carpeta</string><string name="viewer_move_to_private">Mover al álbum privado</string><string name="viewer_open_with">Abrir con</string><string name="viewer_set_as">Establecer como</string><string name="viewer_print">Imprimir</string><string name="viewer_repair_date">Editar fecha y hora</string><string name="viewer_file_name">Nombre del archivo</string><string name="viewer_choose_app">Elegir una aplicación</string><string name="viewer_copy_complete">Copia creada</string><string name="viewer_move_copy_complete">Copia creada; autoriza borrar el original para completar el traslado</string><string name="viewer_action_unavailable">Esta acción no está disponible</string><string name="viewer_software_decoder_warning">La decodificación por hardware no está disponible; se usará un decodificador por software</string>
+<string name="viewer_rename">Renombrar</string><string name="viewer_copy_to">Copiar a carpeta</string><string name="viewer_move_to">Mover a carpeta</string><string name="viewer_move_to_private">Mover al álbum privado</string><string name="viewer_open_with">Abrir con</string><string name="viewer_set_as">Establecer como</string><string name="viewer_print">Imprimir</string><string name="viewer_repair_date">Editar fecha y hora</string><string name="viewer_file_name">Nombre del archivo</string><string name="viewer_choose_app">Elegir una aplicación</string><string name="viewer_copy_complete">Copia creada</string><string name="viewer_move_copy_complete">Copia creada; autoriza borrar el original para completar el traslado</string><string name="viewer_action_unavailable">Esta acción no está disponible</string><string name="viewer_software_decoder_warning">Es posible que este video no se reproduzca con fluidez en este dispositivo</string>
     <string name="viewer_text_clip_label">Texto reconocido</string>
     <string name="viewer_text_copied">Texto copiado</string>
     <string name="viewer_text_no_app">Ninguna app puede hacer esto</string>
@@ -21,10 +21,6 @@
     <string name="viewer_text_recognizing">Leyendo texto…</string>
     <string name="viewer_close_details">Cerrar detalles</string>
     <string name="viewer_shortcut_hint">%1$s (%2$s)</string>
-    <string name="viewer_show_more_thumbnails">Mostrar más miniaturas</string>
-    <string name="viewer_show_fewer_thumbnails">Mostrar menos miniaturas</string>
-    <string name="viewer_thumbnails_more">Más</string>
-    <string name="viewer_thumbnails_fewer">Menos</string>
     <string name="viewer_trash_confirm_title">¿Mover este elemento a la papelera?</string>
     <string name="viewer_delete_confirm_title">¿Eliminar este elemento de forma permanente?</string>
     <string name="viewer_cancel">Cancelar</string>
@@ -53,6 +49,7 @@
     <string name="viewer_face_to_face_exit">Salir de cara a cara</string>
     <string name="viewer_face_to_face_position">%1$d / %2$d</string>
     <string name="viewer_playback_speed">Velocidad de reproducción</string>
+    <string name="viewer_playback_speed_value">Velocidad de reproducción: %1$s</string>
     <string name="viewer_playback_speed_normal">Normal</string>
     <string name="viewer_playback_speed_description">Velocidad de reproducción, %1$s</string>
     <string name="viewer_tracks">Audio y subtítulos</string>
@@ -72,7 +69,7 @@
     <string name="slideshow_transition_fade">Fundido</string>
     <string name="slideshow_transition_ken_burns">Ken Burns</string>
     <string name="slideshow_shuffle">Orden aleatorio</string>
-    <string name="slideshow_include_videos">Incluir vídeos</string>
+    <string name="slideshow_include_videos">Incluir videos</string>
     <string name="slideshow_repeat">Repetir</string>
     <string name="slideshow_keep_screen_on">Mantener la pantalla encendida</string>
     <string name="slideshow_description">Presentación de diapositivas</string>
@@ -115,10 +112,10 @@
     <string name="viewer_qr_label_coordinates">Coordenadas</string>
     <string name="viewer_qr_label_query">Búsqueda</string>
     <string name="viewer_qr_security_open">Abierta (sin contraseña)</string>
-    <string name="viewer_qr_warn_not_https">Este enlace no usa HTTPS, así que la conexión no está cifrada.</string>
+    <string name="viewer_qr_warn_not_https">Este enlace no es seguro: la conexión no está cifrada.</string>
     <string name="viewer_qr_warn_lookalike">La dirección usa caracteres poco habituales y podría imitar otro sitio. Revísala con cuidado.</string>
     <string name="viewer_qr_warn_userinfo">La dirección tiene un nombre de usuario antes del nombre del sitio, un truco habitual para disfrazar enlaces.</string>
-    <string name="viewer_qr_warn_unsafe">Este texto empieza con un esquema de script o de datos, por lo que solo se puede copiar.</string>
+    <string name="viewer_qr_warn_unsafe">Este texto podría ejecutar código, por eso solo se puede copiar.</string>
     <string name="viewer_qr_act_open">Abrir</string>
     <string name="viewer_qr_act_copy">Copiar</string>
     <string name="viewer_qr_act_share">Compartir</string>
@@ -146,7 +143,11 @@
     <string name="viewer_ab_loop_b_later">Mover B 0,1 s más tarde</string>
     <string name="viewer_ab_loop_active_description">Bucle A–B activo, abre las opciones de reproducción</string>
     <string name="background_audio_channel_name">Audio en segundo plano</string>
-    <string name="background_audio_channel_description">Se muestra mientras un video sigue reproduciendo su audio al salir de la app</string>
+    <string name="background_audio_channel_description">Se muestra mientras suena audio, también después de salir de la app</string>
     <string name="background_audio_close">Cerrar</string>
     <string name="viewer_cast">Transmitir al televisor</string>
+    <string name="viewer_unsupported_title">No se puede mostrar este archivo</string>
+    <string name="viewer_unsupported_hint">Para probar otra app, usa %1$s.</string>
+    <string name="viewer_unsupported_hint_action">Más opciones › Abrir con</string>
+    <string name="viewer_server_gone">El servidor no responde. Revisa tu conexión y que el servidor esté encendido.</string>
 </resources>

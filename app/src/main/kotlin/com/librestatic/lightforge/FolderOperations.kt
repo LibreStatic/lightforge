@@ -211,6 +211,8 @@ internal fun FolderFileFilter.toAlbumFilter() = when (this) {
     FolderFileFilter.All -> AlbumMediaFilter.All
     FolderFileFilter.Images -> AlbumMediaFilter.Images
     FolderFileFilter.Videos -> AlbumMediaFilter.Videos
+    // Audio has a list of its own; whoever asks for the photos of the folder gets all of them.
+    FolderFileFilter.Audio -> AlbumMediaFilter.All
 }
 
 internal fun FolderFileSort.toAlbumSort() = when (this) {
@@ -218,6 +220,13 @@ internal fun FolderFileSort.toAlbumSort() = when (this) {
     FolderFileSort.OldestFirst -> AlbumSort.OldestFirst
     FolderFileSort.NameAscending -> AlbumSort.NameAscending
     FolderFileSort.NameDescending -> AlbumSort.NameDescending
+    FolderFileSort.ModifiedNewest -> AlbumSort.ModifiedNewest
+    FolderFileSort.ModifiedOldest -> AlbumSort.ModifiedOldest
+    FolderFileSort.NameExactAscending -> AlbumSort.NameExactAscending
+    FolderFileSort.NameExactDescending -> AlbumSort.NameExactDescending
+    FolderFileSort.PathAscending -> AlbumSort.PathAscending
+    FolderFileSort.PathDescending -> AlbumSort.PathDescending
+    FolderFileSort.Random -> AlbumSort.Random
     FolderFileSort.SizeAscending -> AlbumSort.SizeAscending
     FolderFileSort.SizeDescending -> AlbumSort.SizeDescending
 }

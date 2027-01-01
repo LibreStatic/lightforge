@@ -123,7 +123,7 @@ object ExifDateWriter {
         newMillis: Long,
         fallbackZone: TimeZone,
         cacheDir: File,
-    ): DateEditWriteResult = applyToDescriptor(originalOpener(resolver, uri), newMillis, fallbackZone, cacheDir)
+    ): DateEditWriteResult = applyToDescriptor(originalOpener(resolver, uri), newMillis, fallbackZone, cacheDir, mediaPathOf(resolver, uri))
 
     /** Writes [snapshot] back into the file behind [uri], with the same safety as [applyToUri]. */
     suspend fun restoreToUri(
@@ -131,13 +131,14 @@ object ExifDateWriter {
         uri: Uri,
         snapshot: ExifDateSnapshot,
         cacheDir: File,
-    ): DateEditWriteResult = restoreToDescriptor(originalOpener(resolver, uri), snapshot, cacheDir)
+    ): DateEditWriteResult = restoreToDescriptor(originalOpener(resolver, uri), snapshot, cacheDir, mediaPathOf(resolver, uri))
 
     internal suspend fun applyToDescriptor(
         open: (String) -> ParcelFileDescriptor?,
         newMillis: Long,
         fallbackZone: TimeZone,
         cacheDir: File,
+        path: String? = null,
     ): DateEditWriteResult {
         if (newMillis <= 0L) return DateEditWriteResult.Failed(DateEditSkipReason.IoError, IllegalArgumentException("invalid date"))
         return rewrite(open, cacheDir,
@@ -145,6 +146,7 @@ object ExifDateWriter {
             verify = { file, original ->
                 read(file).dateTimeOriginal == targetSnapshot(original, newMillis, fallbackZone).dateTimeOriginal
             },
+            path = path,
         )
     }
 
@@ -152,9 +154,11 @@ object ExifDateWriter {
         open: (String) -> ParcelFileDescriptor?,
         snapshot: ExifDateSnapshot,
         cacheDir: File,
+        path: String? = null,
     ): DateEditWriteResult = rewrite(open, cacheDir,
         transform = { file -> restore(file, snapshot) },
         verify = { file, _ -> read(file) == snapshot },
+        path = path,
     )
 
     private suspend fun rewrite(
@@ -162,7 +166,8 @@ object ExifDateWriter {
         cacheDir: File,
         transform: (File) -> ExifDateSnapshot,
         verify: (File, ExifDateSnapshot) -> Boolean,
-    ): DateEditWriteResult = when (val result = SafeExifRewrite.rewrite(open, cacheDir, "date-edit", transform, verify)) {
+        path: String?,
+    ): DateEditWriteResult = when (val result = SafeExifRewrite.rewrite(open, cacheDir, "date-edit", transform, verify, path)) {
         is SafeRewriteResult.Written -> DateEditWriteResult.Written(result.original)
         is SafeRewriteResult.Failed -> DateEditWriteResult.Failed(
             when (result.reason) {

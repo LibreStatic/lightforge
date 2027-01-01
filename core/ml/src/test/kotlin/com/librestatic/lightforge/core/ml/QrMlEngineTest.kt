@@ -22,15 +22,13 @@ class QrMlEngineTest {
     private class FakeStore(private val items: List<MediaItemEntity>) : QrIndexStore {
         val runs = mutableMapOf<Long, MediaQrRunEntity>()
         val codes = mutableMapOf<Long, List<MediaQrCodeEntity>>()
-        val deleted = mutableListOf<Long>()
         var purged = false
         override suspend fun pending(modelVersion: String, limit: Int) =
-            items.filter { it.mediaStoreId !in runs && it.mediaStoreId !in deleted }.take(limit)
+            items.filter { it.mediaStoreId !in runs }.take(limit)
         override suspend fun replace(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>) {
             runs[run.mediaStoreId] = run
             this.codes[run.mediaStoreId] = codes
         }
-        override suspend fun deleteMedia(volumeName: String, mediaStoreId: Long) { deleted += mediaStoreId }
         override suspend fun purge() { purged = true }
     }
 
@@ -87,12 +85,13 @@ class QrMlEngineTest {
     }
 
     @Test
-    fun missingFileDropsTheRowAndContinues() = runBlocking {
+    fun fileThatCannotBeOpenedRecordsAnEmptyRunAndContinues() = runBlocking {
         val store = FakeStore(listOf(media(1), media(2)))
         val outcome = engine(store) { if (it.mediaStoreId == 1L) throw FileNotFoundException() else listOf(url) }.process(null, 10)
         assertEquals(MlChunkOutcome.Complete(2), outcome)
-        assertEquals(listOf(1L), store.deleted)
-        assertEquals(setOf(2L), store.runs.keys)
+        assertEquals(setOf(1L, 2L), store.runs.keys)
+        assertTrue(store.codes.getValue(1).isEmpty())
+        assertEquals(1, store.codes.getValue(2).size)
     }
 
     @Test

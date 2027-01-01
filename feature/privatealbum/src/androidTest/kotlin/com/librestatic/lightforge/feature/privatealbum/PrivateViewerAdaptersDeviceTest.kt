@@ -132,6 +132,20 @@ class PrivateViewerAdaptersDeviceTest {
         }
     }
 
+    /** Closing or locking while a tile decodes must not reach the platform decoder, which would crash the process. */
+    @Test
+    fun tileDecodingDoesNotReadTheSourceAgain() {
+        val source = MemorySource(publicJpeg(), mime = "image/jpeg")
+        val tiles = PrivateImageTileSource(context, source)
+        try {
+            val calls = source.readCalls
+            tiles.decodeRegion(Rect(0, 0, tiles.width, tiles.height), 1).recycle()
+            assertEquals(calls, source.readCalls)
+        } finally {
+            try { tiles.close() } finally { source.close() }
+        }
+    }
+
     @Test
     fun tileRevocationRejectsDecodeAndCleansOnlyItsWorkerWithoutClosingLease() {
         val source = MemorySource(withOrientation(publicJpeg(), 6), mime = "image/jpeg")

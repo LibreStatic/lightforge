@@ -33,9 +33,9 @@ private fun drawn(source: MemoryVideoSource, width: Int, height: Int): ImageBitm
 }
 
 @Composable
-private fun Video(photos: Int = 14, export: MemoryVideoExport) = LightforgeTheme {
+private fun Video(photos: Int = 14, leaveInBackground: (() -> Boolean)? = null, export: MemoryVideoExport) = LightforgeTheme {
     MemoryVideoScreen("A weekend in the mountains", remember(photos) { sources.take(photos) }, onBack = {},
-        loadImage = { source, width, height -> drawn(source, width, height) }, export = export)
+        loadImage = { source, width, height -> drawn(source, width, height) }, export = export, leaveInBackground = leaveInBackground)
 }
 
 /** Creating it finishes at once, which leads to the last step. */
@@ -47,6 +47,14 @@ fun MemoryVideoPreview() = Video { _, _ -> Uri.parse("content://media/external_p
 @Preview
 @Composable
 fun MemoryVideoCreatingPreview() = Video { _, onProgress ->
+    onProgress(MemoryVideoProgress(MemoryVideoPhase.Encoding, 42))
+    awaitCancellation()
+}
+
+/** The same step where the video can go on without the screen, as in the app. */
+@Preview
+@Composable
+fun MemoryVideoCreatingBackgroundPreview() = Video(leaveInBackground = { true }) { _, onProgress ->
     onProgress(MemoryVideoProgress(MemoryVideoPhase.Encoding, 42))
     awaitCancellation()
 }

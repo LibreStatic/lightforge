@@ -93,12 +93,12 @@ class OfflineMapPolicyTest {
     @Test
     fun catalogHasPublisherIdentityAndRealDetailedCoverage() {
         val w = OfflineMapCatalog.World
-        assertEquals(137823988466L, w.bytes)
+        assertEquals(137295889397L, w.bytes)
         assertEquals(64, w.blake3.length)
         assertEquals(15, w.maxZoom)
         assertEquals(0, w.minZoom)
         assertTrue(w.url.startsWith("https://build.protomaps.com/"))
-        assertEquals("4.15.2", w.schemaVersion)
+        assertEquals("4.15.1", w.schemaVersion)
     }
 
     @Test

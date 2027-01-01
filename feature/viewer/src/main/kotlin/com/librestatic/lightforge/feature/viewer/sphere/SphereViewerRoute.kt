@@ -37,6 +37,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.librestatic.lightforge.feature.audioplayer.PlayingSound
+import com.librestatic.lightforge.feature.viewer.OwnVideoDataSource
 import com.librestatic.lightforge.core.mediastore.StereoLayout
 import kotlinx.coroutines.delay
 import com.librestatic.lightforge.core.thumbnail.NativeImageDecoder
@@ -74,7 +77,9 @@ internal fun SphereViewerRoute(
     val aspect = if (size.height > 0) size.width / size.height.toFloat() else 1f
     // A 360 video plays in its own player (the flat one is paused by the caller) into the renderer's surface.
     val player = remember(uri, target.video) {
-        if (!target.video) null else ExoPlayer.Builder(context).build().apply {
+        if (!target.video) null else ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(OwnVideoDataSource.Factory(context)))
+            .build().apply {
             setMediaItem(MediaItem.fromUri(uri))
             repeatMode = Player.REPEAT_MODE_ONE
             playWhenReady = true
@@ -97,12 +102,16 @@ internal fun SphereViewerRoute(
     var durationMillis by remember(player) { mutableLongStateOf(0L) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+                if (isPlaying) PlayingSound.videoStarted(this) { player?.pause() } else PlayingSound.videoStopped(this)
+            }
             override fun onPlayerError(error: PlaybackException) { load = SphereLoad.Failed }
         }
         player?.addListener(listener)
         onDispose {
             player?.removeListener(listener)
+            PlayingSound.videoStopped(listener)
             // Detach the player from the surface and release it first; then drop the SurfaceTexture on the GL
             // thread, the only thread that touches it (onDrawFrame calls updateTexImage there).
             player?.clearVideoSurface()

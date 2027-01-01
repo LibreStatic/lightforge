@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hidden_show">Mostra cartelle nascoste</string>
+    <string name="remote_hidden_show_help">Mostra anche le cartelle il cui nome inizia con un punto, e le cartelle e le foto che il server segna come nascoste.</string>
+    <string name="remote_hidden_mark">Nascosta</string>
+    <string name="remote_hidden_only">Dentro questa ci sono solo cartelle nascoste. Per vederle, attiva “Mostra cartelle nascoste”.</string>
+</resources>

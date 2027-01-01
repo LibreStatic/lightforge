@@ -116,4 +116,5 @@ internal fun HiddenMediaRow.toOverlayMedia() = TimelineMedia(
     sizeBytes = sizeBytes,
     dateModifiedSeconds = dateTakenOrModifiedMillis / 1_000,
     isHiddenOverlay = true,
+    relativePath = relativePath,
 )

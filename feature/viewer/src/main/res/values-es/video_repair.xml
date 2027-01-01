@@ -1,0 +1,22 @@
+<resources>
+    <string name="repair_title">El archivo está dañado, pero podría recuperarse</string>
+    <string name="repair_hint">Elige un video que funcione, grabado con la misma cámara y los mismos ajustes. El original queda intacto.</string>
+    <string name="repair_choose">Elegir otro video</string>
+    <string name="repair_failed">Ese video no sirvió. Prueba con otra grabación de la misma cámara.</string>
+    <string name="repair_working">Recuperando el video…</string>
+    <string name="repair_save">Guardar copia</string>
+    <string name="repair_saved">Copia guardada en Movies/Lightforge.</string>
+    <string name="repair_save_failed">No se pudo guardar la copia. Revisa el espacio disponible y vuelve a intentarlo.</string>
+    <string name="repair_temporary">Reparación temporal</string>
+    <string name="repair_silent">Reparación temporal sin sonido. Revisa la imagen.</string>
+    <string name="repair_change">Probar otro video</string>
+    <string name="repair_check">¿Se ve bien el video?</string>
+    <string name="repair_check_hint">Revisa estas imágenes antes de guardar. Si sales del visor mientras se guarda la copia, se cancelará el guardado.</string>
+    <string name="repair_warning">Algunas imágenes se ven vacías o casi de un solo color. Si el video se ve mal, prueba con otra grabación.</string>
+    <string name="repair_unchecked">No se pudieron revisar todas las imágenes. Reproduce el video antes de guardar.</string>
+    <string name="repair_connection">Se interrumpió la lectura del video del servidor. Revisa la conexión y vuelve a intentarlo.</string>
+    <string name="repair_retry">Reintentar</string>
+    <string name="repair_space">No hay espacio suficiente. Libera espacio y vuelve a intentarlo.</string>
+    <string name="repair_saving">Guardando la copia… Si sales del visor, se cancelará el guardado.</string>
+    <string name="repair_review">Revisar imagen</string>
+</resources>

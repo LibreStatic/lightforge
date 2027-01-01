@@ -22,12 +22,11 @@
     <string name="picker_locked_title">Lightforge Studio est verrouillé</string>
     <string name="picker_locked_body">Déverrouillez pour choisir des photos et des vidéos pour une autre application.</string>
     <string name="picker_unlock">Déverrouiller</string>
-    <string name="picker_lock_unavailable">Configurez un verrouillage de l’écran ou la biométrie pour déverrouiller Lightforge Studio.</string>
+    <string name="picker_lock_unavailable">Configurez un verrouillage de l’écran, une empreinte ou un visage pour déverrouiller Lightforge Studio.</string>
     <string name="picker_error_title">Impossible de charger votre bibliothèque</string>
     <string name="picker_error_body">Un problème est survenu lors de la lecture de vos photos et vidéos.</string>
     <string name="picker_retry">Réessayer</string>
     <string name="picker_photo">Photo</string>
-    <string name="picker_video">Vidéo</string>
     <string name="picker_storage_root">Stockage de l\'appareil</string>
     <string name="picker_library">Photothèque</string>
     <string name="picker_documents_summary">Photos et vidéos</string>

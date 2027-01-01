@@ -21,6 +21,7 @@ import com.librestatic.lightforge.core.mediastore.ScopedMediaOperations
 /** Creation GIF surface; moved out of ProductionGalleryApp to keep it under the JVM method-size limit. */
 @Composable
 internal fun CreationGifRoute(
+    viewModel: GalleryViewModel,
     restoring: Boolean,
     session: CreationGifPreparedSession?,
     onBackKeepingRecovery: () -> Unit,
@@ -66,6 +67,7 @@ internal fun CreationGifRoute(
             onExported = { onExported() },
         )
     } ?: Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+        LeaveWhenMadeInBackground(viewModel, CreationKind.Gif, onClose)
         Column(Modifier.fillMaxSize()) {
             GalleryTopAppBar(
                 title = stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_gif_title),

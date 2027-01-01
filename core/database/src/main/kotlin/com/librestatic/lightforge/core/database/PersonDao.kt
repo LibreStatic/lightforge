@@ -12,32 +12,20 @@ interface PersonDao {
 
     @Query(
         "SELECT c.*, COUNT(p.faceOrdinal) AS visibleMemberCount, " +
-            "(SELECT pm.volumeName FROM person_memberships pm JOIN media_items m ON " +
-            "m.volumeName=pm.volumeName AND m.mediaStoreId=pm.mediaStoreId WHERE pm.clusterId=c.clusterId " +
-            "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY pm.similarity DESC, pm.volumeName, pm.mediaStoreId LIMIT 1) " +
-            "AS coverVolumeName, " +
-            "(SELECT pm.mediaStoreId FROM person_memberships pm JOIN media_items m ON " +
-            "m.volumeName=pm.volumeName AND m.mediaStoreId=pm.mediaStoreId WHERE pm.clusterId=c.clusterId " +
-            "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY pm.similarity DESC, pm.volumeName, pm.mediaStoreId LIMIT 1) " +
-            "AS coverMediaStoreId FROM person_clusters c JOIN person_memberships p ON p.clusterId=c.clusterId " +
-            "JOIN media_items m ON m.volumeName=p.volumeName AND m.mediaStoreId=p.mediaStoreId " +
-            "WHERE c.algorithmVersion=:algorithmVersion AND c.isHidden=0 AND m.isAccessible=1 AND m.isTrashed=0 " +
+            "(SELECT pm.volumeName " + PersonCover + ") AS coverVolumeName, " +
+            "(SELECT pm.mediaStoreId " + PersonCover + ") AS coverMediaStoreId " +
+            "FROM person_clusters c JOIN person_memberships p ON p.clusterId=c.clusterId " +
+            "WHERE c.algorithmVersion=:algorithmVersion AND c.isHidden=0 AND " + FaceIsShown + " " +
             "GROUP BY c.clusterId HAVING visibleMemberCount>0 ORDER BY visibleMemberCount DESC, c.updatedAtMillis DESC LIMIT :limit",
     )
     fun visiblePersonSummaries(algorithmVersion: String, limit: Int): Flow<List<PersonClusterSummaryRow>>
 
     @Query(
         "SELECT c.*, COUNT(p.faceOrdinal) AS visibleMemberCount, " +
-            "(SELECT pm.volumeName FROM person_memberships pm JOIN media_items m ON " +
-            "m.volumeName=pm.volumeName AND m.mediaStoreId=pm.mediaStoreId WHERE pm.clusterId=c.clusterId " +
-            "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY pm.similarity DESC, pm.volumeName, pm.mediaStoreId LIMIT 1) " +
-            "AS coverVolumeName, " +
-            "(SELECT pm.mediaStoreId FROM person_memberships pm JOIN media_items m ON " +
-            "m.volumeName=pm.volumeName AND m.mediaStoreId=pm.mediaStoreId WHERE pm.clusterId=c.clusterId " +
-            "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY pm.similarity DESC, pm.volumeName, pm.mediaStoreId LIMIT 1) " +
-            "AS coverMediaStoreId FROM person_clusters c JOIN person_memberships p ON p.clusterId=c.clusterId " +
-            "JOIN media_items m ON m.volumeName=p.volumeName AND m.mediaStoreId=p.mediaStoreId " +
-            "WHERE c.algorithmVersion=:algorithmVersion AND c.isHidden=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
+            "(SELECT pm.volumeName " + PersonCover + ") AS coverVolumeName, " +
+            "(SELECT pm.mediaStoreId " + PersonCover + ") AS coverMediaStoreId " +
+            "FROM person_clusters c JOIN person_memberships p ON p.clusterId=c.clusterId " +
+            "WHERE c.algorithmVersion=:algorithmVersion AND c.isHidden=1 AND " + FaceIsShown + " " +
             "GROUP BY c.clusterId HAVING visibleMemberCount>0 ORDER BY c.updatedAtMillis DESC LIMIT :limit",
     )
     fun hiddenPersonSummaries(algorithmVersion: String, limit: Int): Flow<List<PersonClusterSummaryRow>>
@@ -53,11 +41,35 @@ interface PersonDao {
             "m.bucketId AS media_bucketId,m.bucketDisplayName AS media_bucketDisplayName," +
             "m.relativePath AS media_relativePath,m.isFavorite AS media_isFavorite,m.isTrashed AS media_isTrashed," +
             "m.isAccessible AS media_isAccessible,m.lastSeenScanId AS media_lastSeenScanId," +
-            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe FROM person_memberships p JOIN media_items m ON " +
+            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe, m.nameSortKey AS media_nameSortKey, m.pathSortKey AS media_pathSortKey FROM person_memberships p JOIN media_items m ON " +
             "m.volumeName=p.volumeName AND m.mediaStoreId=p.mediaStoreId WHERE p.clusterId=:clusterId " +
             "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY p.similarity DESC, p.volumeName, p.mediaStoreId LIMIT :limit",
     )
-    suspend fun visibleClusterMembers(clusterId: String, limit: Int): List<PersonMembershipMediaRow>
+    suspend fun visibleDeviceMembers(clusterId: String, limit: Int): List<PersonMembershipMediaRow>
+
+    @Query(
+        "SELECT p.*,m.volumeName AS media_volumeName,m.mediaStoreId AS media_mediaStoreId," +
+            "m.mediaType AS media_mediaType,m.mimeType AS media_mimeType,m.displayName AS media_displayName," +
+            "m.sizeBytes AS media_sizeBytes,m.width AS media_width,m.height AS media_height," +
+            "m.durationMillis AS media_durationMillis,m.orientationDegrees AS media_orientationDegrees," +
+            "m.dateTakenMillis AS media_dateTakenMillis,m.dateAddedSeconds AS media_dateAddedSeconds," +
+            "m.dateModifiedSeconds AS media_dateModifiedSeconds,m.timelineSortMillis AS media_timelineSortMillis," +
+            "m.generationAdded AS media_generationAdded,m.generationModified AS media_generationModified," +
+            "m.bucketId AS media_bucketId,m.bucketDisplayName AS media_bucketDisplayName," +
+            "m.relativePath AS media_relativePath,m.isFavorite AS media_isFavorite,m.isTrashed AS media_isTrashed," +
+            "m.isAccessible AS media_isAccessible,m.lastSeenScanId AS media_lastSeenScanId," +
+            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe, m.nameSortKey AS media_nameSortKey, m.pathSortKey AS media_pathSortKey FROM person_memberships p JOIN (" + ServerItemsAsMedia + ") m ON " +
+            "p.volumeName='$ServerItemsVolume' AND m.mediaStoreId=p.mediaStoreId WHERE p.clusterId=:clusterId " +
+            "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY p.similarity DESC, p.volumeName, p.mediaStoreId LIMIT :limit",
+    )
+    suspend fun visibleServerMembers(clusterId: String, limit: Int): List<PersonMembershipMediaRow>
+
+    /** The photos of a person, the surest first, from the device and from servers. */
+    suspend fun visibleClusterMembers(clusterId: String, limit: Int): List<PersonMembershipMediaRow> {
+        val servers = visibleServerMembers(clusterId, limit)
+        val device = visibleDeviceMembers(clusterId, limit)
+        return if (servers.isEmpty()) device else (device + servers).sortedByDescending { it.membership.similarity }.take(limit)
+    }
 
     @Query(
         "SELECT mm.*,m.volumeName AS media_volumeName,m.mediaStoreId AS media_mediaStoreId," +
@@ -70,11 +82,20 @@ interface PersonDao {
             "m.bucketId AS media_bucketId,m.bucketDisplayName AS media_bucketDisplayName," +
             "m.relativePath AS media_relativePath,m.isFavorite AS media_isFavorite,m.isTrashed AS media_isTrashed," +
             "m.isAccessible AS media_isAccessible,m.lastSeenScanId AS media_lastSeenScanId," +
-            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe FROM me_matches mm JOIN media_items m ON " +
+            "m.dateExpiresSeconds AS media_dateExpiresSeconds, m.isAnimated AS media_isAnimated, m.needsProbe AS media_needsProbe, m.nameSortKey AS media_nameSortKey, m.pathSortKey AS media_pathSortKey FROM me_matches mm JOIN media_items m ON " +
             "m.volumeName=mm.volumeName AND m.mediaStoreId=mm.mediaStoreId WHERE mm.profileId=:profileId " +
             "AND m.isAccessible=1 AND m.isTrashed=0 ORDER BY mm.similarity DESC LIMIT :limit",
     )
     suspend fun visibleMeMatches(profileId: Int = 0, limit: Int): List<MeMatchMediaRow>
+
+    /** Photos of servers with faces that are in no group yet. */
+    @Query(
+        "SELECT DISTINCT e.mediaStoreId FROM face_embeddings e WHERE e.volumeName='$ServerItemsVolume' " +
+            "AND e.embeddingModelVersion=:embeddingModelVersion AND NOT EXISTS (" +
+            "SELECT 1 FROM person_memberships p WHERE p.volumeName=e.volumeName AND p.mediaStoreId=e.mediaStoreId " +
+            "AND p.faceOrdinal=e.faceOrdinal AND p.algorithmVersion=:algorithmVersion) ORDER BY e.mediaStoreId LIMIT :limit",
+    )
+    suspend fun pendingServerFaces(embeddingModelVersion: String, algorithmVersion: String, limit: Int): List<Long>
 
     @Query("SELECT * FROM face_embeddings WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId AND faceOrdinal=:faceOrdinal")
     suspend fun embedding(volumeName: String, mediaStoreId: Long, faceOrdinal: Int): FaceEmbeddingEntity?
@@ -285,38 +306,78 @@ interface PersonDao {
     @Query("DELETE FROM me_profiles WHERE profileId=:profileId")
     suspend fun deleteMeProfile(profileId: Int = 0): Int
 
-    /** Blocking, for the widget worker/config thread. Named, visible people that still have a showable photo. */
+    /**
+     * Blocking, for the widget's person picker. Every visible person with a showable photo, named or not:
+     * named people first, then whoever appears in the most photos.
+     */
     @Query(
-        "SELECT c.clusterId AS clusterId, c.displayName AS displayName FROM person_clusters c " +
-            "WHERE c.algorithmVersion=:algorithmVersion AND c.isHidden=0 AND c.displayName IS NOT NULL " +
-            "AND TRIM(c.displayName)<>'' AND EXISTS (" + WidgetPersonPhotoFrom + ") " +
-            "ORDER BY c.updatedAtMillis DESC LIMIT :limit",
+        "SELECT c.clusterId AS clusterId, NULLIF(TRIM(c.displayName),'') AS displayName, " +
+            "(SELECT COUNT(*) FROM (SELECT DISTINCT m.volumeName, m.mediaStoreId " + WidgetPersonPhotos + ")) AS photoCount " +
+            "FROM person_clusters c WHERE c.algorithmVersion=:algorithmVersion AND c.isHidden=0 AND photoCount>0 " +
+            "ORDER BY NULLIF(TRIM(c.displayName),'') IS NULL, photoCount DESC, c.updatedAtMillis DESC, c.clusterId LIMIT :limit",
     )
-    fun widgetPeople(algorithmVersion: String, limit: Int): List<WidgetPersonRow>
+    fun widgetPeople(algorithmVersion: String, limit: Int): List<WidgetPersonChoiceRow>
 
-    /** Blocking. Null when the person is gone, hidden, unnamed or from a stale algorithm version. */
+    /** Blocking. The clearest showable face of one person, to crop as their portrait. */
     @Query(
-        "SELECT c.clusterId AS clusterId, c.displayName AS displayName FROM person_clusters c " +
-            "WHERE c.clusterId=:clusterId AND c.algorithmVersion=:algorithmVersion AND c.isHidden=0 " +
-            "AND c.displayName IS NOT NULL AND TRIM(c.displayName)<>''",
+        "SELECT m.mediaStoreId AS mediaStoreId, f.cropLeftPermille AS cropLeftPermille, f.cropTopPermille AS cropTopPermille, " +
+            "f.cropRightPermille AS cropRightPermille, f.cropBottomPermille AS cropBottomPermille " +
+            "FROM person_memberships p JOIN media_items m ON m.volumeName=p.volumeName AND m.mediaStoreId=p.mediaStoreId " +
+            "JOIN detected_faces f ON f.volumeName=p.volumeName AND f.mediaStoreId=p.mediaStoreId AND f.faceOrdinal=p.faceOrdinal " +
+            "WHERE p.clusterId=:clusterId AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
+            "AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName " +
+            "AND a.mediaStoreId=m.mediaStoreId) ORDER BY p.similarity DESC, m.mediaStoreId LIMIT 1",
+    )
+    fun widgetPersonFace(clusterId: String): WidgetPersonFaceRow?
+
+    /** Blocking. Null when the person is gone, hidden or from a stale algorithm version; they may have no name. */
+    @Query(
+        "SELECT c.clusterId AS clusterId, NULLIF(TRIM(c.displayName),'') AS displayName FROM person_clusters c " +
+            "WHERE c.clusterId=:clusterId AND c.algorithmVersion=:algorithmVersion AND c.isHidden=0",
     )
     fun widgetPerson(clusterId: String, algorithmVersion: String): WidgetPersonRow?
 
-    /** Blocking. Accessible, non-trashed, non-archived external images of one person, best match first. */
+    /**
+     * Blocking. Accessible, non-trashed external images of one person that memories may show (not archived, not on a
+     * hidden date, without a hidden person), best match first.
+     */
     @Query(
-        "SELECT DISTINCT m.mediaStoreId FROM person_memberships p JOIN media_items m ON " +
+        MemoryHiddenCte + "SELECT DISTINCT m.mediaStoreId FROM person_memberships p JOIN media_items m ON " +
             "m.volumeName=p.volumeName AND m.mediaStoreId=p.mediaStoreId WHERE p.clusterId=:clusterId " +
-            "AND m.volumeName='external' AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
-            "AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName " +
-            "AND a.mediaStoreId=m.mediaStoreId) ORDER BY p.similarity DESC, m.mediaStoreId LIMIT :limit",
+            "AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 AND " + MemoryAllowed +
+            " ORDER BY p.similarity DESC, m.mediaStoreId LIMIT :limit",
     )
     fun widgetPersonMediaIds(clusterId: String, limit: Int): List<Long>
 }
 
-data class WidgetPersonRow(val clusterId: String, val displayName: String)
+data class WidgetPersonRow(val clusterId: String, val displayName: String?)
 
-private const val WidgetPersonPhotoFrom =
-    "SELECT 1 FROM person_memberships p JOIN media_items m ON m.volumeName=p.volumeName " +
-        "AND m.mediaStoreId=p.mediaStoreId WHERE p.clusterId=c.clusterId AND m.volumeName='external' " +
+data class WidgetPersonChoiceRow(val clusterId: String, val displayName: String?, val photoCount: Int)
+
+data class WidgetPersonFaceRow(
+    val mediaStoreId: Long,
+    val cropLeftPermille: Int,
+    val cropTopPermille: Int,
+    val cropRightPermille: Int,
+    val cropBottomPermille: Int,
+)
+
+private const val WidgetPersonPhotos =
+    "FROM person_memberships p JOIN media_items m ON m.volumeName=p.volumeName " +
+        "AND m.mediaStoreId=p.mediaStoreId WHERE p.clusterId=c.clusterId " +
         "AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 AND NOT EXISTS (" +
         "SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)"
+
+/** That the photo of a face (p) can be seen now, on the device or in Photos from a server. */
+private const val FaceIsShown =
+    "(EXISTS (SELECT 1 FROM media_items m WHERE m.volumeName=p.volumeName AND m.mediaStoreId=p.mediaStoreId " +
+        "AND m.isAccessible=1 AND m.isTrashed=0) OR (p.volumeName='$ServerItemsVolume' AND EXISTS (" +
+        "SELECT 1 FROM server_items s WHERE s.itemId=p.mediaStoreId AND s.missingSinceMillis IS NULL)))"
+
+/** The surest photo of the device; one of a server only for who is in no other. */
+private const val PersonCover =
+    "FROM person_memberships pm LEFT JOIN media_items m ON m.volumeName=pm.volumeName AND m.mediaStoreId=pm.mediaStoreId " +
+        "AND m.isAccessible=1 AND m.isTrashed=0 LEFT JOIN server_items s ON pm.volumeName='$ServerItemsVolume' " +
+        "AND s.itemId=pm.mediaStoreId AND s.missingSinceMillis IS NULL " +
+        "WHERE pm.clusterId=c.clusterId AND (m.mediaStoreId IS NOT NULL OR s.itemId IS NOT NULL) " +
+        "ORDER BY s.itemId IS NOT NULL, pm.similarity DESC, pm.volumeName, pm.mediaStoreId LIMIT 1"

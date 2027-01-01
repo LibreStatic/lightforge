@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_album_title">Álbum privado</string>
+    <string name="private_lost_title">Este álbum não pode mais ser aberto</string>
+    <string name="private_lost_body">Isso acontece quando o bloqueio de tela do celular é removido. As fotos e os vídeos que estavam nele não podem ser recuperados, mesmo que você configure o mesmo bloqueio. Se você fez um backup criptografado, pode restaurá-lo em um álbum novo.</string>
+    <string name="private_start_over">Começar de novo</string>
+    <string name="private_start_over_title">Começar de novo com um álbum vazio?</string>
+    <string name="private_start_over_body">O que restou do álbum anterior será excluído para sempre. Não é possível desfazer. O resto da sua galeria não muda.</string>
+    <string name="private_start_over_confirm">Excluir e começar de novo</string>
+    <string name="private_start_over_failed">Não foi possível excluir todo o álbum anterior. Tente novamente.</string>
+    <string name="private_key_protection_risk_new">Se você remover o bloqueio de tela do celular, vai precisar de um código de recuperação para abrir este álbum de novo. Você pode salvá-lo na próxima etapa. Você pode mudar o PIN, o padrão ou a senha sem perder nada.</string>
+</resources>

@@ -26,6 +26,7 @@ internal fun LocalBackupPreferencesScreen(
     manifest: BackupManifest?,
     operationId: String,
     onBack: () -> Unit,
+    extra: @Composable (ByteArray) -> Unit = {},
 ) {
     var bytes by remember(operationId, archivePath) { mutableStateOf<ByteArray?>(null) }
     var failed by remember(operationId, archivePath) { mutableStateOf(false) }
@@ -50,7 +51,7 @@ internal fun LocalBackupPreferencesScreen(
     }
     val payload = bytes
     if (payload != null) {
-        PortablePreferencesContent(preferencesPort, payload, operationId, onBack)
+        PortablePreferencesContent(preferencesPort, payload, operationId, onBack, extra = extra)
     } else {
         BackHandler(onBack = onBack)
         Surface(Modifier.fillMaxSize()) {

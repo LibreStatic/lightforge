@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -17,12 +16,10 @@ import com.librestatic.lightforge.core.editing.image.grade.PhotoLocalBase
 import com.librestatic.lightforge.core.model.DrawLayer
 import com.librestatic.lightforge.core.model.EditOperation
 import com.librestatic.lightforge.core.model.EditRecipe
+import com.librestatic.lightforge.core.model.work.PartialWork
 import kotlinx.coroutines.ensureActive
-import java.io.Closeable
 import java.io.File
 import java.io.IOException
-import java.util.zip.CRC32
-import java.util.zip.Deflater
 import kotlin.coroutines.coroutineContext
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -49,15 +46,23 @@ internal class TiledPngPhotoExporter(
         sourceWidth: Int,
         sourceHeight: Int,
         recipe: EditRecipe,
-        destination: File,
         onProgress: suspend (Long) -> Unit,
         grader: PhotoGrader,
         gradeParams: PhotoGradeParams,
         /** How many leading [recipe] operations are the EXIF fix-up; Draw layers are anchored after them. */
         orientationOperations: Int = 0,
         drawImageLoader: DrawBitmapLoader? = null,
+        /** Share of the output rows written so far, 0..1. */
+        onFraction: suspend (Float) -> Unit = {},
+        /** Where the finished bands are kept, so an export that is cut short goes on from them. */
+        partial: PartialWork,
+        /** Name of the finished picture in [partial]. */
+        partName: String,
+        /** Metadata chunks for the head of the file; asked for only when the picture is started. */
+        metadataChunks: (width: Int, height: Int) -> ByteArray = { _, _ -> ByteArray(0) },
     ): TiledPngExportResult {
         val plan = TiledTransformPlan(sourceWidth, sourceHeight, recipe.operations)
+        partial.finished(partName)?.let { return TiledPngExportResult(plan.outputWidth, plan.outputHeight, it) }
         val layers = recipe.operations.filterIsInstance<EditOperation.Draw>().lastOrNull()?.layers.orEmpty()
         val drawGeometry = if (layers.isEmpty()) null else DrawGeometry.forOrientedSource(
             sourceWidth, sourceHeight,
@@ -66,13 +71,15 @@ internal class TiledPngPhotoExporter(
         val drawMargin = if (drawGeometry == null) 0 else DrawLayerRasterizer.requiredMargin(layers, drawGeometry)
         // The local base covers the whole output frame, so it is built once from a small decode.
         val base = if (gradeParams.needsLocalBase) buildLocalBase(uri, plan) else null
-        destination.parentFile?.mkdirs()
         val input = resolver.openInputStream(uri) ?: throw IOException("Unable to open source image")
         val decoder = BitmapRegionDecoder.newInstance(input, false)
             ?: throw IOException("Unable to create region decoder")
+        val finished: File
         try {
-            PngStreamEncoder(destination, plan.outputWidth, plan.outputHeight).use { png ->
-                var tileRowTop = 0
+            val chunks = metadataChunks(plan.outputWidth, plan.outputHeight)
+            ResumablePng(partial, partName, plan.outputWidth, plan.outputHeight, chunks).use { png ->
+                var tileRowTop = png.rows
+                if (tileRowTop > 0) onFraction((tileRowTop.toDouble() / plan.outputHeight).toFloat().coerceIn(0f, 1f))
                 while (tileRowTop < plan.outputHeight) {
                     coroutineContext.ensureActive()
                     val tileHeight = min(tileSize, plan.outputHeight - tileRowTop)
@@ -119,25 +126,47 @@ internal class TiledPngPhotoExporter(
                             tileLeft += tileWidth
                         }
 
-                        var row = 0
-                        while (row < tileHeight) {
-                            coroutineContext.ensureActive()
-                            png.writeRow(renderedTiles, row)
-                            row++
+                        png.band().use { band ->
+                            val data = ByteArray(1 + plan.outputWidth * 4)
+                            val pixels = IntArray(tileSize)
+                            var row = 0
+                            while (row < tileHeight) {
+                                coroutineContext.ensureActive()
+                                readRow(renderedTiles, row, pixels, data)
+                                band.row(data)
+                                row++
+                            }
+                            band.finish()
                         }
                     } finally {
                         renderedTiles.forEach { if (!it.isRecycled) it.recycle() }
                     }
                     tileRowTop += tileHeight
                     onProgress(tileRowTop.toLong() * plan.outputWidth.toLong())
+                    onFraction((tileRowTop.toDouble() / plan.outputHeight).toFloat().coerceIn(0f, 1f))
                 }
+                finished = png.finish()
             }
         } finally {
             decoder.recycle()
             input.close()
         }
-        check(destination.isFile && destination.length() > 0) { "Tiled PNG export is empty" }
-        return TiledPngExportResult(plan.outputWidth, plan.outputHeight, destination)
+        return TiledPngExportResult(plan.outputWidth, plan.outputHeight, finished)
+    }
+
+    /** Row [row] across [tiles] as a PNG row: the filter byte 0 and RGBA pixels. */
+    private fun readRow(tiles: List<Bitmap>, row: Int, pixels: IntArray, data: ByteArray) {
+        var offset = 1
+        tiles.forEach { tile ->
+            tile.getPixels(pixels, 0, tile.width, 0, row, tile.width, 1)
+            for (column in 0 until tile.width) {
+                val pixel = pixels[column]
+                data[offset++] = (pixel shr 16).toByte()
+                data[offset++] = (pixel shr 8).toByte()
+                data[offset++] = pixel.toByte()
+                data[offset++] = (pixel ushr 24).toByte()
+            }
+        }
     }
 
     private fun Rect.inflated(margin: Int, plan: TiledTransformPlan) = Rect(
@@ -338,86 +367,5 @@ internal class TiledTransformPlan(
         val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         Canvas(frame).drawBitmap(small, matrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         return frame
-    }
-}
-
-private class PngStreamEncoder(
-    file: File,
-    private val width: Int,
-    private val height: Int,
-) : Closeable {
-    private val output = file.outputStream()
-    private val deflater = Deflater(6)
-    private val compressed = ByteArray(64 * 1_024)
-    private var closed = false
-
-    init {
-        output.write(byteArrayOf(137.toByte(), 80, 78, 71, 13, 10, 26, 10))
-        val header = ByteArray(13)
-        writeInt(header, 0, width)
-        writeInt(header, 4, height)
-        header[8] = 8
-        header[9] = 6
-        writeChunk("IHDR", header)
-    }
-
-    fun writeRow(tiles: List<Bitmap>, row: Int) {
-        val data = ByteArray(1 + width * 4)
-        var offset = 1
-        tiles.forEach { tile ->
-            val pixels = IntArray(tile.width)
-            tile.getPixels(pixels, 0, tile.width, 0, row, tile.width, 1)
-            pixels.forEach { pixel ->
-                data[offset++] = Color.red(pixel).toByte()
-                data[offset++] = Color.green(pixel).toByte()
-                data[offset++] = Color.blue(pixel).toByte()
-                data[offset++] = Color.alpha(pixel).toByte()
-            }
-        }
-        deflater.setInput(data)
-        drainDeflater()
-    }
-
-    private fun drainDeflater() {
-        while (!deflater.needsInput()) {
-            val count = deflater.deflate(compressed)
-            if (count == 0) break
-            writeChunk("IDAT", compressed.copyOf(count))
-        }
-    }
-
-    override fun close() {
-        if (closed) return
-        closed = true
-        deflater.finish()
-        while (!deflater.finished()) {
-            val count = deflater.deflate(compressed)
-            if (count > 0) writeChunk("IDAT", compressed.copyOf(count))
-        }
-        writeChunk("IEND", ByteArray(0))
-        deflater.end()
-        output.close()
-    }
-
-    private fun writeChunk(type: String, data: ByteArray) {
-        val typeBytes = type.toByteArray(Charsets.US_ASCII)
-        val length = ByteArray(4)
-        writeInt(length, 0, data.size)
-        output.write(length)
-        output.write(typeBytes)
-        output.write(data)
-        val crc = CRC32()
-        crc.update(typeBytes)
-        crc.update(data)
-        val crcBytes = ByteArray(4)
-        writeInt(crcBytes, 0, crc.value.toInt())
-        output.write(crcBytes)
-    }
-
-    private fun writeInt(buffer: ByteArray, offset: Int, value: Int) {
-        buffer[offset] = (value ushr 24).toByte()
-        buffer[offset + 1] = (value ushr 16).toByte()
-        buffer[offset + 2] = (value ushr 8).toByte()
-        buffer[offset + 3] = value.toByte()
     }
 }

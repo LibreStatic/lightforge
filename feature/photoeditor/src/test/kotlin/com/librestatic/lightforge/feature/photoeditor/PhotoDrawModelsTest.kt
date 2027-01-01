@@ -344,4 +344,45 @@ class PhotoDrawModelsTest {
         assertEquals(PhotoDrawEmoji.size + 1, list.size)
         assertEquals(1, list.count { it == "🔥" })
     }
+
+    @Test
+    fun newStickersCascadeInsteadOfStackingOnTheSameSpot() {
+        val centre = DrawPoint(0.5f, 0.5f)
+        val layers = mutableListOf<DrawLayer>()
+        val placed = mutableListOf<DrawPoint>()
+        repeat(6) {
+            val at = cascadedCenter(centre, layers)
+            assertTrue(at.x in 0.1f..0.9f && at.y in 0.1f..0.9f)
+            assertTrue("sticker $it reuses a spot", placed.none { p -> p == at })
+            placed += at
+            layers += stickerLayer("x", at)
+        }
+        assertEquals(centre, placed.first())
+        assertEquals(0.55f, placed[1].x, 1e-4f)
+        assertEquals(0.55f, placed[1].y, 1e-4f)
+        // Far past the first lap it still stays inside the image.
+        repeat(40) { layers += stickerLayer("x", cascadedCenter(centre, layers)) }
+        assertTrue(layers.mapNotNull { it.placedCenter() }.all { it.x in 0.1f..0.9f && it.y in 0.1f..0.9f })
+    }
+
+    @Test
+    fun cascadeIgnoresLayersThatHaveNoCentre() {
+        val centre = DrawPoint(0.5f, 0.5f)
+        assertEquals(centre, cascadedCenter(centre, emptyList()))
+        assertEquals(centre, cascadedCenter(centre, listOf(stickerLayer("x", DrawPoint(0.2f, 0.2f)))))
+    }
+
+    @Test
+    fun svgFilesAreNotOfferedToThePhotoEditor() {
+        assertFalse(canOpenInPhotoEditor("logo.SVG"))
+        assertFalse(canOpenInPhotoEditor("logo.svgz"))
+        assertTrue(canOpenInPhotoEditor("photo.jpg"))
+        assertTrue(canOpenInPhotoEditor(null))
+        assertTrue(canOpenInPhotoEditor("svg"))
+        // Some apps share a vector file without a usable name; its type is enough to tell.
+        assertFalse(canOpenInPhotoEditor(null, "image/svg+xml"))
+        assertFalse(canOpenInPhotoEditor("logo", "IMAGE/SVG+XML"))
+        assertFalse(canOpenInPhotoEditor("logo.svg", null))
+        assertTrue(canOpenInPhotoEditor(null, "image/jpeg"))
+    }
 }

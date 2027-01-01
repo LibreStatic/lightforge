@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repair_picker_title">Escolher outro vídeo</string>
+    <string name="repair_picker_hint">Escolha um MP4 gravado com a mesma câmera.</string>
+    <string name="repair_picker_local">Neste dispositivo</string>
+    <string name="repair_picker_servers">Servidores salvos</string>
+    <string name="repair_picker_server">Servidor</string>
+    <string name="repair_picker_no_servers">Nenhum servidor foi adicionado.</string>
+    <string name="repair_picker_servers_error">Não foi possível ler os servidores salvos.</string>
+    <string name="repair_picker_loading_servers">Procurando servidores salvos…</string>
+    <string name="repair_picker_loading">Procurando vídeos…</string>
+    <string name="repair_picker_loading_folder">Abrindo pasta…</string>
+    <string name="repair_picker_empty_local">Não há outros vídeos MP4 neste dispositivo.</string>
+    <string name="repair_picker_empty_folder">Não há outros vídeos MP4 nesta pasta.</string>
+    <string name="repair_picker_other_folder">Outras</string>
+    <string name="repair_picker_local_error">Não foi possível ler os vídeos deste dispositivo. Tente novamente.</string>
+    <string name="repair_picker_permission">Permita o acesso aos vídeos para vê-los aqui e tente novamente.</string>
+    <string name="repair_picker_remote_error">Não foi possível abrir esta pasta. Verifique a conexão e tente novamente.</string>
+    <string name="repair_picker_retry">Tentar novamente</string>
+    <string name="repair_picker_cancel">Cancelar</string>
+    <string name="repair_picker_back">Voltar</string>
+    <string name="repair_picker_truncated">Apenas os primeiros vídeos desta pasta são mostrados.</string>
+    <plurals name="repair_picker_video_count">
+        <item quantity="one">%d vídeo</item>
+        <item quantity="many">%d vídeos</item>
+        <item quantity="other">%d vídeos</item>
+    </plurals>
+</resources>

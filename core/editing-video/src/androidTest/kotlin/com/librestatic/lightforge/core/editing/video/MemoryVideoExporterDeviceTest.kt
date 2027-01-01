@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.media3.common.util.UnstableApi
 import androidx.test.platform.app.InstrumentationRegistry
+import com.librestatic.lightforge.core.model.work.PartialWork
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -98,6 +99,49 @@ class MemoryVideoExporterDeviceTest {
             image.delete()
             audio.delete()
         }
+    }
+
+    @Test
+    fun aVideoCutShortAtEveryStepRepeatsNoneOfThem() = runBlocking {
+        val images = listOf(Color.RED, Color.GREEN, Color.BLUE, Color.RED, Color.GREEN).map { image(it) }
+        val sound = wave()
+        val folder = File(context.cacheDir, "memory-resume-test").apply { deleteRecursively() }
+        try {
+            // Three seconds each: two stretches, the sound, five photos and the result.
+            val request = MemoryVideoRequest(images.map { MemoryVideoSource(Uri.fromFile(it)) }, 3, Uri.fromFile(sound))
+            val whole = PartialWork.open(File(folder, "whole"), "x")
+            val expected = MemoryVideoExporter(context).render(request, whole)
+            var reached = 0L
+            var made: File? = null
+            var runs = 0
+            while (made == null) {
+                assertTrue("It never ends", runs++ < 40)
+                val partial = PartialWork.open(File(folder, "resumed"), "x")
+                assertEquals("What was finished is still there", reached, partial.progress)
+                lateinit var run: kotlinx.coroutines.Job
+                run = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                    made = MemoryVideoExporter(context).render(request, partial) {
+                        // Closed as soon as one more step is finished.
+                        if (partial.progress > reached) run.cancel()
+                    }
+                }
+                run.join()
+                reached = partial.progress
+            }
+            assertTrue("It was cut short $runs times", runs > 5)
+            assertEquals("Steps that were made twice", whole.progress, reached)
+            assertEquals(durationOf(expected), durationOf(checkNotNull(made)))
+            assertEquals(listOf("video/avc", "audio/mp4a-latm"), tracks(Uri.fromFile(made)).sortedDescending())
+        } finally {
+            folder.deleteRecursively()
+            sound.delete()
+            images.forEach { it.delete() }
+        }
+    }
+
+    private fun durationOf(file: File): Long = MediaMetadataRetriever().use {
+        it.setDataSource(file.path)
+        it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
     }
 
     @Test

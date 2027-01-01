@@ -91,7 +91,7 @@ class CastHardeningTest {
         fun probe(w: Int, h: Int) = VideoProbe("video/mp4", "video/avc", listOf("audio/mp4a-latm"), w, h)
         assertEquals(VideoCastPlan.Plan.Passthrough, VideoCastPlan.decide(probe(3840, 2160)))
         assertEquals(VideoCastPlan.Plan.Transcode(false, 2160), VideoCastPlan.decide(probe(7680, 4320)))
-        assertEquals(VideoCastPlan.Plan.Transcode(false, 3840), VideoCastPlan.decide(probe(4320, 7680)))
+        assertEquals(VideoCastPlan.Plan.Transcode(false, 2160), VideoCastPlan.decide(probe(4320, 7680)))
         assertEquals(VideoCastPlan.Plan.Transcode(false, 1620), VideoCastPlan.decide(probe(5120, 2160)))
         assertEquals(1, VideoCastPlan.downscaledHeight(1, 1) / 2)
     }

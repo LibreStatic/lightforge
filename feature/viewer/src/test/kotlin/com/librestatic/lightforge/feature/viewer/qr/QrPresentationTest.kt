@@ -132,11 +132,12 @@ class QrPresentationTest {
     }
 
     @Test
-    fun aPhotoScannedWithoutCodesIsNotScannedAgain() = runBlocking {
+    fun aPhotoScannedWithoutCodesIsScannedAgainFromTheDecodedPhoto() = runBlocking {
         var scans = 0
-        val result = resolveQrCodes(emptyList()) { scans++; listOf(QrViewerCode(parse("hello"), 0f, 0f, 1f, 1f)) }
-        assertTrue(result.isEmpty())
-        assertEquals(0, scans)
+        val code = QrViewerCode(parse("hello"), 0f, 0f, 1f, 1f)
+        assertEquals(listOf(code), resolveQrCodes(emptyList()) { scans++; listOf(code) })
+        assertEquals(1, scans)
+        assertTrue(resolveQrCodes(emptyList()) { emptyList() }.isEmpty())
     }
 
     @Test

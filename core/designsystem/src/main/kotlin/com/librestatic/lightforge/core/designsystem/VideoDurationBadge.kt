@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.core.designsystem
 
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -25,6 +26,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
@@ -46,6 +48,8 @@ fun VideoDurationBadge(
     durationMillis: Long,
     modifier: Modifier = Modifier,
     pending: Boolean = false,
+    /** The start of the video is being downloaded: a small ring takes the place of the triangle. */
+    arriving: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -56,14 +60,30 @@ fun VideoDurationBadge(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = GalleryIcons.Play,
-            contentDescription = null,
-            modifier = Modifier.size(12.dp),
-            tint = GalleryOverlayTokens.Content,
-        )
-        if (LocalShowVideoDuration.current) Crossfade(
+        if (arriving) {
+            val ring = Modifier.size(12.dp).padding(1.dp)
+            if (rememberGalleryReducedMotion()) {
+                CircularProgressIndicator({ StillRing }, ring, GalleryOverlayTokens.Content, RingWidth, GalleryOverlayTokens.Content.copy(alpha = 0.3f))
+            } else {
+                CircularProgressIndicator(ring, GalleryOverlayTokens.Content, RingWidth, GalleryOverlayTokens.Content.copy(alpha = 0.3f))
+            }
+        } else {
+            Icon(
+                imageVector = GalleryIcons.Play,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = GalleryOverlayTokens.Content,
+            )
+        }
+        // A length that is not known, and is not being read, is not written while the start arrives.
+        if (LocalShowVideoDuration.current && !(arriving && !pending && durationMillis <= 0L)) Crossfade(
             targetState = pending && durationMillis <= 0L,
+            // Part of a length would be another length. Without room for it only the mark stays.
+            modifier = Modifier.layout { measurable, constraints ->
+                if (measurable.maxIntrinsicWidth(constraints.maxHeight) > constraints.maxWidth) return@layout layout(0, 0) {}
+                val length = measurable.measure(constraints)
+                layout(length.width, length.height) { length.place(0, 0) }
+            },
             animationSpec = tween(200),
             label = "video duration",
         ) { reading ->
@@ -123,6 +143,8 @@ private fun PendingDots() {
     }
 }
 
+private val RingWidth = 1.5.dp
+private const val StillRing = 0.7f
 private const val DotCycleMillis = 1_200
 private const val PendingWidthSample = "0:00"
 private const val StillDotAlpha = 0.7f

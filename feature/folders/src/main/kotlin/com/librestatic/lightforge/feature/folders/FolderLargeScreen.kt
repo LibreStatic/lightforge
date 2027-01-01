@@ -30,6 +30,12 @@ data class TreeRowUi(
     /** The folder the content pane shows. */
     val isCurrent: Boolean,
     val isHidden: Boolean = false,
+    /** With everything below it. */
+    val itemCount: Long = 0,
+    /** The date of the newest thing in it; null when it has none. */
+    val newestMillis: Long? = null,
+    /** The same folder as in the grid, for its actions; null for a storage, which has none. */
+    val card: FolderCardUi? = null,
 )
 
 /** The key a location has in the set of expanded tree rows. */
@@ -46,16 +52,25 @@ fun buildFolderTreeRows(
     expanded: Set<String>,
     spaces: Map<String, VolumeSpace> = emptyMap(),
     compactChains: Boolean = true,
+    /** These say of a row's folder the same as [buildFolderExplorerUiState] of its card. */
+    isRecordedHide: (FolderLocation) -> Boolean = { false },
+    isExcluded: (volumeName: String, bucketId: Long?, relativePath: String) -> Boolean = { _, _, _ -> false },
+    pinned: Set<String> = emptySet(),
+    showEvenIfHidden: Set<String> = emptySet(),
+    covers: Map<String, MediaKey> = emptyMap(),
 ): List<TreeRowUi> {
     val resolved = resolveLocation(tree, current)
     val rows = ArrayList<TreeRowUi>()
     fun walk(node: FolderNode<FolderStats>, depth: Int, label: String?) {
         val location = FolderLocation(node.volumeName, node.relativePath)
-        val key = treeKeyOf(location)
+        // A folder without a path shares its location with the volume root: tell it apart by bucket.
+        val key = if (node.relativePath == null && node.direct != null) FolderTree.keyOf(node) else treeKeyOf(location)
         val isOpen = key in expanded && node.children.isNotEmpty()
+        val isVolume = node.relativePath == null && node.direct == null
+        val totals = tree.totals(node)
         rows += TreeRowUi(
             key = key,
-            name = if (node.relativePath == null) null else node.name,
+            name = if (isVolume) null else node.name,
             volumeName = node.volumeName,
             volumeLabel = label,
             location = location,
@@ -64,6 +79,9 @@ fun buildFolderTreeRows(
             expanded = isOpen,
             isCurrent = location == resolved,
             isHidden = node.direct?.isHidden == true,
+            itemCount = totals.totalCount,
+            newestMillis = totals.maxSortMillis,
+            card = if (isVolume) null else folderCard(tree, node, isRecordedHide, isExcluded, pinned, showEvenIfHidden, covers),
         )
         if (isOpen) {
             node.children.map { if (compactChains) it.compactSingleChildChains() else it }.forEach { walk(it, depth + 1, null) }

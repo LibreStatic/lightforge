@@ -24,12 +24,14 @@ scripts/compose-driver.sh click tag=photo-editor-tool-objecteraser
 scripts/compose-driver.sh shot eraser
 scripts/compose-driver.sh reset                        # recreate state, same composable
 scripts/compose-driver.sh reset CleanupPreview         # switch composable without rebuilding
+scripts/compose-driver.sh variant --dark --font-scale 1.3   # other theme, size or font scale, same server
 scripts/compose-driver.sh stop
 ```
 
 | Command | Purpose |
 |---|---|
 | `start <composable> [--dark] [--qualifiers Q] [--font-scale F]` | Build and serve. `<composable>` is a preview name from `list` or `pkg.FileKt.Function`. |
+| `variant [--dark] [--qualifiers Q] [--font-scale F]` | Switch the running server to that variant and recreate the UI; without options, back to the default. No rebuild, no restart. |
 | `status`, `stop` | Readiness check; stop the server and its Gradle build. |
 | `reset [composable]` | Fresh UI state, optionally another composable (same Gradle build, so only modules already on the classpath). |
 | `tree [selector]` | Semantics tree as text. |
@@ -44,6 +46,7 @@ the interaction as a GIF (needs `ffmpeg`). Without a selector the root is used.
 
 The raw HTTP API is also available at `http://localhost:8137` (`/printTree`, `/screenshot`,
 `/click?nodeTag=…`, `/reset?composable=…`, …); see the upstream README for every endpoint.
+`/configure?qualifiers=+…&fontScale=…` is ours (`ComposeDriverServer.kt`) and backs `variant`.
 
 ### Viewport and options
 
@@ -51,7 +54,10 @@ The raw HTTP API is also available at `http://localhost:8137` (`/printTree`, `/s
 - `--dark` adds the `night` qualifier; `LightforgeTheme` follows the system setting.
 - `--qualifiers w360dp-h640dp` (or `w840dp-h900dp` for a tablet-like width) is layered over the default, density included.
 - `--font-scale 1.3` checks large-text wrapping.
-- Each option needs a `start` (it restarts the server); `reset` keeps the current configuration.
+- `variant` takes the same options and applies them to the running server in well under a second,
+  with the same pixels as a `start` with them. A variant replaces the previous one; it does not add to it.
+- `start` is only needed for the first run and after a code change, so finish the changes of a screen or flow
+  first and start once (see "Working by complete flow" in `AGENTS.md`). `reset` keeps the current variant.
 
 ### Environment
 
@@ -83,6 +89,7 @@ Current previews: `PhotoEditorPreview`, `PhotoEditorLoadingPreview`, `EraserMode
 (`feature/picker`), `DesignSystemCataloguePreview`, `DesignSystemStatesPreview`, `SelectionBarPreview`
 (`core/designsystem`), `VideoEditorPreview`, `VideoFilmstripLoadingPreview`, `VideoOutputSettingsPreview`,
 `VideoEditorForcedAspectPreview` (`feature/videoeditor`),
+`MiniPlayerPreview`, `MiniPlayerStatesPreview` (`feature/audioplayer`),
 `CollageEditorPreview`, `GifEditorPreview` (`feature/collage`), `SettingsPreview`,
 `SettingsDismissedWarningsPreview`, `SettingsAiAnalysisPreview`, `SettingsGesturesPreview` (`feature/settings`), `PetIdentityPreview`,
 `PetIdentityEmptyPreview`, `PetIdentityNoModelsPreview`, `PetIdentityManyGroupsPreview` (`feature/petrecognition`),
@@ -108,11 +115,14 @@ A lean, repeatable set of window classes for layout work. Shots are not committe
 | `tablet` | `w1280dp-h800dp` | Expanded landscape tablet. |
 | `desktop` | `w1920dp-h1080dp` | Desktop window: margins, max widths, no stretched rows. |
 
-Per screen, check at least `phone` (light), `phone --dark`, `phone --font-scale 1.3` and one wide
-window; run the full matrix for grid or shell changes. Each option needs its own `start`:
+When a screen or flow is finished, not after each edit, check at least `phone` (light), `phone --dark`, `phone --font-scale 1.3` and one wide
+window per screen; run the full matrix for grid or shell changes. After fixing defects, repeat only the shots
+they affect. One `start`, then a `variant` per window:
 
 ```bash
-scripts/compose-driver.sh start PhotosTimelinePreview --qualifiers w1280dp-h800dp --dark
+scripts/compose-driver.sh start PhotosTimelinePreview
+scripts/compose-driver.sh shot photos-phone
+scripts/compose-driver.sh variant --qualifiers w1280dp-h800dp --dark
 scripts/compose-driver.sh shot photos-tablet-dark
 ```
 
@@ -134,10 +144,10 @@ scripts/screenshot-matrix.sh --core --resume      # skip shots that already exis
 
 Variants (13): `{light,dark}-fs{10,13,20}-{ltr,rtl}` on the 412 × 915 dp phone (font scale 1.0 / 1.3 / 2.0;
 `rtl` is the `ar-ldrtl` qualifier, so layouts mirror but strings stay English) plus
-`tablet-light-fs10-ltr` (`w1280dp-h800dp`). The script is sequential: it restarts the server once per
-variant and switches previews with `reset`, waits while `MemAvailable` is under
+`tablet-light-fs10-ltr` (`w1280dp-h800dp`). The script is sequential: it starts the server once,
+switches variants with `variant` and previews with `reset`, waits while `MemAvailable` is under
 `MATRIX_MIN_AVAILABLE_GB` (default 6) and honours `COMPOSE_DRIVER_PORT` / `COMPOSE_DRIVER_GRADLE_ARGS`.
-A core run takes about six minutes warm.
+A core run (156 shots) takes a bit over a minute warm.
 
 What to look for: text elided or clipped at `fs20` (a label that loses its meaning when cut), directional
 icons or arrows that do not mirror in `rtl`, numbers or ranges whose order is scrambled in `rtl` (isolate

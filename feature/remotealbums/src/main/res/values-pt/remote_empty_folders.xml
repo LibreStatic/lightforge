@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_empty_folders_hide">Ocultar pastas vazias</string>
+    <string name="remote_empty_folders_hide_help">Tira da vista as pastas que não têm nada para mostrar, nem nelas nem nas pastas de dentro. Só são ocultadas as que o app já verificou, e nada é excluído.</string>
+    <plurals name="remote_empty_folders_hidden">
+        <item quantity="one">%,d pasta vazia está oculta</item>
+        <item quantity="many">%,d pastas vazias estão ocultas</item>
+        <item quantity="other">%,d pastas vazias estão ocultas</item>
+    </plurals>
+    <string name="remote_empty_folders_hidden_body">Ainda não há fotos nem vídeos aqui. Nada foi excluído.</string>
+    <string name="remote_empty_folders_show">Mostrar pastas vazias</string>
+</resources>
