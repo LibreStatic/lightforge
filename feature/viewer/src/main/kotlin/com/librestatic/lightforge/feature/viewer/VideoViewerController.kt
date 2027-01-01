@@ -230,7 +230,7 @@ class VideoViewerController internal constructor(
         firstFrameRendered = false
         mutableState.value = VideoViewerState.Loading(uri, activePoster)
         engine.setRepeatEnabled(looping)
-        engine.setPlaybackSpeed(chosenSpeed)
+        // rebuild preserves the effective speed, including an editor preview override.
         if (next.videoEffects) videoEffects?.let(engine::setVideoEffects)
         engine.setMedia(uri)
         engine.prepare()

@@ -215,6 +215,19 @@ class VideoViewerControllerTest {
     }
 
     @Test
+    fun decoderRecoveryPreservesEditorPreviewSpeed() {
+        val engine = FakeVideoEngine()
+        val controller = VideoViewerController(engine, videoEffectsRequested = true)
+        controller.select(android.net.fakeUri())
+        engine.listener!!.onReady(10_000L, true)
+        controller.setPlaybackSpeed(0.5f)
+        engine.listener!!.onFailure(4001, unsupported = false)
+        assertEquals(VideoPipeline(videoEffects = true, preferSoftwareDecoder = true), engine.rebuilt)
+        assertEquals(0.5f, engine.speeds.last())
+        assertEquals(1f, controller.chosenSpeed)
+    }
+
+    @Test
     fun rawPlaybackSpeedLeavesTheChosenSpeedAlone() {
         val engine = FakeVideoEngine()
         val controller = VideoViewerController(engine)
@@ -263,6 +276,11 @@ private class FakeVideoEngine : VideoEngine {
     override fun release() = Unit
     override fun attachSurface(surfaceView: SurfaceView?) = Unit
     override fun setVolume(volume: Float) = Unit
+    var rebuilt: VideoPipeline? = null
+    override fun rebuild(pipeline: VideoPipeline): Boolean {
+        rebuilt = pipeline
+        return true
+    }
     val speeds = mutableListOf<Float>()
     override fun setPlaybackSpeed(speed: Float) { speeds += speed }
     override fun setRepeatEnabled(enabled: Boolean) { repeatEnabled += enabled }
