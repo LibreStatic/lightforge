@@ -1985,8 +1985,8 @@ internal fun ProductionGalleryApp(
                         }
                     }
                 }
-                // The slideshow covers the viewer; the viewer stays out of composition so nothing plays behind it.
-                SurfaceRoute.Viewer -> if (slideshowSession != null) Unit else external?.let { externalMedia ->
+                // Keep the viewer and its player until Start. Dismissing the sheet preserves the current playback state.
+                SurfaceRoute.Viewer -> if (slideshowSession?.started == true) Unit else external?.let { externalMedia ->
                     ExternalViewer(
                         media = externalMedia,
                         photo = externalPhoto,
@@ -3232,7 +3232,7 @@ internal fun ProductionGalleryApp(
         val accessibleViewerWindow = retainsPhotosViewerWindow(
             photosViewerUsesWindow, renderedRoute,
             viewerReturnDestination == ViewerReturnDestination.Root(RootTab.Photos), external != null,
-            slideshowActive = slideshowSession != null,
+            slideshowActive = slideshowSession?.started == true,
         )
         val scaffoldRoute = if (accessibleViewerWindow) SurfaceRoute.Root else renderedRoute
         // On rail layouts Settings sits beside the navigation rail, so the scaffold owns the status

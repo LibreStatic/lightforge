@@ -61,13 +61,14 @@ fun SlideshowHost(
     progress: SlideshowProgress,
     settings: SlideshowSettings,
     startVideosMuted: Boolean,
+    videoPlaybackSpeed: Float,
     loadPhoto: (Uri) -> Flow<PhotoLoadState>,
     onOptions: () -> Unit,
     onExit: (lastShownId: String?) -> Unit,
     modifier: Modifier = Modifier,
     suspended: Boolean = false,
     onShown: (SlideshowSlide?, VideoViewerController?) -> Unit = { _, _ -> },
-    alternateStage: (@Composable (SlideshowSlide, VideoViewerController?) -> Unit)? = null,
+    alternateStage: (@Composable (SlideshowSlide, VideoViewerController?, @Composable () -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -116,9 +117,9 @@ fun SlideshowHost(
             controller.onItemFailed()
             return@LaunchedEffect
         }
-        progress.id = entry.id
         val generation = controller.state.value.generation
         if (entry.isVideo && video != null) {
+            video.setChosenSpeed(videoPlaybackSpeed)
             video.select(item.uri, autoplay = !controller.state.value.paused, startMuted = startVideosMuted)
             slide = SlideshowSlide(item, null, generation)
         } else {
@@ -126,6 +127,7 @@ fun SlideshowHost(
             loadPhoto(item.uri).collect { loaded ->
                 when (loaded) {
                     is PhotoLoadState.Ready -> {
+                        progress.id = entry.id
                         slide = SlideshowSlide(item, loaded, generation)
                         controller.onItemReady()
                     }
@@ -137,16 +139,26 @@ fun SlideshowHost(
     }
     // A video reports readiness (starting its path to the end) or failure through its own state.
     LaunchedEffect(controller, state.generation, videoState) {
-        if (controller.currentEntry?.isVideo != true || videoState !== video?.state?.value) return@LaunchedEffect
+        if (controller.currentEntry?.isVideo != true || state.generation != controller.state.value.generation ||
+            videoState !== video?.state?.value
+        ) return@LaunchedEffect
         when (videoState) {
-            is VideoViewerState.Ready -> controller.onItemReady()
+            is VideoViewerState.Ready -> if (videoState.firstFrameRendered) {
+                progress.id = controller.currentEntry?.id
+                controller.onItemReady()
+            }
             is VideoViewerState.Failure -> controller.onItemFailed()
             else -> Unit
         }
     }
     LaunchedEffect(state.paused, videoState is VideoViewerState.Ready, state.generation) {
-        if (controller.currentEntry?.isVideo != true || videoState !is VideoViewerState.Ready) return@LaunchedEffect
-        if (state.paused) video?.pause() else video?.play()
+        if (video == null || controller.currentEntry?.isVideo != true || videoState !is VideoViewerState.Ready) return@LaunchedEffect
+        if (controller.state.value.finished || state.generation != controller.state.value.generation ||
+            videoState.uri != byId[controller.currentEntry?.id]?.uri
+        ) {
+            return@LaunchedEffect
+        }
+        if (state.paused) video.pause() else video.play()
     }
     LaunchedEffect(suspended, controller) { controller.setSuspended(suspended) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -174,8 +186,16 @@ fun SlideshowHost(
     val animatorScale = remember { animatorDurationScale(context) }
     val transition = effectiveTransition(settings.transition, animatorScale)
     val shown = slide
+    val togglePause = {
+        controller.togglePause()
+        progress.paused = controller.manuallyPaused
+    }
     if (alternateStage != null && shown != null) {
-        Box(modifier.fillMaxSize()) { alternateStage(shown, video) }
+        Box(modifier.fillMaxSize()) {
+            alternateStage(shown, video) {
+                SlideshowTransport(state.paused, null, togglePause, controller::previous, controller::next, onOptions = onOptions)
+            }
+        }
         return
     }
     SlideshowScreen(
@@ -190,10 +210,7 @@ fun SlideshowHost(
             controller.toggleControls()
             progress.controlsVisible = controller.state.value.controlsVisible
         },
-        onTogglePause = {
-            controller.togglePause()
-            progress.paused = controller.manuallyPaused
-        },
+        onTogglePause = togglePause,
         onPrevious = controller::previous,
         onNext = controller::next,
         onOptions = onOptions,

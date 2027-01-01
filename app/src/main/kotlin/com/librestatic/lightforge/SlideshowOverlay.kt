@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.librestatic.lightforge.core.database.AlbumMediaFilter
@@ -87,7 +88,8 @@ internal fun SlideshowOverlay(
         viewModel.updateGallerySettings { it.copy(slideshow = next) }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+    val backdrop = if (session.started) Modifier.fillMaxSize().background(Color.Black) else Modifier
+    Box(backdrop, contentAlignment = Alignment.Center) {
         if (loaded != null && !noMatches) {
             RunningSlideshow(
                 progress = session.progress,
@@ -97,6 +99,7 @@ internal fun SlideshowOverlay(
                 thumbnailLoader = thumbnailLoader,
                 settings = settings,
                 startVideosMuted = gallerySettings.playback.startVideosMuted,
+                videoPlaybackSpeed = gallerySettings.playback.videoPlaybackSpeed,
                 optionsOpen = session.showOptions,
                 onOptions = { session.showOptions = true },
                 onExit = { lastShown ->
@@ -107,7 +110,14 @@ internal fun SlideshowOverlay(
                 },
             )
         } else if (session.started && loaded == null) {
-            androidx.compose.material3.CircularProgressIndicator()
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) { androidx.compose.material3.CircularProgressIndicator() }
         }
         if (session.showOptions) {
             SlideshowOptionsSheet(
@@ -135,6 +145,7 @@ private fun RunningSlideshow(
     thumbnailLoader: ThumbnailLoader?,
     settings: com.librestatic.lightforge.core.preferences.SlideshowSettings,
     startVideosMuted: Boolean,
+    videoPlaybackSpeed: Float,
     optionsOpen: Boolean,
     onOptions: () -> Unit,
     onExit: (String?) -> Unit,
@@ -165,8 +176,8 @@ private fun RunningSlideshow(
             }
         }
     }
-    val faceToFace: (@Composable (SlideshowSlide, VideoViewerController?) -> Unit)? =
-        if (sharedView?.faceToFace == true) { slide, video ->
+    val faceToFace: (@Composable (SlideshowSlide, VideoViewerController?, @Composable () -> Unit) -> Unit)? =
+        if (sharedView?.faceToFace == true) { slide, video, controls ->
             FaceToFaceViewer(
                 media = slide.item.media,
                 mediaItems = listOf(slide.item.media),
@@ -176,6 +187,7 @@ private fun RunningSlideshow(
                 foldInfo = adaptiveInfo.foldInfo,
                 onSelectMedia = {},
                 onExit = sharedView.onExitFaceToFace,
+                playbackControls = controls,
                 modifier = Modifier.fillMaxSize(),
             )
         } else null
@@ -184,6 +196,7 @@ private fun RunningSlideshow(
         progress = progress,
         settings = settings,
         startVideosMuted = startVideosMuted,
+        videoPlaybackSpeed = videoPlaybackSpeed,
         loadPhoto = viewModel::slideshowPhoto,
         onOptions = onOptions,
         onExit = onExit,

@@ -8010,24 +8010,27 @@ class GalleryViewModel @Inject constructor(
      * the viewer's loaded window when its query cannot be walked, such as a search.
      */
     internal suspend fun slideshowItems(source: SlideshowSource): List<TimelineMedia> {
-        val active = runtime.value ?: return emptyList()
-        suspend fun walk(query: MediaQuery): List<TimelineMedia> = withContext(Dispatchers.IO) {
-            val anchor = active.selectionTargets.firstMedia(query) ?: return@withContext emptyList()
-            active.viewerMedia.all(query, anchor)
-        }
+        val active = runtime.value ?: return (source as? SlideshowSource.Viewer)?.fallback.orEmpty()
+        suspend fun walk(query: MediaQuery, exclusions: Set<MediaKey> = emptySet()): List<TimelineMedia> =
+            withContext(Dispatchers.IO) {
+                val anchor = active.selectionTargets.firstMedia(query) ?: return@withContext emptyList()
+                active.viewerMedia.all(query, anchor, exclusions = exclusions)
+            }
+        suspend fun viewerItems(query: MediaQuery, current: TimelineMedia): List<TimelineMedia>? =
+            withContext(Dispatchers.IO) {
+                if (query.scope is MediaQuery.Scope.Search) return@withContext null
+                if (!active.viewerMedia.contains(query, current)) return@withContext null
+                active.viewerMedia.all(query, current).takeIf { items -> items.any { it.key == current.key } }
+            }
         return try {
             when (source) {
-                is SlideshowSource.Viewer -> {
-                    val query = viewerQuery
-                    if (query.scope is MediaQuery.Scope.Search) source.fallback
-                    else walk(query).takeIf { items -> items.any { it.key == source.current.key } } ?: source.fallback
-                }
+                is SlideshowSource.Viewer -> viewerItems(viewerQuery, source.current) ?: source.fallback
                 is SlideshowSource.Album -> walk(albumQuery(source.album.key, source.filter, source.sort))
                 SlideshowSource.Selection -> when (val selected = mutableSelection.value) {
                     is SelectionSpec.Explicit -> selected.keys.mapNotNull(explicitTargets::get).map { target ->
                         TimelineMedia(target.key, target.kind, 0L, 0L, 0, 0, 0L)
                     }
-                    is SelectionSpec.QueryAll -> walk(selected.querySnapshot).filterNot { it.key in selected.exclusions }
+                    is SelectionSpec.QueryAll -> walk(selected.querySnapshot, selected.exclusions)
                 }
             }
         } catch (cancelled: CancellationException) {

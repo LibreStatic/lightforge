@@ -3,6 +3,7 @@ package com.librestatic.lightforge.core.data
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.MediaItemEntity
+import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.selection.MediaQuery
 import java.time.Instant
@@ -77,41 +78,74 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
 
     /**
      * Every item of [query] in source order, found by walking windows outward from [anchor] (which
-     * is part of the result). Stops after [maxItems] items so a huge library stays bounded.
+     * is part of the result unless its key is in [exclusions]). Excluded keys are skipped without
+     * being collected and do not count toward [maxItems], so the cap covers only returned items.
+     * Stops after [maxItems] items so a huge library stays bounded.
      */
     suspend fun all(
         query: MediaQuery,
         anchor: TimelineMedia,
         maxItems: Int = DefaultMaxAll,
+        exclusions: Set<MediaKey> = emptySet(),
     ): List<TimelineMedia> {
         require(maxItems >= 1)
         val first = window(query, anchor, MaxRadius)
+        val anchorIndex = first.items.indexOfFirst { it.key == anchor.key }.coerceAtLeast(0)
         val after = ArrayList<TimelineMedia>()
         val before = ArrayDeque<TimelineMedia>()
-        val anchorIndex = first.items.indexOfFirst { it.key == anchor.key }.coerceAtLeast(0)
-        after += first.items.drop(anchorIndex)
-        before.addAll(first.items.take(anchorIndex))
+        first.items.forEachIndexed { index, item ->
+            if (item.key in exclusions) return@forEachIndexed
+            if (index >= anchorIndex) after += item else before.addLast(item)
+        }
+        var nextCursor: TimelineMedia? = first.items.lastOrNull()
         var hasNext = first.hasNext
-        var hasPrevious = first.hasPrevious
         while (hasNext && after.size + before.size < maxItems) {
-            val cursor = after.last()
+            val cursor = nextCursor ?: break
             val next = window(query, cursor, MaxRadius)
-            val fresh = next.items.dropWhile { it.key != cursor.key }.drop(1)
-            if (fresh.isEmpty()) break
-            after += fresh
+            val raw = next.items.dropWhile { it.key != cursor.key }.drop(1)
+            if (raw.isEmpty()) break
+            raw.forEach { item -> if (item.key !in exclusions) after += item }
+            nextCursor = raw.last()
             hasNext = next.hasNext
         }
+        var previousCursor: TimelineMedia? = first.items.take(anchorIndex).firstOrNull()
+            ?: first.items.drop(anchorIndex).firstOrNull()
+        var hasPrevious = first.hasPrevious
         while (hasPrevious && after.size + before.size < maxItems) {
-            val cursor = before.firstOrNull() ?: after.first()
+            val cursor = previousCursor ?: break
             val previous = window(query, cursor, MaxRadius)
-            val fresh = previous.items.takeWhile { it.key != cursor.key }
-            if (fresh.isEmpty()) break
-            before.addAll(0, fresh)
+            val raw = previous.items.takeWhile { it.key != cursor.key }
+            if (raw.isEmpty()) break
+            val fresh = raw.filter { it.key !in exclusions }
+            if (fresh.isNotEmpty()) before.addAll(0, fresh)
+            previousCursor = raw.first()
             hasPrevious = previous.hasPrevious
         }
         val ordered = (before + after).distinctBy { it.key }
         val start = (ordered.indexOfFirst { it.key == anchor.key } - maxItems + 1).coerceAtLeast(0)
         return ordered.drop(start).take(maxItems)
+    }
+
+    /**
+     * Whether [anchor]'s row is actually returned by [query]. [window] always includes its anchor,
+     * even when it was removed or no longer matches the query filters, so callers that need a real
+     * member of the query must check this first.
+     */
+    suspend fun contains(query: MediaQuery, anchor: TimelineMedia): Boolean {
+        require(query.scope !is MediaQuery.Scope.Search) {
+            "Search viewer windows are resolved by the search result source"
+        }
+        val base = baseQuery(query)
+        val args = base.args.toMutableList()
+        val where = base.where + listOf("m.volumeName=?", "m.mediaStoreId=?")
+        args += anchor.key.volumeName
+        args += anchor.key.mediaStoreId
+        return dao.rawSelectionPage(
+            SimpleSQLiteQuery(
+                "SELECT m.* FROM ${base.from} WHERE ${where.joinToString(" AND ")} LIMIT 1",
+                args.toTypedArray(),
+            ),
+        ).isNotEmpty()
     }
 
     private suspend fun page(
@@ -121,12 +155,13 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
         limit: Int,
     ): List<MediaItemEntity> = dao.rawSelectionPage(build(query, anchor, side, limit))
 
-    private fun build(
-        query: MediaQuery,
-        anchor: TimelineMedia,
-        side: PageSide,
-        limit: Int,
-    ): SimpleSQLiteQuery {
+    private data class BaseQuery(
+        val from: String,
+        val where: List<String>,
+        val args: List<Any>,
+    )
+
+    private fun baseQuery(query: MediaQuery): BaseQuery {
         val args = mutableListOf<Any>()
         val from = when (val scope = query.scope) {
             is MediaQuery.Scope.VirtualAlbum -> {
@@ -167,6 +202,18 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
         )?.let(where::add)
         query.fromTimelineMillisInclusive?.let { where += "m.timelineSortMillis>=?"; args += it }
         query.toTimelineMillisExclusive?.let { where += "m.timelineSortMillis<?"; args += it }
+        return BaseQuery(from, where, args)
+    }
+
+    private fun build(
+        query: MediaQuery,
+        anchor: TimelineMedia,
+        side: PageSide,
+        limit: Int,
+    ): SimpleSQLiteQuery {
+        val base = baseQuery(query)
+        val args = base.args.toMutableList()
+        val where = base.where.toMutableList()
 
         val ascendingSource = query.sort == MediaQuery.Sort.OldestFirst
         val beforeInSource = side == PageSide.Previous
@@ -209,7 +256,7 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
         args += limit
         val order = components.joinToString { "${it.first} $direction" }
         return SimpleSQLiteQuery(
-            "SELECT m.* FROM $from WHERE ${where.joinToString(" AND ")} " +
+            "SELECT m.* FROM ${base.from} WHERE ${where.joinToString(" AND ")} " +
                 "ORDER BY $order LIMIT ?",
             args.toTypedArray(),
         )

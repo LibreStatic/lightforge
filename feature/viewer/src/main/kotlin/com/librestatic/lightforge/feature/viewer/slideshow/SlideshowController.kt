@@ -48,11 +48,13 @@ class SlideshowController(
     private var timer: Job? = null
     private var itemReady = false
     private var consecutiveFailures = 0
+    private var lastReadyId: String? = null
+    private var pendingVideoEndGeneration: Int? = null
 
     val currentEntry: SlideshowEntry? get() = plan.entries.getOrNull(mutableState.value.index)
 
-    /** Id of the item on screen, to select it when the slideshow ends. */
-    val lastShownId: String? get() = plan.idAt(mutableState.value.index)
+    /** Id of the last item confirmed on screen, to select it when the slideshow ends. */
+    val lastShownId: String? get() = lastReadyId
 
     /** The manual pause intent, independent of background and suspension. */
     val manuallyPaused: Boolean get() = manualPaused
@@ -65,6 +67,7 @@ class SlideshowController(
     /** The current item is on screen: a photo starts its interval, a video waits for its end. */
     fun onItemReady() {
         if (plan.isEmpty || mutableState.value.finished) return
+        lastReadyId = plan.idAt(mutableState.value.index)
         itemReady = true
         consecutiveFailures = 0
         restartTimer()
@@ -83,7 +86,11 @@ class SlideshowController(
     /** The current video played to its end. */
     fun onVideoEnded() {
         val state = mutableState.value
-        if (state.paused || state.finished || currentEntry?.isVideo != true) return
+        if (state.finished || currentEntry?.isVideo != true) return
+        if (state.paused) {
+            pendingVideoEndGeneration = state.generation
+            return
+        }
         advance(plan.next(state.index))
     }
 
@@ -144,6 +151,7 @@ class SlideshowController(
     private fun advance(target: Int?) {
         timer?.cancel()
         itemReady = false
+        pendingVideoEndGeneration = null
         if (target == null) {
             finish()
             return
@@ -153,6 +161,7 @@ class SlideshowController(
 
     private fun finish() {
         timer?.cancel()
+        pendingVideoEndGeneration = null
         mutableState.value = mutableState.value.copy(finished = true)
     }
 
@@ -160,12 +169,29 @@ class SlideshowController(
         val paused = manualPaused || backgrounded || suspended
         val current = mutableState.value
         if (current.paused == paused) return
-        mutableState.value = current.copy(paused = paused)
         if (paused) {
+            mutableState.value = current.copy(paused = true)
             timer?.cancel()
-        } else if (itemReady) {
-            restartTimer()
+            return
         }
+        if (pendingVideoEndGeneration == current.generation) {
+            pendingVideoEndGeneration = null
+            timer?.cancel()
+            itemReady = false
+            val target = plan.next(current.index)
+            mutableState.value = if (target == null) {
+                current.copy(paused = false, finished = true)
+            } else {
+                current.copy(
+                    index = target,
+                    generation = current.generation + 1,
+                    paused = false,
+                )
+            }
+            return
+        }
+        mutableState.value = current.copy(paused = false)
+        if (itemReady) restartTimer()
     }
 
     private fun restartTimer() {

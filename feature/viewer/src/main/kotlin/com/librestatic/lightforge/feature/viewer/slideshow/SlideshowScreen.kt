@@ -118,14 +118,17 @@ fun SlideshowScreen(
             .semantics { contentDescription = description }
             .pointerInput(onToggleControls) { detectTapGestures(onTap = { onToggleControls() }) },
     ) {
-        Crossfade(
-            targetState = slide,
-            animationSpec = tween(SLIDESHOW_FADE_MILLIS),
-            modifier = Modifier.fillMaxSize(),
-            label = "slideshowSlide",
-        ) { shown ->
-            if (shown != null) {
-                SlideStage(shown, videoController, transition, intervalMillis, paused)
+        // A single surface owns the player across consecutive videos. Only photos crossfade.
+        if (slide?.isVideo == true) {
+            if (videoController != null) SlideshowVideo(videoController)
+        } else {
+            Crossfade(
+                targetState = slide,
+                animationSpec = tween(SLIDESHOW_FADE_MILLIS),
+                modifier = Modifier.fillMaxSize(),
+                label = "slideshowSlide",
+            ) { shown ->
+                if (shown != null) SlideStage(shown, transition, intervalMillis, paused)
             }
         }
         AnimatedVisibility(
@@ -152,16 +155,11 @@ private const val CONTROLS_FADE_MILLIS = 180
 @Composable
 private fun SlideStage(
     slide: SlideshowSlide,
-    videoController: VideoViewerController?,
     transition: SlideshowTransition,
     intervalMillis: Long,
     paused: Boolean,
 ) {
-    val photo = slide.photo
-    if (photo == null) {
-        if (videoController != null) SlideshowVideo(videoController)
-        return
-    }
+    val photo = slide.photo ?: return
     val drawable = photo.drawable
     DisposableEffect(drawable) {
         (drawable as? AnimatedImageDrawable)?.start()
@@ -236,44 +234,65 @@ private fun SlideshowControls(
         ) {
             Icon(GalleryIcons.Tune, contentDescription = stringResource(R.string.slideshow_options))
         }
-        Surface(
+        SlideshowTransport(
+            paused, positionLabel, onTogglePause, onPrevious, onNext,
             modifier = Modifier.align(Alignment.BottomCenter),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+}
+
+@Composable
+internal fun SlideshowTransport(
+    paused: Boolean,
+    positionLabel: String?,
+    onTogglePause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOptions: (() -> Unit)? = null,
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            IconButton(
+                onClick = onPrevious,
+                modifier = Modifier.testTag(SLIDESHOW_PREVIOUS_TEST_TAG),
             ) {
-                IconButton(
-                    onClick = onPrevious,
-                    modifier = Modifier.testTag(SLIDESHOW_PREVIOUS_TEST_TAG),
-                ) {
-                    Icon(GalleryIcons.FastRewind, contentDescription = stringResource(R.string.slideshow_previous))
+                Icon(GalleryIcons.FastRewind, contentDescription = stringResource(R.string.slideshow_previous))
+            }
+            IconButton(
+                onClick = onTogglePause,
+                modifier = Modifier.testTag(SLIDESHOW_PLAY_PAUSE_TEST_TAG),
+            ) {
+                Icon(
+                    if (paused) GalleryIcons.Play else GalleryIcons.Pause,
+                    contentDescription = stringResource(if (paused) R.string.slideshow_play else R.string.slideshow_pause),
+                )
+            }
+            IconButton(
+                onClick = onNext,
+                modifier = Modifier.testTag(SLIDESHOW_NEXT_TEST_TAG),
+            ) {
+                Icon(GalleryIcons.FastForward, contentDescription = stringResource(R.string.slideshow_next))
+            }
+            if (onOptions != null) {
+                IconButton(onClick = onOptions, modifier = Modifier.testTag(SLIDESHOW_OPTIONS_TEST_TAG)) {
+                    Icon(GalleryIcons.Tune, contentDescription = stringResource(R.string.slideshow_options))
                 }
-                IconButton(
-                    onClick = onTogglePause,
-                    modifier = Modifier.testTag(SLIDESHOW_PLAY_PAUSE_TEST_TAG),
-                ) {
-                    Icon(
-                        if (paused) GalleryIcons.Play else GalleryIcons.Pause,
-                        contentDescription = stringResource(if (paused) R.string.slideshow_play else R.string.slideshow_pause),
-                    )
-                }
-                IconButton(
-                    onClick = onNext,
-                    modifier = Modifier.testTag(SLIDESHOW_NEXT_TEST_TAG),
-                ) {
-                    Icon(GalleryIcons.FastForward, contentDescription = stringResource(R.string.slideshow_next))
-                }
-                if (positionLabel != null) {
-                    Text(
-                        positionLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
+            }
+            if (positionLabel != null) {
+                Text(
+                    positionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
             }
         }
     }

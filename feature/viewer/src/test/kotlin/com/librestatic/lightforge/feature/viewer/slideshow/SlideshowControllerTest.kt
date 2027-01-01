@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,13 +62,27 @@ class SlideshowControllerTest {
     }
 
     @Test
-    fun aVideoEndWhilePausedIsIgnored() = runTest {
+    fun aVideoEndWhileManuallyPausedIsConsumedOnceOnResume() = runTest {
         val controller = controller()
         controller.next()
         controller.onItemReady()
         controller.pause()
         controller.onVideoEnded()
+        controller.onVideoEnded()
         assertEquals(1, controller.state.value.index)
+        assertEquals(1, controller.state.value.generation)
+        controller.resume()
+        assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        assertFalse(controller.state.value.paused)
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(2, controller.state.value.index)
+        controller.onItemReady()
+        advanceTimeBy(5_001L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        controller.close()
     }
 
     @Test
@@ -264,20 +279,58 @@ class SlideshowControllerTest {
     }
 
     @Test
-    fun aVideoEndIsIgnoredWhileBackgroundedOrSuspended() = runTest {
+    fun aVideoEndWhileBackgroundedIsConsumedWhenTheBackgroundPauseClears() = runTest {
         val controller = controller()
         controller.next()
         controller.onItemReady()
         controller.setBackgrounded(true)
         controller.onVideoEnded()
         assertEquals(1, controller.state.value.index)
-        controller.setSuspended(true)
+        assertEquals(1, controller.state.value.generation)
         controller.setBackgrounded(false)
+        assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        assertFalse(controller.state.value.paused)
+        controller.close()
+    }
+
+    @Test
+    fun aVideoEndWhileSuspendedIsConsumedWhenTheSuspensionClears() = runTest {
+        val controller = controller()
+        controller.next()
+        controller.onItemReady()
+        controller.setSuspended(true)
         controller.onVideoEnded()
         assertEquals(1, controller.state.value.index)
+        assertEquals(1, controller.state.value.generation)
         controller.setSuspended(false)
-        controller.onVideoEnded()
         assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        assertFalse(controller.state.value.paused)
+        controller.close()
+    }
+
+    @Test
+    fun aVideoEndWaitsForEveryPauseToClearAndIsConsumedOnce() = runTest {
+        val controller = controller()
+        controller.next()
+        controller.onItemReady()
+        controller.pause()
+        controller.setBackgrounded(true)
+        controller.setSuspended(true)
+        controller.onVideoEnded()
+        controller.onVideoEnded()
+        assertEquals(1, controller.state.value.index)
+        controller.resume()
+        assertTrue(controller.state.value.paused)
+        assertEquals(1, controller.state.value.index)
+        controller.setBackgrounded(false)
+        assertTrue(controller.state.value.paused)
+        assertEquals(1, controller.state.value.index)
+        controller.setSuspended(false)
+        assertFalse(controller.state.value.paused)
+        assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
         controller.close()
     }
 
@@ -362,6 +415,167 @@ class SlideshowControllerTest {
         advanceTimeBy(3_001L)
         runCurrent()
         assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun lastShownIdIsNullUntilAnItemIsReady() = runTest {
+        val controller = controller()
+        assertNull(controller.lastShownId)
+        controller.onItemFailed()
+        assertNull(controller.lastShownId)
+        controller.onItemReady()
+        assertEquals("v1", controller.lastShownId)
+        controller.close()
+    }
+
+    @Test
+    fun lastShownIdStaysOnThePreviousItemWhileTheNextOneLoads() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        assertEquals("p1", controller.lastShownId)
+        controller.next()
+        assertEquals("p1", controller.lastShownId)
+        controller.onItemReady()
+        assertEquals("v1", controller.lastShownId)
+        controller.close()
+    }
+
+    @Test
+    fun lastShownIdStaysOnThePreviousItemWhenAnItemFails() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        controller.next()
+        controller.onItemFailed()
+        assertEquals(2, controller.state.value.index)
+        assertEquals("p1", controller.lastShownId)
+        controller.onItemReady()
+        assertEquals("p2", controller.lastShownId)
+        controller.close()
+    }
+
+    @Test
+    fun lastShownIdStaysNullWhenEveryItemFails() = runTest {
+        val controller = controller()
+        controller.onItemFailed()
+        controller.onItemFailed()
+        controller.onItemFailed()
+        assertTrue(controller.state.value.finished)
+        assertNull(controller.lastShownId)
+    }
+
+    @Test
+    fun lastShownIdStaysNullForAnEmptySlideshow() = runTest {
+        val controller = controller(items = emptyList())
+        assertNull(controller.lastShownId)
+        controller.onItemFailed()
+        controller.onItemReady()
+        assertEquals(0, controller.state.value.index)
+        assertNull(controller.lastShownId)
+        controller.close()
+    }
+
+    @Test
+    fun lastShownIdKeepsTheLastReadyItemWhenTheNextOneFailsAndFinishes() = runTest {
+        val controller = controller(
+            repeat = false,
+            items = listOf(SlideshowEntry("p1", false), SlideshowEntry("v1", true)),
+        )
+        controller.onItemReady()
+        controller.next()
+        controller.onItemFailed()
+        assertTrue(controller.state.value.finished)
+        assertEquals("p1", controller.lastShownId)
+        controller.onItemReady()
+        assertEquals("p1", controller.lastShownId)
+        controller.close()
+    }
+
+    @Test
+    fun aDeferredVideoEndOnTheLastItemFinishesWhenUnpaused() = runTest {
+        val controller = controller(
+            repeat = false,
+            items = listOf(SlideshowEntry("p1", false), SlideshowEntry("v1", true)),
+        )
+        controller.onItemReady()
+        controller.next()
+        controller.onItemReady()
+        assertEquals("v1", controller.lastShownId)
+        controller.pause()
+        controller.onVideoEnded()
+        assertFalse(controller.state.value.finished)
+        assertEquals(1, controller.state.value.index)
+        controller.resume()
+        assertTrue(controller.state.value.finished)
+        assertFalse(controller.state.value.paused)
+        assertEquals(1, controller.state.value.index)
+        assertEquals("v1", controller.lastShownId)
+        controller.close()
+    }
+
+    @Test
+    fun navigationDiscardsADeferredVideoEnd() = runTest {
+        val controller = controller()
+        controller.next()
+        controller.onItemReady()
+        controller.pause()
+        controller.onVideoEnded()
+        controller.next()
+        assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        controller.resume()
+        assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        assertFalse(controller.state.value.paused)
+        controller.close()
+    }
+
+    @Test
+    fun previousDiscardsADeferredVideoEnd() = runTest {
+        val controller = controller()
+        controller.next()
+        controller.onItemReady()
+        controller.pause()
+        controller.onVideoEnded()
+        controller.previous()
+        assertEquals(0, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        controller.resume()
+        assertEquals(0, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        assertFalse(controller.state.value.paused)
+        controller.close()
+    }
+
+    @Test
+    fun anItemFailureDiscardsADeferredVideoEnd() = runTest {
+        val controller = controller()
+        controller.next()
+        controller.onItemReady()
+        controller.pause()
+        controller.onVideoEnded()
+        controller.onItemFailed()
+        assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        controller.resume()
+        assertEquals(2, controller.state.value.index)
+        assertEquals(2, controller.state.value.generation)
+        assertFalse(controller.state.value.paused)
+        controller.close()
+    }
+
+    @Test
+    fun resumingAPausedVideoWithoutAnEndKeepsTheSameItem() = runTest {
+        val controller = controller()
+        controller.next()
+        controller.onItemReady()
+        controller.pause()
+        controller.resume()
+        assertEquals(1, controller.state.value.index)
+        assertEquals(1, controller.state.value.generation)
+        assertFalse(controller.state.value.paused)
+        controller.onVideoEnded()
+        assertEquals(2, controller.state.value.index)
         controller.close()
     }
 }
