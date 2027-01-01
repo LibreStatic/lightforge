@@ -5,6 +5,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import androidx.paging.PagingData
@@ -77,6 +79,7 @@ private val virtualAlbums = listOf(
 )
 
 /** Collections home with every card type: albums, moments, people, pets, documents and tools. */
+@Preview
 @Composable
 fun CollectionsHomePreview() {
     val physical = remember { flowOf(PagingData.from(physicalAlbums, sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
@@ -107,7 +110,7 @@ fun CollectionsHomePreview() {
                 catCount = 45,
                 onPetCollectionClick = {},
                 thumbnailLoader = null,
-                privateAlbumLabel = "Private album",
+                privateAlbumLabel = stringResource(R.string.collection_layout_private),
                 onPrivateAlbumClick = {},
                 documentCount = 37,
                 onDocumentsClick = {},
@@ -115,10 +118,10 @@ fun CollectionsHomePreview() {
                 onSmartAlbumsClick = {},
                 onMemoryControlsClick = {},
                 onAllMemoriesClick = {},
-                pdfStudioLabel = "PDF Studio",
-                pdfStudioBody = "Photos, receipts and documents as a PDF",
+                pdfStudioLabel = stringResource(R.string.collection_layout_pdf),
+                pdfStudioBody = stringResource(R.string.preview_pdf_description),
                 onPdfStudioClick = {},
-                collageLabel = "Collage",
+                collageLabel = stringResource(R.string.collection_layout_collage),
                 onCollageClick = {},
                 onFavoritesClick = {},
                 onCleanupClick = {},
@@ -128,6 +131,7 @@ fun CollectionsHomePreview() {
 }
 
 /** Collections home on a fresh install: no albums, nothing analysed, optional tools absent. */
+@Preview
 @Composable
 fun CollectionsHomeSparsePreview() {
     val empty = remember { flowOf(PagingData.empty<AlbumSummary>(sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()

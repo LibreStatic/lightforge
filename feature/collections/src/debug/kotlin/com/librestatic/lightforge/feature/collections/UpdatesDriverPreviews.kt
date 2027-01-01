@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.data.GalleryActivityEvent
 import com.librestatic.lightforge.core.data.GalleryActivityType
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
@@ -17,6 +18,7 @@ private fun event(id: Long, type: GalleryActivityType, minutesAgo: Long, count: 
     GalleryActivityEvent(id, type, System.currentTimeMillis() - minutesAgo * MINUTE, count, detail = null)
 
 /** Updates with varied recent events; the rail layout also shows the in-content title. */
+@Preview
 @Composable
 fun UpdatesPreview() {
     LightforgeTheme {
@@ -38,6 +40,7 @@ fun UpdatesPreview() {
 }
 
 /** Updates with no recent activity: the illustration and the on-device note. */
+@Preview
 @Composable
 fun UpdatesEmptyPreview() {
     LightforgeTheme {

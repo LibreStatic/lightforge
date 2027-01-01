@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
@@ -64,25 +65,31 @@ private fun SearchFrame(
 }
 
 /** Search with an empty query: the discovery shortcuts under the field. */
+@Preview
 @Composable
 fun SearchInitialPreview() = SearchFrame()
 
 /** A finished search with a grid of results, some favourite and one video. */
+@Preview
 @Composable
 fun SearchResultsPreview() = SearchFrame(query = "dogs", hits = hits(18))
 
 /** A finished search that matched nothing. */
+@Preview
 @Composable
 fun SearchNoResultsPreview() = SearchFrame(query = "unicorn")
 
 /** A search still running with nothing to show yet. */
+@Preview
 @Composable
 fun SearchLoadingPreview() = SearchFrame(query = "dogs", loading = true, terminal = false)
 
 /** A search that failed: the error row with its retry action. */
+@Preview
 @Composable
 fun SearchErrorPreview() = SearchFrame(query = "dogs", error = true)
 
 /** Results while the analysis index is still being built: the partial-index notice above the grid. */
+@Preview
 @Composable
 fun SearchPartialIndexPreview() = SearchFrame(query = "dogs", hits = hits(9), partialIndex = true)
