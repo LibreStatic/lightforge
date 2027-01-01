@@ -17,4 +17,6 @@
     <string name="search_history_on">Enregistrer l\'historique de recherche</string>
     <string name="search_more">Plus d\'options</string>
     <string name="search_history_write_failed">Impossible de mettre à jour l’historique de recherche. Réessayez.</string>
+    <string name="search_selfies">Selfies</string>
+    <string name="search_raw">RAW</string>
 </resources>

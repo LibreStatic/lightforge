@@ -71,6 +71,8 @@ internal fun PlacesScreenContent(
     onRequestLocationAccess: () -> Unit,
     onRefreshLocations: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens the map centred here (e.g. from a Search suggestion) instead of on the map pack. */
+    focus: OfflineMapCamera? = null,
 ) {
     val context = LocalContext.current
     val packs = state.packs
@@ -99,14 +101,20 @@ internal fun PlacesScreenContent(
     val selected = packs.firstOrNull { it.id == selectedId } ?: packs.firstOrNull()
     BackHandler(onBack = onBack)
     LaunchedEffect(bounds, year) { onQueryChange(bounds, year) }
-    LaunchedEffect(selected?.id) {
-        if (selected != null && cameraPack != selected.id) {
-            latitude = (selected.bounds.south + selected.bounds.north) / 2
-            longitude =
-                if (selected.bounds.west <= selected.bounds.east)
-                    (selected.bounds.west + selected.bounds.east) / 2
-                else ((selected.bounds.west + selected.bounds.east + 360) / 2 + 540) % 360 - 180
-            zoom = selected.minZoom.coerceAtLeast(10).coerceAtMost(selected.maxZoom).toDouble()
+    LaunchedEffect(selected?.id, focus) {
+        if (selected != null && (cameraPack != selected.id || focus != null)) {
+            if (focus != null) {
+                latitude = focus.latitude
+                longitude = focus.longitude
+                zoom = focus.zoom.coerceIn(selected.minZoom.toDouble(), selected.maxZoom.toDouble())
+            } else {
+                latitude = (selected.bounds.south + selected.bounds.north) / 2
+                longitude =
+                    if (selected.bounds.west <= selected.bounds.east)
+                        (selected.bounds.west + selected.bounds.east) / 2
+                    else ((selected.bounds.west + selected.bounds.east + 360) / 2 + 540) % 360 - 180
+                zoom = selected.minZoom.coerceAtLeast(10).coerceAtMost(selected.maxZoom).toDouble()
+            }
             bounds = selected.bounds
             cameraPack = selected.id
         }
@@ -203,7 +211,7 @@ internal fun PlacesScreenContent(
                         modifier = Modifier.testTag("places-renderer-unavailable"),
                     )
                 else if (cameraPack == selected.id) {
-                    key(selected.id, dark) {
+                    key(selected.id, dark, focus) {
                         OfflinePlacesMap(
                             selected,
                             packFile(selected),

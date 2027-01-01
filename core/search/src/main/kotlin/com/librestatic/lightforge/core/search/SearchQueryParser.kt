@@ -22,10 +22,25 @@ data class ParsedSearchQuery(
      * Stored as the MediaStore-style relative path with a trailing slash, without the volume.
      */
     val folderPath: String? = null,
+    /** `type:raw`: only camera RAW files, judged by `RawFormats.isRaw` (MIME type and extension). */
+    val rawOnly: Boolean = false,
+    /** `type:selfie`: only media in the library's selfie folders (same rule as the Selfies count). */
+    val selfieOnly: Boolean = false,
 ) {
     val isEmpty: Boolean get() = normalizedTerms.isEmpty() && kind == null && !favoriteOnly &&
-        personIds.isEmpty() && fromMillisInclusive == null && toMillisExclusive == null && folderPath == null
+        personIds.isEmpty() && fromMillisInclusive == null && toMillisExclusive == null && folderPath == null &&
+        !rawOnly && !selfieOnly
 }
+
+/**
+ * True for a query that is only `type:raw` and/or `type:selfie` (optionally scoped by `in:`): the
+ * library can list every match itself, so the AppSearch index (capped, post-filtered) is skipped.
+ * Any free text, kind, favorite, person or date filter keeps the index in charge.
+ */
+fun isLibraryOnlyTypeQuery(parsed: ParsedSearchQuery): Boolean =
+    (parsed.rawOnly || parsed.selfieOnly) && parsed.normalizedTerms.isEmpty() && parsed.kind == null &&
+        !parsed.favoriteOnly && parsed.personIds.isEmpty() &&
+        parsed.fromMillisInclusive == null && parsed.toMillisExclusive == null
 
 /** Builds the `in:` token for a folder, quoting the path when it has spaces. */
 fun folderScopeToken(relativePath: String): String {
@@ -73,6 +88,8 @@ class SearchQueryParser(
         var from: Long? = null
         var to: Long? = null
         var folder: String? = null
+        var rawOnly = false
+        var selfieOnly = false
         val people = linkedSetOf<String>()
         val terms = mutableListOf<String>()
 
@@ -87,7 +104,11 @@ class SearchQueryParser(
             val rawValue = if (separator > 0) rawToken.substring(separator + 1) else ""
             val value = SearchTextNormalizer.normalize(rawValue)
             when (key) {
-                "tipo", "type", "typ" -> kind = parseKind(value) ?: kind
+                "tipo", "type", "typ" -> when (value) {
+                    "raw" -> rawOnly = true
+                    "selfie", "selfies" -> selfieOnly = true
+                    else -> kind = parseKind(value) ?: kind
+                }
                 "in", "en", "dans", "em" -> parseFolder(rawValue.replace(SpacePlaceholder, ' '))?.let { folder = it }
                 "persona", "person" -> rawValue.lowercase(Locale.ROOT).validOpaqueId()?.let(people::add)
                 "fecha", "date" -> parseDateRange(value)?.let { (start, end) -> from = start; to = end }
@@ -116,6 +137,8 @@ class SearchQueryParser(
             fromMillisInclusive = from,
             toMillisExclusive = to,
             folderPath = folder,
+            rawOnly = rawOnly,
+            selfieOnly = selfieOnly,
         )
     }
 

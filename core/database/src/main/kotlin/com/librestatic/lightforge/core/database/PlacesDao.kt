@@ -22,8 +22,16 @@ data class PlacesMediaRow(val volumeName: String,val mediaStoreId: Long,val lati
     val longitude: Double,val timelineSortMillis: Long,val generationModified: Long)
 data class PlacesMediaSnapshot(val rows: List<PlacesMediaRow>,val total: Long)
 
+/** Geotagged media grouped into ~0.1 degree cells (about 11 km), for place suggestions. */
+data class PlaceCellRow(val latitude: Double, val longitude: Double, val itemCount: Long)
+
 @Dao
 interface PlacesDao {
+    /** Busiest cells first; the cap bounds the geocoding work however large the library is. */
+    @Query("SELECT ROUND(e.latitude,1) AS latitude, ROUND(e.longitude,1) AS longitude, COUNT(*) AS itemCount" +
+        EligiblePlaces + " GROUP BY ROUND(e.latitude,1), ROUND(e.longitude,1) ORDER BY itemCount DESC LIMIT :limit")
+    suspend fun placeCells(limit: Int): List<PlaceCellRow>
+
     /** Observes these tables without scanning all rows. Consumers turn each invalidation into an epoch. */
     @Query("""SELECT EXISTS(SELECT 1 FROM media_items LIMIT 1)
         + EXISTS(SELECT 1 FROM media_exif_cache LIMIT 1)
