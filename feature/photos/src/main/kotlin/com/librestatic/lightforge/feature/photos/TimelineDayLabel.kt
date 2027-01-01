@@ -1,9 +1,18 @@
 package com.librestatic.lightforge.feature.photos
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -31,17 +40,47 @@ internal fun relativeDayLabel(date: LocalDate, today: LocalDate): DayLabel {
     }
 }
 
+/**
+ * The local calendar day, refreshed by the system broadcasts for date, time and timezone changes.
+ * One observer lives for the whole timeline and is unregistered when it leaves composition.
+ */
+@Composable
+internal fun rememberLocalToday(): State<LocalDate> {
+    val context = LocalContext.current
+    val today = remember { mutableStateOf(LocalDate.now()) }
+    DisposableEffect(context) {
+        today.value = LocalDate.now()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                today.value = LocalDate.now()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(receiver, filter)
+        }
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return today
+}
+
 /** The label as text, with platform formatters for the weekday and the date. */
 @Composable
-internal fun dayLabelText(date: LocalDate): String {
+internal fun dayLabelText(date: LocalDate, today: LocalDate = LocalDate.now()): String {
     val locale = LocalConfiguration.current.locales[0]
-    val label = relativeDayLabel(date, LocalDate.now())
-    val today = stringResource(R.string.timeline_day_today)
-    val yesterday = stringResource(R.string.timeline_day_yesterday)
-    return remember(label, locale, today, yesterday) {
+    val label = relativeDayLabel(date, today)
+    val todayText = stringResource(R.string.timeline_day_today)
+    val yesterdayText = stringResource(R.string.timeline_day_yesterday)
+    return remember(label, locale, todayText, yesterdayText) {
         when (label) {
-            DayLabel.Today -> today
-            DayLabel.Yesterday -> yesterday
+            DayLabel.Today -> todayText
+            DayLabel.Yesterday -> yesterdayText
             is DayLabel.Weekday -> capitalizeForDisplay(label.date.format(DateTimeFormatter.ofPattern("EEEE", locale)), locale)
             is DayLabel.Date -> capitalizeForDisplay(formatDate(label, locale), locale)
         }

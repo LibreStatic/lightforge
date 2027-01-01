@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.filter
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -271,6 +272,7 @@ fun PagedPhotosTimeline(
     onCreateMemoryFromDay: ((Long) -> Unit)? = null,
 ) {
     require(columns > 0 && thumbnailSizePx > 0)
+    val localToday = rememberLocalToday()
     // Shift-click extends from the last tile the user clicked or toggled, by stable key so the
     // anchor survives paging.
     var rangeAnchorKey by remember { mutableStateOf<String?>(null) }
@@ -382,6 +384,7 @@ fun PagedPhotosTimeline(
                         TimelineDayHeader(
                             epochDay = entry.epochDay,
                             granularity = entry.granularity,
+                            today = localToday,
                             leading = index == 0,
                             count = groupCounts?.count(entry.epochDay, entry.granularity),
                             inset = (GallerySpacing.Md - horizontalPadding).coerceAtLeast(0.dp),
@@ -486,6 +489,7 @@ fun PagedPhotosTimeline(
 private fun TimelineDayHeader(
     epochDay: Long,
     granularity: TimelineGrouping,
+    today: State<LocalDate>,
     leading: Boolean = false,
     count: Int? = null,
     inset: Dp = GallerySpacing.Lg,
@@ -496,7 +500,7 @@ private fun TimelineDayHeader(
     val locale = LocalConfiguration.current.locales[0]
     val date = LocalDate.ofEpochDay(epochDay)
     val text = when (granularity) {
-        TimelineGrouping.Day -> dayLabelText(date)
+        TimelineGrouping.Day -> dayLabelText(date, today.value)
         TimelineGrouping.Month -> date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
         TimelineGrouping.Year -> date.year.toString()
     }
