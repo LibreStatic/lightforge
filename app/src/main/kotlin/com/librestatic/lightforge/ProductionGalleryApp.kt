@@ -4601,7 +4601,9 @@ private fun ExternalViewer(
             cropPromptVisible = false
         },
     )
-    if (showDetails) AlertDialog(
+    val inPip = com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip.current
+        ?.isInPip?.collectAsState()?.value == true
+    if (showDetails && !inPip) AlertDialog(
         onDismissRequest = { showDetails = false },
         title = { Text(media.displayName ?: stringResource(R.string.external_unavailable)) },
         text = {

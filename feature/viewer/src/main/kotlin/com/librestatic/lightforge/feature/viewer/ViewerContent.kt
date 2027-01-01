@@ -549,10 +549,10 @@ fun ViewerContent(
     val latestOnDetails by rememberUpdatedState(onDetails)
     val latestOnBack by rememberUpdatedState(onBack)
     // Lift the media by half the compact sheet so it stays centred in the space left above it.
-    val mediaLiftPx by remember(detailsState) {
+    val mediaLiftPx by remember(detailsState, inPip) {
         androidx.compose.runtime.derivedStateOf {
             val state = detailsState ?: return@derivedStateOf 0f
-            if (state.isSidePanel) 0f else min(state.visiblePx, state.halfPx) / 2f
+            if (inPip || state.isSidePanel) 0f else min(state.visiblePx, state.halfPx) / 2f
         }
     }
     // Keyboard: ←/→ page, Esc closes Details then the viewer, I toggles Details, Space plays or
