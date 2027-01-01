@@ -4,9 +4,11 @@ import androidx.paging.*
 import androidx.room.withTransaction
 import com.librestatic.lightforge.core.database.*
 import com.librestatic.lightforge.core.model.MediaKey
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 
 class SmartAlbumChanged : IllegalStateException("SmartAlbumChanged")
@@ -58,62 +60,46 @@ class GallerySmartAlbumRepository(
 
     fun observe(id: String) = dao.observe(id)
 
-    private fun previewQuery(
+    private fun queries(
         rule: SmartAlbumRule,
         excluded: List<MediaKey>,
         editing: SmartAlbumEntity?,
-        count: Boolean = false,
-    ) =
+        count: Boolean,
+    ) = rule.queryIntervals(editing, now).map { interval ->
         SmartAlbumQuery.build(
             rule,
             editing?.albumId,
             editing?.revision,
             excluded = excluded,
             count = count,
-            bounds = if (rule.thisMonth) rule.bounds() else rule.storedBounds(editing),
+            bounds = interval,
         )
+    }
 
     fun preview(
         rule: SmartAlbumRule,
         excluded: List<MediaKey> = emptyList(),
         editing: SmartAlbumEntity? = null,
-    ) = pager { dao.media(previewQuery(rule, excluded, editing)) }
+    ) = queries(rule, excluded, editing, count = false).flatMapLatest { query ->
+        pager { dao.media(query) }
+    }
 
     fun previewCount(
         rule: SmartAlbumRule,
         excluded: List<MediaKey> = emptyList(),
         editing: SmartAlbumEntity? = null,
-    ) = dao.count(previewQuery(rule, excluded, editing, count = true))
+    ) = queries(rule, excluded, editing, count = true).flatMapLatest { dao.count(it) }
 
     fun media(id: String) =
         dao.observe(id).flatMapLatest { album ->
             if (album == null) flowOf(PagingData.empty())
-            else
-                pager {
-                    dao.media(
-                        SmartAlbumQuery.build(
-                            album.rule(),
-                            album.albumId,
-                            album.revision,
-                            bounds = album.bounds(),
-                        )
-                    )
-                }
+            else preview(album.rule(), editing = album)
         }
 
     fun count(id: String): Flow<Long> =
         dao.observe(id).flatMapLatest { album ->
             if (album == null) flowOf(0L)
-            else
-                dao.count(
-                    SmartAlbumQuery.build(
-                        album.rule(),
-                        album.albumId,
-                        album.revision,
-                        count = true,
-                        bounds = album.bounds(),
-                    )
-                )
+            else previewCount(album.rule(), editing = album)
         }
 
     fun exclusions(id: String) =
@@ -135,6 +121,7 @@ class GallerySmartAlbumRepository(
             validatePerson(normalized)
             val (from, until) = normalized.storedBounds()
             val time = now()
+            val activeBounds = normalized.queryBounds(null, time)
             val id = UUID.randomUUID().toString()
             dao.insert(
                 SmartAlbumEntity(
@@ -158,7 +145,7 @@ class GallerySmartAlbumRepository(
             )
             for (key in excluded) {
                 if (
-                    dao.countNow(SmartAlbumQuery.build(normalized, count = true, source = key)) !=
+                    dao.countNow(SmartAlbumQuery.build(normalized, count = true, source = key, bounds = activeBounds)) !=
                         1L
                 )
                     throw SmartAlbumChanged()
@@ -193,6 +180,7 @@ class GallerySmartAlbumRepository(
             )
                 validatePerson(normalized)
             val (from, until) = normalized.storedBounds(current)
+            val activeBounds = normalized.queryBounds(current, now())
             dao.update(
                 current.copy(
                     name = SmartAlbumRule.normalizeName(name),
@@ -218,7 +206,7 @@ class GallerySmartAlbumRepository(
                             normalized,
                             count = true,
                             source = key,
-                            bounds = from to until,
+                            bounds = activeBounds,
                         )
                     ) != 1L
                 )
@@ -244,7 +232,7 @@ class GallerySmartAlbumRepository(
                         album.rule(),
                         count = true,
                         source = key,
-                        bounds = album.bounds(),
+                        bounds = album.rule().queryBounds(album, now()),
                     )
                 ) != 1L
             )
@@ -313,6 +301,24 @@ fun SmartAlbumEntity.rule() =
         minDurationMillis,
         thisMonth,
     )
+
+private fun SmartAlbumRule.queryBounds(previous: SmartAlbumEntity?, time: Long) =
+    if (thisMonth) bounds(Instant.ofEpochMilli(time)) else storedBounds(previous)
+
+internal fun SmartAlbumRule.queryIntervals(
+    previous: SmartAlbumEntity?,
+    now: () -> Long,
+): Flow<Pair<Long?, Long?>> {
+    if (!thisMonth) return flowOf(storedBounds(previous))
+    return flow {
+        while (true) {
+            val interval = queryBounds(previous, now())
+            emit(interval)
+            // Recheck wall time after sleep or clock adjustments, without restarting unchanged queries.
+            delay((requireNotNull(interval.second) - now()).coerceIn(1L, 60_000L))
+        }
+    }.distinctUntilChanged()
+}
 
 // Only fixed years persist an interval. A live month must never leak into an unrestricted edit.
 internal fun SmartAlbumRule.storedBounds(previous: SmartAlbumEntity? = null): Pair<Long?, Long?> =

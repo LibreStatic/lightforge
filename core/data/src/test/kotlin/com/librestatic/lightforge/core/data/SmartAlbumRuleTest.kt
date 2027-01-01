@@ -4,10 +4,25 @@ import com.librestatic.lightforge.core.database.SmartAlbumEntity
 import com.librestatic.lightforge.core.model.MediaKey
 import java.time.Instant
 import java.util.TimeZone
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
 class SmartAlbumRuleTest {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun liveQueriesRebuildAtLocalMidnightOnlyWhenTheMonthChanges() = runTest {
+        val start = Instant.parse("2027-01-01T02:59:59Z").toEpochMilli()
+        val rule = SmartAlbumRule(thisMonth = true, zoneId = "America/Argentina/Buenos_Aires")
+        val intervals = rule.queryIntervals(null) { start + testScheduler.currentTime }.take(2).toList()
+        assertEquals(1000L, testScheduler.currentTime)
+        assertEquals(start + 1000L, intervals.first().second)
+        assertEquals(intervals.first().second, intervals.last().first)
+        assertEquals(listOf(null to null), SmartAlbumRule().queryIntervals(null) { start }.toList())
+    }
+
     @Test
     fun turningOffLiveMonthClearsTheIntervalAndPreservesFixedYears() {
         val previous = SmartAlbumEntity(

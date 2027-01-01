@@ -314,6 +314,25 @@ class GallerySmartAlbumRepositoryDeviceTest {
     }
 
     @Test
+    fun liveMonthUpdateRejectsOutOfMonthExclusionsAtomically(): Unit = runBlocking {
+        fixture { db, _ ->
+            val june = Instant.parse("2026-06-15T00:00:00Z").toEpochMilli()
+            val repo = GallerySmartAlbumRepository(db) { june }
+            db.libraryDao().upsertMedia(listOf(media(5, time = Instant.parse("2026-05-31T23:59:59Z").toEpochMilli())))
+            val rule = SmartAlbumRule(zoneId = "UTC", thisMonth = true)
+            val id = repo.create("June", rule)
+            val original = album(db, id)
+            assertNull(original.fromMillis)
+            assertEquals(4L, savedCount(repo, id))
+            changed { repo.update(id, original.revision, "Invalid", rule, listOf(key(1), key(5))) }
+            assertEquals(original, album(db, id))
+            assertTrue(page(db.smartAlbumDao().exclusions(id)).isEmpty())
+            repo.update(id, original.revision, "Valid", rule, listOf(key(1)))
+            assertEquals(3L, savedCount(repo, id))
+        }
+    }
+
+    @Test
     fun initialExclusionRevalidatesAtomicallyAndRejectsDuplicateKeys(): Unit = runBlocking {
         fixture { db, repo ->
             changed { repo.create("Rollback", SmartAlbumRule(), listOf(key(1), key(999))) }
