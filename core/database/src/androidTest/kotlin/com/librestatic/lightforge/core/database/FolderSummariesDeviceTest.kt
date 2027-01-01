@@ -228,6 +228,71 @@ class FolderSummariesDeviceTest {
         }
     }
 
+    @Test
+    fun qrResultsExpireOnEditAndClearOnPurge() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            GalleryDatabase::class.java,
+        ).build()
+        try {
+            val dao = database.libraryDao()
+            val db = database.openHelper.writableDatabase
+            val volume = "external_primary"
+            insert(db, 1, 1, 100, 1000, "DCIM/Camera/", 10)
+            val run = MediaQrRunEntity(volume, 1, 1, "v1", 10)
+            val codes = listOf(MediaQrCodeEntity(volume, 1, 0, "text", "demo", "QR_CODE", 0f, 0f, 1f, 1f))
+            dao.replaceQrResult(run, codes)
+            assertEquals(1L, dao.observeQrPhotoCount().first())
+            assertEquals(listOf(1L), dao.idsWithQr(volume, listOf(1L)))
+            dao.upsertArchived(ArchivedMediaEntity(volume, 1, 100))
+            assertTrue(dao.idsWithQr(volume, listOf(1L)).isEmpty())
+            dao.deleteArchived(volume, 1)
+            db.execSQL("UPDATE media_items SET generationModified=2 WHERE mediaStoreId=1")
+            assertEquals(0L, dao.observeQrPhotoCount().first())
+            assertTrue(dao.idsWithQr(volume, listOf(1L)).isEmpty())
+            dao.replaceQrResult(run.copy(generationModified = 2), codes)
+            assertTrue(dao.observeQrScanned(volume, 1, "v1").first())
+            dao.purgeQr()
+            assertTrue(dao.qrCodes(volume, 1).isEmpty())
+            assertTrue(!dao.observeQrScanned(volume, 1, "v1").first())
+            dao.replaceQrResult(run.copy(generationModified = 2), codes)
+            dao.deleteMedia(volume, 1)
+            dao.replaceQrResult(run.copy(generationModified = 2), codes)
+            assertTrue(dao.qrCodes(volume, 1).isEmpty())
+            insert(db, 1, 1, 100, 1000, "DCIM/Camera/", 10)
+            dao.replaceQrResult(run, codes)
+            dao.deleteVolumeIndex(volume)
+            assertTrue(dao.qrCodes(volume, 1).isEmpty())
+            db.query("SELECT COUNT(*) FROM media_qr_runs").use { assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0)) }
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun thirtyEightToThirtyNineCreatesQrTablesAndKeepsExistingRows() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val name = "qr-index-migration-${UUID.randomUUID()}.db"
+        val helper = MigrationTestHelper(instrumentation, GalleryDatabase::class.java)
+        try {
+            helper.createDatabase(name, 38).use { db ->
+                insert(db, 1, 1, 100, 1000, "Pictures/", 10)
+                db.execSQL("INSERT INTO media_scan_marks(volumeName,mediaStoreId,scanId) VALUES('external_primary',1,7)")
+            }
+            helper.runMigrationsAndValidate(name, 39, true, GalleryDatabaseFactory.Migration38To39).use { db ->
+                db.execSQL("INSERT INTO media_qr_runs VALUES('external_primary',1,5,'v1',1000)")
+                db.execSQL("INSERT INTO media_qr_codes VALUES('external_primary',1,0,'url','https://example.com','QR_CODE',0.1,0.2,0.3,0.4)")
+                db.execSQL("INSERT INTO media_qr_codes VALUES('external_primary',1,1,'text','hello','QR_CODE',0.5,0.5,0.9,0.9)")
+                db.query("SELECT COUNT(*) FROM media_qr_codes WHERE type='url'").use { assertTrue(it.moveToFirst()); assertEquals(1, it.getInt(0)) }
+                db.query("SELECT modelVersion FROM media_qr_runs").use { assertTrue(it.moveToFirst()); assertEquals("v1", it.getString(0)) }
+                db.query("SELECT scanId FROM media_scan_marks").use { assertTrue(it.moveToFirst()); assertEquals(7, it.getInt(0)) }
+            }
+        } finally {
+            check(context.deleteDatabase(name))
+        }
+    }
+
     private fun mediaEntity(id: Long, scanId: Long, accessible: Boolean = true) = MediaItemEntity(
         volumeName = "external_primary", mediaStoreId = id, mediaType = 1, mimeType = "image/jpeg", displayName = "a.jpg",
         dateTakenMillis = null, bucketId = 10, bucketDisplayName = "Pictures", relativePath = "Pictures/", sizeBytes = 100,

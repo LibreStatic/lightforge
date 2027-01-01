@@ -38,6 +38,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             MediaLabelEntity::class,
             LabelSuppressionEntity::class,
             MediaOcrEntity::class,
+            MediaQrRunEntity::class,
+            MediaQrCodeEntity::class,
             SearchIndexJournalEntity::class,
             DuplicateHashEntity::class,
             SimilarityFeatureEntity::class,
@@ -80,7 +82,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             PeerImportSourceEntity::class,
             CleanupKeepChoiceEntity::class,
         ],
-    version = 38,
+    version = 39,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
@@ -684,6 +686,16 @@ object GalleryDatabaseFactory {
         }
     }
 
+    val Migration38To39 = object : Migration(38, 39) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `media_qr_runs` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `generationModified` INTEGER NOT NULL, `modelVersion` TEXT NOT NULL, `completedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`), FOREIGN KEY(`volumeName`, `mediaStoreId`) REFERENCES `media_items`(`volumeName`, `mediaStoreId`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_qr_run_version` ON `media_qr_runs` (`modelVersion`, `generationModified`)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `media_qr_codes` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `codeIndex` INTEGER NOT NULL, `type` TEXT NOT NULL, `content` TEXT NOT NULL, `format` TEXT NOT NULL, `left` REAL NOT NULL, `top` REAL NOT NULL, `right` REAL NOT NULL, `bottom` REAL NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`, `codeIndex`), FOREIGN KEY(`volumeName`, `mediaStoreId`) REFERENCES `media_items`(`volumeName`, `mediaStoreId`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_qr_codes_type` ON `media_qr_codes` (`type`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_qr_codes_media` ON `media_qr_codes` (`volumeName`, `mediaStoreId`)")
+        }
+    }
+
     val Migration37To38 = object : Migration(37, 38) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `cleanup_keep_choices` (`groupId` TEXT NOT NULL, `volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, PRIMARY KEY(`groupId`))")
@@ -849,6 +861,7 @@ object GalleryDatabaseFactory {
                 Migration35To36,
                 Migration36To37,
                 Migration37To38,
+                Migration38To39,
             )
             .build()
 

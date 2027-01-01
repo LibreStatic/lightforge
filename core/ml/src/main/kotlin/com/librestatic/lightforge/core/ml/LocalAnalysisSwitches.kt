@@ -9,6 +9,7 @@ enum class LocalAnalysisFeature {
     Cleanup,
     Pets,
     Semantic,
+    QrCodes,
 }
 
 /**
@@ -22,10 +23,10 @@ data class LocalAnalysisSwitches(
 ) {
     fun isActive(feature: LocalAnalysisFeature): Boolean = master && feature in remembered
 
-    /** An explicit master "on" with nothing remembered opts into every feature, as before. */
+    /** QR contents can include passwords. Only an explicit QR choice may enable storage. */
     fun withMaster(enabled: Boolean): LocalAnalysisSwitches = when {
         !enabled -> copy(master = false)
-        remembered.isEmpty() -> LocalAnalysisSwitches(master = true, remembered = LocalAnalysisFeature.entries.toSet())
+        remembered.isEmpty() -> Defaults
         else -> copy(master = true)
     }
 
@@ -41,6 +42,7 @@ data class LocalAnalysisSwitches(
 
     companion object {
         val AllOn = LocalAnalysisSwitches(master = true, remembered = LocalAnalysisFeature.entries.toSet())
+        val Defaults = AllOn.withFeature(LocalAnalysisFeature.QrCodes, false)
         val AllOff = LocalAnalysisSwitches()
     }
 }

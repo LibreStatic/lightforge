@@ -3,6 +3,7 @@ package com.librestatic.lightforge.core.ml
 import com.librestatic.lightforge.core.ml.LocalAnalysisFeature.Cleanup
 import com.librestatic.lightforge.core.ml.LocalAnalysisFeature.Content
 import com.librestatic.lightforge.core.ml.LocalAnalysisFeature.People
+import com.librestatic.lightforge.core.ml.LocalAnalysisFeature.QrCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,8 +38,11 @@ class LocalAnalysisSwitchesTest {
     }
 
     @Test
-    fun masterOnWithNothingRememberedEnablesEveryFeature() {
-        assertEquals(LocalAnalysisSwitches.AllOn, LocalAnalysisSwitches.AllOff.withMaster(true))
+    fun masterOnWithNothingRememberedRequiresSeparateQrConsent() {
+        val defaults = LocalAnalysisSwitches.AllOff.withMaster(true)
+        assertEquals(LocalAnalysisSwitches.Defaults, defaults)
+        assertEquals(LocalAnalysisFeature.entries.toSet() - QrCodes, defaults.remembered)
+        assertFalse(defaults.isActive(QrCodes))
     }
 
     @Test
@@ -47,5 +51,21 @@ class LocalAnalysisSwitchesTest {
         assertTrue(next.master)
         assertFalse(next.isActive(People))
         assertTrue(next.isActive(Content))
+    }
+
+    @Test
+    fun qrCodesStayOffForAnExistingChoiceThatNeverIncludedThem() {
+        val existing = LocalAnalysisSwitches(master = true, remembered = setOf(People, Content))
+        assertFalse(existing.isActive(QrCodes))
+        assertEquals(mapOf(QrCodes to true), existing.changedTo(existing.withFeature(QrCodes, true)))
+        assertTrue(existing.withFeature(QrCodes, true).isActive(Content))
+    }
+
+    @Test
+    fun qrCodesFollowTheMasterSwitch() {
+        val on = LocalAnalysisSwitches(master = true, remembered = setOf(QrCodes))
+        assertTrue(on.isActive(QrCodes))
+        assertFalse(on.withMaster(false).isActive(QrCodes))
+        assertTrue(LocalAnalysisSwitches.AllOn.isActive(QrCodes))
     }
 }

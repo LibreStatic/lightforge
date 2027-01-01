@@ -94,7 +94,7 @@
     <string name="face_analysis_all_requirements">El análisis completo se ejecuta mientras el dispositivo está cargando o, con la app abierta, por encima del nivel de batería elegido. Solo procesa elementos nuevos o modificados y se pausa si el dispositivo se calienta.</string>
     <string name="face_analysis_delete">Borrar todos los datos de análisis local</string>
     <string name="face_analysis_delete_title">¿Borrar todos los datos de análisis local?</string>
-    <string name="face_analysis_delete_body">Se eliminarán rostros, personas, etiquetas, texto reconocido, progreso y consentimiento. Tus fotos nunca se modifican.</string>
+    <string name="face_analysis_delete_body">Se eliminarán rostros, personas, etiquetas, texto reconocido, códigos QR y de barras, progreso y consentimiento. Tus fotos nunca se modifican.</string>
     <string name="face_analysis_delete_confirm">Borrar datos</string>
     <string name="face_analysis_cancel">Cancelar</string>
     <string name="pet_collections_title">Mascotas</string>
@@ -119,7 +119,7 @@
     <string name="settings_about_summary">Versión, contribuidores y licencias de código abierto</string>
     <string name="local_analysis_privacy">Lightforge Studio puede analizar tus fotos accesibles completamente en este dispositivo. No se sube nada y puedes detener el análisis o borrar sus resultados cuando quieras.</string>
     <string name="local_analysis_master">Usar análisis local</string>
-    <string name="local_analysis_master_summary">Controla personas y rostros, contenido y texto de fotos, y colecciones de mascotas. Los elementos conocidos sin cambios no se vuelven a analizar.</string>
+    <string name="local_analysis_master_summary">Controla personas y rostros, contenido y texto de fotos, y colecciones de mascotas. Los elementos conocidos sin cambios no se vuelven a analizar. Los códigos QR y de barras se activan por separado más abajo.</string>
     <string name="local_analysis_minimum_battery">Batería mínima para el análisis completo</string>
     <string name="local_analysis_battery_percent">%1$d%%</string>
     <string name="local_analysis_minimum_battery_summary">Sin cargador, el análisis completo solo se ejecuta mientras Lightforge Studio está abierto y la batería está en este nivel o más. La carga siempre lo permite.</string>
@@ -176,6 +176,8 @@
     <string name="portable_preferences_field_hidden_collections">Colecciones ocultas</string>
     <string name="local_analysis_cleanup">Análisis para liberar espacio</string>
     <string name="local_analysis_cleanup_summary">Encuentra duplicados exactos y fotos borrosas en este dispositivo, mientras carga o con Lightforge Studio abierto y batería suficiente. No se borra nada sin tu confirmación.</string>
+    <string name="local_analysis_qr">Códigos QR</string>
+    <string name="local_analysis_qr_summary">Guarda los códigos QR y de barras en este dispositivo para buscarlos, incluidas las contraseñas de Wi-Fi. No abre nada automáticamente. Desactivá esta opción para borrar los códigos guardados.</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Predeterminado del sistema</string>
     <string name="settings_card_sorting">Orden y agrupación</string>

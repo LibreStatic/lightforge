@@ -114,6 +114,7 @@ fun CollectionsHomePreview() {
                 onPrivateAlbumClick = {},
                 documentCount = 37,
                 onDocumentsClick = {},
+                qrPhotos = QrPhotosEntry(12),
                 onStacksClick = {},
                 onSmartAlbumsClick = {},
                 onMemoryControlsClick = {},
@@ -123,7 +124,7 @@ fun CollectionsHomePreview() {
                 onPdfStudioClick = {},
                 collageLabel = stringResource(R.string.collection_layout_collage),
                 onCollageClick = {},
-                onFavoritesClick = {},
+                showFavorites = true,
                 onCleanupClick = {},
             )
         }

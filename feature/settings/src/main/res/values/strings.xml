@@ -100,7 +100,7 @@
     <string name="face_analysis_all_requirements">Full-library analysis runs while charging or, when this app is open, above the selected battery level. It processes only new or changed items and pauses if the device gets warm.</string>
     <string name="face_analysis_delete">Delete all local-analysis data</string>
     <string name="face_analysis_delete_title">Delete all local-analysis data?</string>
-    <string name="face_analysis_delete_body">Faces, people, labels, recognized text, progress and consent will be removed. Your photos are never changed.</string>
+    <string name="face_analysis_delete_body">Faces, people, labels, recognized text, QR codes and barcodes, progress and consent will be removed. Your photos are never changed.</string>
     <string name="face_analysis_delete_confirm">Delete data</string>
     <string name="face_analysis_cancel">Cancel</string>
     <string name="pet_collections_title">Pets</string>
@@ -112,7 +112,7 @@
     <string name="settings_page_ai">Local analysis</string>
     <string name="local_analysis_privacy">Lightforge Studio can analyze your accessible photos entirely on this device. Nothing is uploaded, and you can stop analysis or delete its results at any time.</string>
     <string name="local_analysis_master">Use local analysis</string>
-    <string name="local_analysis_master_summary">Controls people and faces, photo content and text, and pet collections. Known unchanged items are not analyzed again.</string>
+    <string name="local_analysis_master_summary">Controls people and faces, photo content and text, and pet collections. Known unchanged items are not analyzed again. QR codes and barcodes require a separate choice below.</string>
     <string name="local_analysis_minimum_battery">Minimum battery for full analysis</string>
     <string name="local_analysis_battery_percent">%1$d%%</string>
     <string name="local_analysis_minimum_battery_summary">When unplugged, full analysis runs only while Lightforge Studio is open and the battery is at or above this level. Charging always allows it.</string>
@@ -174,6 +174,8 @@
     <string name="portable_preferences_field_hidden_collections">Hidden collections</string>
     <string name="local_analysis_cleanup">Free up space analysis</string>
     <string name="local_analysis_cleanup_summary">Finds exact duplicates and blurry photos on this device, while charging or while Lightforge Studio is open with enough battery. Nothing is deleted without your confirmation.</string>
+    <string name="local_analysis_qr">QR codes</string>
+    <string name="local_analysis_qr_summary">Saves QR codes and barcodes on this device for search, including Wi-Fi passwords. Nothing opens automatically. Turn this off to delete saved codes.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_en" translatable="false">English</string>
