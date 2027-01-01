@@ -1,12 +1,40 @@
 package com.librestatic.lightforge.core.data
 
+import com.librestatic.lightforge.core.database.SmartAlbumEntity
 import com.librestatic.lightforge.core.model.MediaKey
 import java.time.Instant
 import java.util.TimeZone
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
 class SmartAlbumRuleTest {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun liveQueriesRebuildAtLocalMidnightOnlyWhenTheMonthChanges() = runTest {
+        val start = Instant.parse("2027-01-01T02:59:59Z").toEpochMilli()
+        val rule = SmartAlbumRule(thisMonth = true, zoneId = "America/Argentina/Buenos_Aires")
+        val intervals = rule.queryIntervals(null) { start + testScheduler.currentTime }.take(2).toList()
+        assertEquals(1000L, testScheduler.currentTime)
+        assertEquals(start + 1000L, intervals.first().second)
+        assertEquals(intervals.first().second, intervals.last().first)
+        assertEquals(listOf(null to null), SmartAlbumRule().queryIntervals(null) { start }.toList())
+    }
+
+    @Test
+    fun turningOffLiveMonthClearsTheIntervalAndPreservesFixedYears() {
+        val previous = SmartAlbumEntity(
+            "a", "Album", null, null, null, null, "UTC", 10L, 20L, false, "r", 1L, 1L, thisMonth = true,
+        )
+        val live = SmartAlbumRule(zoneId = "UTC", thisMonth = true)
+        assertEquals(null to null, live.storedBounds())
+        assertEquals(null to null, live.copy(thisMonth = false).storedBounds(previous))
+        val fixed = previous.copy(year = 2026, thisMonth = false)
+        assertEquals(10L to 20L, SmartAlbumRule(year = 2026, zoneId = "UTC").storedBounds(fixed))
+    }
+
     @Test
     fun namesAndCanonicalTopicsNormalizeWithoutSqlInterpolation() {
         assertEquals("My album", SmartAlbumRule.normalizeName("  My   album  "))
@@ -126,5 +154,59 @@ class SmartAlbumRuleTest {
         val count = SmartAlbumQuery.build(SmartAlbumRule(), count = true).sql
         assertTrue(count.startsWith("SELECT COUNT(*)"))
         assertFalse(count.contains("ORDER BY"))
+    }
+
+    @Test
+    fun mediaKindAndDurationValidation() {
+        assertEquals(SmartMediaKind.Photos, SmartAlbumRule().mediaKind)
+        SmartAlbumRule(mediaKind = SmartMediaKind.Video, minDurationMillis = 86_400_000L)
+        for (bad in listOf(0L, -1L, 86_400_001L)) assertThrows(IllegalArgumentException::class.java) {
+            SmartAlbumRule(mediaKind = SmartMediaKind.Video, minDurationMillis = bad)
+        }
+        assertThrows(IllegalArgumentException::class.java) { SmartAlbumRule(minDurationMillis = 1000) }
+        assertThrows(IllegalArgumentException::class.java) {
+            SmartAlbumRule(topic = "beach", mediaKind = SmartMediaKind.Video)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SmartAlbumRule("", mediaKind = SmartMediaKind.Video)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SmartAlbumRule(personClusterId = "p", personAlgorithmVersion = "v", mediaKind = SmartMediaKind.Video)
+        }
+        assertThrows(IllegalArgumentException::class.java) { SmartAlbumRule(year = 2026, thisMonth = true) }
+    }
+
+    @Test
+    fun mediaKindSelectsTheMediaPredicate() {
+        fun sql(rule: SmartAlbumRule) = SmartAlbumQuery.build(rule)
+        assertTrue(sql(SmartAlbumRule()).sql.contains("m.mediaType=1"))
+        assertEquals(0, sql(SmartAlbumRule()).argCount)
+        val raw = sql(SmartAlbumRule(mediaKind = SmartMediaKind.Raw)).sql
+        assertTrue(raw.contains("m.mediaType=1 AND (LOWER(COALESCE(m.mimeType"))
+        assertTrue(sql(SmartAlbumRule(mediaKind = SmartMediaKind.Selfie)).sql.contains("LIKE '%selfie%'"))
+        assertTrue(
+            sql(SmartAlbumRule(mediaKind = SmartMediaKind.Screenshot)).sql.contains("LIKE '%screenshot%'")
+        )
+        val video = sql(SmartAlbumRule(mediaKind = SmartMediaKind.Video, minDurationMillis = 60_000))
+        assertTrue(video.sql.contains("m.mediaType=3 AND m.durationMillis>=?"))
+        assertFalse(video.sql.contains("m.mediaType=1"))
+        assertEquals(1, video.argCount)
+    }
+
+    @Test
+    fun thisMonthIsLiveHalfOpenAndZoneAware() {
+        val rule = SmartAlbumRule(zoneId = "UTC", thisMonth = true)
+        val dec = rule.bounds(Instant.parse("2026-12-31T23:59:59Z"))
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z").toEpochMilli(), dec.first)
+        assertEquals(Instant.parse("2027-01-01T00:00:00Z").toEpochMilli(), dec.second)
+        val jan = rule.bounds(Instant.parse("2027-01-01T00:00:00Z"))
+        assertEquals(dec.second, jan.first)
+        assertEquals(Instant.parse("2027-02-01T00:00:00Z").toEpochMilli(), jan.second)
+        // 02:00Z on Jan 1 is still December in Buenos Aires (UTC-3).
+        val ba = SmartAlbumRule(zoneId = "America/Argentina/Buenos_Aires", thisMonth = true)
+            .bounds(Instant.parse("2027-01-01T02:00:00Z"))
+        assertEquals(Instant.parse("2026-12-01T03:00:00Z").toEpochMilli(), ba.first)
+        assertEquals(Instant.parse("2027-01-01T03:00:00Z").toEpochMilli(), ba.second)
+        assertEquals(2, SmartAlbumQuery.build(rule).argCount)
     }
 }

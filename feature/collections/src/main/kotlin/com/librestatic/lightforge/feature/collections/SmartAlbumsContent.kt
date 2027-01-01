@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +30,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.librestatic.lightforge.core.data.*
 import com.librestatic.lightforge.core.database.*
+import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorRow
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
@@ -311,6 +314,15 @@ fun SmartAlbumsContent(
                                 selectedId = it
                                 page = SmartPage.Detail
                             },
+                            busy = busy,
+                            retry = retry,
+                            onTemplate = { template, name ->
+                                mutate {
+                                    selectedId =
+                                        repository.create(name, template.rule, emptyList())
+                                    page = SmartPage.Detail
+                                }
+                            },
                         )
                     SmartPage.Editor ->
                         SmartEditor(
@@ -538,8 +550,15 @@ private fun SmartHome(
     repository: GallerySmartAlbumRepository,
     modifier: Modifier,
     onOpen: (String) -> Unit,
+    busy: Boolean,
+    retry: Int,
+    onTemplate: (SmartAlbumTemplate, String) -> Unit,
 ) {
     val albums = remember(repository) { repository.albums() }.collectAsLazyPagingItems()
+    if (albums.itemCount == 0 && albums.loadState.refresh is LoadState.NotLoading) {
+        SmartEmptyHome(repository, modifier, busy, retry, onTemplate)
+        return
+    }
     LazyColumn(
         modifier.testTag("smart-list"),
         contentPadding = PaddingValues(16.dp),
@@ -568,6 +587,79 @@ private fun SmartHome(
     }
 }
 
+@Composable
+private fun SmartEmptyHome(
+    repository: GallerySmartAlbumRepository,
+    modifier: Modifier,
+    busy: Boolean,
+    retry: Int,
+    onTemplate: (SmartAlbumTemplate, String) -> Unit,
+) {
+    val topPerson by
+        produceState<SmartAlbumPersonOption?>(null, repository, retry) {
+            value =
+                try {
+                    repository.topPerson()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+        }
+    val templates = remember(topPerson) { smartAlbumTemplates(topPerson) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        modifier.verticalScroll(rememberScrollState()).testTag("smart-empty"),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            GalleryEmptyState(
+                title = stringResource(R.string.smart_title),
+                body = stringResource(R.string.smart_empty_body),
+                icon = GalleryIcons.Collections,
+                hero = true,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                templates.forEach { template ->
+                    val name =
+                        template.nameArg?.let { context.getString(template.nameRes, it) }
+                            ?: context.getString(template.nameRes)
+                    OutlinedCard(
+                        onClick = { onTemplate(template, name) },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().testTag("smart-template-${template.id}"),
+                    ) {
+                        ListItem(
+                            leadingContent = {
+                                Icon(
+                                    when (template.icon) {
+                                        SmartTemplateIcon.Screenshots -> GalleryIcons.Photo
+                                        SmartTemplateIcon.Videos -> GalleryIcons.Video
+                                        SmartTemplateIcon.Raw -> GalleryIcons.Photo
+                                        SmartTemplateIcon.Person -> GalleryIcons.Search
+                                        SmartTemplateIcon.Favorites -> GalleryIcons.Heart
+                                    },
+                                    contentDescription = null,
+                                )
+                            },
+                            headlineContent = { Text(name) },
+                            supportingContent = {
+                                Text(stringResource(template.summaryRes), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SmartEditor(
     draft: SmartAlbumDraft,
@@ -603,7 +695,11 @@ private fun SmartEditor(
         item {
             OutlinedTextField(
                 draft.name,
-                { value -> onDraft { current -> current.copy(name = value.take(80)) } },
+                { value ->
+                    onDraft { current ->
+                        current.copy(name = truncateUtf16(value, SmartAlbumMaxNameLength))
+                    }
+                },
                 enabled = !busy,
                 label = { Text(stringResource(R.string.smart_name)) },
                 isError = draft.name.isNotEmpty() && !draft.validName,
@@ -612,10 +708,60 @@ private fun SmartEditor(
             )
         }
         item {
+            Text(stringResource(R.string.smart_media_kind), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (kind in SmartMediaKind.entries)
+                    FilterChip(
+                        selected = draft.kind == kind,
+                        onClick = {
+                            onDraft { current ->
+                                // Video has no topic or person analysis.
+                                if (kind == SmartMediaKind.Video)
+                                    current.copy(
+                                        mediaKind = kind.name,
+                                        topic = null,
+                                        personId = null,
+                                        personVersion = null,
+                                    )
+                                else current.copy(mediaKind = kind.name, minDurationMinutes = "")
+                            }
+                        },
+                        enabled = !busy,
+                        label = { Text(smartKindLabel(kind)) },
+                        modifier = Modifier.testTag("smart-kind-${kind.name.lowercase()}"),
+                    )
+            }
+        }
+        if (draft.kind == SmartMediaKind.Video)
+            item {
+                OutlinedTextField(
+                    draft.minDurationMinutes,
+                    { value ->
+                        onDraft { current ->
+                            current.copy(minDurationMinutes = value.filter { it in '0'..'9' }.take(4))
+                        }
+                    },
+                    enabled = !busy,
+                    label = { Text(stringResource(R.string.smart_min_duration)) },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (draft.validMinutes) R.string.smart_min_duration_hint
+                                else R.string.smart_min_duration_error
+                            )
+                        )
+                    },
+                    isError = !draft.validMinutes,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("smart-min-duration"),
+                )
+            }
+        item {
             SmartPickerRow(
                 headline = stringResource(R.string.smart_topic),
                 value = smartTopic(draft.topic),
-                enabled = !busy,
+                enabled = !busy && draft.kind != SmartMediaKind.Video,
                 tag = "smart-topic",
                 onClick = onTopic,
             )
@@ -631,7 +777,7 @@ private fun SmartEditor(
                                 if (person == null) R.string.smart_unavailable_person
                                 else R.string.smart_unnamed_person
                             ),
-                enabled = !busy,
+                enabled = !busy && draft.kind != SmartMediaKind.Video,
                 tag = "smart-person",
                 onClick = onPerson,
             )
@@ -640,7 +786,7 @@ private fun SmartEditor(
             OutlinedTextField(
                 draft.year,
                 { value -> onDraft { current -> current.copy(year = value.take(4)) } },
-                enabled = !busy,
+                enabled = !busy && !draft.thisMonth,
                 label = { Text(stringResource(R.string.smart_year)) },
                 supportingText = {
                     Text(
@@ -659,6 +805,28 @@ private fun SmartEditor(
                 stringResource(R.string.smart_timezone, draft.zoneId),
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+        item {
+            val monthLabel = stringResource(R.string.smart_this_month)
+            Row(
+                Modifier.fillMaxWidth().testTag("smart-this-month-row"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(monthLabel, Modifier.weight(1f))
+                Switch(
+                    draft.thisMonth,
+                    { value ->
+                        onDraft { current ->
+                            current.copy(thisMonth = value, year = if (value) "" else current.year)
+                        }
+                    },
+                    enabled = !busy,
+                    modifier =
+                        Modifier.testTag("smart-this-month").semantics {
+                            contentDescription = monthLabel
+                        },
+                )
+            }
         }
         item {
             val favoriteLabel = stringResource(R.string.smart_favorites)
@@ -681,7 +849,7 @@ private fun SmartEditor(
         item {
             Button(
                 onClick = onSave,
-                enabled = !busy && draft.validName && draft.validYear && !stale,
+                enabled = !busy && draft.validName && draft.validYear && draft.validMinutes && !stale,
                 modifier = Modifier.fillMaxWidth().testTag("smart-save"),
             ) {
                 Text(stringResource(R.string.smart_save))
@@ -869,15 +1037,33 @@ private fun SmartSummary(
                     row.year?.toString() ?: stringResource(R.string.smart_any_year),
                 )
             )
-            if (row.year != null)
+            if (row.thisMonth) Text(stringResource(R.string.smart_this_month))
+            if (row.year != null || row.thisMonth)
                 Text(
                     stringResource(R.string.smart_timezone, row.zoneId),
                     style = MaterialTheme.typography.bodySmall,
                 )
             if (row.favoritesOnly) Text(stringResource(R.string.smart_favorites))
+            val rule = row.rule()
+            Text(stringResource(R.string.smart_media_kind_value, smartKindLabel(rule.mediaKind)))
+            rule.minDurationMillis?.let {
+                Text(stringResource(R.string.smart_min_duration_value, (it / 60_000L).toInt()))
+            }
         }
     }
 }
+
+@Composable
+private fun smartKindLabel(kind: SmartMediaKind) =
+    stringResource(
+        when (kind) {
+            SmartMediaKind.Photos -> R.string.smart_kind_photos
+            SmartMediaKind.Video -> R.string.smart_kind_video
+            SmartMediaKind.Raw -> R.string.smart_kind_raw
+            SmartMediaKind.Screenshot -> R.string.smart_kind_screenshot
+            SmartMediaKind.Selfie -> R.string.smart_kind_selfie
+        }
+    )
 
 @Composable
 private fun SmartResults(
@@ -920,7 +1106,10 @@ private fun SmartResults(
             Column {
                 if (count != null)
                     Text(
-                        stringResource(R.string.smart_matches, count),
+                        stringResource(
+                            if (rule.mediaKind == SmartMediaKind.Video) R.string.smart_video_matches else R.string.smart_matches,
+                            count,
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         modifier =
                             Modifier.testTag("smart-count").semantics {

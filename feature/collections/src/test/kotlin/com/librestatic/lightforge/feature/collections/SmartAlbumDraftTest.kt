@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.feature.collections
 
 import androidx.compose.runtime.saveable.SaverScope
+import com.librestatic.lightforge.core.data.SmartMediaKind
 import com.librestatic.lightforge.core.database.SmartAlbumEntity
 import com.librestatic.lightforge.core.model.MediaKey
 import org.junit.Assert.*
@@ -109,5 +110,30 @@ class SmartAlbumDraftTest {
         val draft = SmartAlbumDraft()
         val saved = with(SmartAlbumDraft.Saver) { scope.save(draft) }
         assertEquals(draft, SmartAlbumDraft.Saver.restore(requireNotNull(saved)))
+    }
+
+    @Test
+    fun newCriteriaMapToTheRuleAndRoundTrip() {
+        val draft = SmartAlbumDraft(mediaKind = "Video", minDurationMinutes = "5", thisMonth = true)
+        val rule = draft.rule()!!
+        assertEquals(SmartMediaKind.Video, rule.mediaKind)
+        assertEquals(300_000L, rule.minDurationMillis)
+        assertTrue(rule.thisMonth)
+        assertNull(rule.year)
+        val scope =
+            object : SaverScope {
+                override fun canBeSaved(value: Any) = true
+            }
+        val saved = with(SmartAlbumDraft.Saver) { scope.save(draft) }
+        assertEquals(draft, SmartAlbumDraft.Saver.restore(requireNotNull(saved)))
+    }
+
+    @Test
+    fun invalidNewCriteriaYieldNoRule() {
+        assertNull(SmartAlbumDraft(mediaKind = "Video", minDurationMinutes = "0").rule())
+        assertNull(SmartAlbumDraft(mediaKind = "Video", minDurationMinutes = "1441").rule())
+        assertNull(SmartAlbumDraft(mediaKind = "Raw", minDurationMinutes = "5").rule())
+        assertNull(SmartAlbumDraft(mediaKind = "Video", topic = "beach").rule())
+        assertEquals(SmartMediaKind.Photos, SmartAlbumDraft().rule()!!.mediaKind)
     }
 }

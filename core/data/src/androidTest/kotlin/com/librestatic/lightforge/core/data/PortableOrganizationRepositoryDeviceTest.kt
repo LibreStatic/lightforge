@@ -336,6 +336,103 @@ class PortableOrganizationRepositoryDeviceTest {
     }
 
     @Test
+    fun smartAlbumFiltersExportRoundTripAndRestoreWithSyntheticRules() = fixture { db ->
+        db.smartAlbumDao()
+            .insert(
+                SmartAlbumEntity(
+                    "video-smart",
+                    "Long videos this month",
+                    null,
+                    null,
+                    null,
+                    null,
+                    "UTC",
+                    null,
+                    null,
+                    false,
+                    "video-revision",
+                    3,
+                    4,
+                    mediaKind = "video",
+                    minDurationMillis = 15_000L,
+                    thisMonth = true,
+                )
+            )
+        db.smartAlbumDao()
+            .insert(
+                SmartAlbumEntity(
+                    "raw-smart",
+                    "Raw photos",
+                    null,
+                    null,
+                    null,
+                    2026,
+                    "UTC",
+                    LocalDate.of(2026, 1, 1).toEpochDay() * 86_400_000L,
+                    LocalDate.of(2027, 1, 1).toEpochDay() * 86_400_000L,
+                    false,
+                    "raw-revision",
+                    5,
+                    6,
+                    mediaKind = "raw",
+                )
+            )
+        val exported = snapshot(db)
+        assertEquals(5, exported.schemaVersion)
+        val legacy = exported.smartAlbums.single { it.entityId == "smart" }
+        assertEquals(PortableSmartMediaKind.Photos, legacy.mediaKind)
+        assertNull(legacy.minDurationMillis)
+        assertFalse(legacy.thisMonth)
+        val video = exported.smartAlbums.single { it.entityId == "video-smart" }
+        assertEquals(PortableSmartMediaKind.Video, video.mediaKind)
+        assertEquals(15_000L, video.minDurationMillis)
+        assertTrue(video.thisMonth)
+        val raw = exported.smartAlbums.single { it.entityId == "raw-smart" }
+        assertEquals(PortableSmartMediaKind.Raw, raw.mediaKind)
+        assertNull(raw.minDurationMillis)
+        assertFalse(raw.thisMonth)
+        val decoded = PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(exported))
+        assertEquals(exported, decoded)
+        val ns = UUID.randomUUID()
+        val mapping = targets(db, decoded, ns)
+        val result =
+            PortableOrganizationRepository(db)
+                .importSnapshot(decoded, mapping, options(decoded), ns)
+        val restoredVideo = db.smartAlbumDao().get(result.createdIds.getValue("smart:video-smart"))!!
+        assertEquals("video", restoredVideo.mediaKind)
+        assertEquals(15_000L, restoredVideo.minDurationMillis)
+        assertTrue(restoredVideo.thisMonth)
+        assertNull(restoredVideo.year)
+        assertNull(restoredVideo.fromMillis)
+        assertNull(restoredVideo.untilMillis)
+        assertEquals(
+            SmartAlbumRule(
+                zoneId = "UTC",
+                mediaKind = SmartMediaKind.Video,
+                minDurationMillis = 15_000L,
+                thisMonth = true,
+            ),
+            restoredVideo.rule(),
+        )
+        val restoredRaw = db.smartAlbumDao().get(result.createdIds.getValue("smart:raw-smart"))!!
+        assertEquals("raw", restoredRaw.mediaKind)
+        assertNull(restoredRaw.minDurationMillis)
+        assertFalse(restoredRaw.thisMonth)
+        assertEquals(
+            SmartAlbumRule(
+                year = 2026,
+                zoneId = "UTC",
+                mediaKind = SmartMediaKind.Raw,
+            ),
+            restoredRaw.rule(),
+        )
+        val restoredLegacy = db.smartAlbumDao().get(result.createdIds.getValue("smart:smart"))!!
+        assertEquals("photos", restoredLegacy.mediaKind)
+        assertNull(restoredLegacy.minDurationMillis)
+        assertFalse(restoredLegacy.thisMonth)
+    }
+
+    @Test
     fun specialMediaPermissionExportsAndRestoresWithoutOriginInference() = fixture { db ->
         assertEquals(2, snapshot(db).schemaVersion)
         val original = requireNotNull(db.momentDao().observeMoment(momentId).first())

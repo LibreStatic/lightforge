@@ -239,6 +239,33 @@ class SmartAlbumsContentDeviceTest {
         }
     }
 
+    @Test
+    fun retryReplacesAHiddenPersonTemplateWithFavorites(): Unit = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, GalleryDatabase::class.java).build()
+        try {
+            seed(db, 1)
+            val repo = GallerySmartAlbumRepository(db)
+            compose.setContent { LightforgeTheme { SmartAlbumsContent(repo, null, {}, {}) } }
+            val personTag = "smart-template-person-person"
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag(personTag).fetchSemanticsNodes().isNotEmpty()
+            }
+            db.openHelper.writableDatabase.execSQL("UPDATE person_clusters SET isHidden=1 WHERE clusterId='person'")
+            compose.onNodeWithTag(personTag).performScrollTo().performClick()
+            val retry = context.getString(R.string.smart_retry)
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(retry).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(retry).performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("smart-template-favorites").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(personTag).assertDoesNotExist()
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun compactLightCompleteRuleFlow(): Unit = exercise(false, 360, 1f)
 
     @Test fun compactDarkLargeTextCompleteRuleFlow(): Unit = exercise(true, 360, 1.6f)

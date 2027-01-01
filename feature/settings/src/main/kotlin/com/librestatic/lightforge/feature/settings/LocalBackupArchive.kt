@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.settings
 
+import com.librestatic.lightforge.core.model.PortableOrganizationSnapshot
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -74,7 +75,7 @@ object LocalBackupArchive {
                         )
                     check()
                     BackupManifest.checkFormat(
-                        payload.schemaVersion in 1..3 &&
+                        payload.schemaVersion in PortableOrganizationSnapshot.SupportedSchemaVersions &&
                             payload.bytes.size in 1..BackupManifest.MAX_ORGANIZATION_BYTES
                     )
                     val digest =

@@ -21,6 +21,9 @@ data class SmartAlbumEntity(
     val revision: String,
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
+    @ColumnInfo(defaultValue = "photos") val mediaKind: String = "photos",
+    val minDurationMillis: Long? = null,
+    @ColumnInfo(defaultValue = "0") val thisMonth: Boolean = false,
 )
 
 @Entity(
@@ -136,6 +139,11 @@ interface SmartAlbumDao {
         "SELECT clusterId, algorithmVersion, displayName FROM person_clusters WHERE isHidden=0 ORDER BY displayName,clusterId"
     )
     fun people(): PagingSource<Int, SmartAlbumPersonOption>
+
+    @Query(
+        "SELECT clusterId, algorithmVersion, displayName FROM person_clusters WHERE isHidden=0 AND displayName IS NOT NULL AND TRIM(displayName)<>'' ORDER BY displayName,clusterId LIMIT 1"
+    )
+    suspend fun topPerson(): SmartAlbumPersonOption?
 
     @Query(
         "SELECT clusterId, algorithmVersion, displayName FROM person_clusters WHERE clusterId=:id AND algorithmVersion=:version AND isHidden=0"

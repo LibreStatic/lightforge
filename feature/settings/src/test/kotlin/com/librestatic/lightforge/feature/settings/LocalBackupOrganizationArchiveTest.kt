@@ -91,6 +91,22 @@ class LocalBackupOrganizationArchiveTest {
     }
 
     @Test
+    fun coverAndSmartFilterSchemasSurviveArchiveCreationAndRestore() = temporary { root ->
+        for (version in 4..5) {
+            val port = Port().apply { sidecar = LocalBackupSidecar(byteArrayOf(5, 6, 7), version) }
+            val archive = File(root, "organization-$version.zip")
+            val manifest = LocalBackupArchive.createOrganized(sources(), archive, port)
+            assertEquals(2, manifest.version)
+            assertEquals(version, manifest.organization!!.schemaVersion)
+            assertEquals(manifest, LocalBackupArchive.inspect(archive))
+            assertArrayEquals(port.sidecar.bytes, LocalBackupArchive.readOrganization(archive, manifest))
+            assertEquals(2, LocalBackupArchive.restoreGallery(archive, manifest, port).files)
+            assertTrue(port.committed)
+            assertFalse(port.aborted)
+        }
+    }
+
+    @Test
     fun explicitMemorySchemaThreeSurvivesArchiveEnvelopeAndRestore() = temporary { root ->
         val port = Port().apply { sidecar = LocalBackupSidecar(byteArrayOf(5, 6, 7), schemaVersion = 3) }
         val archive = File(root, "manual-memory.zip")

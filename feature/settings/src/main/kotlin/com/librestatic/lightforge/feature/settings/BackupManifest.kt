@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.settings
 
+import com.librestatic.lightforge.core.model.PortableOrganizationSnapshot
 import java.io.IOException
 import java.util.Base64
 import java.util.UUID
@@ -93,7 +94,7 @@ data class BackupManifest(
                     checkFormat(
                         fields.size == 5 &&
                             fields[0] == "O" &&
-                            fields[1] in setOf("1", "2", "3") &&
+                            PortableOrganizationSnapshot.SupportedSchemaVersions.any { fields[1] == it.toString() } &&
                             fields[4] == ORGANIZATION_PATH
                     )
                     val size =

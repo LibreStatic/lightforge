@@ -79,7 +79,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             PeerImportVersionEntity::class,
             PeerImportSourceEntity::class,
         ],
-    version = 36,
+    version = 37,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
@@ -683,6 +683,14 @@ object GalleryDatabaseFactory {
         }
     }
 
+    val Migration36To37 = object : Migration(36, 37) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE smart_albums ADD COLUMN mediaKind TEXT NOT NULL DEFAULT 'photos'")
+            db.execSQL("ALTER TABLE smart_albums ADD COLUMN minDurationMillis INTEGER")
+            db.execSQL("ALTER TABLE smart_albums ADD COLUMN thisMonth INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     val Migration35To36 = object : Migration(35, 36) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `media_scan_marks` (`volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, `scanId` INTEGER NOT NULL, PRIMARY KEY(`volumeName`, `mediaStoreId`))")
@@ -831,6 +839,7 @@ object GalleryDatabaseFactory {
                 Migration33To34,
                 Migration34To35,
                 Migration35To36,
+                Migration36To37,
             )
             .build()
 }

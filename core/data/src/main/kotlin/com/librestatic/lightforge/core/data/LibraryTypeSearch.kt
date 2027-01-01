@@ -30,9 +30,7 @@ internal fun libraryTypeQuery(
         append("AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId) ")
         if (rawOnly) append("AND m.mediaType=1 AND ").append(rawPredicate("m")).append(' ')
         if (selfieOnly) {
-            // Keep in step with LibraryDao.selfieFolders / idsInSelfieFolders.
-            append("AND m.bucketId IS NOT NULL AND (LOWER(COALESCE(m.bucketDisplayName,'')) LIKE '%selfie%' ")
-            append("OR LOWER(COALESCE(m.relativePath,'')) LIKE '%selfie%') ")
+            append("AND ").append(selfiePredicate("m")).append(' ')
         }
         if (folderLikePattern != null) {
             append("AND COALESCE(m.relativePath,'') LIKE ? ESCAPE '\\' ")

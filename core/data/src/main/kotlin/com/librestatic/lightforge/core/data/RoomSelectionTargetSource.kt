@@ -108,7 +108,7 @@ internal object CleanupScopeSql {
             }
             is MediaQuery.Scope.Folder ->
                 where += FolderSelectionSql.folderPredicate("m", scope.volumeName, scope.relativePath, scope.includeSubfolders, args)
-            MediaQuery.Scope.Screenshots -> where += "(LOWER(COALESCE(m.bucketDisplayName,'')) LIKE '%screenshot%' OR LOWER(COALESCE(m.relativePath,'')) LIKE '%screenshot%' OR LOWER(COALESCE(m.displayName,'')) LIKE '%screenshot%')"
+            MediaQuery.Scope.Screenshots -> where += screenshotPredicate("m")
             is MediaQuery.Scope.BlurryCandidates -> {
                 where += "sf.algorithmVersion=?"; args += scope.algorithmVersion
                 where += "sf.generationModified=m.generationModified"
