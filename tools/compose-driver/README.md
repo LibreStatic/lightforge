@@ -86,7 +86,12 @@ Current previews: `PhotoEditorPreview`, `PhotoEditorLoadingPreview`, `EraserMode
 `CollageEditorPreview`, `GifEditorPreview` (`feature/collage`), `SettingsPreview`,
 `SettingsDismissedWarningsPreview`, `SettingsAiAnalysisPreview`, `SettingsGesturesPreview` (`feature/settings`), `PetIdentityPreview`,
 `PetIdentityEmptyPreview` (`feature/petrecognition`),
-`RemoteBackupPreview` (`feature/remotebackup`).
+`RemoteBackupPreview` (`feature/remotebackup`),
+`CollectionsHomePreview`, `CollectionsHomeSparsePreview`, `UpdatesPreview`, `UpdatesEmptyPreview` (`feature/collections`),
+`SearchInitialPreview`, `SearchResultsPreview`, `SearchNoResultsPreview`, `SearchLoadingPreview`, `SearchErrorPreview`,
+`SearchPartialIndexPreview` (`feature/search`), `PlacesPreview`, `PlacesNoPacksPreview`, `PlacesDownloadingPreview`,
+`PlacesPermissionNeededPreview`, `PlacesIndexingFailurePreview` (`feature/places`; the offline map cannot render headless, so
+they show the renderer-unavailable text).
 
 ## Screenshot matrix
 

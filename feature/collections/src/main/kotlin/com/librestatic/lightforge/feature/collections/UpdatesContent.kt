@@ -1,4 +1,4 @@
-package com.librestatic.lightforge
+package com.librestatic.lightforge.feature.collections
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
@@ -45,15 +45,13 @@ import com.librestatic.lightforge.core.designsystem.GalleryContentWidths
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryWindowClass
 import com.librestatic.lightforge.core.designsystem.galleryWindowClass
-import com.librestatic.lightforge.core.designsystem.GalleryStateContent
-import com.librestatic.lightforge.core.model.AlbumSummary
 
 /**
  * @param showTitle draw the screen title in the content, like the other rail destinations
  *   (Collections): in rail layouts Updates is a rail destination with no top app bar.
  */
 @Composable
-internal fun UpdatesContent(
+fun UpdatesContent(
     events: List<GalleryActivityEvent>,
     modifier: Modifier = Modifier,
     showTitle: Boolean = false,

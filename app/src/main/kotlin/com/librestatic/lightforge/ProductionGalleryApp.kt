@@ -166,6 +166,7 @@ import com.librestatic.lightforge.feature.collections.MomentUnavailableContent
 import com.librestatic.lightforge.feature.collections.MomentContent
 import com.librestatic.lightforge.feature.collections.PeopleContent
 import com.librestatic.lightforge.feature.collections.PeopleUiState
+import com.librestatic.lightforge.feature.collections.UpdatesContent
 import com.librestatic.lightforge.feature.collections.formatMomentDateRange
 import com.librestatic.lightforge.core.raw.DngCameraFramingReader
 import com.librestatic.lightforge.core.raw.isRawMimeOrName
@@ -3282,7 +3283,7 @@ internal fun ProductionGalleryApp(
                         },
                     )
                     SurfaceRoute.Updates -> if (adaptiveInfo.navigationType != GalleryNavigationType.Rail) GalleryTopAppBar(
-                        title = stringResource(R.string.updates_title),
+                        title = stringResource(com.librestatic.lightforge.feature.collections.R.string.updates_title),
                         onBack = { route = SurfaceRoute.Root },
                         navigationContentDescription = stringResource(R.string.nav_back),
                     )
