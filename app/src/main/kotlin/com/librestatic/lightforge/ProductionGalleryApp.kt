@@ -901,10 +901,13 @@ internal fun ProductionGalleryApp(
                 val ready = try {
                     val sources = if (day != null) viewModel.keysForDay(day) else keys
                     if (route != requestedRoute || rootTab != requestedTab) return@launch
+                    if (day != null && (sources.isNullOrEmpty() || sources.size > SelectionMemoryVideoPreparation.MaxItems)) {
+                        snackbarHostState.showSnackbar(manualSelectionHint)
+                        return@launch
+                    }
                     viewModel.prepareManualMoment(sources)
-                }
-                    catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: Exception) { false }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { false }
                 if (route != requestedRoute || rootTab != requestedTab) return@launch
                 if (ready) {
                     pendingCreation = null

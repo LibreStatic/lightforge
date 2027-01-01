@@ -152,6 +152,11 @@ fun PhotosDatedPreview() {
     )
 }
 
+/** One day with enough rows to scroll past its header and exercise the day menu. */
+@Preview
+@Composable
+fun PhotosDayMenuPreview() = PhotosFrame(days = listOf(LocalDate.now() to 24))
+
 /** Library problem: the status card shows (with the dotted bell) over the error state. */
 @Preview
 @Composable
