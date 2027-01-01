@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
 import androidx.compose.ui.graphics.Color
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,7 +69,6 @@ import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.MomentSummaryRow
 import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
-import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryShapeIllustration
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
@@ -97,7 +98,7 @@ internal fun collectionRowCount(itemCount: Int, columns: Int): Int {
     return (itemCount + columns - 1) / columns
 }
 
-private data class CollectionCardSpec(
+internal data class CollectionCardSpec(
     val key: String,
     val title: String,
     val body: String,
@@ -160,6 +161,8 @@ fun CollectionsContent(
     showFavorites: Boolean = false,
     onCleanupClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onSeeAllAlbums: (() -> Unit)? = null,
+    onSeeAllFolders: (() -> Unit)? = null,
     momentPlaceLabels: ((String) -> kotlinx.coroutines.flow.Flow<String?>)? = null,
     layoutOrder: List<String> = emptyList(),
     hiddenCollections: Set<String> = emptySet(),
@@ -169,6 +172,7 @@ fun CollectionsContent(
     onSaveLayout: ((List<String>, Set<String>) -> Unit)? = null,
 ) {
     val favoritesTitle = stringResource(R.string.collections_favorites)
+    val petsTitle = stringResource(R.string.collections_pets)
     val dogsTitle = stringResource(R.string.collections_dogs)
     val catsTitle = stringResource(R.string.collections_cats)
     val petCards =
@@ -342,8 +346,12 @@ fun CollectionsContent(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val columns = collectionGridColumns(maxWidth)
                 val visibleIds = ordered.filter { it !in hiddenCollections && it in available }
-                val shortcuts = visibleIds.mapNotNull { id -> cards[id]?.takeIf { it.isShortcut() } }
-                val denseColumns = GalleryGridMetrics.adaptiveColumns(maxWidth)
+                val memoriesSeeAll = "memories" in visibleIds && "all-memories" in visibleIds &&
+                    sectionSeeAllVisible(momentCards.size, CollectionPreviewLimit, onAllMemoriesClick != null)
+                // Keep the shortcut whenever the Memories header has no action.
+                val shortcuts = visibleIds.mapNotNull { id ->
+                    cards[id]?.takeIf { it.isShortcut() && !(id == "all-memories" && memoriesSeeAll) }
+                }
                 val wideShortcuts = maxWidth >= WideCollectionsWidth
                 // Collections scroll under the floating navigation; the last row still clears it.
                 if (libraryEmpty) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)) {
@@ -367,6 +375,9 @@ fun CollectionsContent(
                     if (shortcuts.isNotEmpty()) item(key = "shortcuts") {
                         Box(Modifier.padding(bottom = CollectionTileGap)) { CollectionShortcuts(shortcuts, wrap = wideShortcuts) }
                     }
+                    val previewWidth = collectionPreviewTileWidth(maxWidth, columns)
+                    val visiblePets = visibleIds.mapNotNull { id -> petCards.find { it.key == id } }
+                    var petsRendered = false
                     val pendingTiles = mutableListOf<CollectionCardSpec>()
                     fun flushTiles() {
                         if (pendingTiles.isNotEmpty()) {
@@ -379,24 +390,49 @@ fun CollectionsContent(
                             "virtual-albums", "physical-albums" -> {
                                 flushTiles()
                                 val albums = if (id == "virtual-albums") virtualAlbums else physicalAlbums
+                                val seeAll = if (id == "virtual-albums") onSeeAllAlbums else onSeeAllFolders
                                 // An empty section has no action of its own ("Create album" is a
                                 // shortcut), so it is omitted instead of showing a placeholder.
                                 if (albums.itemCount > 0) {
-                                    item(key = "$id-header") { CollectionSectionHeader(labels.getValue(id)) }
-                                    // Device folders follow the Photos grid (same target cell and gap); albums stay larger.
-                                    val dense = id == "physical-albums"
-                                    pagedAlbumTileRows(
-                                        id, albums, if (dense) denseColumns else columns, thumbnailLoader,
-                                        if (dense) GalleryGridMetrics.Gap else CollectionTileGap, dense, onAlbumClick,
-                                    )
+                                    val title = labels.getValue(id)
+                                    item(key = "$id-header") {
+                                        CollectionSectionHeader(id, title, seeAll.takeIf { sectionSeeAllVisible(albums.itemCount, CollectionPreviewLimit, it != null) })
+                                    }
+                                    item(key = "$id-preview") {
+                                        // Only the first few Paging items are ever read; "See all" opens the rest.
+                                        CollectionPreviewRow(sectionPreviewCount(albums.itemCount, CollectionPreviewLimit), previewWidth, { "$id:$it" }) { index, tile ->
+                                            val card = albums[index]?.asCollectionCard(onAlbumClick)
+                                            if (card == null) Spacer(tile) else CollectionTile(card, thumbnailLoader, tile)
+                                        }
+                                    }
                                 }
                             }
                             "memories" -> {
                                 flushTiles()
                                 // Like the album sections, no moments means no section: never an orphan title.
                                 if (momentCards.isNotEmpty()) {
-                                    item(key = "auto-header") { CollectionSectionHeader(labels.getValue(id)) }
-                                    collectionTileRows(momentCards, columns, thumbnailLoader, CollectionTileGap, dense = false)
+                                    val title = labels.getValue(id)
+                                    item(key = "auto-header") {
+                                        CollectionSectionHeader(id, title, onAllMemoriesClick.takeIf { memoriesSeeAll })
+                                    }
+                                    item(key = "auto-preview") {
+                                        val shown = momentCards.take(CollectionPreviewLimit)
+                                        CollectionPreviewRow(shown.size, previewWidth, { shown[it].key }) { index, tile ->
+                                            CollectionTile(shown[index], thumbnailLoader, tile)
+                                        }
+                                    }
+                                }
+                            }
+                            "dogs", "cats" -> {
+                                if (!petsRendered && visiblePets.isNotEmpty()) {
+                                    petsRendered = true
+                                    flushTiles()
+                                    item(key = "pets-header") { CollectionSectionHeader("pets", petsTitle, null) }
+                                    item(key = "pets-preview") {
+                                        CollectionPreviewRow(visiblePets.size, previewWidth, { visiblePets[it].key }) { index, tile ->
+                                            CollectionTile(visiblePets[index], thumbnailLoader, tile)
+                                        }
+                                    }
                                 }
                             }
                             else -> {
@@ -427,33 +463,8 @@ internal fun collectionsLibraryEmpty(
     albumsSettled && virtualAlbums == 0 && physicalAlbums == 0 && moments == 0 &&
         documents == 0L && people == 0L && archive == 0L && trash == 0L && pets == 0L
 
-private fun LazyListScope.pagedAlbumTileRows(
-    id: String,
-    albums: LazyPagingItems<AlbumSummary>,
-    columns: Int,
-    thumbnailLoader: ThumbnailLoader?,
-    gap: Dp,
-    dense: Boolean,
-    onAlbumClick: (AlbumSummary) -> Unit,
-) {
-    // Never access every Paging item to build/sort a block. Only composed rows request media.
-    repeat(collectionRowCount(albums.itemCount, columns)) { rowIndex ->
-        item(key = "$id-row:$rowIndex") {
-            Row(Modifier.fillMaxWidth().padding(bottom = gap), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                repeat(columns) { columnIndex ->
-                    val index = rowIndex * columns + columnIndex
-                    val card = if (index < albums.itemCount) albums[index]?.asCollectionCard(onAlbumClick) else null
-                    if (card == null) Spacer(Modifier.weight(1f)) else key(card.key) {
-                        CollectionTile(card, thumbnailLoader, Modifier.weight(1f), dense)
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
-private fun AlbumSummary.asCollectionCard(onClick: (AlbumSummary) -> Unit) =
+internal fun AlbumSummary.asCollectionCard(onClick: (AlbumSummary) -> Unit) =
     CollectionCardSpec(
         key = "album:$key",
         title = name ?: stringResource(R.string.collections_untitled),
@@ -484,13 +495,63 @@ private fun LazyListScope.collectionTileRows(
     }
 }
 
+/** Tiles shown in a section's one-row preview before "See all". */
+internal const val CollectionPreviewLimit = 6
+
+internal fun sectionPreviewCount(total: Int, limit: Int): Int {
+    require(limit > 0)
+    return total.coerceIn(0, limit)
+}
+
+/** "See all" only when it has an action and the preview hides items; otherwise the row already shows everything. */
+internal fun sectionSeeAllVisible(total: Int, limit: Int, hasAction: Boolean): Boolean = hasAction && total > limit
+
+/** Full tiles for [columns] plus a peek of the next one, so the row reads as scrollable. */
+internal fun collectionPreviewTileWidth(available: Dp, columns: Int): Dp =
+    ((available - CollectionTileGap * columns) / (columns + 0.4f)).coerceIn(96.dp, 240.dp)
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun CollectionSectionHeader(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = GallerySpacing.Sm, bottom = CollectionTileGap).semantics { heading() },
-    )
+private fun CollectionSectionHeader(id: String, title: String, onSeeAll: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = GallerySpacing.Sm).heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium.copy(hyphens = Hyphens.None),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (onSeeAll != null) {
+            val description = stringResource(R.string.collections_see_all_for, title)
+            TextButton(
+                onClick = onSeeAll,
+                modifier = Modifier.heightIn(min = 48.dp)
+                    .semantics { contentDescription = description; testTagsAsResourceId = true }
+                    .testTag("collections-see-all-$id"),
+            ) { Text(stringResource(R.string.collections_see_all), maxLines = 1) }
+        }
+    }
+}
+
+/** One horizontally scrolling row of square tiles. */
+@Composable
+private fun CollectionPreviewRow(
+    count: Int,
+    tileWidth: Dp,
+    key: (Int) -> Any,
+    tile: @Composable (Int, Modifier) -> Unit,
+) {
+    LazyRow(
+        Modifier.fillMaxWidth().padding(bottom = CollectionTileGap),
+        horizontalArrangement = Arrangement.spacedBy(CollectionTileGap),
+    ) {
+        items(count, key = key) { index -> tile(index, Modifier.width(tileWidth)) }
+    }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
@@ -545,7 +606,7 @@ private fun ShortcutChip(card: CollectionCardSpec) {
 
 /** Square tile: full-bleed cover with a bottom scrim, or an expressive shape when there is no cover. */
 @Composable
-private fun CollectionTile(
+internal fun CollectionTile(
     card: CollectionCardSpec,
     thumbnailLoader: ThumbnailLoader?,
     modifier: Modifier = Modifier,

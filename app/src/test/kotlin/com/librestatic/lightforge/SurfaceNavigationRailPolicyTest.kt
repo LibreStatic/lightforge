@@ -9,7 +9,7 @@ class SurfaceNavigationRailPolicyTest {
     fun `library and collection screens keep the rail`() {
         listOf(
             SurfaceRoute.Root, SurfaceRoute.Updates, SurfaceRoute.Album, SurfaceRoute.Settings,
-            SurfaceRoute.OfflinePlaces, SurfaceRoute.MemoriesBrowser, SurfaceRoute.People,
+            SurfaceRoute.OfflinePlaces, SurfaceRoute.MemoriesBrowser, SurfaceRoute.AllAlbums, SurfaceRoute.People,
             SurfaceRoute.PdfStudio, SurfaceRoute.Cleanup, SurfaceRoute.SmartAlbums,
             SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.Trash, SurfaceRoute.Archive,
         ).forEach { assertEquals(it.name, true, surfaceShowsNavigationRail(it)) }

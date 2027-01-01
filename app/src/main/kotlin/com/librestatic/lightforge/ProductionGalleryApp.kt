@@ -152,6 +152,7 @@ import com.librestatic.lightforge.core.model.GrantLevel
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.AlbumKey
+import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.model.AlbumSummary
 import com.librestatic.lightforge.core.ml.LocalAnalysisOnboardingDecision
 import com.librestatic.lightforge.core.ml.UserHardwareWorkload
@@ -212,7 +213,7 @@ internal fun publicationRecoveryMotionProviderKey(sourceIdentity: String?): Stri
 
 internal enum class SurfaceRoute {
     Root, Updates, DeviceFolders, Album, HighlightCollection, Viewer, PhotoEditor, VideoEditor,
-    Archive, Trash, Settings, About, Moment, MomentParticipants, MemoryControls, MemoriesBrowser, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries,
+    Archive, Trash, Settings, About, Moment, MomentParticipants, MemoryControls, MemoriesBrowser, AllAlbums, ManualMoment, MemoryVideo, MotionPhoto, CreationGif, LocalBackup, LocalBackupTasks, RemoteBackup, OwnSync, OfflinePlaces, LocalSharing, PetIdentity, People, Cleanup, PrivateAlbum, PrivateAlbumPicker, Collage, PdfStudio, Documents, Stacks, SmartAlbums, PublicationRecoveries,
 }
 /** Routes whose grid owns the selection bar: Back clears the selection before leaving. */
 private val selectionGridRoutes = setOf(
@@ -344,6 +345,7 @@ internal fun surfaceStateKey(
     SurfaceRoute.ManualMoment -> manualMomentSessionId?.let { "manual-moment:$it" }
     SurfaceRoute.MemoryVideo -> memoryVideoSessionId?.let { "memory-video:$it" }
     SurfaceRoute.MemoriesBrowser -> "memories-browser"
+    SurfaceRoute.AllAlbums -> "all-albums"
     SurfaceRoute.Collage -> creationCollageSessionId?.let { "creation-collage:$it" }
     SurfaceRoute.CreationGif -> creationGifSessionId?.let { "creation-gif:$it" }
     SurfaceRoute.PublicationRecoveries -> "publication-recoveries"
@@ -876,7 +878,7 @@ internal fun ProductionGalleryApp(
     var backupTasksReturnRemote by rememberSaveable { mutableStateOf(false) }
     var momentReturnToBrowser by rememberSaveable { mutableStateOf(false) }
     // An album opened from On device returns to that list; one opened from Collections returns to Collections.
-    var albumReturnToDeviceFolders by rememberSaveable { mutableStateOf(false) }
+    var albumReturnRoute by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
     var placesReturnRoute by rememberSaveable { mutableStateOf(SurfaceRoute.Settings) }
     var placesReturnRootTab by rememberSaveable { mutableStateOf(RootTab.Photos) }
     var placesFocus by remember { mutableStateOf<com.librestatic.lightforge.feature.places.OfflineMapCamera?>(null) }
@@ -1010,6 +1012,19 @@ internal fun ProductionGalleryApp(
         }
     }
 
+    fun openAllAlbums() { route = SurfaceRoute.AllAlbums }
+    fun openDeviceFolders() { route = SurfaceRoute.DeviceFolders }
+    fun openAlbumFromList(album: AlbumSummary) {
+        albumReturnRoute = SurfaceRoute.AllAlbums
+        viewModel.selectAlbum(album, filter, sort)
+        route = SurfaceRoute.Album
+    }
+    fun openMomentFromBrowser(moment: MomentEntity) {
+        momentReturnToBrowser = true
+        viewModel.openMoment(moment.momentId)
+        route = SurfaceRoute.Moment
+    }
+    fun leaveAllAlbums() { rootTab = RootTab.Collections; route = SurfaceRoute.Root }
     fun openCreationCollage() {
         if (collagePreparing) return
         collagePreparing = true
@@ -1322,9 +1337,9 @@ internal fun ProductionGalleryApp(
             }
             route == SurfaceRoute.Viewer -> restoreViewerReturnDestination()
             route == SurfaceRoute.Moment && momentReturnToBrowser -> route = SurfaceRoute.MemoriesBrowser
-            route == SurfaceRoute.MemoriesBrowser -> { rootTab = RootTab.Collections; route = SurfaceRoute.Root }
+            route == SurfaceRoute.MemoriesBrowser || route == SurfaceRoute.AllAlbums -> { rootTab = RootTab.Collections; route = SurfaceRoute.Root }
             route == SurfaceRoute.PublicationRecoveries -> { route = SurfaceRoute.Updates }
-            route == SurfaceRoute.Album && albumReturnToDeviceFolders -> route = SurfaceRoute.DeviceFolders
+            route == SurfaceRoute.Album && albumReturnRoute != SurfaceRoute.Root -> route = albumReturnRoute
             route == SurfaceRoute.DeviceFolders && folderExplorer.navigateUp() -> Unit
             route == SurfaceRoute.LocalBackupTasks -> { backupReviewTaskId = null; route = if (backupTasksReturnRemote) SurfaceRoute.RemoteBackup else SurfaceRoute.LocalBackup }
             route == SurfaceRoute.OfflinePlaces -> leaveOfflinePlaces()
@@ -1730,8 +1745,10 @@ internal fun ProductionGalleryApp(
                         momentSummaries,
                         onMomentClick = { momentReturnToBrowser = false; viewModel.openMoment(it.momentId); route = SurfaceRoute.Moment },
                         onAllMemoriesClick = { route = SurfaceRoute.MemoriesBrowser },
+                        onSeeAllAlbums = ::openAllAlbums,
+                        onSeeAllFolders = ::openDeviceFolders,
                         onAlbumClick = { album ->
-                            albumReturnToDeviceFolders = false
+                            albumReturnRoute = SurfaceRoute.Root
                             viewModel.selectAlbum(album, filter, sort)
                             route = SurfaceRoute.Album
                         },
@@ -1910,7 +1927,7 @@ internal fun ProductionGalleryApp(
                         trash = { viewModel.beginSelectionSystemAction(MediaAction.Trash(true)) },
                     ),
                     onOpenFiles = { album ->
-                        albumReturnToDeviceFolders = true
+                        albumReturnRoute = SurfaceRoute.DeviceFolders
                         viewModel.selectAlbum(album, filter, sort)
                         route = SurfaceRoute.Album
                     },
@@ -2162,64 +2179,9 @@ internal fun ProductionGalleryApp(
                         }
                     }
                 }
-                SurfaceRoute.MemoriesBrowser -> momentRepository?.let { repository ->
-                    com.librestatic.lightforge.feature.collections.MemoriesBrowserContent(
-                        repository = repository,
-                        thumbnailLoader = thumbnails,
-                        momentPlaceLabels = momentPlaceLabels,
-                        onBack = { rootTab = RootTab.Collections; route = SurfaceRoute.Root },
-                        onMomentClick = { momentReturnToBrowser = true; viewModel.openMoment(it.momentId); route = SurfaceRoute.Moment },
-                    )
-                }
-                SurfaceRoute.CreationGif -> {
-                    if (creationGifRestoring) Column(Modifier.fillMaxSize()) {
-                        GalleryIndeterminateProgressIndicator(Modifier.fillMaxWidth())
-                        GalleryTopAppBar(
-                            title = stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_gif_title),
-                            onBack = ::backKeepingCreationGif,
-                            navigationContentDescription = stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_gif_back),
-                        )
-                        GalleryStateContent(
-                            title = stringResource(com.librestatic.lightforge.feature.photos.R.string.library_loading_title),
-                            body = stringResource(com.librestatic.lightforge.feature.photos.R.string.library_loading_body),
-                            illustrationDescription = stringResource(com.librestatic.lightforge.feature.photos.R.string.library_loading_title),
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else creationGifSession?.let { session ->
-                        fun launchGifResult(intent: Intent) {
-                            val chooser = Intent.createChooser(intent, null)
-                            context.startActivity(chooser)
-                            com.librestatic.lightforge.feature.collage.CreationGifCommitProbe.afterHandoff(context, session.id, intent, chooser)
-                        }
-                        com.librestatic.lightforge.feature.collage.CreationGifContent(
-                            sessionId = session.id,
-                            title = stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_gif_title),
-                            sources = session.sources,
-                            sourcesAvailable = session.sourcesAvailable,
-                            onBackKeepingRecovery = ::backKeepingCreationGif,
-                            onOpen = { uri -> launchGifResult(ScopedMediaOperations.viewIntent(uri, "image/gif").apply {
-                                clipData = android.content.ClipData.newUri(context.contentResolver, "GIF", uri)
-                            }) },
-                            onShare = { uri -> launchGifResult(Intent(Intent.ACTION_SEND).apply {
-                                type = "image/gif"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                clipData = android.content.ClipData.newUri(context.contentResolver, "GIF", uri)
-                            }) },
-                            onBack = ::closeCreationGif,
-                            onExported = { viewModel.creationGifExported() },
-                        )
-                    } ?: Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-                        Column(Modifier.fillMaxSize()) {
-                            GalleryTopAppBar(
-                                title = stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_gif_title),
-                                onBack = ::closeCreationGif,
-                                navigationContentDescription = stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_gif_back),
-                            )
-                            Text(stringResource(com.librestatic.lightforge.feature.collage.R.string.creation_gif_error), Modifier.padding(24.dp))
-                        }
-                    }
-                }
+                SurfaceRoute.AllAlbums -> AllAlbumsRoute(virtualAlbums, thumbnails, ::openAlbumFromList, ::leaveAllAlbums)
+                SurfaceRoute.MemoriesBrowser -> MemoriesBrowserRoute(momentRepository, thumbnails, momentPlaceLabels, ::openMomentFromBrowser, ::leaveAllAlbums)
+                SurfaceRoute.CreationGif -> CreationGifRoute(creationGifRestoring, creationGifSession, ::backKeepingCreationGif, ::closeCreationGif) { viewModel.creationGifExported() }
                 SurfaceRoute.PublicationRecoveries -> PublicationRecoveriesContent(
                     onBack = { route = SurfaceRoute.Updates },
                     onTrackingRemoved = ::publicationTrackingRemoved,
@@ -2953,7 +2915,7 @@ internal fun ProductionGalleryApp(
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                 GalleryAnimatedVisibility(
                     // Moment keeps library selection for Back, but owns its chrome and top inset.
-                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentParticipants, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
+                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentParticipants, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.AllAlbums, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
                     edge = GalleryMotionEdge.Bottom,
                 ) {
                     when (activeRoute) {

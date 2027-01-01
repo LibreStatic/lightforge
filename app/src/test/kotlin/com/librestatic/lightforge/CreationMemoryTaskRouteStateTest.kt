@@ -19,7 +19,9 @@ class CreationMemoryTaskRouteStateTest {
     }
     @Test fun fullMemoryBrowserIsIndependentAndHasDurableUiStateKey() {
         assertEquals(SurfaceRoute.MemoriesBrowser, availableSurfaceRoute(SurfaceRoute.MemoriesBrowser, false, false, false))
+        assertEquals(SurfaceRoute.AllAlbums, availableSurfaceRoute(SurfaceRoute.AllAlbums, false, false, false))
         assertEquals("memories-browser", surfaceStateKey(SurfaceRoute.MemoriesBrowser, RootTab.Collections, null))
+        assertEquals("all-albums", surfaceStateKey(SurfaceRoute.AllAlbums, RootTab.Collections, null))
     }
     @Test fun taskHistoryIsReachableWithoutLibraryMedia() {
         assertEquals(SurfaceRoute.LocalBackupTasks, availableSurfaceRoute(SurfaceRoute.LocalBackupTasks, false, false, false))

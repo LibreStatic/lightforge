@@ -75,4 +75,9 @@
     <string name="updates_action_photos">Fotos ansehen</string>
     <string name="updates_action_review">Prüfen</string>
     <string name="updates_action_settings">Einstellungen öffnen</string>
+    <string name="collections_see_all">Alle anzeigen</string>
+    <string name="collections_see_all_for">Alle anzeigen, %1$s</string>
+    <string name="collections_pets">Haustiere</string>
+    <string name="collections_albums_all_title">Alben</string>
+    <string name="collections_albums_all_back">Sammlungen</string>
 </resources>

@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.collections
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -64,38 +65,62 @@ private fun moment(id: String, title: String, count: Long, daysAgo: Long) = Mome
     coverMediaStoreId = null,
 )
 
-private val physicalAlbums = listOf(
-    physical(1, "Camera", 2480),
-    physical(2, "Screenshots", 312),
-    physical(3, "WhatsApp Images", 1204),
-    physical(4, "Downloads", 58),
-    physical(5, "SD card trip", 96, available = false),
+private val folderNames = listOf(
+    "Camera", "Screenshots", "WhatsApp Images", "Downloads", "SD card trip", "Instagram", "Telegram", "Pictures", "DCIM backup",
+)
+private val albumNames = listOf(
+    "Summer 2026", "Family", "Recipes", "Pets at the farm", "Road trip through the Alps", "Wedding", "Work", "Garden", "Concerts",
+)
+private val momentTitles = listOf(
+    "Weekend in the mountains", "Birthday dinner", "Beach day", "Autumn walk", "City break", "Graduation", "Hiking", "Market",
 )
 
-private val virtualAlbums = listOf(
-    virtual(1, "Summer 2026", 143),
-    virtual(2, "Family", 87),
-    virtual(3, "Recipes", 12),
-)
+private fun physicalAlbums(count: Int) =
+    List(count) { physical(it + 1L, folderNames[it % folderNames.size], 2480L / (it + 1), available = it != 4) }
+
+private fun virtualAlbums(count: Int) =
+    List(count) { virtual(it + 1L, albumNames[it % albumNames.size], 143L / (it + 1) + 3) }
+
+private fun moments(count: Int) =
+    List(count) { moment("m$it", momentTitles[it % momentTitles.size], 64L - it * 3, 12L + it * 20) }
 
 /** Collections home with every card type: albums, moments, people, pets, documents and tools. */
 @Preview
 @Composable
-fun CollectionsHomePreview() {
-    val physical = remember { flowOf(PagingData.from(physicalAlbums, sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
-    val virtual = remember { flowOf(PagingData.from(virtualAlbums, sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
+fun CollectionsHomePreview() = CollectionsHomeFixture(albums = 9, folders = 9, memories = 8)
+
+/** Few albums, folders and no memories: no section reaches the preview limit, so none shows "See all". */
+@Preview
+@Composable
+fun CollectionsHomeFewItemsPreview() = CollectionsHomeFixture(albums = 3, folders = 2, memories = 0, pets = false)
+
+/** Every album as a grid, as opened from the Albums "See all". */
+@Preview
+@Composable
+fun AllAlbumsPreview() {
+    val albums = remember { flowOf(PagingData.from(virtualAlbums(14), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) { AllAlbumsContent(albums, thumbnailLoader = null, onAlbumClick = {}, onBack = {}) }
+    }
+}
+
+@Composable
+private fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true) {
+    val physical = remember { flowOf(PagingData.from(physicalAlbums(folders), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
+    val virtual = remember { flowOf(PagingData.from(virtualAlbums(albums), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
+    val showAlbums = remember { mutableStateOf(false) }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
+            if (showAlbums.value) {
+                AllAlbumsContent(virtual, thumbnailLoader = null, onAlbumClick = {}, onBack = { showAlbums.value = false })
+                return@Surface
+            }
             CollectionsContent(
                 physicalAlbums = physical,
                 virtualAlbums = virtual,
                 trashCount = 14,
                 archiveCount = 230,
-                momentSummaries = listOf(
-                    moment("m1", "Weekend in the mountains", 64, 12),
-                    moment("m2", "Birthday dinner", 28, 40),
-                    moment("m3", "Beach day", 91, 95),
-                ),
+                momentSummaries = moments(memories),
                 onMomentClick = {},
                 onAlbumClick = {},
                 onCreateAlbum = {},
@@ -105,7 +130,7 @@ fun CollectionsHomePreview() {
                 peopleEnabled = true,
                 peopleCount = 9,
                 onPeopleClick = {},
-                petCollectionsEnabled = true,
+                petCollectionsEnabled = pets,
                 dogCount = 120,
                 catCount = 45,
                 onPetCollectionClick = {},
@@ -126,6 +151,8 @@ fun CollectionsHomePreview() {
                 onCollageClick = {},
                 showFavorites = true,
                 onCleanupClick = {},
+                onSeeAllAlbums = { showAlbums.value = true },
+                onSeeAllFolders = {},
             )
         }
     }
