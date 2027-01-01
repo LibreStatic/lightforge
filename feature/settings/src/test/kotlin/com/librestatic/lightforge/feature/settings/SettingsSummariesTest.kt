@@ -31,8 +31,13 @@ class SettingsSummariesTest {
         assertFalse(s.isDefault)
     }
 
+    @Test fun `automatic picture in picture alone appears in the playback summary`() {
+        val s = playbackSummary(PlaybackSettings(false, false, false, false, false, autoPictureInPicture = true))
+        assertEquals(listOf(R.string.settings_auto_pip), s.labels())
+    }
+
     @Test fun `playback with nothing enabled says so`() {
-        val s = playbackSummary(PlaybackSettings(false, false, false, false, false))
+        val s = playbackSummary(PlaybackSettings(false, false, false, false, false, autoPictureInPicture = false))
         assertEquals(listOf(R.string.settings_summary_none), s.labels())
         assertFalse(s.isDefault)
     }

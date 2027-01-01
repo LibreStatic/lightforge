@@ -256,7 +256,7 @@ fun ViewerContent(
     val inPip = isInPip || hostInPip
     var chromeShown by rememberSaveable(media.viewerId) { mutableStateOf(true) }
     // Picture-in-picture shows the bare video; the chrome comes back when the window expands.
-    val chromeVisible = chromeShown && !inPip
+    val chromeVisible by rememberUpdatedState(chromeShown && !inPip)
     var menuExpanded by remember { mutableStateOf(false) }
     var contentZoomed by remember(media.viewerId) { mutableStateOf(false) }
     var seekAccumulation by remember(media.viewerId) { mutableStateOf<SeekAccumulation?>(null) }

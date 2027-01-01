@@ -258,6 +258,19 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun autoPictureInPictureRestoresWithPlaybackAndRejectsWrongTypes() = test { repo, _ ->
+        val bytes = payload("""{"playback":{"autoPictureInPicture":false}}""")
+        val review = repo.review(bytes, UUID.randomUUID().toString())
+        assertEquals(PortablePreferenceField.AutoPictureInPicture, review.differences.single().field)
+        repo.apply(bytes, review, setOf(PortablePreferenceGroup.Playback))
+        assertEquals(false, repo.settings.first().playback.autoPictureInPicture)
+        failure(PortablePreferencesFailure.InvalidPayload) {
+            repo.review(payload("""{"playback":{"autoPictureInPicture":"true"}}"""), UUID.randomUUID().toString())
+        }
+        assertEquals(false, repo.settings.first().playback.autoPictureInPicture)
+    }
+
+    @Test
     fun autoPictureInPictureDefaultsOnAndRoundTrips() = test { repo, _ ->
         assertEquals(true, repo.settings.first().playback.autoPictureInPicture)
         repo.update { it.copy(playback = it.playback.copy(autoPictureInPicture = false)) }
