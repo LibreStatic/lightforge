@@ -142,4 +142,7 @@
     <string name="outer_display_failed">Impossibile mostrare sullo schermo esterno</string>
     <string name="cleanup_review_copies">Impossibile applicare la modifica. Controlla le copie e riprova.</string>
     <string name="cleanup_keep_failed">Impossibile salvare la scelta. Tocca di nuovo la copia da conservare.</string>
+    <string name="video_frame_saved">Fotogramma salvato</string>
+    <string name="video_frame_save_failed">Impossibile salvare il fotogramma. Riprova.</string>
+    <string name="video_frame_view">Visualizza</string>
 </resources>

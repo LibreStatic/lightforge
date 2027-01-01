@@ -410,6 +410,7 @@ object GalleryIcons {
     val Pet get() = GalleryIconPet
     val Warning get() = GalleryIconWarning
     val Image get() = GalleryIconImage
+    val Camera get() = GalleryIconCamera
     val BrokenImage get() = GalleryIconBrokenImage
     val Play get() = GalleryIconPlay
     val Pause get() = GalleryIconPause

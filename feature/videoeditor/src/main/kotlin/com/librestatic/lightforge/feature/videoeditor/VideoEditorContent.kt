@@ -39,6 +39,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -305,6 +306,8 @@ fun VideoEditorContent(
     onCancelExport: () -> Unit = {},
     onPositionCheckpoint: (Long) -> Unit = {},
     onOutputSettingsChange: (VideoOutputSettings) -> Unit = {},
+    /** Saves the paused frame as a still; the position is in source time (the controller plays the source). */
+    onSaveFrame: (positionMs: Long) -> Unit = {},
     foldInfo: GalleryFoldInfo? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -667,6 +670,7 @@ fun VideoEditorContent(
                 onEraseAnnotations = { points ->
                     annotationActions.erase(points, previewPositionMillis)
                 },
+                onSaveFrame = { onSaveFrame(controller?.currentPositionMillis() ?: previewPositionMillis) },
                 modifier = previewModifier,
             )
         },
@@ -886,6 +890,7 @@ private fun VideoPreview(
     onGeometryChange: (VideoGeometry) -> Unit,
     onAddAnnotation: (VideoAnnotationLayer) -> Unit,
     onEraseAnnotations: (List<NormalizedPoint>) -> Unit,
+    onSaveFrame: () -> Unit,
     modifier: Modifier,
 ) {
     // A new controller or geometry (rotate, flip, crop applied) starts over at 1x.
@@ -1074,6 +1079,14 @@ private fun VideoPreview(
                             if (current.isPlaying) R.string.video_editor_pause else R.string.video_editor_play,
                         ),
                     )
+                }
+                FilledTonalIconButton(
+                    onClick = onSaveFrame,
+                    enabled = !current.isPlaying,
+                    shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.testTag("video-editor-save-frame"),
+                ) {
+                    Icon(GalleryIcons.Camera, contentDescription = stringResource(R.string.video_editor_save_frame))
                 }
                 FilledIconToggleButton(
                     checked = current.isLooping,

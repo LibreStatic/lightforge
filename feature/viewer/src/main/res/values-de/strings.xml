@@ -72,4 +72,5 @@
     <string name="slideshow_next">Weiter</string>
     <string name="slideshow_previous">Zurück</string>
     <string name="slideshow_empty">Hier gibt es nichts für eine Diashow.</string>
+    <string name="viewer_save_frame">Standbild speichern</string>
 </resources>
