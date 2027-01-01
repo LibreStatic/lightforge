@@ -1744,7 +1744,18 @@ internal fun ProductionGalleryApp(
                     }
                     RootTab.Search -> {
                         val archivedKeys by viewModel.archivedMediaKeys.collectAsState()
+                        val searchHistory = rememberSearchHistory(gallerySettings, viewModel::updateGallerySettings)
                         SearchContent(
+                            recentSearches = searchHistory.items,
+                            onRecentSearch = { recent ->
+                                viewModel.setSearchQuery(recent)
+                                searchHistory.record(recent)
+                                viewModel.search(recent)
+                            },
+                            onRemoveRecent = searchHistory::remove,
+                            onClearRecents = searchHistory::clear,
+                            saveHistory = searchHistory.saving,
+                            onToggleSaveHistory = searchHistory::toggleSaving,
                             query = search.query,
                             hits = search.hits,
                             loading = search.loading,
@@ -1768,7 +1779,10 @@ internal fun ProductionGalleryApp(
                             },
                             onOpenPlaces = ::openOfflinePlaces,
                             onQueryChange = viewModel::setSearchQuery,
-                            onSearch = { viewModel.search() },
+                            onSearch = { submitted ->
+                                searchHistory.record(submitted)
+                                viewModel.search(submitted)
+                            },
                             onVoiceSearch = {
                                 runCatching {
                                     voiceSearchLauncher.launch(

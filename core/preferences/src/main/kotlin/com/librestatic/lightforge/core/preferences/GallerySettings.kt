@@ -322,6 +322,8 @@ data class SecuritySettings(
     val relockTimeoutMinutes: Int = 1,
     /** Asks for the app lock before hidden items or the hidden-folders list are shown (ADR-046). */
     val protectHiddenItems: Boolean = false,
+    /** Keeps recent searches on this device; turning it off clears them (they are never exported). */
+    val saveSearchHistory: Boolean = true,
 )
 
 data class AnalysisSettings(

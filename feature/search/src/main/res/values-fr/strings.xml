@@ -8,4 +8,12 @@
     <string name="search_analysis_delete_confirm">Supprimer</string>
     <string name="search_cancel">Annuler</string>
     <string name="search_empty_analysis_hint">Activez l’analyse sur l’appareil pour aussi rechercher le contenu de vos photos.</string>
+    <string name="search_recent">Recherches récentes</string>
+    <string name="search_recent_clear">Tout effacer</string>
+    <string name="search_recent_remove">Supprimer</string>
+    <string name="search_recent_remove_named">Supprimer %1$s de l\'historique de recherche</string>
+    <string name="search_recent_remove_title">Supprimer de l\'historique de recherche ?</string>
+    <string name="search_history_off">Désactiver et effacer l’historique de recherche</string>
+    <string name="search_history_on">Enregistrer l\'historique de recherche</string>
+    <string name="search_more">Plus d\'options</string>
 </resources>

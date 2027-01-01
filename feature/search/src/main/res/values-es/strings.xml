@@ -8,4 +8,12 @@
     <string name="search_analysis_delete_confirm">Borrar datos</string>
     <string name="search_cancel">Cancelar</string>
     <string name="search_empty_analysis_hint">Activa el análisis en el dispositivo para buscar también lo que hay en tus fotos.</string>
+    <string name="search_recent">Búsquedas recientes</string>
+    <string name="search_recent_clear">Borrar todo</string>
+    <string name="search_recent_remove">Quitar</string>
+    <string name="search_recent_remove_named">Quitar %1$s del historial de búsqueda</string>
+    <string name="search_recent_remove_title">¿Quitar del historial de búsqueda?</string>
+    <string name="search_history_off">Desactivar y borrar el historial de búsqueda</string>
+    <string name="search_history_on">Guardar el historial de búsqueda</string>
+    <string name="search_more">Más opciones</string>
 </resources>

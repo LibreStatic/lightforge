@@ -32,6 +32,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -120,7 +122,7 @@ fun SearchContent(
     onOpenPlaces: (() -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader?,
     onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
+    onSearch: (String) -> Unit,
     onVoiceSearch: (() -> Unit)? = null,
     onPresetSearch: (String) -> Unit,
     onLoadMore: () -> Unit,
@@ -132,8 +134,16 @@ fun SearchContent(
     onEnablePeopleAnalysis: () -> Unit = {},
     isArchived: (MediaSearchHit) -> Boolean = { false },
     onDeleteDetectedContent: () -> Unit,
+    // Recent searches (on-device history); empty by default so callers without history are unchanged.
+    recentSearches: List<String> = emptyList(),
+    onRecentSearch: (String) -> Unit = {},
+    onRemoveRecent: (String) -> Unit = {},
+    onClearRecents: () -> Unit = {},
+    saveHistory: Boolean = true,
+    onToggleSaveHistory: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    var moreMenuOpen by remember { mutableStateOf(false) }
     var showDetectedContent by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteDetected by rememberSaveable { mutableStateOf(false) }
     val textFieldState = rememberTextFieldState(query)
@@ -170,18 +180,36 @@ fun SearchContent(
             onExpandedChange = {},
             onSearch = {
                 if (it.isNotBlank()) {
-                    onSearch()
+                    onSearch(it)
                     focusManager.clearFocus()
                 }
             },
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(GalleryIcons.Search, contentDescription = null) },
             trailingIcon = {
+              Row(verticalAlignment = Alignment.CenterVertically) {
                 onVoiceSearch?.let { voiceSearch ->
                     GalleryExpressiveIconButton(onClick = voiceSearch) {
                         Icon(GalleryIcons.Mic, contentDescription = stringResource(R.string.search_voice))
                     }
                 }
+                onToggleSaveHistory?.let { toggle ->
+                    Box {
+                        GalleryExpressiveIconButton(onClick = { moreMenuOpen = true }, modifier = Modifier.testTag("search-more")) {
+                            Icon(GalleryIcons.More, contentDescription = stringResource(R.string.search_more))
+                        }
+                        DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(if (saveHistory) R.string.search_history_off else R.string.search_history_on))
+                                },
+                                onClick = { moreMenuOpen = false; toggle() },
+                                modifier = Modifier.testTag("search-toggle-history"),
+                            )
+                        }
+                    }
+                }
+              }
             },
         )
     }
@@ -238,6 +266,10 @@ fun SearchContent(
         Text(stringResource(R.string.search_privacy), style = MaterialTheme.typography.bodySmall)
         if (query.isBlank()) {
             SearchDiscovery(
+                recentSearches = if (saveHistory) recentSearches else emptyList(),
+                onRecentSearch = onRecentSearch,
+                onRemoveRecent = onRemoveRecent,
+                onClearRecents = onClearRecents,
                 onPresetSearch = onPresetSearch,
                 onOpenPlaces = onOpenPlaces,
                 modifier = Modifier.weight(1f),
@@ -454,6 +486,10 @@ private fun SearchLoadingIndicatorRow(modifier: Modifier = Modifier, large: Bool
 
 @Composable
 private fun SearchDiscovery(
+    recentSearches: List<String>,
+    onRecentSearch: (String) -> Unit,
+    onRemoveRecent: (String) -> Unit,
+    onClearRecents: () -> Unit,
     onPresetSearch: (String) -> Unit,
     onOpenPlaces: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -495,6 +531,9 @@ private fun SearchDiscovery(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 10.dp),
     ) {
+        if (recentSearches.isNotEmpty()) {
+            item { RecentSearches(recentSearches, onRecentSearch, onRemoveRecent, onClearRecents) }
+        }
         if (wide) {
             // Width is plentiful: two tonal cards per row instead of stacked scrolling rows.
             item {
