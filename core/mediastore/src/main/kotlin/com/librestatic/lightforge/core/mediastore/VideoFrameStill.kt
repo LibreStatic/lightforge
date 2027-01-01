@@ -33,7 +33,8 @@ fun frameStillRelativePath(videoRelativePath: String?): String {
     val path = videoRelativePath?.trim().orEmpty().trimStart('/')
     val first = path.substringBefore('/')
     val allowed = first.equals("DCIM", ignoreCase = true) || first.equals("Pictures", ignoreCase = true)
-    if (!allowed) return "Pictures/Lightforge/"
+    // Match MediaWriteSpec even for otherwise valid folder names like Trip..2026.
+    if (!allowed || ".." in path) return "Pictures/Lightforge/"
     return if (path.endsWith("/")) path else "$path/"
 }
 

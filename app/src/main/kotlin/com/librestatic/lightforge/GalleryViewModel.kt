@@ -8097,6 +8097,27 @@ class GalleryViewModel @Inject constructor(
         launchVideoFrameSave(source.libraryMedia, source, positionMs)
     }
 
+    /** Resolve again on tap: the photo may have disappeared while the snackbar was visible. */
+    internal suspend fun savedFrameMedia(saved: VideoFrameSaveResult.Saved): TimelineMedia? {
+        val key = saved.key ?: return null
+        return try {
+            withContext(Dispatchers.IO) {
+                val row = runtime.value?.database?.libraryDao()?.media(key.volumeName, key.mediaStoreId)
+                    ?: return@withContext null
+                if (!row.isAccessible || row.isTrashed || row.mediaType != MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE ||
+                    !canOpen(saved.uri)
+                ) return@withContext null
+                TimelineMedia(key, MediaKind.Image, row.generationModified, row.timelineSortMillis,
+                    row.width, row.height, row.durationMillis, isFavorite = row.isFavorite, displayName = row.displayName)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.w("VideoFrame", "Saved photo lookup failed: ${failure.javaClass.simpleName}")
+            null
+        }
+    }
+
     private fun launchVideoFrameSave(media: TimelineMedia?, editorSource: EditorMediaSource?, positionMs: Long) {
         if (videoFrameJob?.isActive == true) return
         videoFrameJob = viewModelScope.launch {

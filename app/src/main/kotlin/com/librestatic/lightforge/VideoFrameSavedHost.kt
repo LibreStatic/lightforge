@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
-import com.librestatic.lightforge.core.model.MediaKey
 
 /**
  * Shows the result of a "Save frame" action: "Frame saved" with a View action that opens the new
@@ -24,23 +23,31 @@ internal fun VideoFrameSavedHost(
 ) {
     val results = viewModel.savedVideoFrame
     val canView = { !inVideoEditor }
-    val onView = { key: MediaKey -> viewModel.openMediaByKey(key); onViewerOpened() }
     val saved = stringResource(R.string.video_frame_saved)
     val failed = stringResource(R.string.video_frame_save_failed)
+    val unavailable = stringResource(R.string.viewer_action_unavailable)
     val view = stringResource(R.string.video_frame_view)
     val currentCanView by rememberUpdatedState(canView)
-    val currentOnView by rememberUpdatedState(onView)
+    val currentOnView by rememberUpdatedState(onViewerOpened)
     LaunchedEffect(results) {
         results.collect { result ->
             when (result) {
                 is VideoFrameSaveResult.Saved -> {
-                    val key = result.key?.takeIf { currentCanView() }
+                    val candidate = if (currentCanView()) viewModel.savedFrameMedia(result) else null
                     val outcome = snackbarHostState.showSnackbar(
                         message = saved,
-                        actionLabel = key?.let { view },
+                        actionLabel = candidate?.let { view },
                         duration = SnackbarDuration.Short,
                     )
-                    if (outcome == SnackbarResult.ActionPerformed && key != null && currentCanView()) currentOnView(key)
+                    if (outcome == SnackbarResult.ActionPerformed && candidate != null && currentCanView()) {
+                        val media = viewModel.savedFrameMedia(result)
+                        if (media != null && media.generationModified == candidate.generationModified && currentCanView()) {
+                            viewModel.openMedia(media)
+                            currentOnView()
+                        } else if (currentCanView()) {
+                            snackbarHostState.showSnackbar(unavailable)
+                        }
+                    }
                 }
                 is VideoFrameSaveResult.Failed -> snackbarHostState.showSnackbar(failed)
             }

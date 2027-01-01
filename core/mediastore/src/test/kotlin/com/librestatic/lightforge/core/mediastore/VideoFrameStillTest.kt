@@ -49,6 +49,12 @@ class VideoFrameStillTest {
     @Test fun relativePathMoviesSubfolderFallsBack() =
         assertEquals("Pictures/Lightforge/", frameStillRelativePath("Movies/WhatsApp/"))
     @Test fun relativePathDownloadFallsBack() = assertEquals("Pictures/Lightforge/", frameStillRelativePath("Download/"))
+    @Test fun relativePathFallsBackForDoubleDots() {
+        assertEquals("Pictures/Lightforge/", frameStillRelativePath("DCIM/Trip..2026/"))
+        assertEquals("Pictures/Lightforge/", frameStillRelativePath("Pictures/../Other/"))
+        assertEquals("Pictures/Trip.2026/", frameStillRelativePath("Pictures/Trip.2026/"))
+    }
+
     @Test fun relativePathNullOrBlank() {
         assertEquals("Pictures/Lightforge/", frameStillRelativePath(null))
         assertEquals("Pictures/Lightforge/", frameStillRelativePath("  "))
