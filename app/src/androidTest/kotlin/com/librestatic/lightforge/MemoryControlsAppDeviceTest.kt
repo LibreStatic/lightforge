@@ -70,16 +70,38 @@ class MemoryControlsAppDeviceTest {
             while (android.os.SystemClock.elapsedRealtime() < deadline) {
                 try {
                     device.findObject(selector)?.let { if (!it.visibleBounds.isEmpty) return it }
-                } catch (_: StaleObjectException) {}
-                device
-                    .findObjects(By.scrollable(true))
-                    .maxByOrNull { it.visibleBounds.width() }
-                    ?.scroll(Direction.DOWN, .6f)
+                    device.findObjects(By.scrollable(true))
+                        .maxByOrNull { it.visibleBounds.height() }
+                        ?.scroll(Direction.DOWN, .6f)
+                } catch (_: StaleObjectException) {
+                    // The screen is still changing. Look up the current node on the next pass.
+                }
                 device.waitForIdle()
             }
             error("Missing memory control $selector")
         }
+        fun openShortcut(selector: BySelector, destination: BySelector) {
+            val shortcuts = find(By.res("collections-shortcuts"))
+            val bounds = shortcuts.visibleBounds
+            // Compact layouts scroll the shortcut row horizontally. Wide layouts wrap it.
+            for (attempt in 0 until 12) {
+                if (device.hasObject(selector) || !shortcuts.isScrollable) break
+                device.swipe(bounds.right - bounds.width() / 5, bounds.centerY(),
+                    bounds.left + bounds.width() / 5, bounds.centerY(), 30)
+                device.waitForIdle()
+            }
+            // A tap while the row is still moving can stop it without activating the chip.
+            repeat(3) {
+                find(selector).click()
+                if (device.wait(Until.hasObject(destination), 3_000)) return
+            }
+            error("Shortcut did not open: $selector")
+        }
+
         fun click(tag: String) {
+            if (tag == "collections-memory-controls") {
+                return openShortcut(By.res(tag), By.res("memory-controls-screen"))
+            }
             if (tag == "moment-memory-controls" || tag == "moment-make-video") {
                 device.findObject(By.res("moment-list"))?.scroll(Direction.UP, 1f)
                 device.waitForIdle()
@@ -425,14 +447,10 @@ class MemoryControlsAppDeviceTest {
             }
             // Settings navigation smoke only. SAF backup/restore workflow has separate native
             // coverage.
-            find(
-                    By.text(
-                        context.getString(
-                            com.librestatic.lightforge.feature.collections.R.string.collections_local_analysis
-                        )
-                    )
-                )
-                .click()
+            openShortcut(
+                By.text(context.getString(com.librestatic.lightforge.feature.collections.R.string.collections_local_analysis)),
+                By.text(context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_title)),
+            )
             device.waitForIdle()
             assertTrue(
                 device.wait(
@@ -479,7 +497,7 @@ class MemoryControlsAppDeviceTest {
                 device.wait(
                     Until.hasObject(
                         By.text(
-                            context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_title)
+                            context.getString(com.librestatic.lightforge.feature.settings.R.string.settings_backup)
                         )
                     ),
                     15_000,
@@ -517,7 +535,7 @@ class MemoryControlsAppDeviceTest {
                 context.contentResolver.delete(it, null, null)
                 db.libraryDao().deleteMedia("external_primary", ContentUris.parseId(it))
             }
-            db.close()
+            // The app shares this database and keeps using it, so it stays open.
         }
     }
 }

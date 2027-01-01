@@ -30,4 +30,44 @@
     <string name="collection_layout_private">Album privato</string>
     <string name="collection_layout_pdf">Studio PDF</string>
     <string name="collection_layout_collage">Collage</string>
-<string name="collections_favorites">Preferiti</string><string name="collections_favorites_body">Foto e video che hai segnato come preferiti</string></resources>
+<string name="collections_favorites">Preferiti</string><string name="collections_favorites_body">Foto e video che hai segnato come preferiti</string>    <string name="updates_title">Aggiornamenti</string>
+    <string name="updates_empty">Nessuna attività locale recente</string>
+    <string name="updates_local_body">Indicizzazione, analisi e azioni restano su questo dispositivo.</string>
+    <string name="activity_analysis_complete">Analisi locale completata</string>
+    <string name="activity_analysis_failed">L’analisi locale richiede attenzione</string>
+    <plurals name="activity_archived">
+        <item quantity="one">%1$d archiviato</item>
+        <item quantity="many">%1$d archiviati</item>
+        <item quantity="other">%1$d archiviati</item>
+    </plurals>
+    <plurals name="activity_unarchived">
+        <item quantity="one">%1$d rimosso dall’archivio</item>
+        <item quantity="many">%1$d rimossi dall’archivio</item>
+        <item quantity="other">%1$d rimossi dall’archivio</item>
+    </plurals>
+    <plurals name="activity_trashed">
+        <item quantity="one">%1$d spostato nel cestino</item>
+        <item quantity="many">%1$d spostati nel cestino</item>
+        <item quantity="other">%1$d spostati nel cestino</item>
+    </plurals>
+    <plurals name="activity_restored">
+        <item quantity="one">%1$d ripristinato</item>
+        <item quantity="many">%1$d ripristinati</item>
+        <item quantity="other">%1$d ripristinati</item>
+    </plurals>
+    <plurals name="activity_deleted">
+        <item quantity="one">%1$d eliminato definitivamente</item>
+        <item quantity="many">%1$d eliminati definitivamente</item>
+        <item quantity="other">%1$d eliminati definitivamente</item>
+    </plurals>
+    <plurals name="activity_exported">
+        <item quantity="one">%1$d esportato</item>
+        <item quantity="many">%1$d esportati</item>
+        <item quantity="other">%1$d esportati</item>
+    </plurals>
+    <plurals name="activity_imported">
+        <item quantity="one">%1$d importato</item>
+        <item quantity="many">%1$d importati</item>
+        <item quantity="other">%1$d importati</item>
+    </plurals>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trash_undo_message">
+        <item quantity="one">Se movió %1$d elemento a la papelera</item>
+        <item quantity="many">Se movieron %1$d de elementos a la papelera</item>
+        <item quantity="other">Se movieron %1$d elementos a la papelera</item>
+    </plurals>
+    <string name="trash_undo_action">Deshacer</string>
+</resources>

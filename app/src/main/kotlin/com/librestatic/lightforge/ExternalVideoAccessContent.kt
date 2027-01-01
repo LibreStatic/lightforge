@@ -5,18 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -25,14 +22,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.librestatic.lightforge.core.designsystem.GalleryExpressiveIconButton
-import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 
 /** Presentation only: access is revalidated by the caller after an explicit retry. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ExternalVideoAccessContent(
     onBack: () -> Unit,
@@ -48,27 +43,17 @@ fun ExternalVideoAccessContent(
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(R.string.external_video_access_title),
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                },
-                navigationIcon = {
-                    GalleryExpressiveIconButton(onClick = onBack,
-                        modifier = Modifier.testTag("external-video-access-back")) {
-                        Icon(GalleryIcons.Back, contentDescription = stringResource(R.string.external_video_access_back))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
+            GalleryTopAppBar(
+                title = stringResource(R.string.external_video_access_title),
+                titleMaxLines = 2,
+                onBack = onBack,
+                navigationContentDescription = stringResource(R.string.external_video_access_back),
+                backModifier = Modifier.testTag("external-video-access-back"),
             )
         },
     ) { insets ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(insets)
+            modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
                 .verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {

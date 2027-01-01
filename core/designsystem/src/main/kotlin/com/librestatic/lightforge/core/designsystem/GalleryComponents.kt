@@ -244,12 +244,23 @@ fun GalleryAnimatedVisibility(
 val LocalGalleryTopBarWindowInsets =
     androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.foundation.layout.WindowInsets?> { null }
 
+/**
+ * Standard top bar. [navigation] replaces the default back button entirely (e.g. a Close icon);
+ * [backEnabled] and [backModifier] only affect the default back button shown when [onBack] is set.
+ *
+ * The bar consumes the status bar inset itself, so after a `Scaffold` that hosts it callers should
+ * lay content out with `Modifier.padding(padding).consumeWindowInsets(padding)`.
+ */
 @Composable
 fun GalleryTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     navigationContentDescription: String? = null,
+    navigation: (@Composable () -> Unit)? = null,
+    titleMaxLines: Int = 1,
+    backEnabled: Boolean = true,
+    backModifier: Modifier = Modifier,
     subtitle: String? = null,
     onTitleClick: (() -> Unit)? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
@@ -265,7 +276,7 @@ fun GalleryTopAppBar(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = titleMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (subtitle != null) {
@@ -285,8 +296,10 @@ fun GalleryTopAppBar(
         },
         modifier = modifier,
         navigationIcon = {
-            if (onBack != null) {
-                GalleryExpressiveIconButton(onClick = onBack) {
+            if (navigation != null) {
+                navigation()
+            } else if (onBack != null) {
+                GalleryExpressiveIconButton(onClick = onBack, modifier = backModifier, enabled = backEnabled) {
                     Icon(
                         GalleryIcons.Back,
                         contentDescription = navigationContentDescription ?: title,

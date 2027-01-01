@@ -59,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -167,6 +166,7 @@ import com.librestatic.lightforge.feature.collections.MomentUnavailableContent
 import com.librestatic.lightforge.feature.collections.MomentContent
 import com.librestatic.lightforge.feature.collections.PeopleContent
 import com.librestatic.lightforge.feature.collections.PeopleUiState
+import com.librestatic.lightforge.feature.collections.UpdatesContent
 import com.librestatic.lightforge.feature.collections.formatMomentDateRange
 import com.librestatic.lightforge.core.raw.DngCameraFramingReader
 import com.librestatic.lightforge.core.raw.isRawMimeOrName
@@ -1516,6 +1516,7 @@ internal fun ProductionGalleryApp(
             previous = jobs.associateBy(VideoExportJob::id)
         }
     }
+    TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
     val exportFallbackMessage = stringResource(R.string.video_export_complete_fallback)
@@ -3231,7 +3232,7 @@ internal fun ProductionGalleryApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
                 ) {
-                    SnackbarHost(snackbarHostState)
+                    GallerySnackbarHost(snackbarHostState, viewModel::onTrashUndoShown)
                     GalleryAnimatedVisibility(
                         visible = hasUndismissedExport &&
                             !(renderedRoute == SurfaceRoute.VideoEditor &&
@@ -3282,7 +3283,7 @@ internal fun ProductionGalleryApp(
                         },
                     )
                     SurfaceRoute.Updates -> if (adaptiveInfo.navigationType != GalleryNavigationType.Rail) GalleryTopAppBar(
-                        title = stringResource(R.string.updates_title),
+                        title = stringResource(com.librestatic.lightforge.feature.collections.R.string.updates_title),
                         onBack = { route = SurfaceRoute.Root },
                         navigationContentDescription = stringResource(R.string.nav_back),
                     )
