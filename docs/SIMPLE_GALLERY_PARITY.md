@@ -11,8 +11,16 @@ clean-room inventory; no GPL source code, resources, names, or visual assets are
 | Collage, GIF creation, widget, private album | Isolated local feature modules | Existing |
 | Slideshow | Not implemented | Missing |
 | Autoplay, mute, looping, brightness and remembered-position policy | Typed settings plus Room-backed per-video resume checkpoints | Implemented |
-| Photo/video pinch zoom, focal double-tap, side skip, brightness, volume, swipe-down | Unified configurable viewer gesture policy | Implemented |
+| Viewer gestures: pinch and double-tap zoom, brightness, volume, double tap at the sides of a video to skip | One viewer for photos and videos, each gesture with its switch | Implemented |
+| Tap at a side of the screen for the item before or after | A band of a seventh of the width (40 to 120 dp), on by default; photos change at once, videos after the double-tap wait unless the tap goes on with quick side taps. A light at the side marks the first and last item | Implemented |
+| Second double tap to the real size (1:1) | Off by default; the first double tap keeps its zoom | Implemented, limited by the largest zoom chosen; the picture is the one decoded for the screen, so it gains no detail |
+| Zoom with one finger, tap on the video times to skip, sideways drag to move through a video | Switches in the viewer settings; the sideways drag is off by default because it takes the place of the swipe between items | Implemented |
+| Swipe down to close from anywhere | From the middle third, and from a side that has no brightness or volume of its own | Implemented with that difference |
+| Double tap in the middle of a video plays or pauses | Zooms by default; play or pause can be chosen for each third | Different by choice |
 | Thumbnail crop/animation/badges/density | Typed defaults wired into the production timeline | Implemented |
+| Whole photos (not cropped to a square) | Switch, off by default, in Photos, device folders and server folders; the picture keeps its shape inside its square, and marks and corners follow the picture. Folder covers stay cropped | Implemented |
+| Thumbnail spacing and rounded corners | Settings choices; defaults look as before and spacing never changes the number of columns | Implemented |
+| List view for files and folders | Same list and switch in device folders and server folders, remembered for each place on a server | Implemented |
 | App/destructive locks | BiometricPrompt with strong biometric or device credential | Implemented |
 | Settings backup/restore | Versioned Lightforge JSON through SAF, with legacy settings-only import | Implemented |
 | Favorites backup/restore | Fingerprinted media records resolved against the current index, restored through chunked platform approval | Implemented |

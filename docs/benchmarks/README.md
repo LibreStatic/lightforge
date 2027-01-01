@@ -1,5 +1,7 @@
 # Benchmark execution
 
+Benchmarks and profile generation are for performance milestones and store releases, not for checking each change. A previous result stays valid while the code it measured has not changed.
+
 Generate deterministic fixtures:
 
 ```bash

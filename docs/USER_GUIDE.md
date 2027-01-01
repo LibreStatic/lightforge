@@ -79,7 +79,7 @@ You can choose which screen the app opens on in **Settings > File operations > S
 - **Highlights**: a row at the top shows highlights such as photos from previous years and **Selfies**.
 - **More options** menu:
   - **Filter**: **All**, **Photos**, **Videos**, **Animated**, **RAW**.
-  - **Sort**: **Newest first**, **Oldest first**, **Recently modified**, **Name**, **Largest first**.
+  - **Sort**: by date taken, by date changed, by name, by folder or by size, each in both directions, or in **Random order**. **Name** counts numbers as numbers, so "photo 2" comes before "photo 10" and zeros in front do not matter; **Name, A to Z (10 before 2)** compares character by character. Pick **Random order** again to shuffle again.
   - **Group by**: **Day**, **Month**, **Year** or **No grouping**.
   - **Show hidden items for now**, available when advanced storage mode is on.
 - **Photo stacks**: groups of near-identical shots appear as a single tile. Tap it to open the stack.
@@ -132,7 +132,7 @@ Tap any item to open it in full screen.
 - On a video, double-tap the left or right third of the screen to skip back or forward; each extra tap adds to the jump, and the total is shown. Double-tap the center to zoom. A two-finger tap plays or pauses.
 - On a video, press and hold the left side to rewind fast, the center for AI slow motion (see [Slow motion](#slow-motion)) and the right side to fast forward. While holding, slide up or in the direction the video runs to go faster, and down or the other way to slow down; the current speed is shown on screen.
 
-You can turn each gesture on or off and set its limits in **Settings > Viewer gestures**. The **Hold on video** and **Double tap on video** cards choose what each side of the screen does, or **Nothing**.
+You can turn each gesture on or off and set its limits in **Settings > Viewer**. The **Hold on video** and **Double tap on video** cards choose what each side of the screen does, or **Nothing**.
 
 ### Actions
 
@@ -163,7 +163,7 @@ Long-press text in a photo to select it. You can then **Copy**, **Translate**, *
 ### Videos
 
 - Videos play with play, pause, mute and loop controls.
-- **Settings > Video playback** controls autoplay, starting muted, looping, remembering the position, maximum brightness and the scrubbing style (**Legacy seek bar** or **Filmstrip**).
+- **Settings > Video playback** controls autoplay, starting muted, looping, remembering the position and the scrubbing style (**Legacy seek bar** or **Filmstrip**).
 - If the phone cannot decode a video in hardware, the app uses a software decoder and tells you.
 
 ### Slow motion
@@ -207,7 +207,9 @@ The **Collections** tab collects:
 - **Archive** and **Trash**.
 - **Local analysis and privacy**.
 
-Tap **Manage collections** to reorder or hide shortcuts. Hiding a shortcut never hides folders or deletes files.
+The first shortcuts, with **On your servers** among them, stay in view and the rest are under **See all**. Tap **Manage collections** to reorder them or to hide the ones you do not want in view. Hiding a shortcut never hides folders or deletes files.
+
+Tap **+** at the top to create an album, add an album from a server or make a folder for albums.
 
 ### Albums
 
@@ -487,7 +489,7 @@ Backs up selected originals to your own SFTP server or SMB share as one verified
 2. **Test connection**, then **Confirm server identity** by comparing its SSH fingerprint.
 3. **Select originals**, optionally **Include supported organization**, then **Prepare backup for review** and **Confirm remote backup**.
 
-To get files back, open **Browse remote backups** and tap **Download and verify**. Restoring creates new copies through the local restore. Private albums and edit recipes are not included. If Android asks, allow local network access. See [remote backup flow](flows/remote-backup.md).
+To get files back, open **Browse remote backups** and tap **Download and verify**. Restoring creates new copies through the local restore. **Restore to Gallery** also works for a backup saved without organization: it adds the photos and videos, but not albums, favorites or memories. Private albums and edit recipes are not included. If Android asks, allow local network access. See [remote backup flow](flows/remote-backup.md).
 
 ### Local file backup
 
@@ -510,6 +512,31 @@ Copies one local folder that you choose to your own SFTP or SMB server. It is se
 
 Existing files on the server are never overwritten or deleted. Conflicts get an alternate name. Mirror moves only files that this task created into a recoverable quarantine; **Restore from quarantine** brings them back. See [folder sync flow](flows/own-sync.md).
 
+### Albums on your servers
+
+Look at the photos of a folder on your own server as if they were on the device. Nothing is copied to your library, so these photos do not appear in Photos, search, People or Places.
+
+1. In **Collections**, tap **+** at the top and then **Album from a server**. Choose a server that is already connected, or connect another one: enter its address, user name and password, and confirm that it is yours.
+2. Check the folders you want. A folder brings everything inside it: open it and uncheck what you do not want to see. Collections opens and points out the new album.
+3. Open the album. Small previews are saved on the device, so folders you already visited open without a connection.
+
+- At the top of an album, choose how to see it. **Folders** shows the folders first and then the photos, all in one grid: tap a folder to go in, and go back to return to the folder above. To see the folders in their own part, turn on **Folders apart from photos** in the menu. **All folders** shows every folder with photos in one grid, also the ones inside others, without going into them. **All files** shows everything together.
+- Pull down or tap the button at the top to look for new photos. The app also does it by itself when what you see is more than 10 minutes old.
+- On a wide screen, **Folders** also has a list of all the folders at the side. Tap a name to open it, or its arrow to see what is inside without opening it. The button at the top makes the list full, compact or hidden, and brings it back. The app remembers your choice.
+- **Upload** sends photos and videos to the open folder. Existing files are never replaced.
+- Select photos to share them or download them to the device. **Edit** saves the result as a new photo on the device.
+- **All files**, at the top of an album, shows every photo and video of that album and its subfolders in one place, as Photos does: by date, with the same filters (photos, videos, animated, RAW), orders and groups. Lightforge goes through all the folders, so the first time it can take a while; photos appear as they are found. A small button over the photos shows how it goes: tap it to see more. If a folder could not be shown, it says which one. Other folders of the server are never looked at. Links to other places are left out. If you tap one in **Folders**, it opens only when it leads to something inside the album; to see another folder of the server, add it as an album. Some servers show links as ordinary folders, and then their photos appear too. The date comes from the file name or, if it has none, from the server.
+- Photos and videos are recognized by their content, so they also appear when their name ends wrong or has no ending. You can turn this off in the same settings.
+- **Settings > Backup > Albums on your servers** sets how many folder levels are prepared in advance (or **No limit**) and what may use Wi-Fi, mobile data or mobile data while roaming. Each server can have its own settings.
+- The app downloads the complete photos on screen, and the ones just above and below, so that they look sharp and open at once. It also downloads the small photos (under 100 KB) of the open folder and the first 5 seconds of the videos on screen. In the same settings you choose which of these to use on each network, and the largest photo to download.
+- **Space for saved photos and videos** in those settings is one limit for thumbnails, complete photos and beginnings of videos, up to 25 GB. When it is full, what you have not seen for longest is removed from the phone, never from the server. With **No limit** nothing is removed: when the phone has about 1 GB free, the app stops saving and shows a red button at the bottom left of the photos.
+- To change which folders are in Collections, open an album and go to **Server settings > Folders in Collections**. Remove one there, or tap **Add or change folders** to check and uncheck them. This only changes the app: nothing is deleted on the server.
+- Renaming, moving and deleting on the server are off until you turn them on there. Files deleted from a server cannot be recovered.
+
+The servers are the same ones as in **Copies on your server**. If you add one here and later want copies on it, the app first asks which folder to use. Removing a server there also removes its albums from the app; the photos stay on the server.
+
+With plain FTP your password and photos travel without protection. Prefer SFTP, SMB, WebDAV or FTPS.
+
 ### Settings and favorites
 
 - **Export settings and favorites** saves them to a file.
@@ -525,8 +552,9 @@ Open Settings from the Photos **More options** menu or the navigation rail.
 - **Library**:
   - Sort, ascending order, media filter and group by.
   - **Folder selection**: **All except disabled** or **Only selected folders**, with a switch for each folder.
-- **Video playback**: scrubbing style, **Frame interpolation**, autoplay, muted start, loop, remember position and maximum brightness.
-- **Viewer gestures**:
+- **Video playback**: scrubbing style, **Frame interpolation**, autoplay, muted start, loop and remember position.
+- **Viewer**:
+  - **Display**: maximum brightness, **Show HDR photos in HDR**, HDR photos in slideshows and mirroring slideshows to the outer screen.
   - **Photo gestures** and **Video gestures**.
   - Zoom limits and **Double-tap skip** seconds.
   - **Hold on video**: the action for each side, **Fast forward and rewind speed** (1.5× to 4×), **Slow motion slide**, **Audio while fast forwarding** and **Slide to change speed**.

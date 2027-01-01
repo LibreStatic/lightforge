@@ -23,7 +23,7 @@ The source license (Apache-2.0, `LICENSE`, `COPYRIGHT`) permits commercial distr
 | R-UDA / DigiFace-derived corpus | Validation only (ADR-032), not shipped | Research / non-commercial | **Blocks** | ADR-032 scopes People/Me activation to non-commercial use because this corpus calibrated the `0.47` threshold and the false-merge gate. |
 | TinyCLIP Balanced / Quality | Downloaded from `LibreStatic/lightforge-models` releases (ADR-040) | MIT (TinyCLIP) + MIT (CLIP) | Yes | Ship `TinyCLIP-LICENSE.txt` and `CLIP-LICENSE.txt` (already in assets). |
 | Open Noodle Pet Recognition SMALL | Download, `pet-model-notices.json` | Apache-2.0 | Yes | Verify model card lists no training-data restriction before release. |
-| EfficientDet-Lite0 | Download, `pet-model-notices.json` | Apache-2.0 | Yes | |
+| EfficientDet-Lite0 | `core/ml/src/main/assets/models/efficientdet_lite0.tflite`; also in the pet download, `pet-model-notices.json` | Apache-2.0 | Yes | |
 | RIFE v4.6 (ncnn) | `core/frame-interpolation/src/main/assets/models/rife-v4.6/` | MIT | Yes | |
 | ML Kit face detection / text recognition | Play services dependency | ML Kit Terms | Yes | Google terms allow commercial apps; ties the Play build to GMS (already the case). |
 

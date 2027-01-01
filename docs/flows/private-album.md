@@ -98,7 +98,7 @@ sequenceDiagram
 ```
 
 1. `PrivateAlbumSession` handles UI authorization only. Its state is never saved, and a token from an earlier generation cannot complete a later prompt (`isPending`, `completeAuthentication`). A failed biometric sample (`onFail`) is not terminal. `onError` cancels the pending token.
-2. `openSession()` opens a fresh SQLCipher/Room instance every time. `PrivateIndexStorage.prepare` takes a file lock and checks the files. It converts a legacy plaintext index or creates a new encrypted one, then runs `PRAGMA integrity_check` before Room touches anything. The opener calls `requireMasterKey()`, which performs a real `decryptDataKey` (or a wrap and unwrap probe on an empty vault). The state becomes `Ready` only after that succeeds.
+2. `openSession()` opens a fresh SQLCipher/Room instance every time. `PrivateIndexStorage.prepare` takes a file lock and checks the files. It converts a legacy plaintext index or creates a new encrypted one, then runs `PRAGMA integrity_check` before Room touches anything. Unless the index record is already wrapped by the album master, the opener calls `requireMasterKey()`, which performs a real `decryptDataKey` (or a wrap and unwrap probe on an empty vault). The state becomes `Ready` only after that succeeds.
 3. Every repository call goes through `withDatabase(expectedEpoch)`. The epoch is captured before dispatch, so queued work cannot adopt a later authentication. `MasterKey.sessionEpoch` binds a resolved key to its session.
 4. Locking happens on `ON_STOP`, including when an external document picker opens. Leaving the route, `leavePrivateAlbum`, disposal, or an explicit revoke after `UserNotAuthenticatedException` also lock. Each one bumps the generation, closes admission synchronously, invalidates readers and cancels active jobs. The physical close waits on the mutex for admitted atomic work. If closing fails, the state becomes `Unavailable`.
 5. `FLAG_SECURE` is set on the window for the whole private flow (`ProductionGalleryApp`) and again in `PrivateMediaViewerContent`. The protection, portable and crop dialogs use `SecureFlagPolicy.SecureOn`.
@@ -169,10 +169,29 @@ flowchart TD
    - Any other pending case → `Partial`. Any unreadable content → `Unknown`.
 4. Recovery actions (`PrivateExportRecoveryContent`) need the `proof`, a SHA-256 of the exact observation the user reviewed. If the row changed in the meantime, the action fails with "check again". `discard` is allowed only for `Partial` rows, and deletes the pending row using a selection that matches every field. `forget` removes the receipt only. It never deletes a public file.
 
+## Recovery code
+
+Removing the screen lock deletes the authenticated Keystore keys, but not the encrypted files. The recovery code opens them again.
+
+- [PrivateRecoveryCode.kt](../../core/security/src/main/kotlin/com/librestatic/lightforge/core/security/PrivateRecoveryCode.kt): the code, its checksum, and `wrap`/`unwrap`.
+- [PrivateIndexConnectionKey.kt](../../feature/privatealbum/src/main/kotlin/com/librestatic/lightforge/feature/privatealbum/PrivateIndexConnectionKey.kt): the stored key that opens the index without the slow SQLCipher derivation (ADR-034, amendment of 2026-12-27).
+- [PrivateRecoveryStore.kt](../../feature/privatealbum/src/main/kotlin/com/librestatic/lightforge/feature/privatealbum/PrivateRecoveryStore.kt): the Room tables and the record file with the wrapped index password.
+- [PrivateAlbumRecovery.kt](../../feature/privatealbum/src/main/kotlin/com/librestatic/lightforge/feature/privatealbum/PrivateAlbumRecovery.kt): `prepareCode` and `restore`.
+- [PrivateRecoveryManager.kt](../../feature/privatealbum/src/main/kotlin/com/librestatic/lightforge/feature/privatealbum/PrivateRecoveryManager.kt): saving and finding the code through Credential Manager.
+- [PrivateRecoveryHost.kt](../../feature/privatealbum/src/main/kotlin/com/librestatic/lightforge/feature/privatealbum/PrivateRecoveryHost.kt) and [PrivateRecoveryDialogs.kt](../../feature/privatealbum/src/main/kotlin/com/librestatic/lightforge/feature/privatealbum/PrivateRecoveryDialogs.kt): the dialogs and their state.
+
+1. **Saving.** The dialog opens after the album is protected, from the reminder, or from the menu. `prepareCode` creates the code once, wraps the index password and every data key with it, and returns the same code from then on. The album counts as saved only after the file was read back or the password manager confirmed. The dialog marks each place where the code is kept (`savedPlaces`), and shows progress while it waits for the password manager.
+2. **Giving the code.** `requestRecovery` keeps it in memory. The next `openSession()`, after the usual prompt, performs the restore.
+3. **Restoring.** The old key must be proven gone. The record file gives the index password, the database opens with it, and every data key is rewrapped to a new authenticated master. An expired 30 s window keeps that progress and asks for the screen lock again. One transaction publishes the new wrappers and alias, and then the index key record is replaced. If the process stops between those two steps, the album is still recoverable with the same code.
+4. **A wrong code** changes nothing: `PrivateRecoveryCodeMismatchException`.
+5. **Starting over** deletes the recovery record and drops any code that was given. The new album gets a different code.
+
+The code works only on this phone while the app stays installed. The portable encrypted archive covers a lost phone.
+
 ## Failure and edge cases
 
 - **Expired 30 s Keystore window:** a key operation throws `UserNotAuthenticatedException`. Import asks again once per item (`reauthenticatePrivateImport`). Export, the viewer and key protection revoke the session or move to `AuthenticationRequired`. The code never creates a new key in response.
-- **Missing or invalidated master key:** `requireExistingMasterKey` fails, and the index becomes `Unavailable` or the UI enters `indexUnavailable()`. The vault is never offered as an empty setup or reset. Removing the screen lock can invalidate authenticated keys, so the dialog shows a risk notice.
+- **Missing or invalidated master key:** `requireExistingMasterKey` fails, and the index becomes `Unavailable`. `PrivateAlbumStartOver.assess` then decides what can be offered. `Recoverable` offers the recovery code, `NeedsConfirmation` offers only starting over, and `NotLost` offers a retry. An album is never reset without confirmation unless it holds nothing.
 - **No secure lock screen:** `begin()` throws `PrivateDeviceCredentialRequiredException` (`CredentialsRequired`). `BiometricGate.canAuthenticate` false means the unlock shows `privateBiometricUnavailable`.
 - **Process death during migration:** the `private_key_protection` row and the staged wrappers survive. `begin()` and `advance()` resume, and a committed job always finishes `retire()`.
 - **Concurrent writer during migration:** an import that commits during staging is picked up by `pending()`. Otherwise the publish check fails with "Private album changed; resume protection". An import that started under the old alias fails its `keyAlias` check.

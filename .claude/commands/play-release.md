@@ -30,6 +30,10 @@ swap the build of a release that Google has not approved yet. Any remaining word
 ## Steps
 
 1. **Preflight.**
+   - For production, remind the user and harness to regenerate and present the in-app What's new dialog.
+     Follow the production news checklist in `AGENTS.md` before building or promoting the candidate.
+     Record both Play endpoints and show the updated preview to the user before deployment.
+     Pass `-Plightforge.newsCandidateCode=<code>` matching the production versionCode to every candidate build.
    - You are on `main` and in sync with `origin/main`.
    - The working tree usually holds many uncommitted user files. Stage explicit paths only; never `git add -A`
      or `commit -a`.
@@ -74,7 +78,9 @@ swap the build of a release that Google has not approved yet. Any remaining word
    - Run it from a script file in the background; the context-mode hook blocks raw `./gradlew` in Bash.
    - Redirect output to a log and print `exit=$?`. Never pipe Gradle through `rtk err`, which hides failures.
      Grep the log for `^e:|FAILED`.
-   - Fix every failure in its own commit, then rerun.
+   - For each failure, find out first whether the code, the test or the environment is at fault. Fix it in its own
+     commit and rerun only the failed task or test until it passes. Never skip, delete or loosen a check to pass.
+   - The complete gate must then pass once on the final commit; Gradle reuses the tasks whose inputs did not change.
 
 5. **Push** `main`. If any workflow is `disabled_manually`, say so and do not enable it without asking.
 

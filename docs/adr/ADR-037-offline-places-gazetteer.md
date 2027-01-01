@@ -42,3 +42,16 @@ The OfflineGazetteer class:
 - Location privacy is preserved: all lookups are local
 - No online geocoder dependency
 - Future enhancement: bundle a larger dataset with spatial indexing
+
+## Names in the app language (2026-12-26)
+
+The list keeps its English names. They are the identity of a place (row ids, grouping), so nothing stored or
+grouped depends on the language. `PlaceNames` translates only what is shown:
+
+- countries: the platform's locale data, by country code;
+- cities and regions: `LocalizedCityNames`, a table of about 70 places (some 6 KB) taken from the `name:xx` labels
+  of the bundled world basemap (OpenStreetMap, ODbL) and checked by hand;
+- anything else keeps its bundled name, and English shows the bundled names unchanged.
+
+Searches accept the name in the app language and in English. Map labels ask for `name:<language>`, then
+`name:en`, then `name`. When a city is added to the list, add its translated names to the table.

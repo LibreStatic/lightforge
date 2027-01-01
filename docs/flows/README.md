@@ -15,6 +15,7 @@ Diagrams use only `flowchart`, `sequenceDiagram` and `stateDiagram-v2` and are v
 | [Private album: keys, unlock and export](private-album.md) | Key protection journal, unlock session, encrypted import, export publication and recovery. |
 | [Local network transfer](local-sharing.md) | Pinned-TLS pairing by invitation, transfer protocol, receiver verification and import. |
 | [Backup to your own server (SFTP and SMB)](remote-backup.md) | Destinations and host-key pinning, archive upload and download, verified no-replace publication. |
+| [Albums on your own servers](remote-albums.md) | Listings, thumbnail levels, full files on demand, uploads and optional changes on the server. |
 | [Folder sync to your own server (OwnSync)](own-sync.md) | Folder grant, plan review, additive or managed-mirror publication with quarantine. |
 
 See also the [architecture overview](../architecture/README.md) and the [ADRs](../adr/).

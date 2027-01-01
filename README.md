@@ -66,6 +66,7 @@ Sample media is CC0 / public domain; see [`store/play/raw/MEDIA_LICENSES.md`](st
 - App lock with relock timeout, optional authentication for destructive actions and, with advanced storage mode, protection of hidden items.
 - Encrypted transfer of originals to another Android device on the local network.
 - Backup to the user's own SFTP or SMB server: one verified backup archive of selected originals, with optional organization.
+- Remote albums: folders on the user's own SFTP, SMB, WebDAV or FTP server, browsed like local albums with a small local thumbnail store, uploads and optional changes on the server.
 - Folder synchronization (OwnSync): copies one chosen local folder to the user's own SFTP or SMB server, additive or managed mirror, reviewed before applying, never overwriting or deleting on the server.
 - Local file backup to the device or a USB drive, with verified restore.
 - Settings and favorites export and import, with per-category review.
@@ -124,6 +125,8 @@ Use JDK 17 and the checked-in Gradle wrapper:
 ```bash
 ./gradlew :app:assembleOfflineDebug :app:assembleOfflineRelease test lint
 ```
+
+That is the complete gate, for milestones and releases. While working on a flow, compile and test only the modules you touch, for example `./gradlew :feature:places:testDebugUnitTest`; see "Working by complete flow" in [AGENTS.md](AGENTS.md).
 
 CI (`.github/workflows/android.yml`) runs that build plus `:app:compileOfflineDebugAndroidTestKotlin`, then the release guard against the merged manifest. A second job builds with advanced storage mode compiled out:
 

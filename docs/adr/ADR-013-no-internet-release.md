@@ -26,3 +26,12 @@ The decision is enforced by module boundaries, tests, build guards, and device e
 Cleartext traffic is disabled (`app/src/main/res/xml/network_security_config.xml`). `tools/verify_offline_release.py` checks the merged manifest against a list of forbidden permissions (location, Wi-Fi/network state changes). It also checks the dependency allowlist, and it limits network client code to a reviewed list of source files. Gallery data is never sent to third parties.
 
 "Offline release manifests must not contain INTERNET or related network permissions" no longer applies.
+
+## Amendment (2026-12-29)
+
+Two uses are added, both on servers that the user configures (see [ADR-047](ADR-047-remote-albums.md)):
+
+- backup to a WebDAV server over HTTPS.
+- remote albums: listing folders, preparing thumbnails, opening and uploading photos over SFTP, SMB, WebDAV or FTP. After the user opens a folder, the app also reads the folders below it, within the levels and networks chosen in Settings.
+
+Plain FTP is the only unencrypted connection. The user picks it and sees a warning first. Cleartext HTTP stays disabled.
