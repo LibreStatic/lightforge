@@ -20,4 +20,5 @@
         <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="trash_restore_all">Restore all</string>
+    <string name="trash_restore_failed">Could not confirm that the items were restored. Try again or check the trash.</string>
 </resources>

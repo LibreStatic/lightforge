@@ -14,4 +14,5 @@
         <item quantity="other">%1$d giorni rimasti</item>
     </plurals>
     <string name="trash_restore_all">Ripristina tutto</string>
+    <string name="trash_restore_failed">Impossibile confermare il ripristino. Riprova o controlla il cestino.</string>
 </resources>

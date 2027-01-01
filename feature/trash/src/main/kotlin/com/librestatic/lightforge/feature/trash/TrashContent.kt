@@ -17,9 +17,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -261,3 +263,18 @@ private fun TimelineMedia.thumbnailRequest(sizePx: Int) = ThumbnailRequest(
     widthPx = sizePx,
     heightPx = sizePx,
 )
+
+@Composable
+fun RestoreFailureDialog(retryLabel: String, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.testTag("trash-restore-error"),
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(R.string.trash_restore_failed)) },
+        confirmButton = {
+            TextButton(onClick = onRetry, modifier = Modifier.testTag("trash-restore-retry")) { Text(retryLabel) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}

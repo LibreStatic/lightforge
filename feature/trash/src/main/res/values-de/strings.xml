@@ -12,4 +12,5 @@
         <item quantity="other">Noch %1$d Tage</item>
     </plurals>
     <string name="trash_restore_all">Alle wiederherstellen</string>
+    <string name="trash_restore_failed">Die Wiederherstellung konnte nicht bestätigt werden. Versuche es erneut oder prüfe den Papierkorb.</string>
 </resources>

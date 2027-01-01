@@ -14,4 +14,5 @@
         <item quantity="other">Quedan %1$d días</item>
     </plurals>
     <string name="trash_restore_all">Restaurar todo</string>
+    <string name="trash_restore_failed">No se pudo confirmar la restauración. Vuelve a intentarlo o revisa la papelera.</string>
 </resources>
