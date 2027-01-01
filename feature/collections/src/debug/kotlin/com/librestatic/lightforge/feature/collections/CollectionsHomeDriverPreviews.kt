@@ -111,7 +111,7 @@ fun AllAlbumsPreview() {
 }
 
 @Composable
-private fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true, hideShortcut: Boolean = false) {
+internal fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true, hideShortcut: Boolean = false) {
     val physical = remember { flowOf(PagingData.from(physicalAlbums(folders), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     val virtual = remember { flowOf(PagingData.from(virtualAlbums(albums), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     val showAlbums = remember { mutableStateOf(false) }

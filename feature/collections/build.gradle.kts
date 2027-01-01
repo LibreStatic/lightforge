@@ -40,6 +40,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling-preview")
     // Driver previews build an in-memory GalleryDatabase to feed the real repositories.
     debugImplementation(libs.androidx.room.runtime)
+    // The list-detail driver preview shows a real album grid in the detail pane.
+    debugImplementation(project(":feature:album"))
+    debugImplementation(project(":core:selection"))
     androidTestImplementation(libs.androidx.room.runtime)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
