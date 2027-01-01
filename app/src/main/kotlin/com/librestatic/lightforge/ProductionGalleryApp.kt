@@ -1015,11 +1015,14 @@ internal fun ProductionGalleryApp(
         }
     }
 
-    fun changeAlbumList(destination: SurfaceRoute) {
+    fun clearAlbumPane() {
         if (listDetailMemory == true) {
             viewModel.clearSelection()
             viewModel.clearAlbum()
         }
+    }
+    fun changeAlbumList(destination: SurfaceRoute) {
+        clearAlbumPane()
         route = destination
     }
     fun openAllAlbums() = changeAlbumList(SurfaceRoute.AllAlbums)
@@ -1651,7 +1654,9 @@ internal fun ProductionGalleryApp(
         SideEffect { lastNavigationType = adaptiveInfo.navigationType }
         val listDetail = collectionsListDetail(maxWidth, adaptiveInfo.navigationType, listDetailMemory)
         SideEffect {
-            if (listDetailMemory != listDetail) {
+            // Defer the transition itself, so clearing selection retries it without a second resize.
+            val deferWiden = listDetail && route == SurfaceRoute.Album && selectionCount > 0
+            if (listDetailMemory != listDetail && !deferWiden) {
                 val move = collectionsListDetailNarrowMove(
                     listDetailMemory, listDetail, route, rootTab, selectedAlbum != null, albumReturnRoute,
                 ) ?: collectionsListDetailWidenMove(
@@ -1662,7 +1667,9 @@ internal fun ProductionGalleryApp(
                     albumReturnRoute = move.albumReturnRoute
                     move.rootTab?.let { rootTab = it }
                     route = move.route
-                } else if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album && route != SurfaceRoute.Viewer) {
+                } else if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album &&
+                    !(route == SurfaceRoute.Viewer && viewerReturnDestination is ViewerReturnDestination.Album)
+                ) {
                     // Widening onto Collections must not surface an album left open by single-pane browsing.
                     viewModel.clearAlbum()
                 }
@@ -1742,8 +1749,8 @@ internal fun ProductionGalleryApp(
                 trashCount,
                 archiveCount,
                 momentSummaries,
-                onMomentClick = { momentReturnToBrowser = false; viewModel.openMoment(it.momentId); route = SurfaceRoute.Moment },
-                onAllMemoriesClick = { route = SurfaceRoute.MemoriesBrowser },
+                onMomentClick = { momentReturnToBrowser = false; viewModel.openMoment(it.momentId); changeAlbumList(SurfaceRoute.Moment) },
+                onAllMemoriesClick = { changeAlbumList(SurfaceRoute.MemoriesBrowser) },
                 onSeeAllAlbums = ::openAllAlbums,
                 onSeeAllFolders = ::openDeviceFolders,
                 onAlbumClick = ::openAlbumFromList,
@@ -1755,39 +1762,40 @@ internal fun ProductionGalleryApp(
                 layoutFailed = collectionLayoutFailed,
                 layoutRevision = collectionLayoutRevision,
                 onSaveLayout = viewModel::saveCollectionLayout,
-                onCreateAlbum = { showCreateAlbum = true },
-                onTrashClick = { route = SurfaceRoute.Trash },
-                onArchiveClick = { route = SurfaceRoute.Archive },
-                onLocalAnalysisClick = { route = SurfaceRoute.Settings },
+                onCreateAlbum = { clearAlbumPane(); showCreateAlbum = true },
+                onTrashClick = { changeAlbumList(SurfaceRoute.Trash) },
+                onArchiveClick = { changeAlbumList(SurfaceRoute.Archive) },
+                onLocalAnalysisClick = { changeAlbumList(SurfaceRoute.Settings) },
                 peopleEnabled = true,
                 peopleCount = people.size.toLong(),
                 peopleCover = people.firstNotNullOfOrNull { it.coverKey },
-                onPeopleClick = { route = SurfaceRoute.People },
+                onPeopleClick = { changeAlbumList(SurfaceRoute.People) },
                 petCollectionsEnabled = petCollectionsEnabled,
                 dogCount = petSummary.dogCount,
                 catCount = petSummary.catCount,
                 dogCover = petSummary.dogCover,
                 catCover = petSummary.catCover,
                 onPetCollectionClick = { label ->
+                    clearAlbumPane()
                     viewModel.setSearchQuery(label)
                     viewModel.search(label)
                     rootTab = RootTab.Search
                 },
                 thumbnailLoader = thumbnails,
                 privateAlbumLabel = stringResource(R.string.m6_private_album),
-                onPrivateAlbumClick = { route = SurfaceRoute.PrivateAlbum },
+                onPrivateAlbumClick = { changeAlbumList(SurfaceRoute.PrivateAlbum) },
                 pdfStudioLabel = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
                 pdfStudioBody = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_local),
                 documentCount = documentCount,
-                onSmartAlbumsClick = { route = SurfaceRoute.SmartAlbums },
-                onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
-                onDocumentsClick = { route = SurfaceRoute.Documents },
+                onSmartAlbumsClick = { changeAlbumList(SurfaceRoute.SmartAlbums) },
+                onMemoryControlsClick = { memoryControlsReturnToMoment = false; changeAlbumList(SurfaceRoute.MemoryControls) },
+                onDocumentsClick = { changeAlbumList(SurfaceRoute.Documents) },
                 qrPhotos = rememberQrPhotosEntry(viewModel),
-                onStacksClick = { initialStackId = null; route = SurfaceRoute.Stacks },
-                onPdfStudioClick = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
+                onStacksClick = { initialStackId = null; changeAlbumList(SurfaceRoute.Stacks) },
+                onPdfStudioClick = { pdfReturnToDocuments = false; changeAlbumList(SurfaceRoute.PdfStudio) },
                 collageLabel = stringResource(R.string.m6_collage),
-                onCollageClick = ::openCreationCollage,
-                onCleanupClick = { route = SurfaceRoute.Cleanup },
+                onCollageClick = { clearAlbumPane(); openCreationCollage() },
+                onCleanupClick = { changeAlbumList(SurfaceRoute.Cleanup) },
                 showFavorites = true,
                 momentPlaceLabels = momentPlaceLabels,
             )
@@ -2234,7 +2242,9 @@ internal fun ProductionGalleryApp(
                         }
                     }
                 }
-                SurfaceRoute.AllAlbums -> AllAlbumsRoute(virtualAlbums, thumbnails, ::openAlbumFromList, ::leaveAllAlbums)
+                SurfaceRoute.AllAlbums -> AllAlbumsRoute(virtualAlbums, thumbnails, ::openAlbumFromList) {
+                    if (paneAlbumOpen) handleBack() else leaveAllAlbums()
+                }
                 SurfaceRoute.MemoriesBrowser -> MemoriesBrowserRoute(momentRepository, thumbnails, momentPlaceLabels, ::openMomentFromBrowser, ::leaveAllAlbums)
                 SurfaceRoute.CreationGif -> CreationGifRoute(creationGifRestoring, creationGifSession, ::backKeepingCreationGif, ::closeCreationGif) { viewModel.creationGifExported() }
                 SurfaceRoute.PublicationRecoveries -> PublicationRecoveriesContent(
@@ -2980,7 +2990,7 @@ internal fun ProductionGalleryApp(
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                 GalleryAnimatedVisibility(
                     // Moment keeps library selection for Back, but owns its chrome and top inset.
-                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && (activeRoute != SurfaceRoute.AllAlbums || paneAlbumOpen) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentParticipants, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
+                    visible = selectionCount > 0 && !(activeRoute == SurfaceRoute.DeviceFolders && folderSelectionActive) && albumSelectionControlsAllowed(activeRoute, paneAlbumOpen) && activeRoute !in setOf(SurfaceRoute.PublicationRecoveries, SurfaceRoute.PdfStudio, SurfaceRoute.Documents, SurfaceRoute.Stacks, SurfaceRoute.SmartAlbums, SurfaceRoute.MemoryControls, SurfaceRoute.Moment, SurfaceRoute.MomentParticipants, SurfaceRoute.ManualMoment, SurfaceRoute.MemoryVideo, SurfaceRoute.MotionPhoto, SurfaceRoute.CreationGif, SurfaceRoute.Collage, SurfaceRoute.MemoriesBrowser, SurfaceRoute.LocalBackup, SurfaceRoute.LocalBackupTasks, SurfaceRoute.RemoteBackup, SurfaceRoute.OwnSync, SurfaceRoute.OfflinePlaces, SurfaceRoute.LocalSharing, SurfaceRoute.PetIdentity),
                     edge = GalleryMotionEdge.Bottom,
                 ) {
                     when (activeRoute) {
@@ -3334,6 +3344,7 @@ internal fun ProductionGalleryApp(
             )
         }
         fun selectRoot(destination: RootTab) {
+            if (paneAlbumOpen) viewModel.clearAlbum()
             updatesDestination = null
             viewModel.clearSelection()
             archiveSelectionMode = false

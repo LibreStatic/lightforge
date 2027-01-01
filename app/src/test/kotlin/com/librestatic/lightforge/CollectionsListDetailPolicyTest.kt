@@ -110,4 +110,13 @@ class CollectionsListDetailPolicyTest {
         assertEquals(null, collectionsListDetailWidenMove(null, true, SurfaceRoute.Album, true, SurfaceRoute.Root, false))
         assertEquals(null, collectionsListDetailWidenMove(false, false, SurfaceRoute.Album, true, SurfaceRoute.Root, false))
     }
+
+    @Test
+    fun `album selection actions never follow the user into private screens`() {
+        for (open in listOf(false, true)) {
+            assertEquals(false, albumSelectionControlsAllowed(SurfaceRoute.PrivateAlbum, open))
+            assertEquals(false, albumSelectionControlsAllowed(SurfaceRoute.PrivateAlbumPicker, open))
+            assertEquals(open, albumSelectionControlsAllowed(SurfaceRoute.AllAlbums, open))
+        }
+    }
 }

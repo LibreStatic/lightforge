@@ -100,3 +100,10 @@ internal fun collectionsListDetailWidenMove(
     if (wasListDetail == false && listDetail && route == SurfaceRoute.Album && albumSelected && !selectionActive) {
         CollectionsListDetailMove(albumReturnRoute, RootTab.Collections.takeIf { albumReturnRoute == SurfaceRoute.Root }, albumReturnRoute)
     } else null
+
+/** Private screens own their actions. The album list only has media actions with an open detail. */
+internal fun albumSelectionControlsAllowed(route: SurfaceRoute, paneOpen: Boolean): Boolean = when (route) {
+    SurfaceRoute.PrivateAlbum, SurfaceRoute.PrivateAlbumPicker -> false
+    SurfaceRoute.AllAlbums -> paneOpen
+    else -> true
+}
