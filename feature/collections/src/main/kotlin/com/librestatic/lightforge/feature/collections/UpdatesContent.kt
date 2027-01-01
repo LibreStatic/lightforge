@@ -2,6 +2,8 @@ package com.librestatic.lightforge.feature.collections
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,7 +60,12 @@ fun UpdatesContent(
     events: List<GalleryActivityEvent>,
     modifier: Modifier = Modifier,
     showTitle: Boolean = false,
+    interruptedSaves: Int = 0,
+    onOpenInterruptedSaves: () -> Unit = {},
 ) {
+    val interrupted: (@Composable () -> Unit)? = if (interruptedSaves > 0) {
+        { InterruptedSavesCard(interruptedSaves, onOpenInterruptedSaves) }
+    } else null
     val title: @Composable () -> Unit = {
         Text(
             stringResource(R.string.updates_title),
@@ -67,9 +77,9 @@ fun UpdatesContent(
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (galleryWindowClass(maxWidth) != GalleryWindowClass.Compact) {
-            UpdatesTwoPane(events, showTitle, title)
+            UpdatesTwoPane(events, showTitle, title, interrupted)
         } else {
-            UpdatesSinglePane(events, showTitle, title)
+            UpdatesSinglePane(events, showTitle, title, interrupted)
         }
     }
 }
@@ -79,18 +89,23 @@ private fun UpdatesTwoPane(
     events: List<GalleryActivityEvent>,
     showTitle: Boolean,
     title: @Composable () -> Unit,
+    interrupted: (@Composable () -> Unit)?,
 ) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = GallerySpacing.Xl),
         horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xl),
     ) {
-        Column(Modifier.width(340.dp).fillMaxHeight()) {
+        Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             if (showTitle) title() else Spacer(Modifier.height(GallerySpacing.Xl))
             Text(
                 stringResource(R.string.updates_local_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (interrupted != null) {
+                Spacer(Modifier.height(GallerySpacing.Lg))
+                interrupted()
+            }
         }
         if (events.isEmpty()) {
             val updatesTitle = stringResource(R.string.updates_title)
@@ -130,12 +145,14 @@ private fun UpdatesSinglePane(
     events: List<GalleryActivityEvent>,
     showTitle: Boolean,
     title: @Composable () -> Unit,
+    interrupted: (@Composable () -> Unit)?,
 ) {
     val modifier = Modifier
     if (events.isEmpty()) {
         val updatesTitle = stringResource(R.string.updates_title)
         Column(modifier.fillMaxSize().padding(horizontal = if (showTitle) GallerySpacing.Lg else 0.dp)) {
             if (showTitle) title()
+            if (interrupted != null) Box(Modifier.padding(horizontal = if (showTitle) 0.dp else GallerySpacing.Lg)) { interrupted() }
             // The whole screen is this state, so it gets real art instead of the small default icon.
             Column(
                 Modifier.weight(1f).fillMaxWidth().padding(GallerySpacing.Xxl),
@@ -172,11 +189,37 @@ private fun UpdatesSinglePane(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (showTitle) item { title() }
+        if (interrupted != null) item { interrupted() }
         item {
             Text(stringResource(R.string.updates_local_body), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
         }
         items(events, key = GalleryActivityEvent::id) { event -> ActivityCard(event) }
+    }
+}
+
+/** Surfaces saves that were interrupted; only composed while some are pending. */
+@Composable
+private fun InterruptedSavesCard(count: Int, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().testTag("interrupted-saves-card"),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(GalleryIcons.History, contentDescription = null)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.updates_interrupted_saves_title), style = MaterialTheme.typography.titleMedium)
+                Text(pluralStringResource(R.plurals.updates_interrupted_saves_body, count, count), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 

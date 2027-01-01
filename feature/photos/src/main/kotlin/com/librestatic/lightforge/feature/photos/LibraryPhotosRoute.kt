@@ -91,6 +91,7 @@ fun LibraryPhotosRoute(
     onOpenDeviceFolders: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onCreate: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
+    hasInterruptedSaves: Boolean = false,
     activeExportCount: Int = 0,
     activeExportProgress: Float? = null,
     activeExportDescription: String? = null,
@@ -195,10 +196,11 @@ fun LibraryPhotosRoute(
                 // Create lives in the navigation, so the header keeps only Updates and an overflow.
                 UpdatesAction(
                     onClick = if (activeExportCount > 0) onOpenExportQueue else onOpenUpdates,
+                    attention = hasInterruptedSaves,
                     activeExportCount = activeExportCount,
                     activeExportProgress = activeExportProgress,
                     contentDescription = activeExportDescription
-                        ?: stringResource(R.string.photos_updates),
+                        ?: stringResource(if (hasInterruptedSaves) R.string.photos_updates_attention else R.string.photos_updates),
                 )
                 PhotosOverflowMenu(
                     onOpenSettings = onOpenSettings,
@@ -358,6 +360,7 @@ private fun UpdatesAction(
     activeExportCount: Int,
     activeExportProgress: Float?,
     contentDescription: String,
+    attention: Boolean = false,
 ) {
     androidx.compose.foundation.layout.Box(
         Modifier.size(48.dp),
@@ -384,6 +387,12 @@ private fun UpdatesAction(
             ) {
                 Text(if (activeExportCount > 99) "99+" else activeExportCount.toString())
             }
+        } else if (attention) {
+            Badge(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-10).dp, y = 10.dp),
+            )
         }
     }
 }

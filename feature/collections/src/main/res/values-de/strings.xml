@@ -61,4 +61,9 @@
         <item quantity="one">%1$d importiert</item>
         <item quantity="other">%1$d importiert</item>
     </plurals>
+    <string name="updates_interrupted_saves_title">Unterbrochene Speichervorgänge</string>
+    <plurals name="updates_interrupted_saves_body">
+        <item quantity="one">%d Speichervorgang braucht deine Aufmerksamkeit</item>
+        <item quantity="other">%d Speichervorgänge brauchen deine Aufmerksamkeit</item>
+    </plurals>
 </resources>

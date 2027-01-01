@@ -69,6 +69,7 @@ internal fun GalleryExpandedRail(
     onRoot: (RootTab) -> Unit,
     onCreate: () -> Unit,
     onRoute: (SurfaceRoute) -> Unit,
+    hasInterruptedSaves: Boolean = false,
     activeExportCount: Int = 0,
     activeExportProgress: Float? = null,
     activeExportDescription: String? = null,
@@ -113,8 +114,11 @@ internal fun GalleryExpandedRail(
                 selected = route == SurfaceRoute.Updates,
                 testTag = "rail-updates",
                 badgeCount = activeExportCount,
+                attention = hasInterruptedSaves,
                 progress = activeExportProgress,
-                contentDescription = activeExportDescription,
+                contentDescription = activeExportDescription ?: if (hasInterruptedSaves) {
+                    stringResource(com.librestatic.lightforge.feature.photos.R.string.photos_updates_attention)
+                } else null,
             ) {
                 if (activeExportCount > 0) onOpenExportQueue() else onRoute(SurfaceRoute.Updates)
             },

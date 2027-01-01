@@ -49,3 +49,32 @@ fun UpdatesEmptyPreview() {
         }
     }
 }
+
+/** Updates with two interrupted saves above the activity list. */
+@Preview
+@Composable
+fun UpdatesInterruptedSavesPreview() {
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            UpdatesContent(
+                events = listOf(
+                    event(1, GalleryActivityType.Exported, 5, 3),
+                    event(2, GalleryActivityType.Archived, 3 * 60, 12),
+                ),
+                showTitle = true,
+                interruptedSaves = 2,
+            )
+        }
+    }
+}
+
+/** Empty Updates that still shows the interrupted-saves card. */
+@Preview
+@Composable
+fun UpdatesEmptyInterruptedSavesPreview() {
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            UpdatesContent(events = emptyList(), showTitle = true, interruptedSaves = 2)
+        }
+    }
+}

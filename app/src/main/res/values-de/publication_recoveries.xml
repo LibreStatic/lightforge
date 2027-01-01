@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="publication_recoveries_title">Wiederherstellbare Veröffentlichungen</string>
+    <string name="publication_recoveries_title">Unterbrochene Speichervorgänge</string>
     <string name="publication_recoveries_back">Zurück</string>
     <string name="publication_recoveries_refresh">Aktualisieren</string>
     <string name="publication_recoveries_result">Gespeichertes Ergebnis</string>
