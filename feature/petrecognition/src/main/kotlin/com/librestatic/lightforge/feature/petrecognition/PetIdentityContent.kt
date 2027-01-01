@@ -455,11 +455,16 @@ private fun PetGroupsEmpty(progress: PetIdentityProgress, analysis: PetAnalysisP
 
 @Composable internal fun speciesName(species: PetSpecies): String = stringResource(when (species) { PetSpecies.Cat -> R.string.pet_cat; PetSpecies.Dog -> R.string.pet_dog; PetSpecies.Uncertain -> R.string.pet_uncertain })
 
+/** Debug/test seam: when set, observation images come from this provider instead of MediaStore. */
+internal val LocalPetObservationBitmap = compositionLocalOf<((PetObservationCard) -> Bitmap)?> { null }
+
 @Composable internal fun PetObservationImage(observation: PetObservationCard, repository: PetIdentityRepository, modifier: Modifier = Modifier.fillMaxWidth().height(180.dp), contentScale: ContentScale = ContentScale.Fit) {
     val context = LocalContext.current
+    val override = LocalPetObservationBitmap.current
     val image by produceState<Bitmap?>(null, observation.id, observation.source.generationModified, observation.source.generationAdded) {
         value = withContext(Dispatchers.IO) {
-            if (!repository.isCurrent(observation.source)) null else {
+            if (override != null) override(observation)
+            else if (!repository.isCurrent(observation.source)) null else {
                 val decoded = runCatching { decodePetThumbnail(context, observation, 512) }.getOrNull()
                 if (decoded != null && !repository.isCurrent(observation.source)) { decoded.recycle(); null } else decoded
             }

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -11,6 +12,8 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.thumbnail.FakeThumbnailSource
+import com.librestatic.lightforge.core.thumbnail.ThumbnailRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 
 // Debug-only, zero-argument entry point for tools/compose-driver. It runs the real
@@ -18,7 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 // alike, so a "Possible pets" suggestion shows), one group, analysis counts and an undo token, so the
 // tabs, the top-bar actions and the selection bar can all be exercised. [PetIdentityEmptyPreview]
 // has no groups or suggestions, to show the explanatory empty state.
-// Photos do not decode (empty URI), so cards render without thumbnails.
+// Photos do not decode (empty URI), so cards use fake gradient images through LocalPetObservationBitmap.
 
 /** Pet groups with analysis enabled and the models installed. Open "Review unassigned" and tick a card to see the selection bar. */
 @Composable
@@ -46,10 +49,15 @@ private fun PetIdentityPreviewHost(installed: Boolean, repository: () -> PetIden
     }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
-            PetIdentityScreen(repository = repo, onBack = {}, modifier = Modifier, modelsInstalled = { installed })
+            CompositionLocalProvider(LocalPetObservationBitmap provides ::fakePetBitmap) {
+                PetIdentityScreen(repository = repo, onBack = {}, modifier = Modifier, modelsInstalled = { installed })
+            }
         }
     }
 }
+
+private fun fakePetBitmap(observation: PetObservationCard) =
+    FakeThumbnailSource.load(ThumbnailRequest(observation.source.key, 0, 256, 192), android.os.CancellationSignal())
 
 private class PreviewPetRepository(private val grouped: Boolean = true, extraGroups: Int = 0) : PetIdentityRepository {
     private val source = { id: Long -> PetMediaSource(MediaKey("external", id), 1, Uri.EMPTY) }
