@@ -52,7 +52,7 @@ fun AllAlbumsContent(
         } else if (albums.itemCount == 0) {
             GalleryEmptyState(
                 title = stringResource(R.string.collections_empty),
-                body = stringResource(R.string.collections_empty_body),
+                body = stringResource(R.string.collections_albums_all_empty_body),
                 icon = GalleryIcons.PhotoLibrary,
                 modifier = Modifier.weight(1f).fillMaxSize().padding(bottom = galleryBottomContentPadding(GallerySpacing.Lg)),
             )

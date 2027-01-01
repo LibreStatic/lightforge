@@ -78,6 +78,7 @@
     <string name="collections_see_all">See all</string>
     <string name="collections_see_all_for">See all, %1$s</string>
     <string name="collections_pets">Pets</string>
+    <string name="collections_albums_all_empty_body">Albums you create will appear here.</string>
     <string name="collections_albums_all_title">Albums</string>
     <string name="collections_albums_all_back">Collections</string>
 </resources>

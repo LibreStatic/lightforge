@@ -27,6 +27,11 @@ class CollectionsContentTest {
     }
 
     @Test
+    fun hiddenBrowserLeavesEveryMemoryReachableInTheRow() {
+        assertEquals(8, sectionPreviewCount(total = 8, limit = 6, hasAction = false))
+    }
+
+    @Test
     fun seeAllNeedsAnActionAndHiddenItems() {
         assertFalse(sectionSeeAllVisible(total = 6, limit = 6, hasAction = true))
         assertTrue(sectionSeeAllVisible(total = 7, limit = 6, hasAction = true))

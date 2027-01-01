@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
@@ -78,7 +76,7 @@ class CollectionsContentDeviceTest {
             analysis.right.value - analysis.left.value < 300f && second.right.value - second.left.value < 300f,
         )
 
-        compose.onNode(hasScrollAction() and !hasTestTag("collections-shortcuts")).performScrollToNode(hasText(context.getString(R.string.collections_dogs)))
+        compose.onNodeWithTag("collections-sections").performScrollToNode(hasText(context.getString(R.string.collections_dogs)))
         val dogs = compose.onNode(hasText(context.getString(R.string.collections_dogs))).getUnclippedBoundsInRoot()
         val cats = compose.onNode(hasText(context.getString(R.string.collections_cats))).getUnclippedBoundsInRoot()
         assertTrue(

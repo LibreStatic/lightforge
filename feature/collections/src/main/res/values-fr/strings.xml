@@ -87,6 +87,7 @@
     <string name="collections_see_all">Tout afficher</string>
     <string name="collections_see_all_for">Tout afficher, %1$s</string>
     <string name="collections_pets">Animaux</string>
+    <string name="collections_albums_all_empty_body">Les albums que vous créez apparaîtront ici.</string>
     <string name="collections_albums_all_title">Albums</string>
     <string name="collections_albums_all_back">Collections</string>
 </resources>

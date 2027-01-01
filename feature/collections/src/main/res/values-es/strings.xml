@@ -87,6 +87,7 @@
     <string name="collections_see_all">Ver todo</string>
     <string name="collections_see_all_for">Ver todo, %1$s</string>
     <string name="collections_pets">Mascotas</string>
+    <string name="collections_albums_all_empty_body">Los álbumes que crees aparecerán aquí.</string>
     <string name="collections_albums_all_title">Álbumes</string>
     <string name="collections_albums_all_back">Colecciones</string>
 </resources>

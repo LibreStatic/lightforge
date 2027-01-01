@@ -371,7 +371,10 @@ fun CollectionsContent(
                             .testTag("collections-empty"),
                     )
                     Spacer(Modifier.weight(1f))
-                } else LazyColumn(contentPadding = PaddingValues(bottom = galleryBottomContentPadding(GallerySpacing.Lg))) {
+                } else LazyColumn(
+                    modifier = Modifier.testTag("collections-sections"),
+                    contentPadding = PaddingValues(bottom = galleryBottomContentPadding(GallerySpacing.Lg)),
+                ) {
                     if (shortcuts.isNotEmpty()) item(key = "shortcuts") {
                         Box(Modifier.padding(bottom = CollectionTileGap)) { CollectionShortcuts(shortcuts, wrap = wideShortcuts) }
                     }
@@ -400,7 +403,7 @@ fun CollectionsContent(
                                     }
                                     item(key = "$id-preview") {
                                         // Only the first few Paging items are ever read; "See all" opens the rest.
-                                        CollectionPreviewRow(sectionPreviewCount(albums.itemCount, CollectionPreviewLimit), previewWidth, { "$id:$it" }) { index, tile ->
+                                        CollectionPreviewRow(sectionPreviewCount(albums.itemCount, CollectionPreviewLimit, seeAll != null), previewWidth, { "$id:$it" }) { index, tile ->
                                             val card = albums[index]?.asCollectionCard(onAlbumClick)
                                             if (card == null) Spacer(tile) else CollectionTile(card, thumbnailLoader, tile)
                                         }
@@ -416,9 +419,9 @@ fun CollectionsContent(
                                         CollectionSectionHeader(id, title, onAllMemoriesClick.takeIf { memoriesSeeAll })
                                     }
                                     item(key = "auto-preview") {
-                                        val shown = momentCards.take(CollectionPreviewLimit)
-                                        CollectionPreviewRow(shown.size, previewWidth, { shown[it].key }) { index, tile ->
-                                            CollectionTile(shown[index], thumbnailLoader, tile)
+                                        val count = sectionPreviewCount(momentCards.size, CollectionPreviewLimit, memoriesSeeAll)
+                                        CollectionPreviewRow(count, previewWidth, { momentCards[it].key }) { index, tile ->
+                                            CollectionTile(momentCards[index], thumbnailLoader, tile)
                                         }
                                     }
                                 }
@@ -498,9 +501,10 @@ private fun LazyListScope.collectionTileRows(
 /** Tiles shown in a section's one-row preview before "See all". */
 internal const val CollectionPreviewLimit = 6
 
-internal fun sectionPreviewCount(total: Int, limit: Int): Int {
+internal fun sectionPreviewCount(total: Int, limit: Int, hasAction: Boolean = true): Int {
     require(limit > 0)
-    return total.coerceIn(0, limit)
+    // Without a way to open the full list, every item must remain reachable in the row.
+    return if (hasAction) total.coerceIn(0, limit) else total.coerceAtLeast(0)
 }
 
 /** "See all" only when it has an action and the preview hides items; otherwise the row already shows everything. */
@@ -532,7 +536,7 @@ private fun CollectionSectionHeader(id: String, title: String, onSeeAll: (() -> 
                 onClick = onSeeAll,
                 modifier = Modifier.heightIn(min = 48.dp)
                     .semantics { contentDescription = description; testTagsAsResourceId = true }
-                    .testTag("collections-see-all-$id"),
+                    .testTag(if (id == "memories") "collections-all-memories" else "collections-see-all-$id"),
             ) { Text(stringResource(R.string.collections_see_all), maxLines = 1) }
         }
     }
