@@ -104,7 +104,6 @@
     <string name="settings_page_ai">Lokale Analyse</string>
     <string name="settings_back">Zurück</string>
     <string name="settings_grid_columns_auto">Automatisch</string><string name="settings_summary_columns_auto">Automatische Spalten</string><string name="settings_summary_columns">%1$d Spalten</string>
-    <string name="settings_summary_enabled">%1$d von %2$d aktiviert</string>
     <string name="settings_summary_on">Ein</string>
     <string name="settings_summary_off">Aus</string>
     <string name="settings_zoom_value">%1$d×</string>
@@ -322,4 +321,29 @@
         <item quantity="one">%1$d Datei</item>
         <item quantity="other">%1$d Dateien</item>
     </plurals>
+    <string name="settings_summary_none">Nichts aktiviert</string>
+    <string name="settings_summary_autoplay">Automatische Wiedergabe</string>
+    <string name="settings_summary_muted">Stumm</string>
+    <string name="settings_summary_loop">Wiederholen</string>
+    <string name="settings_summary_remembers_position">Merkt sich die Position</string>
+    <string name="settings_summary_max_brightness">Maximale Helligkeit</string>
+    <string name="settings_summary_swipe_close">Zum Schließen wischen</string>
+    <string name="settings_summary_double_tap_zoom">Doppeltippen zum Zoomen</string>
+    <string name="settings_summary_pinch_zoom">Zum Zoomen zusammenziehen</string>
+    <string name="settings_summary_swipe_details">Nach oben wischen für Details</string>
+    <string name="settings_summary_brightness">Helligkeit</string>
+    <string name="settings_summary_volume">Lautstärke</string>
+    <string name="settings_summary_rotate">Fotos drehen</string>
+    <string name="settings_summary_cropped">Zugeschnitten</string>
+    <string name="settings_summary_animated">Animiert</string>
+    <string name="settings_summary_duration">Dauer</string>
+    <string name="settings_summary_file_type">Dateityp</string>
+    <string name="settings_summary_favorites">Favoriten</string>
+    <string name="settings_summary_no_location">Teilen ohne Standort</string>
+    <string name="settings_summary_keep_dates">Behält Datum</string>
+    <string name="settings_summary_no_delete_prompt">Keine Löschabfrage</string>
+    <string name="settings_summary_all_shown">Alle angezeigt</string>
+    <string name="settings_summary_warning_hidden">%1$d ausgeblendet</string>
+    <string name="settings_summary_warnings_hidden">%1$d ausgeblendet</string>
+    <string name="settings_summary_with_default">%1$s (Standard)</string>
 </resources>

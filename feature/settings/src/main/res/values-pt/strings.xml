@@ -105,7 +105,6 @@
     <string name="settings_page_ai">Análise local</string>
     <string name="settings_back">Voltar</string>
     <string name="settings_grid_columns_auto">Automático</string><string name="settings_summary_columns_auto">Colunas automáticas</string><string name="settings_summary_columns">%1$d colunas</string>
-    <string name="settings_summary_enabled">%1$d de %2$d ativadas</string>
     <string name="settings_summary_on">Sim</string>
     <string name="settings_summary_off">Não</string>
     <string name="settings_zoom_value">%1$d×</string>
@@ -329,4 +328,29 @@
         <item quantity="many">%1$d arquivos</item>
         <item quantity="other">%1$d arquivos</item>
     </plurals>
+    <string name="settings_summary_none">Nada ativado</string>
+    <string name="settings_summary_autoplay">Reprodução automática</string>
+    <string name="settings_summary_muted">Sem som</string>
+    <string name="settings_summary_loop">Repetir</string>
+    <string name="settings_summary_remembers_position">Lembra a posição</string>
+    <string name="settings_summary_max_brightness">Brilho máximo</string>
+    <string name="settings_summary_swipe_close">Deslizar para fechar</string>
+    <string name="settings_summary_double_tap_zoom">Toque duplo para ampliar</string>
+    <string name="settings_summary_pinch_zoom">Pinçar para ampliar</string>
+    <string name="settings_summary_swipe_details">Deslizar para cima para detalhes</string>
+    <string name="settings_summary_brightness">Brilho</string>
+    <string name="settings_summary_volume">Volume</string>
+    <string name="settings_summary_rotate">Girar fotos</string>
+    <string name="settings_summary_cropped">Cortadas</string>
+    <string name="settings_summary_animated">Animadas</string>
+    <string name="settings_summary_duration">Duração</string>
+    <string name="settings_summary_file_type">Tipo de arquivo</string>
+    <string name="settings_summary_favorites">Favoritos</string>
+    <string name="settings_summary_no_location">Compartilha sem localização</string>
+    <string name="settings_summary_keep_dates">Mantém datas</string>
+    <string name="settings_summary_no_delete_prompt">Sem confirmação ao excluir</string>
+    <string name="settings_summary_all_shown">Todos exibidos</string>
+    <string name="settings_summary_warning_hidden">%1$d oculto</string>
+    <string name="settings_summary_warnings_hidden">%1$d ocultos</string>
+    <string name="settings_summary_with_default">%1$s (padrão)</string>
 </resources>
