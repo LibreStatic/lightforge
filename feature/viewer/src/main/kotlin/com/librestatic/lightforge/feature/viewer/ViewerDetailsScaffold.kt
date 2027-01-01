@@ -190,10 +190,13 @@ fun ViewerDetailsScaffold(
     state.requestClose = { latestOnClose() }
     state.isOpen = open
     state.isSidePanel = sidePanel
+    // Moving between a side panel and sheet during PiP must not dispose and pause the video.
+    val currentViewer by rememberUpdatedState(viewer)
+    val retainedViewer = remember { androidx.compose.runtime.movableContentOf { currentViewer() } }
     if (sidePanel) {
-        SidePanelLayout(open, onClose, foldInfo, viewer, details, modifier)
+        SidePanelLayout(open, onClose, foldInfo, retainedViewer, details, modifier)
     } else {
-        SheetLayout(open, onClose, state, viewer, details, modifier)
+        SheetLayout(open, onClose, state, retainedViewer, details, modifier)
     }
 }
 

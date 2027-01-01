@@ -51,6 +51,7 @@
     <string name="settings_start_muted">Iniciar videos silenciados</string>
     <string name="settings_loop_videos">Repetir videos</string>
     <string name="settings_remember_video">Recordar posición del video</string>
+    <string name="settings_auto_pip">Imagen en imagen automática</string>
     <string name="settings_max_brightness">Usar brillo máximo</string>
     <string name="settings_gestures">Gestos del visor</string>
     <string name="settings_double_tap_zoom">Doble toque para ampliar</string>

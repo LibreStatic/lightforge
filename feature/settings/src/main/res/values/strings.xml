@@ -57,6 +57,7 @@
     <string name="settings_start_muted">Start videos muted</string>
     <string name="settings_loop_videos">Loop videos</string>
     <string name="settings_remember_video">Remember video position</string>
+    <string name="settings_auto_pip">Auto picture-in-picture</string>
     <string name="settings_max_brightness">Use maximum brightness</string>
     <string name="settings_gestures">Viewer gestures</string>
     <string name="settings_double_tap_zoom">Double tap to zoom</string>

@@ -51,6 +51,7 @@
     <string name="settings_start_muted">Démarrer les vidéos en sourdine</string>
     <string name="settings_loop_videos">Lire les vidéos en boucle</string>
     <string name="settings_remember_video">Mémoriser la position vidéo</string>
+    <string name="settings_auto_pip">Image dans l\'image automatique</string>
     <string name="settings_max_brightness">Utiliser la luminosité maximale</string>
     <string name="settings_gestures">Gestes du visualiseur</string>
     <string name="settings_double_tap_zoom">Appuyer deux fois pour zoomer</string>

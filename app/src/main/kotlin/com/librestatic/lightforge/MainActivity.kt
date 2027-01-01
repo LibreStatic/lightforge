@@ -4,6 +4,11 @@ import android.os.Bundle
 import android.os.Build
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip
+import com.librestatic.lightforge.feature.viewer.pip.ViewerPipController
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -48,6 +53,8 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var permissionCoordinator: PermissionCoordinator
     private val galleryViewModel: GalleryViewModel by viewModels()
     private var usesProductionRuntime = false
+    private val pipController = ViewerPipController()
+    private lateinit var pipHost: PictureInPictureHost
 
     // Only a cold start shows the system splash; a recreated activity has nothing to hand off.
     private val splashHandoff = mutableStateOf(OnboardingSplashHandoff(onScreen = true))
@@ -85,6 +92,11 @@ class MainActivity : FragmentActivity() {
                 .start()
         }
         lifecycle.addObserver(permissionCoordinator)
+        pipHost = PictureInPictureHost(
+            activity = this,
+            controller = pipController,
+            autoEnabledSetting = galleryViewModel.gallerySettings.map { it.playback.autoPictureInPicture }.distinctUntilChanged(),
+        )
         enableEdgeToEdge()
         val performanceBuild = BuildConfig.BUILD_TYPE.contains("benchmark", ignoreCase = true) ||
             BuildConfig.BUILD_TYPE.contains("nonMinified", ignoreCase = true)
@@ -122,6 +134,7 @@ class MainActivity : FragmentActivity() {
                     val thumbnails = galleryViewModel.gallerySettings.collectAsState().value.thumbnails
                     CompositionLocalProvider(
                         LocalShowVideoDuration provides thumbnails.showVideoDuration,
+                        LocalViewerPip provides pipController.takeIf { pipHost.supported },
                         LocalThumbnailTileSettings provides ThumbnailTileSettings(
                             markFavorites = thumbnails.markFavorites,
                             showFileType = thumbnails.showFileType,
@@ -180,6 +193,16 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         if (usesProductionRuntime) galleryViewModel.onBackground()
         super.onStop()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (::pipHost.isInitialized) pipHost.onUserLeaveHint()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (::pipHost.isInitialized) pipHost.onPictureInPictureModeChanged(isInPictureInPictureMode)
     }
 
     override fun onNewIntent(intent: Intent) {

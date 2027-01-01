@@ -154,6 +154,8 @@ data class PlaybackSettings(
     val frameInterpolationEngine: FrameInterpolationEngine = FrameInterpolationEngine.Automatic,
     /** Speed chosen in the viewer's speed picker; applies to every video until changed. */
     val videoPlaybackSpeed: Float = 1f,
+    /** Enter picture-in-picture automatically when leaving the app while a video plays. */
+    val autoPictureInPicture: Boolean = true,
 ) {
     companion object {
         /** Speeds offered by the viewer's playback speed picker, slowest first. */

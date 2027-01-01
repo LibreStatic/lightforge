@@ -3468,7 +3468,12 @@ internal fun ProductionGalleryApp(
             // rail never shifts down when a route with a top bar opens.
             topBar = { if (!routeBarInPane) routeTopBar() },
         ) { padding ->
-            if (adaptiveInfo.navigationType == GalleryNavigationType.Rail) {
+            // The viewer has no navigation chrome. Keep its composition in the same branch
+            // across PiP resizes so the player, playback position and pause state survive.
+            val railLayout = adaptiveInfo.navigationType == GalleryNavigationType.Rail
+            val viewerRailLayout = remember(scaffoldRoute == SurfaceRoute.Viewer) { railLayout }
+            val useRailLayout = if (scaffoldRoute == SurfaceRoute.Viewer) viewerRailLayout else railLayout
+            if (useRailLayout) {
                 Row(Modifier.fillMaxSize().padding(padding)) {
                     if (showsRail) {
                         GalleryExpandedRail(

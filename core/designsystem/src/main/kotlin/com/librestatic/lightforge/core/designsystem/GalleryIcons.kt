@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -192,6 +193,7 @@ val GalleryIconMarkOut: ImageVector get() = Icons.AutoMirrored.Rounded.Logout
 val GalleryIconSpeed: ImageVector get() = Icons.Rounded.Speed
 val GalleryIconVolume: ImageVector get() = Icons.AutoMirrored.Rounded.VolumeUp
 val GalleryIconVolumeOff: ImageVector get() = Icons.Rounded.VolumeOff
+val GalleryIconPictureInPicture: ImageVector get() = Icons.Rounded.PictureInPictureAlt
 val GalleryIconMusic: ImageVector get() = Icons.Rounded.MusicNote
 val GalleryIconArchive: ImageVector get() = Icons.Rounded.Archive
 val GalleryIconUnarchive: ImageVector get() = Icons.Rounded.Unarchive
@@ -423,6 +425,7 @@ object GalleryIcons {
     val MarkOut get() = GalleryIconMarkOut
     val Volume get() = GalleryIconVolume
     val VolumeOff get() = GalleryIconVolumeOff
+    val PictureInPicture get() = GalleryIconPictureInPicture
     val Music get() = GalleryIconMusic
     val Archive get() = GalleryIconArchive
     val Unarchive get() = GalleryIconUnarchive

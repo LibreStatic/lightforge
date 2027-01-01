@@ -258,6 +258,16 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun autoPictureInPictureDefaultsOnAndRoundTrips() = test { repo, _ ->
+        assertEquals(true, repo.settings.first().playback.autoPictureInPicture)
+        repo.update { it.copy(playback = it.playback.copy(autoPictureInPicture = false)) }
+        assertEquals(false, repo.settings.first().playback.autoPictureInPicture)
+        assertEquals(false, repo.exportJson().getJSONObject("playback").getBoolean("autoPictureInPicture"))
+        repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("autoPictureInPicture", true)))
+        assertEquals(true, repo.settings.first().playback.autoPictureInPicture)
+    }
+
+    @Test
     fun malformedOversizedDeepAndWrongTypedPayloadsRejectBeforeWrite() = test { repo, _ ->
         val invalid =
             listOf(

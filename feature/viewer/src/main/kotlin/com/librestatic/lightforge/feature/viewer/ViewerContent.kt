@@ -180,6 +180,14 @@ import com.librestatic.lightforge.core.designsystem.GalleryMenuItem
 import com.librestatic.lightforge.core.designsystem.GalleryMenuDivider
 import com.librestatic.lightforge.core.designsystem.GalleryMenuIcons
 import com.librestatic.lightforge.feature.viewer.shared.SharedZoom
+import com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip
+import com.librestatic.lightforge.feature.viewer.pip.PipRect
+import com.librestatic.lightforge.feature.viewer.pip.PipSpec
+import com.librestatic.lightforge.feature.viewer.pip.canEnterPip
+import com.librestatic.lightforge.feature.viewer.pip.clampPipAspectRatio
+import com.librestatic.lightforge.feature.viewer.pip.fitVideoRect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 
 @Composable
 fun ViewerContent(
@@ -234,12 +242,21 @@ fun ViewerContent(
     onStopOuterDisplay: (() -> Unit)? = null,
     /** Reports the photo's zoom and pan, normalized, so a shared view can mirror it. */
     onPhotoZoomChanged: ((SharedZoom) -> Unit)? = null,
+    /** True while the activity is in picture-in-picture; defaults to the host's [LocalViewerPip] state. */
+    isInPip: Boolean = false,
+    /** Enters picture-in-picture from the video chrome; defaults to the host's [LocalViewerPip]. */
+    onEnterPip: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     // Held for the whole viewer route (photos and videos share the pager), not per page.
     WideColorGamutWindowEffect(enabled = true)
     var textSelectionActive by remember(media.viewerId) { mutableStateOf(false) }
-    var chromeVisible by rememberSaveable(media.viewerId) { mutableStateOf(true) }
+    val pipHost = LocalViewerPip.current
+    val hostInPip = pipHost?.isInPip?.collectAsStateWithLifecycle()?.value == true
+    val inPip = isInPip || hostInPip
+    var chromeShown by rememberSaveable(media.viewerId) { mutableStateOf(true) }
+    // Picture-in-picture shows the bare video; the chrome comes back when the window expands.
+    val chromeVisible = chromeShown && !inPip
     var menuExpanded by remember { mutableStateOf(false) }
     var contentZoomed by remember(media.viewerId) { mutableStateOf(false) }
     var seekAccumulation by remember(media.viewerId) { mutableStateOf<SeekAccumulation?>(null) }
@@ -377,6 +394,33 @@ fun ViewerContent(
             videoController?.onBackground()
         }
     }
+    var videoBounds by remember(media.viewerId) { mutableStateOf<PipRect?>(null) }
+    val pipVideoReady = videoState is VideoViewerState.Ready
+    val pipAspectRatio = (videoState as? VideoViewerState.Ready)?.aspectRatio
+        ?: if (media.width > 0 && media.height > 0) media.width.toFloat() / media.height else null
+    val pipCanEnter = canEnterPip(media.kind == MediaKind.Video, pipVideoReady, outerDisplayActive)
+    DisposableEffect(pipHost, videoController, media.viewerId) {
+        val controller = videoController
+        if (pipHost != null && controller != null && media.kind == MediaKind.Video) {
+            pipHost.register(controller)
+            onDispose { pipHost.unregister(controller) }
+        } else {
+            onDispose { }
+        }
+    }
+    LaunchedEffect(pipHost, videoController, media.viewerId, pipCanEnter, pipAspectRatio, videoIsPlaying, videoBounds) {
+        if (pipHost == null || videoController == null || media.kind != MediaKind.Video) return@LaunchedEffect
+        val ratio = clampPipAspectRatio(pipAspectRatio)
+        pipHost.update(
+            PipSpec(
+                aspectRatio = ratio,
+                sourceRect = videoBounds?.let { fitVideoRect(it, ratio) },
+                isPlaying = videoIsPlaying,
+                canEnter = pipCanEnter,
+            ),
+        )
+    }
+    val enterPip: (() -> Unit)? = onEnterPip ?: pipHost?.takeIf { pipCanEnter }?.let { host -> { host.requestEnter() } }
     fun beginVideoScrub() {
         if (videoScrubbing) return
         videoController?.beginScrubbing()
@@ -463,14 +507,14 @@ fun ViewerContent(
         if (media.kind != MediaKind.Video) return@LaunchedEffect
         if (!videoIsPlaying) {
             chromeAutoHiding = false
-            chromeVisible = true
+            chromeShown = true
             return@LaunchedEffect
         }
         if (chromeVisible && !menuExpanded && !speedPickerOpen) {
             delay(VIDEO_CHROME_TIMEOUT_MILLIS)
             chromeAutoHiding = true
             delay(VIDEO_CHROME_AUTO_HIDE_FADE_MILLIS.toLong())
-            chromeVisible = false
+            chromeShown = false
         }
     }
     // Pager and filmstrip key by viewerId, so a duplicate in the source list must never reach them.
@@ -767,7 +811,7 @@ fun ViewerContent(
 
                         override fun onTap(position: Offset, zone: ViewerZone) {
                             // A tap during the auto-hide fade keeps the chrome instead of hiding it.
-                            if (chromeAutoHiding && chromeVisible) chromeInteractionGeneration++ else chromeVisible = !chromeVisible
+                            if (chromeAutoHiding && chromeVisible) chromeInteractionGeneration++ else chromeShown = !chromeShown
                             onContentTap()
                         }
 
@@ -793,7 +837,11 @@ fun ViewerContent(
                 beyondViewportPageCount = 1,
                 userScrollEnabled = !contentZoomed && !textSelectionActive && holdController?.isActive != true,
                 key = { displayedItems[it].viewerId },
-                modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -mediaLiftPx },
+                modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -mediaLiftPx }
+                    .onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        videoBounds = PipRect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+                    },
             ) { page ->
                 val pageMedia = displayedItems[page]
                 if (pageMedia.viewerId == media.viewerId) {
@@ -1020,6 +1068,7 @@ fun ViewerContent(
                                 onOpenChange = { speedPickerOpen = it },
                                 onPlaybackSpeedChange = onPlaybackSpeedChange,
                             )
+                            if (enterPip != null) VideoPipButton(onClick = { chromeInteractionGeneration++; enterPip() })
                             VideoMuteButton(
                                 controller = videoController,
                                 state = videoState,
@@ -2040,6 +2089,17 @@ private fun VideoPlaybackControl(
 }
 
 /** Mute toggle for the scrubber row. */
+@Composable
+private fun VideoPipButton(onClick: () -> Unit) {
+    GalleryExpressiveIconButton(onClick = onClick) {
+        Icon(
+            imageVector = GalleryIcons.PictureInPicture,
+            contentDescription = stringResource(R.string.viewer_enter_pip),
+            tint = GalleryOverlayTokens.Content,
+        )
+    }
+}
+
 @Composable
 private fun VideoMuteButton(
     controller: VideoViewerController,
