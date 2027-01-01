@@ -31,6 +31,15 @@ class DayRangeTest {
         assertEquals(true, SelectionSpec.explicit().includesTimelineMillis(start - 1))
     }
 
+    @Test fun onlyMembershipChangesInvalidateDaySelection() {
+        val day = MediaQuery(fromTimelineMillisInclusive = 1, toTimelineMillisExclusive = 2)
+        val selection = SelectionSpec.queryAll(day)
+        assertEquals(false, selection.hasStaleDayFilters(MediaQuery(sort = MediaQuery.Sort.OldestFirst)))
+        assertEquals(true, selection.hasStaleDayFilters(MediaQuery(kindFilter = MediaQuery.KindFilter.Images)))
+        assertEquals(true, selection.hasStaleDayFilters(MediaQuery(folderMode = MediaQuery.FolderMode.OnlyIncluded)))
+        assertEquals(false, SelectionSpec.explicit().hasStaleDayFilters(day))
+    }
+
     @Test fun daysAreContiguous() {
         val day = LocalDate.of(2026, 11, 9).toEpochDay()
         assertEquals(localDayRangeMillis(day, newYork).second, localDayRangeMillis(day + 1, newYork).first)

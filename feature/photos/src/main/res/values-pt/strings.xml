@@ -51,6 +51,7 @@
     <string name="photos_filter_empty_action">Mostrar tudo</string>
     <string name="timeline_select_group">Selecionar tudo de %1$s</string>
     <string name="timeline_deselect_group">Desmarcar tudo de %1$s</string>
+    <string name="timeline_day_extend_hint">Limpe a seleção do dia para escolher fotos de dias diferentes.</string>
     <string name="timeline_day_today">Hoje</string>
     <string name="timeline_day_yesterday">Ontem</string>
     <string name="timeline_day_options">Opções do dia</string>

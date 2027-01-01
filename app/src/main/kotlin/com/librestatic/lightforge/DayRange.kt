@@ -1,5 +1,6 @@
 package com.librestatic.lightforge
 
+import com.librestatic.lightforge.core.selection.MediaQuery
 import com.librestatic.lightforge.core.selection.SelectionSpec
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,4 +21,12 @@ internal fun SelectionSpec.includesTimelineMillis(millis: Long): Boolean {
     val query = (this as? SelectionSpec.QueryAll)?.querySnapshot ?: return true
     return query.fromTimelineMillisInclusive?.let { millis >= it } != false &&
         query.toTimelineMillisExclusive?.let { millis < it } != false
+}
+
+/** A change in which rows are visible invalidates a day selection. Sorting alone does not. */
+internal fun SelectionSpec.hasStaleDayFilters(current: MediaQuery): Boolean {
+    val query = (this as? SelectionSpec.QueryAll)?.querySnapshot ?: return false
+    return query.scope == MediaQuery.Scope.Timeline && query.fromTimelineMillisInclusive != null &&
+        (query.kindFilter != current.kindFilter || query.extraKinds != current.extraKinds ||
+            query.folderMode != current.folderMode || query.folderRules != current.folderRules)
 }

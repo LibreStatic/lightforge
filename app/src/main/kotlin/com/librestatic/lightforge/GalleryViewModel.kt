@@ -736,6 +736,7 @@ class GalleryViewModel @Inject constructor(
             .flatMapLatest { (library, selecting, hidden) ->
                 // A different library view has different rows, so an old jump target no longer applies.
                 if (library != previousTimelineLibrary) {
+                    if (mutableSelection.value.hasStaleDayFilters(currentLibraryQuery())) clearSelection()
                     previousTimelineLibrary = library
                     mutableTimelineJump.value = TimelineJump(null)
                 }
@@ -3293,13 +3294,19 @@ class GalleryViewModel @Inject constructor(
     fun toggleSelection(media: TimelineMedia) {
         setMediaSelected(
             media = media,
-            selected = !SelectionReducer.isSelected(mutableSelection.value, media.key),
+            selected = !SelectionReducer.isSelected(
+                mutableSelection.value, media.key, mutableSelection.value.includesTimelineMillis(media.timelineSortMillis),
+            ),
         )
     }
 
     /** Idempotent selection mutation used by drag gestures and accessibility actions. */
     fun setMediaSelected(media: TimelineMedia, selected: Boolean) {
-        if (!mutableSelection.value.includesTimelineMillis(media.timelineSortMillis)) return
+        val day = mutableSelection.value as? SelectionSpec.QueryAll
+        if (day != null && !day.includesTimelineMillis(media.timelineSortMillis)) {
+            if (selected) extendDaySelection(day, media)
+            return
+        }
         if (media.stack != null && selected) {
             selectTimelineStack(media)
             return
@@ -3326,6 +3333,43 @@ class GalleryViewModel @Inject constructor(
         }
         saveCreationState()
         if (updated is SelectionSpec.QueryAll) refreshSelectionCount()
+    }
+
+    // A query can only exclude keys. Convert a bounded day to explicit targets when extending it.
+    private var pendingDayExtension: Pair<Long, MutableMap<MediaKey, MediaActionTarget>>? = null
+
+    private fun extendDaySelection(day: SelectionSpec.QueryAll, media: TimelineMedia) {
+        val active = runtime.value ?: return
+        val revision = selectionRevision
+        val target = MediaActionTarget(media.key, media.kind)
+        pendingDayExtension?.takeIf { it.first == revision }?.let {
+            it.second[media.key] = target
+            return
+        }
+        val additions = linkedMapOf(media.key to target)
+        pendingDayExtension = revision to additions
+        viewModelScope.launch {
+            val rows = try {
+                active.selectionTargets.page(day.querySnapshot, null, 500)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { null }
+            finally {
+                if (pendingDayExtension?.first == revision) pendingDayExtension = null
+            }
+            if (selectionRevision != revision || runtime.value !== active) return@launch
+            if (rows == null || rows.size == 500) {
+                mutableShareError.tryEmit(getApplication<Application>().getString(
+                    com.librestatic.lightforge.feature.photos.R.string.timeline_day_extend_hint))
+                return@launch
+            }
+            explicitTargets.clear()
+            rows.filterNot { it.key in day.exclusions }.associateByTo(explicitTargets) { it.key }
+            explicitTargets.putAll(additions)
+            selectionRevision++
+            mutableSelection.value = SelectionSpec.explicit(explicitTargets.keys)
+            mutableSelectionCount.value = explicitTargets.size.toLong()
+            saveCreationState()
+        }
     }
 
     /** A late count cannot revive Clear or overwrite a new selection of the same query (ABA). */
@@ -3404,8 +3448,7 @@ class GalleryViewModel @Inject constructor(
     /** Fetch one extra item so oversized days fail the memory limit instead of being truncated. */
     suspend fun keysForDay(epochDay: Long): List<MediaKey> = withContext(Dispatchers.IO) {
         val active = runtime.value ?: return@withContext emptyList()
-        active.selectionTargets.page(dayQuery(epochDay), null, SelectionMemoryVideoPreparation.MaxItems + 1)
-            .map { it.key }
+        active.selectionTargets.memoryKeys(dayQuery(epochDay), SelectionMemoryVideoPreparation.MaxItems + 1)
     }
 
     fun selectAllTrash() = selectAll(
