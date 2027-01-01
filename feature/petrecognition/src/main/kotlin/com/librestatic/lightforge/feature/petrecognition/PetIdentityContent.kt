@@ -76,7 +76,7 @@ internal fun PetIdentityScreen(
     val context = LocalContext.current
     val store = remember(context) { PetModelStore(context) }
     val scope = rememberCoroutineScope()
-    val summary by repository.summary.collectAsState(initial = PetSummary(0, false, null, 0, 0, 0, 0, null))
+    val summary = repository.summary.collectAsState(initial = null).value ?: return
     var installed by remember { mutableStateOf(modelsInstalled(store)) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -96,7 +96,8 @@ internal fun PetIdentityScreen(
     var leaving by remember { mutableStateOf(false) }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     var section by rememberSaveable { mutableStateOf("groups") }
-    val listState = rememberLazyGridState()
+    val listState = key(section, group) { rememberLazyGridState() }
+    var pageReady by remember(section, group) { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var identities by remember { mutableStateOf(PetPage<PetIdentityCard>(emptyList(), null)) }
     var observations by remember { mutableStateOf(PetPage<PetObservationCard>(emptyList(), null)) }
@@ -152,8 +153,18 @@ internal fun PetIdentityScreen(
             else -> PetObservationFilter.All
         }
         try {
-            if (section == "groups") identities = repository.identitiesPage(null, PetPageSize)
-            else observations = repository.observationsPage(group, filter, null, PetPageSize)
+            // Measuring just the header or the first page clamps a restored grid position.
+            val firstVisible = listState.firstVisibleItemIndex
+            if (section == "groups") {
+                identities = loadPetPages(firstVisible, PetIdentityCard::id) { after ->
+                    repository.identitiesPage(after, PetPageSize)
+                }
+            } else {
+                observations = loadPetPages(firstVisible, PetObservationCard::id) { after ->
+                    repository.observationsPage(group, filter, after, PetPageSize)
+                }
+            }
+            pageReady = true
             snapshotFlow {
                 val next = if (section == "groups") identities.nextId else observations.nextId
                 val info = listState.layoutInfo
@@ -163,7 +174,11 @@ internal fun PetIdentityScreen(
                 if (section == "groups") identities = identities.appended(repository.identitiesPage(next, PetPageSize)) { it.id }
                 else observations = observations.appended(repository.observationsPage(group, filter, next, PetPageSize)) { it.id }
             }
-        } catch (failure: Throwable) { if (failure !is CancellationException) error = true }
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            error = true
+            pageReady = true
+        }
     }
     // Suggested groups are computed off the main thread when the screen opens and as analysis advances.
     LaunchedEffect(summary.enabled, summary.revision, installed, refresh, analysis.running, identityProgress.processed / 100) {
@@ -237,8 +252,7 @@ internal fun PetIdentityScreen(
             }
         },
     )
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-    LazyVerticalGrid(columns = GridCells.Adaptive(160.dp), state = listState, modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("pet-identity-screen"), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = if (selectionCount > 0) 160.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (pageReady) LazyVerticalGrid(columns = GridCells.Adaptive(160.dp), state = listState, modifier = Modifier.weight(1f).fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("pet-identity-screen"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         fullItem { Text(stringResource(R.string.pet_explanation)) }
         if (error || analysis.failed) fullItem { Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) { Text(stringResource(R.string.pet_error), Modifier.padding(12.dp).testTag("pet-error")) } }
         if (busy || analysis.running) fullItem {
@@ -363,9 +377,8 @@ internal fun PetIdentityScreen(
         count = selectionCount.toLong(),
         onClear = clearSelection,
         actions = selectionActions,
-        modifier = Modifier.align(Alignment.BottomCenter),
+        modifier = Modifier.align(Alignment.CenterHorizontally),
     )
-    }
     }
     }
     if (removal) AlertDialog(modifier = Modifier.semantics { testTagsAsResourceId = true }, onDismissRequest = { removal = false }, title = { Text(stringResource(R.string.pet_remove)) }, text = { Text(stringResource(R.string.pet_remove_detail)) }, confirmButton = {

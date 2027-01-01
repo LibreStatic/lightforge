@@ -15,3 +15,23 @@ internal fun <T> PetPage<T>.appended(next: PetPage<T>, id: (T) -> String): PetPa
 /** True when the last visible item is within [distance] items of the end of a list of [total] items. */
 internal fun petNearEnd(lastVisible: Int, total: Int, distance: Int = PetPrefetchDistance): Boolean =
     total > 0 && lastVisible >= total - 1 - distance
+
+/** Rebuild the visible range before attaching the grid, keeping only its position in saved state. */
+internal suspend fun <T> loadPetPages(
+    firstVisible: Int,
+    id: (T) -> String,
+    load: suspend (String?) -> PetPage<T>,
+): PetPage<T> {
+    val first = load(null)
+    if (firstVisible == 0 || !petNearEnd(firstVisible, first.items.size)) return first
+    val items = first.items.toMutableList()
+    val seen = items.mapTo(HashSet(), id)
+    val cursors = mutableSetOf<String>()
+    var after = first.nextId
+    while (after != null && petNearEnd(firstVisible, items.size) && cursors.add(after)) {
+        val page = load(after)
+        page.items.filterTo(items) { seen.add(id(it)) }
+        after = page.nextId
+    }
+    return PetPage(items, after)
+}
