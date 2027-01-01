@@ -817,7 +817,7 @@ interface LibraryDao {
         """
         SELECT * FROM media_items
         WHERE isAccessible = 1 AND isTrashed = 1
-        ORDER BY timelineSortMillis DESC, mediaStoreId DESC, volumeName DESC
+        ORDER BY COALESCE(dateExpiresSeconds, 9223372036854775807) ASC, mediaStoreId ASC, volumeName ASC
         LIMIT :limit
         """,
     )
@@ -827,17 +827,18 @@ interface LibraryDao {
         """
         SELECT * FROM media_items
         WHERE isAccessible = 1 AND isTrashed = 1 AND (
-            timelineSortMillis < :afterSortMillis OR
-            (timelineSortMillis = :afterSortMillis AND mediaStoreId < :afterMediaStoreId) OR
-            (timelineSortMillis = :afterSortMillis AND mediaStoreId = :afterMediaStoreId
-                AND volumeName < :afterVolumeName)
+            COALESCE(dateExpiresSeconds, 9223372036854775807) > :afterExpiry OR
+            (COALESCE(dateExpiresSeconds, 9223372036854775807) = :afterExpiry
+                AND mediaStoreId > :afterMediaStoreId) OR
+            (COALESCE(dateExpiresSeconds, 9223372036854775807) = :afterExpiry
+                AND mediaStoreId = :afterMediaStoreId AND volumeName > :afterVolumeName)
         )
-        ORDER BY timelineSortMillis DESC, mediaStoreId DESC, volumeName DESC
+        ORDER BY COALESCE(dateExpiresSeconds, 9223372036854775807) ASC, mediaStoreId ASC, volumeName ASC
         LIMIT :limit
         """,
     )
     suspend fun trashPageAfter(
-        afterSortMillis: Long,
+        afterExpiry: Long,
         afterMediaStoreId: Long,
         afterVolumeName: String,
         limit: Int,

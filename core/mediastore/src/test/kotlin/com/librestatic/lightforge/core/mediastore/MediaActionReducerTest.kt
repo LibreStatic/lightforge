@@ -114,5 +114,21 @@ class MediaActionReducerTest {
         assertEquals(1_234L, snapshot.progress.completed)
     }
 
+    @Test
+    fun restoreKeepsTheFinalRequestWithinTheOriginalCountAndRetriesOnlyThatBatch() {
+        val start = MediaActionReducer.start(MediaAction.Trash(false), 501)
+        val first = MediaActionReducer.stage(start, (1L..500L).map(::target))
+        val remaining = MediaActionReducer.verified(first, 1, 500, 0, VerifiedDisposition.Completed)
+        val liveRows = listOf(target(501), target(502))
+        val last = MediaActionReducer.stage(remaining, liveRows.take(MediaActionReducer.nextPageLimit(remaining)))
+        val failed = MediaActionReducer.requestFailed(last, 2, "unavailable")
+        val retry = MediaActionReducer.retry(failed)
+        assertEquals(listOf(target(501)), (retry.phase as MediaActionPhase.AwaitingSystem).targets)
+        assertEquals(500L, retry.progress.accounted)
+        val done = MediaActionReducer.verified(retry, 3, 1, 0, VerifiedDisposition.Completed)
+        assertEquals(MediaActionPhase.Complete, done.phase)
+        assertEquals(501L, done.progress.completed)
+    }
+
     private fun target(id: Long) = MediaActionTarget(key(id), MediaKind.Image)
 }

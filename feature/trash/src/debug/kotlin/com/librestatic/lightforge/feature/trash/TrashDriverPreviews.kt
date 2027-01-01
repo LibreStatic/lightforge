@@ -71,3 +71,13 @@ private fun trashed(index: Int): TimelineMedia {
 
 @Composable
 fun TrashThreePreview() = TrashFrame(List(3) { trashed(it) })
+
+@Composable
+fun RestoreFailurePreview() {
+    val visible = remember { androidx.compose.runtime.mutableStateOf(true) }
+    LightforgeTheme {
+        if (visible.value) {
+            RestoreFailureDialog("Retry confirmation", onRetry = { visible.value = false }, onDismiss = { visible.value = false })
+        }
+    }
+}

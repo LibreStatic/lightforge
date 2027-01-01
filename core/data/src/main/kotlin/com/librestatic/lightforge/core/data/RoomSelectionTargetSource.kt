@@ -86,6 +86,8 @@ class RoomSelectionTargetSource(database: GalleryDatabase) {
             args += limit
             val direction = if (query.sort == MediaQuery.Sort.OldestFirst) "ASC" else "DESC"
             val order = when {
+                viewerOrder && query.trashedOnly ->
+                    "$TrashExpiryExpression ASC, m.mediaStoreId ASC, m.volumeName ASC"
                 viewerOrder -> {
                     val prefix = query.grouping.viewerGroupExpression()?.let { "$it $direction, " }.orEmpty()
                     "$prefix${query.viewerSortExpression()} $direction, m.mediaStoreId $direction, m.volumeName $direction"

@@ -3217,7 +3217,13 @@ internal fun ProductionGalleryApp(
                 )
             }
             actionState?.let { state ->
-                if (state.phase is MediaActionPhase.Cancelled) {
+                if (state.phase is MediaActionPhase.RequestFailed && state.progress.action == MediaAction.Trash(false)) {
+                    com.librestatic.lightforge.feature.trash.RestoreFailureDialog(
+                        retryLabel = stringResource(R.string.action_retry),
+                        onRetry = viewModel::retrySystemAction,
+                        onDismiss = viewModel::dismissCancelledSystemAction,
+                    )
+                } else if (state.phase is MediaActionPhase.Cancelled) {
                     GalleryExpressiveButton(
                         onClick = viewModel::retrySystemAction,
                         modifier = Modifier.then(controlsTopInset).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -3447,6 +3453,14 @@ internal fun ProductionGalleryApp(
                                         expanded = trashMenuExpanded,
                                         onDismissRequest = { trashMenuExpanded = false },
                                     ) {
+                                        GalleryMenuItem(
+                                            text = stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_restore_all),
+                                            icon = GalleryIcons.RestoreFromTrash,
+                                            onClick = {
+                                                trashMenuExpanded = false
+                                                viewModel.restoreAllTrash()
+                                            },
+                                        )
                                         GalleryMenuItem(
                                             text = stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_empty),
                                             icon = GalleryIcons.Trash,

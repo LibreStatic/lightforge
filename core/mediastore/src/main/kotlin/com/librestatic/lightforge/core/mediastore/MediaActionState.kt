@@ -62,6 +62,13 @@ object MediaActionReducer {
         nextRequestId = 1,
     )
 
+    /** A live query may grow while the user confirms a chunk. Never exceed the original count. */
+    fun nextPageLimit(snapshot: MediaActionSnapshot): Int {
+        require(snapshot.phase == MediaActionPhase.ReadyForChunk)
+        return (snapshot.progress.totalSelected - snapshot.progress.accounted)
+            .coerceAtMost(MaxChunkSize.toLong()).toInt()
+    }
+
     fun stage(snapshot: MediaActionSnapshot, targets: List<MediaActionTarget>): MediaActionSnapshot {
         validate(snapshot)
         require(snapshot.phase == MediaActionPhase.ReadyForChunk)

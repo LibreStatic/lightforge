@@ -3572,6 +3572,13 @@ class GalleryViewModel @Inject constructor(
         MediaAction.Delete,
     )
 
+    fun restoreAllTrash() = beginQueryAction(
+        SelectionSpec.queryAll(
+            MediaQuery(trashedOnly = true, archiveMode = MediaQuery.ArchiveMode.Include),
+        ),
+        MediaAction.Trash(false),
+    )
+
     fun openHighlight(highlight: GalleryHighlight) {
         mutableSelectedHighlight.value = highlight
     }
@@ -7853,7 +7860,10 @@ class GalleryViewModel @Inject constructor(
 
     /** A denied confirmation belongs to the surface that asked for it; leaving drops its retry. */
     fun dismissCancelledSystemAction() {
-        if (mutableSystemAction.value?.phase !is com.librestatic.lightforge.core.mediastore.MediaActionPhase.Cancelled) return
+        val state = mutableSystemAction.value ?: return
+        val failedRestore = state.progress.action == MediaAction.Trash(false) &&
+            state.phase is com.librestatic.lightforge.core.mediastore.MediaActionPhase.RequestFailed
+        if (!failedRestore && state.phase !is com.librestatic.lightforge.core.mediastore.MediaActionPhase.Cancelled) return
         if (pendingPathMove != null) viewModelScope.launch { finishPathMove() }
         finishActionCursors()
         currentSystemCoordinator = null
@@ -7862,7 +7872,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun retrySystemAction() {
-        currentSystemCoordinator?.let { coordinator ->
+        restoredSystemCoordinator()?.let { coordinator ->
             runCatching { coordinator.retryCurrent() }.getOrNull()?.let(mutableActionLaunches::tryEmit)
         }
     }
@@ -8429,23 +8439,33 @@ class GalleryViewModel @Inject constructor(
         val cursor = bulkCursor ?: return
         if (!systemCoordinatorReadyForChunk()) return
         val source = runtime.value?.selectionTargets ?: return
-        var after = cursor.afterExclusive
+        val coordinator = currentSystemCoordinator ?: return
+        val snapshot = coordinator.snapshot.value
+        val limit = MediaActionReducer.nextPageLimit(snapshot)
+        var current = cursor
         while (true) {
-            val page = source.page(cursor.selection.querySnapshot, after, 500)
+            val page = source.page(cursor.selection.querySnapshot, current.afterExclusive, limit)
+            if (coordinator !== currentSystemCoordinator || coordinator.snapshot.value !== snapshot || bulkCursor !== current) return
             if (page.isEmpty()) {
-                val coordinator = currentSystemCoordinator ?: return
                 val finished = MediaActionReducer.failUnresolvedRemainder(coordinator.snapshot.value)
                 currentSystemCoordinator = coordinator(finished)
                 finishActionCursors()
                 return
             }
-            after = page.last().key
-            bulkCursor = cursor.copy(afterExclusive = after).also { savedStateHandle[BulkStateKey] = it }
+            val next = current.copy(afterExclusive = page.last().key)
             val targets = page.filterNot { it.key in cursor.selection.exclusions }
             if (targets.isNotEmpty()) {
                 stageSystemChunk(targets)
+                // RequestFailed retains the targets for retry. A rejected stage owns no cursor.
+                if (coordinator === currentSystemCoordinator && coordinator.snapshot.value !== snapshot) {
+                    bulkCursor = next
+                    savedStateHandle[BulkStateKey] = next
+                }
                 return
             }
+            current = next
+            bulkCursor = next
+            savedStateHandle[BulkStateKey] = next
         }
     }
 

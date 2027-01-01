@@ -1,10 +1,12 @@
 package com.librestatic.lightforge.core.data
 
+import androidx.paging.PagingSource
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.MediaItemEntity
+import com.librestatic.lightforge.core.database.TrashPagingSource
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
@@ -32,6 +34,45 @@ class RoomViewerMediaSourceDeviceTest {
     }
 
     @After fun tearDown() = database.close()
+
+    @Test fun trashGridAndViewerAgreeAcrossTiesAndUnknownExpiries() = runBlocking {
+        val rows = listOf(300L, null, 100L, 100L, null).mapIndexed { index, expiry ->
+            media(index + 1L).copy(isTrashed = true, dateExpiresSeconds = expiry)
+        }
+        database.libraryDao().upsertMedia(rows + media(6))
+        val grid = TrashPagingSource(database)
+        val first = grid.load(PagingSource.LoadParams.Refresh(null, 1, false)) as PagingSource.LoadResult.Page
+        val second = grid.load(
+            PagingSource.LoadParams.Append(requireNotNull(first.nextKey), 3, false),
+        ) as PagingSource.LoadResult.Page
+        val third = grid.load(
+            PagingSource.LoadParams.Append(requireNotNull(second.nextKey), 3, false),
+        ) as PagingSource.LoadResult.Page
+        val expected = listOf(3L, 4L, 1L, 2L, 5L)
+        assertEquals(expected, (first.data + second.data + third.data).map { it.mediaStoreId })
+        assertEquals(null, third.nextKey)
+        val query = MediaQuery(trashedOnly = true, archiveMode = MediaQuery.ArchiveMode.Include)
+        val anchor = requireNotNull(RoomSelectionTargetSource(database).firstMedia(query))
+        assertEquals(expected.first(), anchor.key.mediaStoreId)
+        assertEquals(expected.take(3), source.all(query, anchor, maxItems = 3).map { it.key.mediaStoreId })
+        for (row in rows) {
+            val window = source.window(query, row.toTimelineMedia(), radius = 5)
+            assertEquals(expected, window.items.map { it.key.mediaStoreId })
+        }
+    }
+
+    @Test fun trashSelectionContinuesAfterTheFirstRestoredBatchLeavesTheQuery() = runBlocking {
+        val rows = (1L..501L).map { media(it).copy(isTrashed = true, dateExpiresSeconds = 502L - it) }
+        val dao = database.libraryDao()
+        dao.upsertMedia(rows + media(502))
+        val targets = RoomSelectionTargetSource(database)
+        val query = MediaQuery(trashedOnly = true, archiveMode = MediaQuery.ArchiveMode.Include)
+        val first = targets.page(query, null, 500)
+        assertEquals((1L..500L).toList(), first.map { it.key.mediaStoreId })
+        dao.upsertMedia(rows.take(500).map { it.copy(isTrashed = false) })
+        assertEquals(1L, targets.count(query))
+        assertEquals(listOf(501L), targets.page(query, first.last().key, 500).map { it.key.mediaStoreId })
+    }
 
     @Test fun timelineWindowKeepsSourceOrderAndSignalsBothBoundaries() = runBlocking {
         database.libraryDao().upsertMedia((1L..7L).map(::media))
