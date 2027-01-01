@@ -51,10 +51,15 @@
         <item quantity="many">Mover %1$d para a lixeira · %2$s</item>
         <item quantity="other">Mover %1$d para a lixeira · %2$s</item>
     </plurals>
+    <plurals name="cleanup_trash_shown_copies">
+        <item quantity="one">Mostrando %1$d de %2$d cópia</item>
+        <item quantity="many">Mostrando %1$d de %2$d cópias</item>
+        <item quantity="other">Mostrando %1$d de %2$d cópias</item>
+    </plurals>
     <string name="cleanup_keep_folder">Mantendo: %1$s</string>
     <string name="cleanup_keep_change_hint">Toque para manter esta cópia</string>
     <string name="cleanup_keep_selected">Cópia mantida, em %1$s</string>
     <string name="cleanup_copy_in_folder">Cópia em %1$s, toque para mantê-la</string>
     <string name="cleanup_folder_unknown">Pasta desconhecida</string>
-    <string name="cleanup_open_copy">Abrir esta cópia</string>
+    <string name="cleanup_open_copy">Abrir cópia em %1$s</string>
 </resources>

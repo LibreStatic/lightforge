@@ -51,10 +51,15 @@
         <item quantity="many">Sposta %1$d nel cestino · %2$s</item>
         <item quantity="other">Sposta %1$d nel cestino · %2$s</item>
     </plurals>
+    <plurals name="cleanup_trash_shown_copies">
+        <item quantity="one">Viene mostrata %1$d copia su %2$d</item>
+        <item quantity="many">Vengono mostrate %1$d copie su %2$d</item>
+        <item quantity="other">Vengono mostrate %1$d copie su %2$d</item>
+    </plurals>
     <string name="cleanup_keep_folder">Si mantiene: %1$s</string>
     <string name="cleanup_keep_change_hint">Tocca per mantenere questa copia</string>
     <string name="cleanup_keep_selected">Copia mantenuta, in %1$s</string>
     <string name="cleanup_copy_in_folder">Copia in %1$s, tocca per mantenerla</string>
     <string name="cleanup_folder_unknown">Cartella sconosciuta</string>
-    <string name="cleanup_open_copy">Apri questa copia</string>
+    <string name="cleanup_open_copy">Apri copia in %1$s</string>
 </resources>

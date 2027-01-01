@@ -44,10 +44,14 @@
         <item quantity="one">Move %1$d to trash · %2$s</item>
         <item quantity="other">Move %1$d to trash · %2$s</item>
     </plurals>
+    <plurals name="cleanup_trash_shown_copies">
+        <item quantity="one">Showing %1$d of %2$d copy</item>
+        <item quantity="other">Showing %1$d of %2$d copies</item>
+    </plurals>
     <string name="cleanup_keep_folder">Keeping: %1$s</string>
     <string name="cleanup_keep_change_hint">Tap to keep this copy</string>
     <string name="cleanup_keep_selected">Kept copy, in %1$s</string>
     <string name="cleanup_copy_in_folder">Copy in %1$s, tap to keep this copy</string>
     <string name="cleanup_folder_unknown">Unknown folder</string>
-    <string name="cleanup_open_copy">Open this copy</string>
+    <string name="cleanup_open_copy">Open copy in %1$s</string>
 </resources>

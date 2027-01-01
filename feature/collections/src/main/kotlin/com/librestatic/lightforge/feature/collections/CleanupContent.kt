@@ -3,6 +3,8 @@ package com.librestatic.lightforge.feature.collections
 import android.text.format.Formatter
 import com.librestatic.lightforge.core.designsystem.GalleryInlineEmpty
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -280,10 +282,24 @@ fun CleanupContent(
                 Text(pluralStringResource(R.plurals.cleanup_trash_title, pending.count.toInt(), pending.count, size(pending.bytes)))
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.cleanup_trash_body))
-                    // Show exactly which copies go, so the confirmation names the group it acts on.
-                    if (pending is CleanupTrashRequest.Copies) ThumbnailRow(pending.copies, thumbnailLoader, onOpen = null)
+                    // Show which copies go. Large groups preview only part of them, so say how many.
+                    if (pending is CleanupTrashRequest.Copies) {
+                        if (pending.count > pending.copies.size.toLong()) {
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.cleanup_trash_shown_copies,
+                                    pending.count.toInt(),
+                                    pending.copies.size,
+                                    pending.count,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        ThumbnailRow(pending.copies, thumbnailLoader, onOpen = null)
+                    }
                 }
             },
             confirmButton = {
@@ -379,7 +395,7 @@ private fun DuplicateThumbnailRow(
             val folder = group.memberFolders[key] ?: unknownFolder
             val description = if (kept) stringResource(R.string.cleanup_keep_selected, folder)
             else stringResource(R.string.cleanup_copy_in_folder, folder)
-            val openCopy = stringResource(R.string.cleanup_open_copy)
+            val openCopy = stringResource(R.string.cleanup_open_copy, folder)
             Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(
                     Modifier.size(96.dp).clip(MaterialTheme.shapes.medium)

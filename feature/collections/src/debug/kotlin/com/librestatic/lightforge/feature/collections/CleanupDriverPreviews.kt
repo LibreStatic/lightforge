@@ -47,6 +47,30 @@ fun CleanupPreview() = CleanupFrame(
     ),
 )
 
+/** A large duplicate group: 31 members in total, with the 30-item preview list. */
+@Preview
+@Composable
+fun CleanupLargeGroupPreview() = CleanupFrame(
+    CleanupUiState(
+        loading = false,
+        analysisEnabled = true,
+        duplicateGroups = listOf(
+            CleanupDuplicateGroupUi(
+                "beach", keys(1, 30), keep = key(1), memberCount = 31, recoverableBytes = 84_000_000,
+                memberFolders = keys(1, 30).mapIndexed { index, key ->
+                    key to when (index % 3) {
+                        0 -> "Camera"
+                        1 -> "WhatsApp Images"
+                        else -> "Download"
+                    }
+                }.toMap(),
+            ),
+        ),
+        duplicateGroupCount = 1,
+        duplicateBytes = 84_000_000,
+    ),
+)
+
 /** First visit: analysis is off, so the screen offers to enable it. */
 @Preview
 @Composable

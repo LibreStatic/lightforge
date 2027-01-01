@@ -51,10 +51,15 @@
         <item quantity="many">Mettre %1$d à la corbeille · %2$s</item>
         <item quantity="other">Mettre %1$d à la corbeille · %2$s</item>
     </plurals>
+    <plurals name="cleanup_trash_shown_copies">
+        <item quantity="one">Affichage de %1$d copie sur %2$d</item>
+        <item quantity="many">Affichage de %1$d copies sur %2$d</item>
+        <item quantity="other">Affichage de %1$d copies sur %2$d</item>
+    </plurals>
     <string name="cleanup_keep_folder">Conservé : %1$s</string>
     <string name="cleanup_keep_change_hint">Touchez pour conserver cette copie</string>
     <string name="cleanup_keep_selected">Copie conservée, dans %1$s</string>
     <string name="cleanup_copy_in_folder">Copie dans %1$s, touchez pour la conserver</string>
     <string name="cleanup_folder_unknown">Dossier inconnu</string>
-    <string name="cleanup_open_copy">Ouvrir cette copie</string>
+    <string name="cleanup_open_copy">Ouvrir la copie dans %1$s</string>
 </resources>

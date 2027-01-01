@@ -44,10 +44,14 @@
         <item quantity="one">%1$d in den Papierkorb verschieben · %2$s</item>
         <item quantity="other">%1$d in den Papierkorb verschieben · %2$s</item>
     </plurals>
+    <plurals name="cleanup_trash_shown_copies">
+        <item quantity="one">%1$d von %2$d Kopie wird angezeigt</item>
+        <item quantity="other">%1$d von %2$d Kopien werden angezeigt</item>
+    </plurals>
     <string name="cleanup_keep_folder">Behalten: %1$s</string>
     <string name="cleanup_keep_change_hint">Tippen, um diese Kopie zu behalten</string>
     <string name="cleanup_keep_selected">Behaltene Kopie, in %1$s</string>
     <string name="cleanup_copy_in_folder">Kopie in %1$s, tippen, um sie zu behalten</string>
     <string name="cleanup_folder_unknown">Unbekannter Ordner</string>
-    <string name="cleanup_open_copy">Diese Kopie öffnen</string>
+    <string name="cleanup_open_copy">Kopie in %1$s öffnen</string>
 </resources>
