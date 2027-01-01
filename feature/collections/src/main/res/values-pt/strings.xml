@@ -32,7 +32,7 @@
     <string name="collection_layout_collage">Colagem</string>
 <string name="collections_favorites">Favoritos</string><string name="collections_favorites_body">Fotos e vídeos que você marcou como favoritos</string>    <string name="updates_title">Atualizações</string>
     <string name="updates_empty">Nenhuma atividade local recente</string>
-    <string name="updates_local_body">Indexação, análise e ações permanecem neste dispositivo.</string>
+    <string name="updates_local_body">Seu histórico de atividades fica salvo neste dispositivo.</string>
     <string name="activity_analysis_complete">Análise local concluída</string>
     <string name="activity_analysis_failed">A análise local requer atenção</string>
     <plurals name="activity_archived">
@@ -75,4 +75,13 @@
         <item quantity="one">%d salvamento precisa da sua atenção</item>
         <item quantity="other">%d salvamentos precisam da sua atenção</item>
     </plurals>
+    <string name="updates_group_today">Hoje</string>
+    <string name="updates_group_yesterday">Ontem</string>
+    <string name="updates_group_this_week">Últimos 7 dias</string>
+    <string name="updates_group_earlier">Antes</string>
+    <string name="updates_action_archive">Ver arquivo</string>
+    <string name="updates_action_trash">Abrir lixeira</string>
+    <string name="updates_action_photos">Ver fotos</string>
+    <string name="updates_action_review">Revisar</string>
+    <string name="updates_action_settings">Abrir definições</string>
 </resources>

@@ -32,7 +32,7 @@
     <string name="collection_layout_collage">Collage</string>
 <string name="collections_favorites">Favoritos</string><string name="collections_favorites_body">Fotos y videos que marcaste como favoritos</string>    <string name="updates_title">Actualizaciones</string>
     <string name="updates_empty">No hay actividad local reciente</string>
-    <string name="updates_local_body">La indexación, el análisis y las acciones permanecen en este dispositivo.</string>
+    <string name="updates_local_body">Tu historial de actividad se guarda en este dispositivo.</string>
     <string name="activity_analysis_complete">Análisis local completado</string>
     <string name="activity_analysis_failed">El análisis local requiere atención</string>
     <plurals name="activity_archived">
@@ -75,4 +75,13 @@
         <item quantity="one">%d guardado necesita tu atención</item>
         <item quantity="other">%d guardados necesitan tu atención</item>
     </plurals>
+    <string name="updates_group_today">Hoy</string>
+    <string name="updates_group_yesterday">Ayer</string>
+    <string name="updates_group_this_week">Últimos 7 días</string>
+    <string name="updates_group_earlier">Antes</string>
+    <string name="updates_action_archive">Ver archivo</string>
+    <string name="updates_action_trash">Abrir papelera</string>
+    <string name="updates_action_photos">Ver fotos</string>
+    <string name="updates_action_review">Revisar</string>
+    <string name="updates_action_settings">Abrir ajustes</string>
 </resources>

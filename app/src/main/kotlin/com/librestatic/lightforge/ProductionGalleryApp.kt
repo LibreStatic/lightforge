@@ -166,7 +166,6 @@ import com.librestatic.lightforge.feature.collections.MomentUnavailableContent
 import com.librestatic.lightforge.feature.collections.MomentContent
 import com.librestatic.lightforge.feature.collections.PeopleContent
 import com.librestatic.lightforge.feature.collections.PeopleUiState
-import com.librestatic.lightforge.feature.collections.UpdatesContent
 import com.librestatic.lightforge.feature.collections.formatMomentDateRange
 import com.librestatic.lightforge.core.raw.DngCameraFramingReader
 import com.librestatic.lightforge.core.raw.isRawMimeOrName
@@ -1863,11 +1862,14 @@ internal fun ProductionGalleryApp(
                         )
                     }
                 }
-                SurfaceRoute.Updates -> UpdatesContent(
+                SurfaceRoute.Updates -> UpdatesRoute(
                     activityEvents,
                     showTitle = adaptiveInfo.navigationType == GalleryNavigationType.Rail,
                     interruptedSaves = interruptedSaves,
-                    onOpenInterruptedSaves = { route = SurfaceRoute.PublicationRecoveries },
+                    onNavigate = { target, toPhotosTab ->
+                        if (toPhotosTab) rootTab = RootTab.Photos
+                        route = target
+                    },
                 )
                 SurfaceRoute.DeviceFolders -> FolderExplorerHost(
                     viewModel = folderExplorer,
