@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -347,7 +346,8 @@ fun CollectionsContent(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val columns = collectionGridColumns(maxWidth)
                 val visibleIds = ordered.filter { it !in hiddenCollections && it in available }
-                val memoriesSeeAll = "memories" in visibleIds && "all-memories" in visibleIds &&
+                // The shortcut is optional. The section still needs a route beyond its limited summaries.
+                val memoriesSeeAll = "memories" in visibleIds &&
                     sectionSeeAllVisible(momentCards.size, CollectionPreviewLimit, onAllMemoriesClick != null)
                 // Keep the shortcut whenever the Memories header has no action.
                 val shortcuts = visibleIds.mapNotNull { id ->
@@ -647,7 +647,7 @@ internal fun CollectionTile(
             }
         }
     val image = bitmap
-    BoxWithConstraints(
+    Box(
         modifier.aspectRatio(1f)
             .clip(if (dense) MaterialTheme.shapes.medium else MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -671,15 +671,24 @@ internal fun CollectionTile(
                     ),
                 ),
             )
-        } else if (card.icon != null && maxWidth >= 112.dp * LocalDensity.current.fontScale) {
-            GalleryShapeIllustration(
-                card.icon,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
-                size = maxWidth * 0.46f,
-                backdrop = MaterialTheme.colorScheme.surfaceContainerHigh,
-            )
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(if (dense) 8.dp else 12.dp)) {
+        Column(
+            Modifier.fillMaxSize().padding(if (dense) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            if (image == null && card.icon != null) {
+                // Measure the labels first and use only the space left above them.
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    val size = minOf(maxHeight, maxWidth * 0.55f)
+                    if (size >= 24.dp) {
+                        GalleryShapeIllustration(
+                            card.icon,
+                            size = size,
+                            backdrop = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                    }
+                }
+            }
             Text(
                 card.title,
                 style = if (dense) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,

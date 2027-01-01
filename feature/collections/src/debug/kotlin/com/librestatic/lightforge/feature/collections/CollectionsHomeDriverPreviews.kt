@@ -89,6 +89,12 @@ private fun moments(count: Int) =
 @Composable
 fun CollectionsHomePreview() = CollectionsHomeFixture(albums = 9, folders = 9, memories = 8)
 
+/** The section still opens the full browser when its independent shortcut is hidden. */
+@Preview
+@Composable
+fun CollectionsHiddenShortcutPreview() =
+    CollectionsHomeFixture(albums = 0, folders = 0, memories = 20, hideShortcut = true)
+
 /** Few albums, folders and no memories: no section reaches the preview limit, so none shows "See all". */
 @Preview
 @Composable
@@ -105,7 +111,7 @@ fun AllAlbumsPreview() {
 }
 
 @Composable
-private fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true) {
+private fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pets: Boolean = true, hideShortcut: Boolean = false) {
     val physical = remember { flowOf(PagingData.from(physicalAlbums(folders), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     val virtual = remember { flowOf(PagingData.from(virtualAlbums(albums), sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
     val showAlbums = remember { mutableStateOf(false) }
@@ -121,6 +127,7 @@ private fun CollectionsHomeFixture(albums: Int, folders: Int, memories: Int, pet
                 trashCount = 14,
                 archiveCount = 230,
                 momentSummaries = moments(memories),
+                hiddenCollections = if (hideShortcut) setOf("all-memories") else emptySet(),
                 onMomentClick = {},
                 onAlbumClick = {},
                 onCreateAlbum = {},
