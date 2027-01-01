@@ -93,3 +93,6 @@ fun SearchErrorPreview() = SearchFrame(query = "dogs", error = true)
 @Preview
 @Composable
 fun SearchPartialIndexPreview() = SearchFrame(query = "dogs", hits = hits(9), partialIndex = true)
+
+@Composable
+fun SearchAppendingPreview() = SearchFrame(query = "dogs", hits = hits(1), loading = true, terminal = false)

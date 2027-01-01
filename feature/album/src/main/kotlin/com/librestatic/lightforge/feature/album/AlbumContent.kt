@@ -19,12 +19,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.LazyRow
@@ -63,7 +61,10 @@ import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.database.AlbumMediaFilter
 import com.librestatic.lightforge.core.database.AlbumSort
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
-import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
+import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
+import com.librestatic.lightforge.core.designsystem.mediaGridLayout
+import com.librestatic.lightforge.core.designsystem.mediaGridRowWidth
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.MediaSelectionOverlay
@@ -196,20 +197,18 @@ fun AlbumContent(
             }
         } else {
             val gridState = rememberLazyGridState()
-            val gap = GalleryGridMetrics.Gap
-            val columns = GalleryGridMetrics.adaptiveColumns(maxWidth)
-            val thumbnailSizePx = with(LocalDensity.current) {
-                ((maxWidth - gap * (columns - 1)) / columns).roundToPx()
-            }.coerceAtLeast(1)
+            val layout = mediaGridLayout(maxWidth, itemCount = items.itemCount)
+            val columns = layout.columns
+            val thumbnailSizePx = layout.cellSizePx(LocalDensity.current.density)
             // The header is the grid's first, full-width item: it scrolls away with the photos
             // instead of pinning them below a tall block (landscape phones showed a single row).
             val headerItems = 1
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
+            AdaptiveMediaGrid(
+                modifier = Modifier.fillMaxSize(),
                 state = gridState,
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                verticalArrangement = Arrangement.spacedBy(gap),
-                modifier = Modifier.fillMaxSize().testTag("album-grid").then(
+                layout = layout,
+                bottomPadding = galleryBottomContentPadding(),
+                gridModifier = Modifier.testTag("album-grid").then(
                     if (picking || coverWorking) Modifier else Modifier.lazyGridDragSelection(
                         state = gridState,
                         itemAtIndex = { index -> items.itemSnapshotList.getOrNull(index - headerItems) },
@@ -219,7 +218,9 @@ fun AlbumContent(
                     ),
                 ),
             ) {
-                item(key = "album-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header() }
+                item(key = "album-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    Box(Modifier.mediaGridRowWidth(maxWidth, layout)) { header() }
+                }
                 items(items.itemCount, key = { index ->
                     items.itemSnapshotList.getOrNull(index)?.key?.let { "${it.volumeName}:${it.mediaStoreId}" } ?: "pending:$index"
                 }, contentType = { "media" }) { index ->

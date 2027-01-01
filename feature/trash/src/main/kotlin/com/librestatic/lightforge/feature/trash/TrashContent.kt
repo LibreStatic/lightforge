@@ -8,15 +8,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,11 +41,13 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
-import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
+import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
+import com.librestatic.lightforge.core.designsystem.galleryBottomContentPadding
+import com.librestatic.lightforge.core.designsystem.mediaGridLayout
+import com.librestatic.lightforge.core.designsystem.mediaGridRowWidth
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
@@ -93,20 +92,15 @@ fun TrashContent(
         }
         else -> BoxWithConstraints(modifier.fillMaxSize()) {
             val gridState = rememberLazyGridState()
-            // One left edge for the notice and the tiles, inset from the window edge.
-            val gutter = GallerySpacing.Lg
-            val gridWidth = maxWidth - gutter * 2
-            val columns = trashColumns(gridWidth, items.itemCount)
-            val thumbnailSizePx = with(LocalDensity.current) {
-                ((gridWidth - GalleryGridMetrics.Gap * (columns - 1)) / columns).roundToPx()
-            }.coerceAtLeast(1)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
+            val layout = mediaGridLayout(maxWidth, itemCount = items.itemCount)
+            val columns = layout.columns
+            val thumbnailSizePx = layout.cellSizePx(LocalDensity.current.density)
+            AdaptiveMediaGrid(
+                modifier = Modifier.fillMaxSize(),
                 state = gridState,
-                horizontalArrangement = Arrangement.spacedBy(GalleryGridMetrics.Gap),
-                verticalArrangement = Arrangement.spacedBy(GalleryGridMetrics.Gap),
-                contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 96.dp),
-                modifier = Modifier.fillMaxSize().testTag("trash_grid").lazyGridDragSelection(
+                layout = layout,
+                bottomPadding = galleryBottomContentPadding(96.dp),
+                gridModifier = Modifier.testTag("trash_grid").lazyGridDragSelection(
                     state = gridState,
                     itemAtIndex = { index -> if (index <= 0) null else items.itemSnapshotList.getOrNull(index - 1) },
                     itemKey = { it.key },
@@ -118,7 +112,13 @@ fun TrashContent(
                 ),
             ) {
                 item(key = "trash-info", span = { GridItemSpan(maxLineSpan) }) {
-                    TrashInfoBanner(Modifier.padding(vertical = GallerySpacing.Md))
+                    // A sparse grid has fewer columns than fit, so the notice is laid out at the
+                    // full grid width instead of the width of one large tile.
+                    TrashInfoBanner(
+                        Modifier
+                            .mediaGridRowWidth(maxWidth, layout)
+                            .padding(vertical = GallerySpacing.Md),
+                    )
                 }
                 items(
                     count = items.itemCount,
@@ -232,19 +232,6 @@ private fun TrashCell(
         MediaSelectionOverlay(selected)
     }
 }
-
-/**
- * Adaptive columns, except that a nearly empty trash uses larger tiles: one small tile alone in a
- * wide window reads as a failed load.
- */
-private fun trashColumns(gridWidth: Dp, itemCount: Int): Int {
-    val adaptive = GalleryGridMetrics.adaptiveColumns(gridWidth)
-    if (itemCount !in 1..SparseTrashItems) return adaptive
-    return (gridWidth / SparseTrashTileWidth).toInt().coerceIn(2, adaptive.coerceAtLeast(2))
-}
-
-private const val SparseTrashItems = 3
-private val SparseTrashTileWidth = 220.dp
 
 /** "3 days left" on the tile, so the retention deadline is visible without opening each item. */
 @Composable

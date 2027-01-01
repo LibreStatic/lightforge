@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -11,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -132,11 +135,18 @@ fun mediaGridLayout(
     )
 }
 
+/** Let a full-span item use both margins even when sparse tiles occupy only part of the pane. */
+fun Modifier.mediaGridRowWidth(paneWidth: Dp, layout: MediaGridLayout): Modifier =
+    wrapContentWidth(Alignment.Start, unbounded = true)
+        .width((paneWidth - layout.startPadding * 2).coerceAtLeast(0.dp))
+
 /**
  * A lazy grid of square media cells sized by [mediaGridLayout]. The grid measures its own width,
  * so it adapts to panes, rails and side panels as well as to the window.
  *
  * @param itemCount pass the total for a small, fully known list to enable the sparse variant.
+ * @param layout a layout the caller already computed with [mediaGridLayout] for this grid's width,
+ *   for screens that need the column count and cell size outside the grid (thumbnail prefetch).
  * @param content receives the computed layout (columns, cell size, decode size) so items and
  *   headers (`GridItemSpan(maxLineSpan)`) can use it.
  */
@@ -149,23 +159,26 @@ fun AdaptiveMediaGrid(
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = galleryBottomContentPadding(),
     gridModifier: Modifier = Modifier,
+    layout: MediaGridLayout? = null,
+    edgePadding: Dp? = null,
     content: LazyGridScope.(MediaGridLayout) -> Unit,
 ) {
     BoxWithConstraints(modifier) {
-        val layout = mediaGridLayout(
+        val gridLayout = layout ?: mediaGridLayout(
             availableWidth = maxWidth,
             minCellSize = minCellSize ?: AdaptiveMediaGridDefaults.minCellSize(maxWidth),
             itemCount = itemCount,
+            edgePadding = edgePadding ?: AdaptiveMediaGridDefaults.edgePadding(maxWidth),
         )
         LazyVerticalGrid(
-            columns = GridCells.Fixed(layout.columns),
+            columns = GridCells.Fixed(gridLayout.columns),
             state = state,
-            contentPadding = layout.contentPadding(top = topPadding, bottom = bottomPadding),
-            horizontalArrangement = Arrangement.spacedBy(layout.gap),
-            verticalArrangement = Arrangement.spacedBy(layout.gap),
+            contentPadding = gridLayout.contentPadding(top = topPadding, bottom = bottomPadding),
+            horizontalArrangement = Arrangement.spacedBy(gridLayout.gap),
+            verticalArrangement = Arrangement.spacedBy(gridLayout.gap),
             modifier = Modifier.fillMaxSize().then(gridModifier),
         ) {
-            content(layout)
+            content(gridLayout)
         }
     }
 }

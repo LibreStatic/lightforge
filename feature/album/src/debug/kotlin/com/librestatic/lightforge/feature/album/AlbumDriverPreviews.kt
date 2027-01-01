@@ -130,3 +130,6 @@ private fun media(index: Int) = TimelineMedia(
     isFavorite = index == 4,
     displayName = "IMG_$index.jpg",
 )
+
+@Composable
+fun AlbumSinglePreview() = AlbumFrame(albums[0].copy(itemCount = 1), panelOpen = false)
