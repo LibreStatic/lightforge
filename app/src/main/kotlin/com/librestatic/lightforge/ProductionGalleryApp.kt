@@ -166,7 +166,6 @@ import com.librestatic.lightforge.feature.collections.MomentUnavailableContent
 import com.librestatic.lightforge.feature.collections.MomentContent
 import com.librestatic.lightforge.feature.collections.PeopleContent
 import com.librestatic.lightforge.feature.collections.PeopleUiState
-import com.librestatic.lightforge.feature.collections.UpdatesContent
 import com.librestatic.lightforge.feature.collections.formatMomentDateRange
 import com.librestatic.lightforge.core.raw.DngCameraFramingReader
 import com.librestatic.lightforge.core.raw.isRawMimeOrName
@@ -694,6 +693,11 @@ internal fun ProductionGalleryApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var route by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
+    var updatesDestination by rememberSaveable { mutableStateOf<SurfaceRoute?>(null) }
+    fun leaveActivityDestination() {
+        route = updatesBackRoute(route, updatesDestination)
+        updatesDestination = null
+    }
     val interruptedSaves by rememberInterruptedSaves(
         when (route) {
             SurfaceRoute.Updates, SurfaceRoute.PublicationRecoveries, SurfaceRoute.CreationGif,
@@ -1336,7 +1340,7 @@ internal fun ProductionGalleryApp(
             route == SurfaceRoute.MemoryVideo -> closeMemoryVideo()
             route == SurfaceRoute.MomentParticipants -> route = SurfaceRoute.Moment
             route == SurfaceRoute.About -> route = SurfaceRoute.Settings
-            else -> route = SurfaceRoute.Root
+            else -> leaveActivityDestination()
         }
     }
 
@@ -1863,11 +1867,15 @@ internal fun ProductionGalleryApp(
                         )
                     }
                 }
-                SurfaceRoute.Updates -> UpdatesContent(
+                SurfaceRoute.Updates -> UpdatesRoute(
                     activityEvents,
                     showTitle = adaptiveInfo.navigationType == GalleryNavigationType.Rail,
                     interruptedSaves = interruptedSaves,
-                    onOpenInterruptedSaves = { route = SurfaceRoute.PublicationRecoveries },
+                    onNavigate = { target, toPhotosTab ->
+                        updatesDestination = target.takeUnless { toPhotosTab || it == SurfaceRoute.PublicationRecoveries }
+                        if (toPhotosTab) rootTab = RootTab.Photos
+                        route = target
+                    },
                 )
                 SurfaceRoute.DeviceFolders -> FolderExplorerHost(
                     viewModel = folderExplorer,
@@ -2603,7 +2611,7 @@ internal fun ProductionGalleryApp(
                         onOfflinePlaces = ::openOfflinePlaces,
                         onImportSettings = { importSettingsLauncher.launch("application/json") },
                         onResetSettings = { confirmResetSettings = true },
-                        onBack = { route = SurfaceRoute.Root },
+                        onBack = { leaveActivityDestination() },
                         peopleAnalysisEnabled = localAnalysisSwitches.isActive(com.librestatic.lightforge.core.ml.LocalAnalysisFeature.People),
                         contentAnalysisEnabled = localAnalysisSwitches.isActive(com.librestatic.lightforge.core.ml.LocalAnalysisFeature.Content),
                         localAnalysisEnabled = localAnalysisSwitches.master,
@@ -2810,7 +2818,7 @@ internal fun ProductionGalleryApp(
                     com.librestatic.lightforge.feature.collections.CleanupContent(
                         state = cleanup,
                         thumbnailLoader = thumbnails,
-                        onBack = { route = SurfaceRoute.Root },
+                        onBack = { leaveActivityDestination() },
                         onEnableAnalysis = { viewModel.setCleanupAnalysisEnabled(true) },
                         onOpen = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
                         onChooseKeep = viewModel::setCleanupKeep,
@@ -3302,6 +3310,7 @@ internal fun ProductionGalleryApp(
             )
         }
         fun selectRoot(destination: RootTab) {
+            updatesDestination = null
             viewModel.clearSelection()
             archiveSelectionMode = false
             trashSelectionMode = false
@@ -3409,7 +3418,7 @@ internal fun ProductionGalleryApp(
                         onBack = {
                             archiveSelectionMode = false
                             viewModel.clearSelection()
-                            route = SurfaceRoute.Root
+                            leaveActivityDestination()
                         },
                         navigationContentDescription = stringResource(R.string.nav_back),
                         actions = {
@@ -3439,7 +3448,7 @@ internal fun ProductionGalleryApp(
                         onBack = {
                             trashSelectionMode = false
                             viewModel.clearSelection()
-                            route = SurfaceRoute.Root
+                            leaveActivityDestination()
                         },
                         navigationContentDescription = stringResource(R.string.nav_back),
                         actions = {
@@ -3549,6 +3558,7 @@ internal fun ProductionGalleryApp(
                                 viewModel.clearSelection()
                                 archiveSelectionMode = false
                                 trashSelectionMode = false
+                                updatesDestination = null
                                 route = destination
                             },
                         )
