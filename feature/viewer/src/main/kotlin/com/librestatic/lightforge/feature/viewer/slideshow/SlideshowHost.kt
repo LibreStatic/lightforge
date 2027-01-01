@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,8 +36,13 @@ import com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip
 import kotlinx.coroutines.flow.Flow
 import kotlin.random.Random
 
-/** Last item shown, kept outside composition state so rebuilding the plan does not recompose. */
-private class ShownTracker(var id: String?)
+/** In-memory playback position, without references to an activity, player or bitmap. */
+class SlideshowProgress(internal val startId: String?) {
+    internal val seed = Random.nextLong()
+    internal var id = startId
+    internal var paused = false
+    internal var controlsVisible = false
+}
 
 /**
  * Runs a slideshow over [items] full screen: builds the plan from [settings], loads each photo with
@@ -54,7 +58,7 @@ private class ShownTracker(var id: String?)
 @Composable
 fun SlideshowHost(
     items: List<SlideshowItem>,
-    startId: String?,
+    progress: SlideshowProgress,
     settings: SlideshowSettings,
     startVideosMuted: Boolean,
     loadPhoto: (Uri) -> Flow<PhotoLoadState>,
@@ -67,8 +71,6 @@ fun SlideshowHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val seed = rememberSaveable { Random.nextLong() }
-    val tracker = remember { ShownTracker(startId) }
     val byId = remember(items) { items.associateBy { it.id } }
     val plan = remember(items, settings.shuffle, settings.includeVideos, settings.repeat) {
         SlideshowPlan(
@@ -76,12 +78,16 @@ fun SlideshowHost(
             shuffle = settings.shuffle,
             includeVideos = settings.includeVideos,
             repeat = settings.repeat,
-            seed = seed,
-            startId = tracker.id,
+            seed = progress.seed,
+            startId = progress.startId,
+            resumeId = progress.id,
         )
     }
     val controller = remember(plan) {
-        SlideshowController(plan, scope, settings.intervalSeconds * 1_000L)
+        SlideshowController(plan, scope, settings.intervalSeconds * 1_000L, initiallyPaused = progress.paused).apply {
+            setControlsVisible(progress.controlsVisible)
+            setSuspended(suspended)
+        }
     }
     DisposableEffect(controller) { onDispose { controller.close() } }
     val state by controller.state.collectAsState()
@@ -89,7 +95,7 @@ fun SlideshowHost(
         controller.setIntervalMillis(settings.intervalSeconds * 1_000L)
     }
 
-    fun exit() = onExit(controller.lastShownId ?: tracker.id)
+    fun exit() = onExit(controller.lastShownId ?: progress.id)
     BackHandler { exit() }
     LaunchedEffect(plan) { if (plan.isEmpty) onExit(null) }
     LaunchedEffect(state.finished) { if (state.finished) exit() }
@@ -110,7 +116,7 @@ fun SlideshowHost(
             controller.onItemFailed()
             return@LaunchedEffect
         }
-        tracker.id = entry.id
+        progress.id = entry.id
         val generation = controller.state.value.generation
         if (entry.isVideo && video != null) {
             video.select(item.uri, autoplay = !controller.state.value.paused, startMuted = startVideosMuted)
@@ -142,28 +148,23 @@ fun SlideshowHost(
         if (controller.currentEntry?.isVideo != true || videoState !is VideoViewerState.Ready) return@LaunchedEffect
         if (state.paused) video?.pause() else video?.play()
     }
-    var pausedBySuspend by remember(controller) { mutableStateOf(false) }
-    LaunchedEffect(suspended, controller) {
-        if (suspended) {
-            if (!controller.state.value.paused) {
-                controller.pause()
-                pausedBySuspend = true
-            }
-        } else if (pausedBySuspend) {
-            pausedBySuspend = false
-            controller.resume()
-        }
-    }
+    LaunchedEffect(suspended, controller) { controller.setSuspended(suspended) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, controller, video) {
+        val lifecycle = lifecycleOwner.lifecycle
+        controller.setBackgrounded(!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                controller.pause()
-                video?.onBackground()
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    controller.setBackgrounded(true)
+                    video?.onBackground()
+                }
+                Lifecycle.Event.ON_START -> controller.setBackgrounded(false)
+                else -> Unit
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(slide, video) { onShown(slide, video) }
     DisposableEffect(Unit) { onDispose { onShown(null, null) } }
@@ -185,8 +186,14 @@ fun SlideshowHost(
         paused = state.paused,
         controlsVisible = state.controlsVisible,
         positionLabel = if (plan.size > 1) "${state.index + 1} / ${plan.size}" else null,
-        onToggleControls = controller::toggleControls,
-        onTogglePause = controller::togglePause,
+        onToggleControls = {
+            controller.toggleControls()
+            progress.controlsVisible = controller.state.value.controlsVisible
+        },
+        onTogglePause = {
+            controller.togglePause()
+            progress.paused = controller.manuallyPaused
+        },
         onPrevious = controller::previous,
         onNext = controller::next,
         onOptions = onOptions,

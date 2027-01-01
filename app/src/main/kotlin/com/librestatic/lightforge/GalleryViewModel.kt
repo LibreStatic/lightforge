@@ -910,6 +910,7 @@ class GalleryViewModel @Inject constructor(
     val currentMedia = mutableCurrentMedia.asStateFlow()
     private val mutableViewerState = MutableStateFlow(ViewerUiState())
     val viewerState = mutableViewerState.asStateFlow()
+    internal val slideshowSession = MutableStateFlow<SlideshowSession?>(null)
     private var viewerQuery = MediaQuery()
     private var viewerWindowJob: Job? = null
     private val mutableSelectedAlbum = MutableStateFlow<AlbumSummary?>(null)

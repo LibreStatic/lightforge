@@ -222,7 +222,8 @@ private val selectionGridRoutes = setOf(
 )
 internal fun retainsPhotosViewerWindow(
     requested: Boolean, route: SurfaceRoute, fromPhotos: Boolean, external: Boolean,
-): Boolean = requested && fromPhotos && !external &&
+    slideshowActive: Boolean = false,
+): Boolean = requested && fromPhotos && !external && !slideshowActive &&
     route in setOf(SurfaceRoute.Viewer, SurfaceRoute.PhotoEditor, SurfaceRoute.VideoEditor, SurfaceRoute.MotionPhoto)
 private data class PrivateImportProgress(val completed: Int, val total: Int)
 private data class PrivateImportOutcome(val successful: List<TimelineMedia>, val total: Int)
@@ -587,7 +588,7 @@ internal fun ProductionGalleryApp(
     var lockPromptActive by remember { mutableStateOf(false) }
     var backgroundedAt by rememberSaveable { mutableStateOf(0L) }
     var sessionVideoMuted by remember { mutableStateOf<Boolean?>(null) }
-    var slideshowSource by remember { mutableStateOf<SlideshowSource?>(null) }
+    val slideshowSession by viewModel.slideshowSession.collectAsState()
     val advancedStorageStatus = remember(context) {
         EntryPointAccessors.fromApplication(context.applicationContext, AdvancedStorageEntryPoint::class.java).status()
     }
@@ -1977,7 +1978,7 @@ internal fun ProductionGalleryApp(
                             coverFailed = albumCoverFailed,
                             coverRevision = albumCoverRevision,
                             showHeader = false,
-                            onSlideshow = { slideshowSource = SlideshowSource.Album(album, filter, sort) },
+                            onSlideshow = { viewModel.slideshowSession.value = SlideshowSession(SlideshowSource.Album(album, filter, sort)) },
                             modifier = contentModifier,
                         )
                         }
@@ -1985,7 +1986,7 @@ internal fun ProductionGalleryApp(
                     }
                 }
                 // The slideshow covers the viewer; the viewer stays out of composition so nothing plays behind it.
-                SurfaceRoute.Viewer -> if (slideshowSource != null) Unit else external?.let { externalMedia ->
+                SurfaceRoute.Viewer -> if (slideshowSession != null) Unit else external?.let { externalMedia ->
                     ExternalViewer(
                         media = externalMedia,
                         photo = externalPhoto,
@@ -2034,7 +2035,7 @@ internal fun ProductionGalleryApp(
                             privatePendingImport = media
                             route = SurfaceRoute.PrivateAlbum
                         },
-                        onSlideshow = { slideshowSource = SlideshowSource.Viewer(media, viewerState.items) },
+                        onSlideshow = { viewModel.slideshowSession.value = SlideshowSession(SlideshowSource.Viewer(media, viewerState.items)) },
                     )
                 } ?: PublicMediaRecoveryContent(
                     title = stringResource(R.string.external_unavailable),
@@ -2994,7 +2995,7 @@ internal fun ProductionGalleryApp(
                                 } else viewModel.selectAllTimeline()
                             },
                             onFavorite = viewModel::toggleSelectionFavorite,
-                            onSlideshow = { slideshowSource = SlideshowSource.Selection },
+                            onSlideshow = { viewModel.slideshowSession.value = SlideshowSession(SlideshowSource.Selection) },
                             onTrash = { runDestructive { viewModel.beginSelectionSystemAction(MediaAction.Trash(true)) } },
                             onDelete = { runDestructive { viewModel.beginSelectionSystemAction(MediaAction.Delete) } },
                             onAddToAlbum = { showAddToAlbum = true },
@@ -3231,6 +3232,7 @@ internal fun ProductionGalleryApp(
         val accessibleViewerWindow = retainsPhotosViewerWindow(
             photosViewerUsesWindow, renderedRoute,
             viewerReturnDestination == ViewerReturnDestination.Root(RootTab.Photos), external != null,
+            slideshowActive = slideshowSession != null,
         )
         val scaffoldRoute = if (accessibleViewerWindow) SurfaceRoute.Root else renderedRoute
         // On rail layouts Settings sits beside the navigation rail, so the scaffold owns the status
@@ -3644,13 +3646,13 @@ internal fun ProductionGalleryApp(
                 }
             }
         }
-        slideshowSource?.let { active ->
+        slideshowSession?.let { active ->
             SlideshowOverlay(
-                source = active,
+                session = active,
                 viewModel = viewModel,
                 adaptiveInfo = adaptiveInfo,
                 thumbnailLoader = thumbnails,
-                onExit = { slideshowSource = null },
+                onExit = { viewModel.slideshowSession.compareAndSet(active, null) },
             )
         }
     }

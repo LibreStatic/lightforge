@@ -18,8 +18,12 @@ class SlideshowControllerTest {
         SlideshowEntry("p2", false),
     )
 
-    private fun TestScope.controller(repeat: Boolean = true, interval: Long = 5_000L, items: List<SlideshowEntry> = entries) =
-        SlideshowController(SlideshowPlan(items, false, true, repeat), this, interval)
+    private fun TestScope.controller(
+        repeat: Boolean = true,
+        interval: Long = 5_000L,
+        items: List<SlideshowEntry> = entries,
+        initiallyPaused: Boolean = false,
+    ) = SlideshowController(SlideshowPlan(items, false, true, repeat), this, interval, initiallyPaused)
 
     @Test
     fun aPhotoAdvancesAfterTheIntervalOnceItIsShown() = runTest {
@@ -84,6 +88,196 @@ class SlideshowControllerTest {
         runCurrent()
         assertEquals(1, controller.state.value.index)
         assertFalse(controller.state.value.paused)
+        controller.close()
+    }
+
+    @Test
+    fun backgroundPausesTheClockAndRestartsTheIntervalWhenItReturns() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        advanceTimeBy(3_000L)
+        controller.setBackgrounded(true)
+        assertTrue(controller.state.value.paused)
+        assertFalse(controller.manuallyPaused)
+        advanceTimeBy(60_000L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        controller.setBackgrounded(false)
+        assertFalse(controller.state.value.paused)
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        advanceTimeBy(2L)
+        runCurrent()
+        assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun optionsPauseAndBackgroundStayPausedUntilBothEnd() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        controller.setBackgrounded(true)
+        controller.setSuspended(true)
+        controller.setBackgrounded(false)
+        assertTrue(controller.state.value.paused)
+        assertFalse(controller.manuallyPaused)
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        controller.setSuspended(false)
+        assertFalse(controller.state.value.paused)
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        advanceTimeBy(2L)
+        runCurrent()
+        assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun suspendedAndBackgroundAreClearedInEitherOrder() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        controller.setSuspended(true)
+        controller.setBackgrounded(true)
+        controller.setSuspended(false)
+        assertTrue(controller.state.value.paused)
+        controller.setBackgrounded(false)
+        assertFalse(controller.state.value.paused)
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        advanceTimeBy(2L)
+        runCurrent()
+        assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun manualPauseSurvivesBackgroundAndSuspension() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        controller.pause()
+        controller.setBackgrounded(true)
+        controller.setSuspended(true)
+        controller.setBackgrounded(false)
+        controller.setSuspended(false)
+        assertTrue(controller.manuallyPaused)
+        assertTrue(controller.state.value.paused)
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        controller.setBackgrounded(true)
+        controller.resume()
+        assertFalse(controller.manuallyPaused)
+        assertTrue(controller.state.value.paused)
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        controller.setBackgrounded(false)
+        assertFalse(controller.state.value.paused)
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        advanceTimeBy(2L)
+        runCurrent()
+        assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun closingOptionsKeepsAManualPause() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        controller.setSuspended(true)
+        controller.pause()
+        controller.setSuspended(false)
+        assertTrue(controller.manuallyPaused)
+        assertTrue(controller.state.value.paused)
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        controller.resume()
+        assertFalse(controller.state.value.paused)
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        advanceTimeBy(2L)
+        runCurrent()
+        assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun togglePauseOnlyChangesTheManualIntent() = runTest {
+        val controller = controller()
+        controller.setBackgrounded(true)
+        assertTrue(controller.state.value.paused)
+        controller.togglePause()
+        assertTrue(controller.manuallyPaused)
+        assertTrue(controller.state.value.paused)
+        controller.togglePause()
+        assertFalse(controller.manuallyPaused)
+        assertTrue(controller.state.value.paused)
+        controller.setBackgrounded(false)
+        assertFalse(controller.state.value.paused)
+    }
+
+    @Test
+    fun initiallyPausedRestoresTheManualIntent() = runTest {
+        val controller = controller(initiallyPaused = true)
+        assertTrue(controller.manuallyPaused)
+        assertTrue(controller.state.value.paused)
+        controller.onItemReady()
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        controller.setBackgrounded(true)
+        controller.setBackgrounded(false)
+        assertTrue(controller.manuallyPaused)
+        assertTrue(controller.state.value.paused)
+        controller.resume()
+        assertFalse(controller.manuallyPaused)
+        assertFalse(controller.state.value.paused)
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(0, controller.state.value.index)
+        advanceTimeBy(2L)
+        runCurrent()
+        assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun unchangedEffectivePauseDoesNotRestartTheTimer() = runTest {
+        val controller = controller()
+        controller.onItemReady()
+        advanceTimeBy(4_000L)
+        controller.setBackgrounded(false)
+        controller.setSuspended(false)
+        advanceTimeBy(1_001L)
+        runCurrent()
+        assertEquals(1, controller.state.value.index)
+        controller.close()
+    }
+
+    @Test
+    fun aVideoEndIsIgnoredWhileBackgroundedOrSuspended() = runTest {
+        val controller = controller()
+        controller.next()
+        controller.onItemReady()
+        controller.setBackgrounded(true)
+        controller.onVideoEnded()
+        assertEquals(1, controller.state.value.index)
+        controller.setSuspended(true)
+        controller.setBackgrounded(false)
+        controller.onVideoEnded()
+        assertEquals(1, controller.state.value.index)
+        controller.setSuspended(false)
+        controller.onVideoEnded()
+        assertEquals(2, controller.state.value.index)
         controller.close()
     }
 

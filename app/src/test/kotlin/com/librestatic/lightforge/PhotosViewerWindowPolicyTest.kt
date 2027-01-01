@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhotosViewerWindowPolicyTest {
+    @Test fun slideshowReleasesTheViewerDialogUntilPlaybackEnds() {
+        assertFalse(retainsPhotosViewerWindow(true, SurfaceRoute.Viewer, true, false, slideshowActive = true))
+        assertTrue(retainsPhotosViewerWindow(true, SurfaceRoute.Viewer, true, false, slideshowActive = false))
+    }
+
     @Test fun ordinaryTouchAndKeyboardKeepExistingNavigation() {
         SurfaceRoute.entries.forEach { assertFalse(retainsPhotosViewerWindow(false, it, true, false)) }
     }

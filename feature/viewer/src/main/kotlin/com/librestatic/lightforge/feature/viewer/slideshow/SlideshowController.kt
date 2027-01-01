@@ -13,6 +13,7 @@ data class SlideshowState(
     val index: Int,
     /** Grows on every change of item, also when the index stays (a one-item slideshow that repeats). */
     val generation: Int = 0,
+    /** Effective pause: manual pause, background or suspension. */
     val paused: Boolean = false,
     val controlsVisible: Boolean = false,
     /** The last item was shown and the slideshow does not repeat. */
@@ -22,7 +23,8 @@ data class SlideshowState(
 /**
  * Drives a [SlideshowPlan]: which item is current and when the next one comes. A photo stays for
  * [intervalMillis] after the screen reports it shown ([onItemReady]); a video stays until its
- * playback ends ([onVideoEnded]). Pausing stops the clock, and resuming restarts the interval.
+ * playback ends ([onVideoEnded]). The effective pause is the manual pause, background or
+ * suspension combined; it stops the clock, and clearing every pause restarts the interval.
  * An item that cannot be shown ([onItemFailed]) is skipped, and the slideshow finishes when every
  * item in a row failed.
  */
@@ -30,8 +32,14 @@ class SlideshowController(
     val plan: SlideshowPlan,
     private val scope: CoroutineScope,
     intervalMillis: Long,
+    initiallyPaused: Boolean = false,
 ) {
-    private val mutableState = MutableStateFlow(SlideshowState(index = plan.startIndex))
+    private var manualPaused = initiallyPaused
+    private var backgrounded = false
+    private var suspended = false
+    private val mutableState = MutableStateFlow(
+        SlideshowState(index = plan.startIndex, paused = initiallyPaused),
+    )
     val state: StateFlow<SlideshowState> = mutableState.asStateFlow()
 
     var intervalMillis: Long = intervalMillis.coerceAtLeast(MIN_INTERVAL_MILLIS)
@@ -45,6 +53,9 @@ class SlideshowController(
 
     /** Id of the item on screen, to select it when the slideshow ends. */
     val lastShownId: String? get() = plan.idAt(mutableState.value.index)
+
+    /** The manual pause intent, independent of background and suspension. */
+    val manuallyPaused: Boolean get() = manualPaused
 
     fun setIntervalMillis(value: Long) {
         intervalMillis = value.coerceAtLeast(MIN_INTERVAL_MILLIS)
@@ -86,19 +97,35 @@ class SlideshowController(
         plan.previous(mutableState.value.index)?.let { advance(it) }
     }
 
+    /** Sets the manual pause without changing background or suspension. */
     fun pause() {
-        if (mutableState.value.paused) return
-        mutableState.value = mutableState.value.copy(paused = true)
-        timer?.cancel()
+        if (manualPaused) return
+        manualPaused = true
+        applyEffectivePause()
     }
 
+    /** Clears only the manual pause; the slideshow stays paused if still backgrounded or suspended. */
     fun resume() {
-        if (!mutableState.value.paused) return
-        mutableState.value = mutableState.value.copy(paused = false)
-        if (itemReady) restartTimer()
+        if (!manualPaused) return
+        manualPaused = false
+        applyEffectivePause()
     }
 
-    fun togglePause() = if (mutableState.value.paused) resume() else pause()
+    fun togglePause() = if (manualPaused) resume() else pause()
+
+    /** Pauses while the app is in the background without changing the manual intent. */
+    fun setBackgrounded(value: Boolean) {
+        if (backgrounded == value) return
+        backgrounded = value
+        applyEffectivePause()
+    }
+
+    /** Pauses while another surface is open (for example the options sheet) without touching manual intent. */
+    fun setSuspended(value: Boolean) {
+        if (suspended == value) return
+        suspended = value
+        applyEffectivePause()
+    }
 
     fun toggleControls() {
         mutableState.value = mutableState.value.copy(controlsVisible = !mutableState.value.controlsVisible)
@@ -127,6 +154,18 @@ class SlideshowController(
     private fun finish() {
         timer?.cancel()
         mutableState.value = mutableState.value.copy(finished = true)
+    }
+
+    private fun applyEffectivePause() {
+        val paused = manualPaused || backgrounded || suspended
+        val current = mutableState.value
+        if (current.paused == paused) return
+        mutableState.value = current.copy(paused = paused)
+        if (paused) {
+            timer?.cancel()
+        } else if (itemReady) {
+            restartTimer()
+        }
     }
 
     private fun restartTimer() {

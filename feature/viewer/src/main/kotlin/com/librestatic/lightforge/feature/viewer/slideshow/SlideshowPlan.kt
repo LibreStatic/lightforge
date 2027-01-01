@@ -18,6 +18,7 @@ class SlideshowPlan(
     val repeat: Boolean,
     seed: Long = 0L,
     startId: String? = null,
+    resumeId: String? = null,
 ) {
     /** The entries in play order, without duplicates. */
     val entries: List<SlideshowEntry>
@@ -31,12 +32,12 @@ class SlideshowPlan(
     init {
         val unique = source.distinctBy { it.id }
         val wanted = if (includeVideos) unique else unique.filterNot { it.isVideo }
-        val startInSource = startId?.let { id -> unique.indexOfFirst { it.id == id } } ?: -1
+        val startInSource = (resumeId ?: startId)?.let { id -> unique.indexOfFirst { it.id == id } } ?: -1
         if (shuffle) {
             val shuffled = wanted.shuffled(Random(seed))
             val first = startId?.let { id -> shuffled.indexOfFirst { it.id == id } } ?: -1
             entries = if (first > 0) listOf(shuffled[first]) + shuffled.filterIndexed { i, _ -> i != first } else shuffled
-            startIndex = 0
+            startIndex = entries.indexOfFirst { it.id == resumeId }.coerceAtLeast(0)
         } else {
             entries = wanted
             // A start item that was filtered out (a video) falls to the next one that stayed.

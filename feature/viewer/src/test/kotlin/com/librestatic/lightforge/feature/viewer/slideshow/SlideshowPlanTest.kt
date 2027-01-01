@@ -25,6 +25,21 @@ class SlideshowPlanTest {
     ) = SlideshowPlan(items, shuffle, includeVideos, repeat, seed, startId)
 
     @Test
+    fun recreatingAStartingSlideDoesNotReshuffleTheRemainingItems() {
+        val previous = plan(shuffle = true, startId = "c")
+        val current = requireNotNull(previous.idAt(2))
+        val restored = SlideshowPlan(source, true, true, true, 7L, startId = "c", resumeId = current)
+        assertEquals(previous.entries, restored.entries)
+        assertEquals(2, restored.startIndex)
+    }
+
+    @Test
+    fun restoringWithoutVideosMovesToTheNextPhoto() {
+        val restored = SlideshowPlan(source, false, false, true, startId = "a", resumeId = "b")
+        assertEquals("c", restored.idAt(restored.startIndex))
+    }
+
+    @Test
     fun keepsSourceOrderAndStartsAtTheGivenItem() {
         val plan = plan(startId = "c")
         assertEquals(listOf("a", "b", "c", "d"), plan.entries.map { it.id })

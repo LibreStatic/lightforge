@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,6 +21,7 @@ import com.librestatic.lightforge.core.database.AlbumMediaFilter
 import com.librestatic.lightforge.core.database.AlbumSort
 import com.librestatic.lightforge.core.designsystem.GalleryAdaptiveLayoutInfo
 import com.librestatic.lightforge.core.model.AlbumSummary
+import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.feature.viewer.VideoViewerController
@@ -28,6 +29,7 @@ import com.librestatic.lightforge.feature.viewer.shared.FaceToFaceViewer
 import com.librestatic.lightforge.feature.viewer.slideshow.SlideshowHost
 import com.librestatic.lightforge.feature.viewer.slideshow.SlideshowItem
 import com.librestatic.lightforge.feature.viewer.slideshow.SlideshowOptionsSheet
+import com.librestatic.lightforge.feature.viewer.slideshow.SlideshowProgress
 import com.librestatic.lightforge.feature.viewer.slideshow.SlideshowSlide
 import com.librestatic.lightforge.feature.viewer.R as ViewerR
 
@@ -41,14 +43,22 @@ internal sealed interface SlideshowSource {
     data object Selection : SlideshowSource
 }
 
+/** Only metadata survives screen recreation or locking. Players and surfaces belong to the UI. */
+internal class SlideshowSession(val source: SlideshowSource) {
+    var started by mutableStateOf(false)
+    var showOptions by mutableStateOf(true)
+    var items by mutableStateOf<List<TimelineMedia>?>(null)
+    val progress = SlideshowProgress((source as? SlideshowSource.Viewer)?.current?.viewerId)
+}
+
 /**
- * A slideshow from [source]: the options sheet first, then the full-screen slideshow. Closing it
+ * A slideshow from [session]: the options sheet first, then the full-screen slideshow. Closing it
  * through [onExit] leaves the app where it was; from the viewer the last item shown becomes the
  * one the viewer shows.
  */
 @Composable
 internal fun SlideshowOverlay(
-    source: SlideshowSource,
+    session: SlideshowSession,
     viewModel: GalleryViewModel,
     adaptiveInfo: GalleryAdaptiveLayoutInfo,
     thumbnailLoader: ThumbnailLoader?,
@@ -57,20 +67,20 @@ internal fun SlideshowOverlay(
     val context = LocalContext.current
     val gallerySettings by viewModel.gallerySettings.collectAsState()
     val settings = gallerySettings.slideshow
-    var started by remember { mutableStateOf(false) }
-    var showOptions by remember { mutableStateOf(true) }
-    var items by remember { mutableStateOf<List<TimelineMedia>?>(null) }
-
-    LaunchedEffect(started) {
-        if (!started) return@LaunchedEffect
-        items = viewModel.slideshowItems(source)
+    val source = session.source
+    val loaded = session.items
+    BackHandler(enabled = session.started && loaded == null) { onExit() }
+    LaunchedEffect(session, session.started) {
+        if (session.started && session.items == null) session.items = viewModel.slideshowItems(source)
     }
-    val loaded = items
     val emptyMessage = stringResource(ViewerR.string.slideshow_empty)
-    LaunchedEffect(loaded) {
-        if (loaded != null && loaded.isEmpty()) {
+    val noMatches = remember(loaded, settings.includeVideos) {
+        loaded != null && loaded.none { settings.includeVideos || it.kind != MediaKind.Video }
+    }
+    LaunchedEffect(noMatches, session.showOptions) {
+        if (noMatches) {
             Toast.makeText(context, emptyMessage, Toast.LENGTH_SHORT).show()
-            onExit()
+            if (!session.showOptions) onExit()
         }
     }
     val updateSettings = { next: com.librestatic.lightforge.core.preferences.SlideshowSettings ->
@@ -78,17 +88,17 @@ internal fun SlideshowOverlay(
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        if (loaded != null && loaded.isNotEmpty()) {
+        if (loaded != null && !noMatches) {
             RunningSlideshow(
-                source = source,
+                progress = session.progress,
                 media = loaded,
                 viewModel = viewModel,
                 adaptiveInfo = adaptiveInfo,
                 thumbnailLoader = thumbnailLoader,
                 settings = settings,
                 startVideosMuted = gallerySettings.playback.startVideosMuted,
-                optionsOpen = showOptions,
-                onOptions = { showOptions = true },
+                optionsOpen = session.showOptions,
+                onOptions = { session.showOptions = true },
                 onExit = { lastShown ->
                     if (source is SlideshowSource.Viewer && lastShown != null) {
                         loaded.firstOrNull { it.viewerId == lastShown }?.let(viewModel::selectViewerMedia)
@@ -96,20 +106,20 @@ internal fun SlideshowOverlay(
                     onExit()
                 },
             )
-        } else if (started) {
+        } else if (session.started && loaded == null) {
             androidx.compose.material3.CircularProgressIndicator()
         }
-        if (showOptions) {
+        if (session.showOptions) {
             SlideshowOptionsSheet(
                 settings = settings,
                 onSettingsChange = updateSettings,
                 onDismiss = {
-                    showOptions = false
-                    if (!started) onExit()
+                    session.showOptions = false
+                    if (!session.started || noMatches) onExit()
                 },
-                onStart = if (started) null else ({
-                    started = true
-                    showOptions = false
+                onStart = if (session.started) null else ({
+                    session.started = true
+                    session.showOptions = false
                 }),
             )
         }
@@ -118,7 +128,7 @@ internal fun SlideshowOverlay(
 
 @Composable
 private fun RunningSlideshow(
-    source: SlideshowSource,
+    progress: SlideshowProgress,
     media: List<TimelineMedia>,
     viewModel: GalleryViewModel,
     adaptiveInfo: GalleryAdaptiveLayoutInfo,
@@ -130,7 +140,6 @@ private fun RunningSlideshow(
     onExit: (String?) -> Unit,
 ) {
     val items = remember(media) { media.map { SlideshowItem(it, viewModel.mediaUri(it)) } }
-    val startId = (source as? SlideshowSource.Viewer)?.current?.viewerId
     var shown by remember { mutableStateOf<SlideshowSlide?>(null) }
     var shownVideo by remember { mutableStateOf<VideoViewerController?>(null) }
     val current = shown
@@ -146,16 +155,15 @@ private fun RunningSlideshow(
             adaptiveInfo = adaptiveInfo,
         )
     } else null
-    val hasShared = sharedView != null
-    var mirrorStarted by remember { mutableStateOf(false) }
-    LaunchedEffect(hasShared) {
-        if (sharedView == null || mirrorStarted) return@LaunchedEffect
-        mirrorStarted = true
-        (sharedView.onShowOnOuterDisplay ?: sharedView.onFaceToFace)?.invoke()
-    }
-    val stopOuter = sharedView?.onStopOuterDisplay
-    DisposableEffect(mirrorStarted) {
-        onDispose { if (mirrorStarted) stopOuter?.invoke() }
+    if (sharedView != null) {
+        var mirrorStarted by remember { mutableStateOf(false) }
+        val startMirror = sharedView.onShowOnOuterDisplay ?: sharedView.onFaceToFace
+        LaunchedEffect(sharedView.onShowOnOuterDisplay != null, sharedView.onFaceToFace != null) {
+            if (!mirrorStarted && startMirror != null) {
+                startMirror()
+                mirrorStarted = true
+            }
+        }
     }
     val faceToFace: (@Composable (SlideshowSlide, VideoViewerController?) -> Unit)? =
         if (sharedView?.faceToFace == true) { slide, video ->
@@ -173,7 +181,7 @@ private fun RunningSlideshow(
         } else null
     SlideshowHost(
         items = items,
-        startId = startId,
+        progress = progress,
         settings = settings,
         startVideosMuted = startVideosMuted,
         loadPhoto = viewModel::slideshowPhoto,
