@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorRow
 import com.librestatic.lightforge.core.designsystem.GalleryLoadErrorState
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
@@ -70,6 +72,11 @@ fun AllAlbumsContent(
             ) {
                 items(albums.itemCount, key = { index -> albums.peek(index)?.let { "album:${it.key}" } ?: "placeholder:$index" }) { index ->
                     albums[index]?.asCollectionCard(onAlbumClick)?.let { CollectionTile(it, thumbnailLoader) }
+                }
+                if (albums.loadState.append is LoadState.Error) {
+                    item(key = "append-error", span = { GridItemSpan(maxLineSpan) }) {
+                        GalleryLoadErrorRow(onRetry = albums::retry)
+                    }
                 }
             }
         }

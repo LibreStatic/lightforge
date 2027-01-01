@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -379,8 +380,7 @@ fun CollectionsContent(
                         Box(Modifier.padding(bottom = CollectionTileGap)) { CollectionShortcuts(shortcuts, wrap = wideShortcuts) }
                     }
                     val previewWidth = collectionPreviewTileWidth(maxWidth, columns)
-                    val visiblePets = visibleIds.mapNotNull { id -> petCards.find { it.key == id } }
-                    var petsRendered = false
+                    val sections = visibleIds.filterNot { cards[it]?.isShortcut() == true }
                     val pendingTiles = mutableListOf<CollectionCardSpec>()
                     fun flushTiles() {
                         if (pendingTiles.isNotEmpty()) {
@@ -388,7 +388,7 @@ fun CollectionsContent(
                             pendingTiles.clear()
                         }
                     }
-                    for (id in visibleIds) {
+                    for ((position, id) in sections.withIndex()) {
                         when (id) {
                             "virtual-albums", "physical-albums" -> {
                                 flushTiles()
@@ -402,8 +402,10 @@ fun CollectionsContent(
                                         CollectionSectionHeader(id, title, seeAll.takeIf { sectionSeeAllVisible(albums.itemCount, CollectionPreviewLimit, it != null) })
                                     }
                                     item(key = "$id-preview") {
-                                        // Only the first few Paging items are ever read; "See all" opens the rest.
-                                        CollectionPreviewRow(sectionPreviewCount(albums.itemCount, CollectionPreviewLimit, seeAll != null), previewWidth, { "$id:$it" }) { index, tile ->
+                                        val count = sectionPreviewCount(albums.itemCount, CollectionPreviewLimit, seeAll != null)
+                                        CollectionPreviewRow(count, previewWidth, { index ->
+                                            albums.peek(index)?.let { "$id:album:${it.key}" } ?: "$id:placeholder:$index"
+                                        }) { index, tile ->
                                             val card = albums[index]?.asCollectionCard(onAlbumClick)
                                             if (card == null) Spacer(tile) else CollectionTile(card, thumbnailLoader, tile)
                                         }
@@ -427,11 +429,11 @@ fun CollectionsContent(
                                 }
                             }
                             "dogs", "cats" -> {
-                                if (!petsRendered && visiblePets.isNotEmpty()) {
-                                    petsRendered = true
+                                val visiblePets = petRowAt(sections, position).mapNotNull { pet -> petCards.find { it.key == pet } }
+                                if (visiblePets.isNotEmpty()) {
                                     flushTiles()
-                                    item(key = "pets-header") { CollectionSectionHeader("pets", petsTitle, null) }
-                                    item(key = "pets-preview") {
+                                    item(key = "$id-header") { CollectionSectionHeader("pets", petsTitle, null) }
+                                    item(key = "$id-preview") {
                                         CollectionPreviewRow(visiblePets.size, previewWidth, { visiblePets[it].key }) { index, tile ->
                                             CollectionTile(visiblePets[index], thumbnailLoader, tile)
                                         }
@@ -449,6 +451,13 @@ fun CollectionsContent(
             }
         }
     }
+}
+
+/** Group adjacent pet tiles only; a section placed between them keeps its saved position. */
+internal fun petRowAt(sections: List<String>, position: Int): List<String> {
+    fun isPet(id: String?) = id == "dogs" || id == "cats"
+    if (isPet(sections.getOrNull(position - 1))) return emptyList()
+    return sections.drop(position).takeWhile(::isPet)
 }
 
 /** True when nothing in the library feeds the home screen, so it shows a single empty state. */
@@ -630,9 +639,8 @@ internal fun CollectionTile(
             thumbnailRequest,
             thumbnailLoader,
         ) {
-            if (thumbnailRequest == null || thumbnailLoader == null) {
-                value = null
-            } else {
+            value = cachedBitmap
+            if (thumbnailRequest != null && thumbnailLoader != null) {
                 runCatching { thumbnailLoader.load(thumbnailRequest) }
                     .getOrNull()
                     ?.let { value = it }
@@ -663,7 +671,7 @@ internal fun CollectionTile(
                     ),
                 ),
             )
-        } else if (card.icon != null) {
+        } else if (card.icon != null && maxWidth >= 112.dp * LocalDensity.current.fontScale) {
             GalleryShapeIllustration(
                 card.icon,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),

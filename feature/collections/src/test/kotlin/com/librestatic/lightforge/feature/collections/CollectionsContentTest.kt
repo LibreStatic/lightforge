@@ -9,6 +9,16 @@ import org.junit.Test
 
 class CollectionsContentTest {
     @Test
+    fun petsShareARowOnlyWhenAdjacentInTheVisibleOrder() {
+        val split = listOf("dogs", "memories", "cats")
+        assertEquals(listOf("dogs"), petRowAt(split, 0))
+        assertEquals(listOf("cats"), petRowAt(split, 2))
+        val adjacent = listOf("cats", "dogs")
+        assertEquals(adjacent, petRowAt(adjacent, 0))
+        assertEquals(emptyList<String>(), petRowAt(adjacent, 1))
+    }
+
+    @Test
     fun tileColumnsFollowWidthWithATwoColumnFloor() {
         assertEquals(2, collectionGridColumns(200.dp))
         assertEquals(2, collectionGridColumns(328.dp))
