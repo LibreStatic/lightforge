@@ -234,6 +234,9 @@ class PortableOrganizationRepository(
                         c.long("createdAtMillis"),
                         c.long("updatedAtMillis"),
                         exclusions,
+                        smartKind(c.text("mediaKind")),
+                        c.nullLong("minDurationMillis"),
+                        c.int("thisMonth") != 0,
                     )
                 }
             val stacks =
@@ -354,8 +357,20 @@ ORDER BY m.volumeName,m.mediaStoreId""",
             }.filterNotNull()
             val count =
                 readRows(sql, "SELECT COUNT(*) AS n FROM media_items") { it.long("n") }.single()
+            val hasSmartFilters =
+                smart.any {
+                    it.mediaKind != PortableSmartMediaKind.Photos ||
+                        it.minDurationMillis != null ||
+                        it.thisMonth
+                }
             PortableOrganizationSnapshot(
-                    schemaVersion = if (albums.any { it.coverSourceId != null }) 4 else if (memories.any { it.includeSpecialMedia }) 3 else 2,
+                    schemaVersion =
+                        when {
+                            hasSmartFilters -> 5
+                            albums.any { it.coverSourceId != null } -> 4
+                            memories.any { it.includeSpecialMedia } -> 3
+                            else -> 2
+                        },
                     snapshotId = UUID.randomUUID().toString(),
                     originNamespace = UUID.randomUUID().toString(),
                     createdAtMillis = now(),
@@ -564,6 +579,9 @@ ORDER BY m.volumeName,m.mediaStoreId""",
                     "fromMillis" to a.fromMillis,
                     "untilMillis" to a.untilMillis,
                     "favoritesOnly" to a.favoritesOnly,
+                    "mediaKind" to a.mediaKind.name.lowercase(Locale.ROOT),
+                    "minDurationMillis" to a.minDurationMillis,
+                    "thisMonth" to a.thisMonth,
                     "revision" to fresh("smart-revision", a.entityId),
                     "createdAtMillis" to a.createdAtMillis,
                     "updatedAtMillis" to a.updatedAtMillis,
@@ -738,6 +756,10 @@ ORDER BY m.volumeName,m.mediaStoreId""",
         MemoryPeople("memory_person_exclusions"),
         MemorySources("memory_person_sources"),
     }
+
+    private fun smartKind(value: String): PortableSmartMediaKind =
+        PortableSmartMediaKind.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+            ?: throw IllegalArgumentException("Unsupported smart album media kind")
 
     private fun insert(
         sql: SupportSQLiteDatabase,

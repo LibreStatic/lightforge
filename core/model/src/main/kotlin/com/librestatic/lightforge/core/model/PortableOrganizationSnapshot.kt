@@ -78,6 +78,14 @@ data class PortableMemory(
 
 data class PortableSmartExclusion(val sourceId: String, val excludedAtMillis: Long)
 
+enum class PortableSmartMediaKind {
+    Photos,
+    Video,
+    Raw,
+    Screenshot,
+    Selfie,
+}
+
 data class PortableSmartAlbum(
     val entityId: String,
     val name: String,
@@ -91,7 +99,14 @@ data class PortableSmartAlbum(
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
     val exclusions: List<PortableSmartExclusion>,
-)
+    val mediaKind: PortableSmartMediaKind = PortableSmartMediaKind.Photos,
+    val minDurationMillis: Long? = null,
+    val thisMonth: Boolean = false,
+) {
+    companion object {
+        const val MaximumDurationMillis = 86_400_000L
+    }
+}
 
 data class PortableStackMember(val sourceId: String, val ordinal: Int)
 
@@ -195,10 +210,18 @@ data class PortableOrganizationSnapshot(
         )
 
     fun validate(): PortableOrganizationSnapshot = apply {
-        require(schemaVersion in 1..4)
+        require(schemaVersion in SupportedSchemaVersions)
         require(schemaVersion >= 4 || albums.all { it.coverSourceId == null })
         require(schemaVersion >= 2 || photoRecipes.isEmpty())
         require(schemaVersion >= 3 || memories.none { it.includeSpecialMedia })
+        require(
+            schemaVersion >= 5 ||
+                smartAlbums.all {
+                    it.mediaKind == PortableSmartMediaKind.Photos &&
+                        it.minDurationMillis == null &&
+                        !it.thisMonth
+                }
+        )
         uuid(snapshotId)
         uuid(originNamespace)
         require(
@@ -289,6 +312,16 @@ data class PortableOrganizationSnapshot(
                 plausibleCivilBound(it.fromMillis, firstDay)
                 plausibleCivilBound(it.untilMillis, firstDay.plusYears(1))
             }
+            require(it.minDurationMillis == null || it.mediaKind == PortableSmartMediaKind.Video)
+            require(
+                it.minDurationMillis == null ||
+                    it.minDurationMillis in 1..PortableSmartAlbum.MaximumDurationMillis
+            )
+            require(
+                it.mediaKind != PortableSmartMediaKind.Video ||
+                    (it.topic == null && it.personIdentityId == null)
+            )
+            require(!it.thisMonth || it.year == null)
             unique(it.exclusions.map { x -> x.sourceId })
             it.exclusions.forEach { x -> ref(x.sourceId) }
         }
@@ -354,6 +387,7 @@ data class PortableOrganizationSnapshot(
     }
 
     companion object {
+        val SupportedSchemaVersions = 1..5
         const val MaximumSources = 10_000
         const val MaximumEntities = 10_000
         const val MaximumRelationships = 100_000L

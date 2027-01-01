@@ -24,6 +24,210 @@ class PortableOrganizationCodecTest {
         assertTrue(runCatching { selected.copy(albums = listOf(album.copy(members = album.members.drop(1), coverSourceId = cover))).validate() }.isFailure)
     }
 
+    @Test
+    fun smartAlbumMediaKindDurationAndCurrentMonthRoundTripAtVersionFive() {
+        val base = fixture()
+        val default = base.smartAlbums.single()
+        val video =
+            default.copy(
+                entityId = "smart-video",
+                name = "Long videos this month",
+                topic = null,
+                personIdentityId = null,
+                year = null,
+                fromMillis = null,
+                untilMillis = null,
+                favoritesOnly = false,
+                mediaKind = PortableSmartMediaKind.Video,
+                minDurationMillis = 15_000L,
+                thisMonth = true,
+            )
+        val raw =
+            default.copy(
+                entityId = "smart-raw",
+                name = "Raw photos",
+                mediaKind = PortableSmartMediaKind.Raw,
+            )
+        val screenshot =
+            default.copy(
+                entityId = "smart-screenshot",
+                name = "Screenshots",
+                topic = null,
+                mediaKind = PortableSmartMediaKind.Screenshot,
+            )
+        val selfie =
+            default.copy(
+                entityId = "smart-selfie",
+                name = "Selfies",
+                topic = null,
+                personIdentityId = null,
+                mediaKind = PortableSmartMediaKind.Selfie,
+            )
+        val input =
+            base.copy(
+                schemaVersion = 5,
+                smartAlbums = listOf(default, video, raw, screenshot, selfie),
+            )
+        val output = PortableOrganizationCodec.decode(PortableOrganizationCodec.encode(input))
+        assertEquals(input, output)
+        assertEquals(
+            listOf(
+                PortableSmartMediaKind.Photos,
+                PortableSmartMediaKind.Video,
+                PortableSmartMediaKind.Raw,
+                PortableSmartMediaKind.Screenshot,
+                PortableSmartMediaKind.Selfie,
+            ),
+            output.smartAlbums.map { it.mediaKind },
+        )
+        val restoredVideo = output.smartAlbums.first { it.entityId == "smart-video" }
+        assertEquals(15_000L, restoredVideo.minDurationMillis)
+        assertTrue(restoredVideo.thisMonth)
+        val restoredRaw = output.smartAlbums.first { it.entityId == "smart-raw" }
+        assertNull(restoredRaw.minDurationMillis)
+        assertFalse(restoredRaw.thisMonth)
+    }
+
+    @Test
+    fun legacyVersionFourSmartAlbumBytesDecodeWithFilterDefaults() {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use { out ->
+            fun text(value: String) {
+                val utf8 = value.toByteArray(Charsets.UTF_8)
+                out.writeInt(utf8.size)
+                out.write(utf8)
+            }
+            out.write(byteArrayOf(85, 71, 79, 82, 71, 1, 13, 10))
+            out.writeInt(4)
+            text("00000000-0000-0000-0000-000000000001")
+            text("00000000-0000-0000-0000-000000000002")
+            out.writeLong(1)
+            out.writeInt(0)
+            out.writeLong(0)
+            out.writeLong(0)
+            repeat(3) { out.writeInt(0) } // Sources, people, albums.
+            out.writeInt(0) // Memories.
+            out.writeInt(1) // One smart album.
+            text("legacy-smart")
+            text("Legacy smart")
+            out.writeBoolean(false) // Topic.
+            out.writeBoolean(false) // Person.
+            out.writeBoolean(false) // Year.
+            text("UTC")
+            out.writeBoolean(false) // From.
+            out.writeBoolean(false) // Until.
+            out.writeBoolean(false) // Favorites only.
+            out.writeLong(1)
+            out.writeLong(2)
+            out.writeInt(0) // Exclusions.
+            repeat(4) { out.writeInt(0) } // Stacks, decisions, date and person rules.
+            out.writeBoolean(false)
+            out.writeBoolean(false) // Automation and preferences.
+            out.writeInt(0) // Recipes.
+        }
+        val encoded = bytes.toByteArray()
+        val decoded = PortableOrganizationCodec.decode(encoded)
+        val smart = decoded.smartAlbums.single()
+        assertEquals(4, decoded.schemaVersion)
+        assertEquals("legacy-smart", smart.entityId)
+        assertEquals(PortableSmartMediaKind.Photos, smart.mediaKind)
+        assertNull(smart.minDurationMillis)
+        assertFalse(smart.thisMonth)
+        assertArrayEquals(encoded, PortableOrganizationCodec.encode(decoded))
+    }
+
+    @Test
+    fun smartAlbumFiltersRequireVersionFiveAndCoherentCombinations() {
+        val base = fixture()
+        val album = base.smartAlbums.single()
+        fun snapshot(transform: PortableSmartAlbum.() -> PortableSmartAlbum) =
+            base.copy(schemaVersion = 5, smartAlbums = listOf(album.transform()))
+        fun video(
+            minDurationMillis: Long? = 5_000L,
+            thisMonth: Boolean = false,
+        ) =
+            snapshot {
+                copy(
+                    topic = null,
+                    personIdentityId = null,
+                    year = if (thisMonth) null else year,
+                    fromMillis = if (thisMonth) null else fromMillis,
+                    untilMillis = if (thisMonth) null else untilMillis,
+                    mediaKind = PortableSmartMediaKind.Video,
+                    minDurationMillis = minDurationMillis,
+                    thisMonth = thisMonth,
+                )
+            }
+        video().validate()
+        video(minDurationMillis = null).validate()
+        video(minDurationMillis = PortableSmartAlbum.MaximumDurationMillis, thisMonth = true)
+            .validate()
+        snapshot {
+                copy(
+                    topic = null,
+                    personIdentityId = null,
+                    year = null,
+                    fromMillis = null,
+                    untilMillis = null,
+                    thisMonth = true,
+                )
+            }
+            .validate()
+        for (duration in listOf(0L, -1L, PortableSmartAlbum.MaximumDurationMillis + 1)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                video(minDurationMillis = duration).validate()
+            }
+        }
+        for (kind in listOf(
+            PortableSmartMediaKind.Photos,
+            PortableSmartMediaKind.Raw,
+            PortableSmartMediaKind.Screenshot,
+            PortableSmartMediaKind.Selfie,
+        )) {
+            assertThrows(IllegalArgumentException::class.java) {
+                snapshot { copy(mediaKind = kind, minDurationMillis = 1) }.validate()
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            snapshot { copy(topic = "nature", personIdentityId = null, mediaKind = PortableSmartMediaKind.Video) }
+                .validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            snapshot { copy(topic = null, mediaKind = PortableSmartMediaKind.Video) }.validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            snapshot { copy(thisMonth = true) }.validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            video().copy(schemaVersion = 4).validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            base.copy(
+                    schemaVersion = 4,
+                    smartAlbums = listOf(album.copy(mediaKind = PortableSmartMediaKind.Raw)),
+                )
+                .validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            base.copy(
+                    schemaVersion = 4,
+                    smartAlbums =
+                        listOf(
+                            album.copy(
+                                year = null,
+                                fromMillis = null,
+                                untilMillis = null,
+                                thisMonth = true,
+                            )
+                        ),
+                )
+                .validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            base.copy(schemaVersion = 6).validate()
+        }
+    }
+
     private fun id() = UUID.randomUUID().toString()
 
     private fun fixture(): PortableOrganizationSnapshot {
@@ -201,7 +405,7 @@ class PortableOrganizationCodecTest {
             PortableOrganizationCodec.decode(bytes + byteArrayOf(0))
         }
         val bad = bytes.copyOf()
-        bad[11] = 4
+        bad[11] = 6
         assertThrows(IllegalArgumentException::class.java) { PortableOrganizationCodec.decode(bad) }
         assertThrows(Exception::class.java) {
             PortableOrganizationCodec.decode(bytes.copyOf(bytes.size - 1))

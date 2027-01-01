@@ -309,7 +309,7 @@ class GalleryOrganizationBackupAdapter(
         require(checked.version == 2)
         val descriptor = requireNotNull(checked.organization)
         require(
-            descriptor.schemaVersion in 1..3 &&
+            descriptor.schemaVersion in PortableOrganizationSnapshot.SupportedSchemaVersions &&
                 descriptor.bytes == bytes.size.toLong() &&
                 descriptor.sha256 == digest(bytes)
         )

@@ -42,7 +42,7 @@ object PortableOrganizationCodec {
             list(snapshot.people, ::PortablePersonIdentity)
             list(snapshot.albums) { PortableVirtualAlbum(it, snapshot.schemaVersion) }
             list(snapshot.memories) { PortableMemory(it, snapshot.schemaVersion) }
-            list(snapshot.smartAlbums, ::PortableSmartAlbum)
+            list(snapshot.smartAlbums) { PortableSmartAlbum(it, snapshot.schemaVersion) }
             list(snapshot.stacks, ::PortablePhotoStack)
             list(snapshot.decisions, ::PortableMediaDecision)
             list(snapshot.memoryDates, ::PortableMemoryDateRule)
@@ -66,7 +66,7 @@ object PortableOrganizationCodec {
         require(header.contentEquals(magic))
         return Reader(input).run {
             val version = i()
-            require(version in 1..4)
+            require(version in PortableOrganizationSnapshot.SupportedSchemaVersions)
             val snapshot =
                 PortableOrganizationSnapshot(
                     version,
@@ -78,7 +78,7 @@ object PortableOrganizationCodec {
                     list(::PortablePersonIdentity),
                     list({ PortableVirtualAlbum(version) }),
                     list({ PortableMemory(version) }),
-                    list(::PortableSmartAlbum),
+                    list({ PortableSmartAlbum(version) }),
                     list(::PortablePhotoStack),
                     list(::PortableMediaDecision),
                     list(::PortableMemoryDateRule),
@@ -126,6 +126,8 @@ object PortableOrganizationCodec {
         }
 
         fun kind(v: PortableMediaKind) = i(v.ordinal)
+
+        fun smartKind(v: PortableSmartMediaKind) = i(v.ordinal)
 
         fun <T> list(v: List<T>, write: (T) -> Unit) {
             i(v.size)
@@ -193,7 +195,7 @@ object PortableOrganizationCodec {
             l(v.excludedAtMillis)
         }
 
-        fun PortableSmartAlbum(v: PortableSmartAlbum) {
+        fun PortableSmartAlbum(v: PortableSmartAlbum, version: Int) {
             s(v.entityId)
             s(v.name)
             ns(v.topic)
@@ -206,6 +208,11 @@ object PortableOrganizationCodec {
             l(v.createdAtMillis)
             l(v.updatedAtMillis)
             list(v.exclusions, ::PortableSmartExclusion)
+            if (version >= 5) {
+                smartKind(v.mediaKind)
+                nl(v.minDurationMillis)
+                b(v.thisMonth)
+            }
         }
 
         fun PortableStackMember(v: PortableStackMember) {
@@ -306,6 +313,12 @@ object PortableOrganizationCodec {
                 PortableMediaKind.entries[it]
             }
 
+        fun smartKind(): PortableSmartMediaKind =
+            i().let {
+                require(it in PortableSmartMediaKind.entries.indices)
+                PortableSmartMediaKind.entries[it]
+            }
+
         fun <T> list(read: () -> T, maximum: Int = 100_000): List<T> {
             val n = i()
             require(n in 0..maximum && n <= 120_000 - items)
@@ -357,7 +370,7 @@ object PortableOrganizationCodec {
         fun PortableSmartExclusion(): PortableSmartExclusion =
             com.librestatic.lightforge.core.model.PortableSmartExclusion(s(), l())
 
-        fun PortableSmartAlbum(): PortableSmartAlbum =
+        fun PortableSmartAlbum(version: Int): PortableSmartAlbum =
             com.librestatic.lightforge.core.model.PortableSmartAlbum(
                 s(),
                 s(),
@@ -371,6 +384,9 @@ object PortableOrganizationCodec {
                 l(),
                 l(),
                 list(::PortableSmartExclusion),
+                if (version >= 5) smartKind() else PortableSmartMediaKind.Photos,
+                if (version >= 5) nl() else null,
+                if (version >= 5) b() else false,
             )
 
         fun PortableStackMember(): PortableStackMember =
