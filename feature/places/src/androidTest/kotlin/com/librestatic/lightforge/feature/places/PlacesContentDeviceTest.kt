@@ -44,11 +44,15 @@ class PlacesContentDeviceTest {
     fun incompatibleGlesKeepsPackageManagerWithoutStartingNativeRenderer() =
         workflow("unsupported", false, false, false)
 
+    @Test fun secondSuggestionMovesCameraWithinSamePack() =
+        workflow("suggestions", false, false, checkFocus = true)
+
     private fun workflow(
         label: String,
         dark: Boolean,
         dynamic: Boolean,
         rendererCompatible: Boolean = true,
+        checkFocus: Boolean = false,
     ) {
         val root = File(context.cacheDir, "maps-ui-owned-" + UUID.randomUUID()).apply { mkdirs() }
         val raw = File(root, "original.pmtiles")
@@ -142,6 +146,8 @@ class PlacesContentDeviceTest {
             var pinForeground = 0
             var pinBackground = 0
             val locationAllowed = mutableStateOf(true)
+            val first = OfflineMapCamera(43.738, 7.425, 13.0)
+            val focus = mutableStateOf(if (checkFocus) first else null)
             val restoration = StateRestorationTester(compose)
             restoration.setContent {
                 host = LocalView.current
@@ -161,6 +167,7 @@ class PlacesContentDeviceTest {
                         {},
                         { clicked = it },
                         locationAccessGranted = locationAllowed.value,
+                        focus = focus.value,
                     )
                 }
             }
@@ -189,6 +196,25 @@ class PlacesContentDeviceTest {
                         }
                     }
                 return null
+            }
+            if (checkFocus) {
+                fun awaitTarget(expected: OfflineMapCamera) {
+                    var target: LatLng? = null
+                    compose.waitUntil(20000) {
+                        compose.runOnIdle {
+                            findMap(host?.rootView)?.getMapAsync { target = it.cameraPosition.target }
+                        }
+                        target?.let {
+                            kotlin.math.abs(it.latitude - expected.latitude) < 0.0001 &&
+                                kotlin.math.abs(it.longitude - expected.longitude) < 0.0001
+                        } == true
+                    }
+                }
+                awaitTarget(first)
+                val second = OfflineMapCamera(43.731, 7.413, 13.0)
+                compose.runOnIdle { focus.value = second }
+                awaitTarget(second)
+                return
             }
             var rendered = 0
             compose.waitUntil(20000) {

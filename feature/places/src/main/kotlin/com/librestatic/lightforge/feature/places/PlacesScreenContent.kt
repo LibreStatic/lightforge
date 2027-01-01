@@ -91,6 +91,7 @@ internal fun PlacesScreenContent(
     var longitude by rememberSaveable { mutableDoubleStateOf(0.0) }
     var zoom by rememberSaveable { mutableDoubleStateOf(3.0) }
     var cameraPack by rememberSaveable { mutableStateOf<String?>(null) }
+    var appliedFocus by remember { mutableStateOf<OfflineMapCamera?>(null) }
     var groupId by rememberSaveable { mutableStateOf<String?>(null) }
     var bounds by remember { mutableStateOf(PlaceBounds.World) }
     var ready by remember { mutableStateOf(false) }
@@ -102,21 +103,18 @@ internal fun PlacesScreenContent(
     BackHandler(onBack = onBack)
     LaunchedEffect(bounds, year) { onQueryChange(bounds, year) }
     LaunchedEffect(selected?.id, focus) {
-        if (selected != null && (cameraPack != selected.id || focus != null)) {
-            if (focus != null) {
-                latitude = focus.latitude
-                longitude = focus.longitude
-                zoom = focus.zoom.coerceIn(selected.minZoom.toDouble(), selected.maxZoom.toDouble())
-            } else {
-                latitude = (selected.bounds.south + selected.bounds.north) / 2
-                longitude =
-                    if (selected.bounds.west <= selected.bounds.east)
-                        (selected.bounds.west + selected.bounds.east) / 2
-                    else ((selected.bounds.west + selected.bounds.east + 360) / 2 + 540) % 360 - 180
-                zoom = selected.minZoom.coerceAtLeast(10).coerceAtMost(selected.maxZoom).toDouble()
+        if (selected != null) {
+            if (cameraPack != selected.id || focus != null) {
+                val target =
+                    if (focus != null) focusCamera(selected, focus)
+                    else packCenterCamera(selected)
+                latitude = target.latitude
+                longitude = target.longitude
+                zoom = target.zoom
+                bounds = selected.bounds
+                cameraPack = selected.id
             }
-            bounds = selected.bounds
-            cameraPack = selected.id
+            appliedFocus = focus
         }
         ready = false
         mapFailure = false
@@ -216,7 +214,12 @@ internal fun PlacesScreenContent(
                             selected,
                             packFile(selected),
                             groups,
-                            OfflineMapCamera(latitude, longitude, zoom),
+                            mapCameraForCreation(
+                                selected,
+                                focus,
+                                appliedFocus,
+                                OfflineMapCamera(latitude, longitude, zoom),
+                            ),
                             dark,
                             onCamera = { camera, view ->
                                 latitude = camera.latitude
@@ -627,6 +630,39 @@ internal fun PlacesScreenContent(
             },
         )
 }
+
+/** Focus camera limited to the selected pack's zoom range. */
+internal fun focusCamera(pack: OfflineMapPackage, focus: OfflineMapCamera): OfflineMapCamera =
+    OfflineMapCamera(
+        focus.latitude,
+        focus.longitude,
+        focus.zoom.coerceIn(pack.minZoom.toDouble(), pack.maxZoom.toDouble()),
+    )
+
+/** Default camera centred on the pack. */
+internal fun packCenterCamera(pack: OfflineMapPackage): OfflineMapCamera =
+    OfflineMapCamera(
+        latitude = (pack.bounds.south + pack.bounds.north) / 2,
+        longitude =
+            if (pack.bounds.west <= pack.bounds.east)
+                (pack.bounds.west + pack.bounds.east) / 2
+            else ((pack.bounds.west + pack.bounds.east + 360) / 2 + 540) % 360 - 180,
+        zoom = pack.minZoom.coerceAtLeast(10).coerceAtMost(pack.maxZoom).toDouble(),
+    )
+
+/**
+ * Camera used when the map is created. A new focus must reach the initial map creation instead
+ * of waiting for the LaunchedEffect that updates the saved state. Once the focus has been applied,
+ * later creations (for example after a theme change) and restoration without focus use the saved
+ * camera so user movement is preserved.
+ */
+internal fun mapCameraForCreation(
+    pack: OfflineMapPackage,
+    focus: OfflineMapCamera?,
+    appliedFocus: OfflineMapCamera?,
+    camera: OfflineMapCamera,
+): OfflineMapCamera =
+    if (focus != null && focus != appliedFocus) focusCamera(pack, focus) else camera
 
 internal fun statusResource(status: OfflineMapTaskStatus): Int =
     when (status) {
