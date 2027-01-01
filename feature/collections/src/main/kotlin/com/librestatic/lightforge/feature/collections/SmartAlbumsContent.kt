@@ -315,6 +315,7 @@ fun SmartAlbumsContent(
                                 page = SmartPage.Detail
                             },
                             busy = busy,
+                            retry = retry,
                             onTemplate = { template, name ->
                                 mutate {
                                     selectedId =
@@ -550,11 +551,12 @@ private fun SmartHome(
     modifier: Modifier,
     onOpen: (String) -> Unit,
     busy: Boolean,
+    retry: Int,
     onTemplate: (SmartAlbumTemplate, String) -> Unit,
 ) {
     val albums = remember(repository) { repository.albums() }.collectAsLazyPagingItems()
     if (albums.itemCount == 0 && albums.loadState.refresh is LoadState.NotLoading) {
-        SmartEmptyHome(repository, modifier, busy, onTemplate)
+        SmartEmptyHome(repository, modifier, busy, retry, onTemplate)
         return
     }
     LazyColumn(
@@ -590,10 +592,11 @@ private fun SmartEmptyHome(
     repository: GallerySmartAlbumRepository,
     modifier: Modifier,
     busy: Boolean,
+    retry: Int,
     onTemplate: (SmartAlbumTemplate, String) -> Unit,
 ) {
     val topPerson by
-        produceState<SmartAlbumPersonOption?>(null, repository) {
+        produceState<SmartAlbumPersonOption?>(null, repository, retry) {
             value =
                 try {
                     repository.topPerson()
@@ -692,7 +695,11 @@ private fun SmartEditor(
         item {
             OutlinedTextField(
                 draft.name,
-                { value -> onDraft { current -> current.copy(name = value.take(80)) } },
+                { value ->
+                    onDraft { current ->
+                        current.copy(name = truncateUtf16(value, SmartAlbumMaxNameLength))
+                    }
+                },
                 enabled = !busy,
                 label = { Text(stringResource(R.string.smart_name)) },
                 isError = draft.name.isNotEmpty() && !draft.validName,

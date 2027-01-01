@@ -40,6 +40,43 @@ class SmartAlbumTemplatesTest {
     }
 
     @Test
+    fun personNameDoesNotSplitSurrogatePairAtLimit() {
+        val name = "A".repeat(39) + "😀"
+        val arg = smartAlbumTemplates(SmartAlbumPersonOption("c", "v1", name)).last().nameArg!!
+        assertEquals("A".repeat(39), arg)
+        assertEquals(39, arg.length)
+        assertTrue(arg.none { it.isHighSurrogate() || it.isLowSurrogate() })
+        SmartAlbumRule.normalizeName("Fotos de $arg")
+    }
+
+    @Test
+    fun longPersonNameUsesUtf16BudgetWithoutSplittingPairs() {
+        val name = "A".repeat(38) + "😀".repeat(50)
+        val arg = smartAlbumTemplates(SmartAlbumPersonOption("c", "v1", name)).last().nameArg!!
+        assertEquals(SmartTemplateMaxPersonName, arg.length)
+        assertEquals("A".repeat(38) + "😀", arg)
+    }
+
+    @Test
+    fun longFullAlbumNameStaysWithinUtf16Limit() {
+        val long = "A".repeat(79) + "😀" + "B".repeat(50)
+        val truncated = truncateUtf16(long, SmartAlbumMaxNameLength)
+        assertEquals("A".repeat(79), truncated)
+        assertEquals(79, truncated.length)
+        assertTrue(truncated.none { it.isHighSurrogate() || it.isLowSurrogate() })
+        SmartAlbumRule.normalizeName(truncated)
+        val ascii = truncateUtf16("A".repeat(120), SmartAlbumMaxNameLength)
+        assertEquals(SmartAlbumMaxNameLength, ascii.length)
+    }
+
+    @Test
+    fun fullAlbumNameKeepsSurrogatePairWhenItFits() {
+        val fits = truncateUtf16("A".repeat(78) + "😀" + "B", SmartAlbumMaxNameLength)
+        assertEquals("A".repeat(78) + "😀", fits)
+        assertEquals(SmartAlbumMaxNameLength, fits.length)
+    }
+
+    @Test
     fun rulesAreValid() {
         smartAlbumTemplates(SmartAlbumPersonOption("c", "v1", "Ana")).forEach {
             assertTrue(it.rule.normalized().zoneId.isNotBlank())

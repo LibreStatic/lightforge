@@ -26,6 +26,20 @@ internal data class SmartAlbumTemplate(
 )
 
 internal const val SmartTemplateMaxPersonName = 40
+internal const val SmartAlbumMaxNameLength = 80
+
+/** Truncates to at most [maxLength] UTF-16 code units without splitting a surrogate pair. */
+internal fun truncateUtf16(value: String, maxLength: Int): String {
+    if (value.length <= maxLength) return value
+    var end = maxLength.coerceAtLeast(0)
+    if (
+        end > 0 &&
+            end < value.length &&
+            value[end - 1].isHighSurrogate() &&
+            value[end].isLowSurrogate()
+    ) end--
+    return value.substring(0, end)
+}
 
 internal fun smartAlbumTemplates(topPerson: SmartAlbumPersonOption?): List<SmartAlbumTemplate> {
     val personName =
@@ -62,7 +76,8 @@ internal fun smartAlbumTemplates(topPerson: SmartAlbumPersonOption?): List<Smart
                     personClusterId = topPerson.clusterId,
                     personAlgorithmVersion = topPerson.algorithmVersion,
                 ),
-                nameArg = personName.take(SmartTemplateMaxPersonName).trim(),
+                nameArg =
+                    truncateUtf16(personName, SmartTemplateMaxPersonName).trim(),
             )
         else
             SmartAlbumTemplate(
