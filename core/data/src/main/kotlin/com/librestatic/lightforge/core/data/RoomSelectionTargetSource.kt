@@ -133,6 +133,7 @@ internal object CleanupScopeSql {
                 where += "dh.sha256=?"; args += scope.sha256.lowercase()
                 where += "dh.sizeBytes=?"; args += scope.sizeBytes
                 where += "dh.generationModified=m.generationModified"
+                where += "dh.sizeBytes=m.sizeBytes"
             }
             else -> Unit
         }

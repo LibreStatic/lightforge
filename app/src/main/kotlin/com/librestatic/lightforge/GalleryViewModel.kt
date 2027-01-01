@@ -79,6 +79,7 @@ import com.librestatic.lightforge.core.ml.DetectedContentRepository
 import com.librestatic.lightforge.core.ml.CleanupRepository
 import com.librestatic.lightforge.core.ml.CleanupSummary
 import com.librestatic.lightforge.core.ml.ExactDuplicateGroup
+import com.librestatic.lightforge.core.ml.effectiveCleanupKeep
 import com.librestatic.lightforge.core.ml.ExactDuplicateRepository
 import com.librestatic.lightforge.core.ml.FaceIdentityKey
 import com.librestatic.lightforge.core.search.SearchQueryParser
@@ -185,6 +186,7 @@ import com.librestatic.lightforge.feature.collections.CleanupDuplicateGroupUi
 import com.librestatic.lightforge.feature.collections.CleanupList
 import com.librestatic.lightforge.feature.collections.CleanupSection
 import com.librestatic.lightforge.feature.collections.CleanupUiState
+import com.librestatic.lightforge.feature.collections.cleanupFolderLabel
 import com.librestatic.lightforge.feature.collections.LocalMeUiState
 import com.librestatic.lightforge.feature.collections.MomentMemberUi
 import com.librestatic.lightforge.feature.collections.PeopleUiState
@@ -600,7 +602,9 @@ class GalleryViewModel @Inject constructor(
     val cleanupAnalysisEnabled = mutableCleanupAnalysisEnabled.asStateFlow()
     @Volatile private var cleanupGroups: Map<String, ExactDuplicateGroup> = emptyMap()
     /** Re-read whenever Room reports a change to hashes, similarity features or media. */
-    val cleanup = combine(runtime.filterNotNull(), mutableCleanupAnalysisEnabled) { active, enabled -> active to enabled }
+    private val cleanupKeepMutex = Mutex()
+    private val cleanupKeepRevision = MutableStateFlow(0)
+    val cleanup = combine(runtime.filterNotNull(), mutableCleanupAnalysisEnabled, cleanupKeepRevision) { active, enabled, _ -> active to enabled }
         .flatMapLatest { (active, enabled) ->
             CleanupRepository(active.database).summary.map { summary -> loadCleanup(active, summary, enabled) }
         }
@@ -2792,24 +2796,40 @@ class GalleryViewModel @Inject constructor(
     private suspend fun loadCleanup(active: GalleryRuntime, summary: CleanupSummary, enabled: Boolean): CleanupUiState =
         withContext(Dispatchers.IO) {
             val repository = CleanupRepository(active.database)
-            val groups = ExactDuplicateRepository(active.database).groups(null, CleanupGroupLimit)
-            cleanupGroups = groups.associateBy { it.id }
+            val storedKeeps = repository.keepChoices()
+            val dao = active.database.libraryDao()
+            val duplicates = ExactDuplicateRepository(active.database)
+            val loaded = duplicates.groups(null, CleanupGroupLimit).mapNotNull { group ->
+                val query = repository.exactDuplicateGroupQuery(group)
+                val rows = duplicates.members(group, null, CleanupPreviewLimit).associateBy {
+                    MediaKey(it.volumeName, it.mediaStoreId)
+                }.toMutableMap()
+                // A stored choice or the recommended original may fall outside the preview.
+                for (key in listOfNotNull(storedKeeps[group.id], group.recommendedKeep).distinct()) {
+                    if (key !in rows && active.viewerMedia.contains(query, key)) {
+                        dao.media(key.volumeName, key.mediaStoreId)?.let { rows[key] = it }
+                    }
+                }
+                val keep = effectiveCleanupKeep(group.recommendedKeep, storedKeeps[group.id], rows.keys)
+                if (keep !in rows) return@mapNotNull null
+                val keys = if (keep in rows.keys.take(CleanupPreviewLimit)) rows.keys.take(CleanupPreviewLimit)
+                    else listOf(keep) + rows.keys.take(CleanupPreviewLimit - 1)
+                val folders = keys.mapNotNull { key ->
+                    val row = rows.getValue(key)
+                    cleanupFolderLabel(row.relativePath, row.bucketDisplayName)?.let { key to it }
+                }.toMap()
+                group.copy(recommendedKeep = keep) to CleanupDuplicateGroupUi(
+                    group.id, keys, keep, group.memberCount, group.recoverableBytes, memberFolders = folders,
+                )
+            }
+            cleanupGroups = loaded.associate { (group, _) -> group.id to group }
             val largeVideos = repository.largeVideosQuery()
             val blurry = repository.blurryCandidatesQuery()
             val screenshots = repository.screenshotsQuery()
             CleanupUiState(
                 loading = false,
                 analysisEnabled = enabled,
-                duplicateGroups = groups.map { group ->
-                    CleanupDuplicateGroupUi(
-                        id = group.id,
-                        members = active.selectionTargets.page(repository.exactDuplicateGroupQuery(group), null, CleanupPreviewLimit)
-                            .map { it.key },
-                        keep = group.recommendedKeep,
-                        memberCount = group.memberCount,
-                        recoverableBytes = group.recoverableBytes,
-                    )
-                },
+                duplicateGroups = loaded.map { it.second },
                 duplicateGroupCount = summary.exactGroupCount,
                 duplicateBytes = summary.exactRecoverableBytes,
                 largeVideos = active.selectionTargets.page(largeVideos, null, CleanupPreviewLimit).map { it.key },
@@ -2817,16 +2837,41 @@ class GalleryViewModel @Inject constructor(
                 largeVideoBytes = summary.largeVideoBytes,
                 screenshots = active.selectionTargets.page(screenshots, null, CleanupPreviewLimit).map { it.key },
                 screenshotCount = active.selectionTargets.count(screenshots),
+                screenshotBytes = summary.screenshotBytes,
                 blurry = active.selectionTargets.page(blurry, null, CleanupPreviewLimit).map { it.key },
                 blurryCount = active.selectionTargets.count(blurry),
+                blurryBytes = summary.blurryBytes,
             )
         }
 
-    /** Every copy except the recommended one goes through the shared select-all trash pipeline. */
-    fun trashDuplicateCopies(groupId: String) {
+    /** Remembers which copy of a duplicate group to keep, then refreshes the cleanup state. */
+    fun setCleanupKeep(groupId: String, key: MediaKey) {
+        val active = runtime.value ?: return
+        viewModelScope.launch {
+            cleanupKeepMutex.withLock {
+                CleanupRepository(active.database).setKeepChoice(groupId, key)
+            }
+            // The summary flow does not change when only the choice does, so force a reload.
+            cleanupKeepRevision.value++
+        }
+    }
+
+    /** Every copy except the effective keep goes through the shared select-all trash pipeline. */
+    fun trashDuplicateCopies(groupId: String, keep: MediaKey) {
+        val active = runtime.value ?: return
         val group = cleanupGroups[groupId] ?: return
-        val query = runtime.value?.database?.let(::CleanupRepository)?.exactDuplicateGroupQuery(group) ?: return
-        beginQueryAction(SelectionSpec.queryAll(query, listOf(group.recommendedKeep)), MediaAction.Trash(true))
+        val query = CleanupRepository(active.database).exactDuplicateGroupQuery(group)
+        viewModelScope.launch {
+            cleanupKeepMutex.withLock {
+                if (cleanupGroups[groupId]?.recommendedKeep != keep || !active.viewerMedia.contains(query, keep)) {
+                    cleanupKeepRevision.value++
+                    return@withLock
+                }
+                val stored = CleanupRepository(active.database).keepChoices()[groupId]
+                if (stored != null && stored != keep && active.viewerMedia.contains(query, stored)) return@withLock
+                beginQueryAction(SelectionSpec.queryAll(query, listOf(keep)), MediaAction.Trash(true))
+            }
+        }
     }
 
     fun trashCleanupSection(section: CleanupSection) {

@@ -2809,6 +2809,7 @@ internal fun ProductionGalleryApp(
                         onBack = { route = SurfaceRoute.Root },
                         onEnableAnalysis = { viewModel.setCleanupAnalysisEnabled(true) },
                         onOpen = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
+                        onChooseKeep = viewModel::setCleanupKeep,
                         onTrashDuplicateCopies = viewModel::trashDuplicateCopies,
                         onTrashSection = viewModel::trashCleanupSection,
                     )

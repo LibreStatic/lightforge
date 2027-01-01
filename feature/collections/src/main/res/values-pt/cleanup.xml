@@ -8,11 +8,9 @@
     <string name="cleanup_analysis_hint">A análise é executada neste dispositivo durante o carregamento, ou com o Lightforge Studio aberto e bateria suficiente. Os resultados aparecem conforme avança.</string>
     <string name="cleanup_duplicates_title">Duplicatas exatas</string>
     <string name="cleanup_keep">Manter</string>
-    <string name="cleanup_trash_copies">Mover cópias para a lixeira</string>
     <string name="cleanup_large_videos_title">Vídeos grandes (100 MB ou mais)</string>
     <string name="cleanup_screenshots_title">Capturas de tela</string>
     <string name="cleanup_blurry_title">Fotos desfocadas</string>
-    <string name="cleanup_trash_all">Mover tudo para a lixeira</string>
     <string name="cleanup_empty">Nada encontrado ainda.</string>
     <string name="cleanup_trash_body">Você pode restaurar os itens da lixeira até que sejam excluídos automaticamente.</string>
     <string name="cleanup_trash_confirm">Mover para a lixeira</string>
@@ -44,8 +42,19 @@
         <item quantity="other">%d fotos podem estar desfocadas</item>
     </plurals>
     <plurals name="cleanup_trash_title">
-        <item quantity="one">Mover %d item para a lixeira?</item>
-        <item quantity="many">Mover %d itens para a lixeira?</item>
-        <item quantity="other">Mover %d itens para a lixeira?</item>
+        <item quantity="one">Mover %1$d item (%2$s) para a lixeira?</item>
+        <item quantity="many">Mover %1$d itens (%2$s) para a lixeira?</item>
+        <item quantity="other">Mover %1$d itens (%2$s) para a lixeira?</item>
     </plurals>
+    <plurals name="cleanup_trash_bulk">
+        <item quantity="one">Mover %1$d para a lixeira · %2$s</item>
+        <item quantity="many">Mover %1$d para a lixeira · %2$s</item>
+        <item quantity="other">Mover %1$d para a lixeira · %2$s</item>
+    </plurals>
+    <string name="cleanup_keep_folder">Mantendo: %1$s</string>
+    <string name="cleanup_keep_change_hint">Toque para manter esta cópia</string>
+    <string name="cleanup_keep_selected">Cópia mantida, em %1$s</string>
+    <string name="cleanup_copy_in_folder">Cópia em %1$s, toque para mantê-la</string>
+    <string name="cleanup_folder_unknown">Pasta desconhecida</string>
+    <string name="cleanup_open_copy">Abrir esta cópia</string>
 </resources>

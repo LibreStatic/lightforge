@@ -78,8 +78,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
             PetUndoEntity::class,
             PeerImportVersionEntity::class,
             PeerImportSourceEntity::class,
+            CleanupKeepChoiceEntity::class,
         ],
-    version = 37,
+    version = 38,
     exportSchema = true,
 )
 abstract class GalleryDatabase : RoomDatabase() {
@@ -683,6 +684,12 @@ object GalleryDatabaseFactory {
         }
     }
 
+    val Migration37To38 = object : Migration(37, 38) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `cleanup_keep_choices` (`groupId` TEXT NOT NULL, `volumeName` TEXT NOT NULL, `mediaStoreId` INTEGER NOT NULL, PRIMARY KEY(`groupId`))")
+        }
+    }
+
     val Migration36To37 = object : Migration(36, 37) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE smart_albums ADD COLUMN mediaKind TEXT NOT NULL DEFAULT 'photos'")
@@ -841,6 +848,7 @@ object GalleryDatabaseFactory {
                 Migration34To35,
                 Migration35To36,
                 Migration36To37,
+                Migration37To38,
             )
             .build()
 
