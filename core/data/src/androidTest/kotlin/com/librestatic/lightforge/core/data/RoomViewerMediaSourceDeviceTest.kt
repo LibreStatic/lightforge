@@ -1,10 +1,12 @@
 package com.librestatic.lightforge.core.data
 
+import androidx.paging.PagingSource
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.MediaItemEntity
+import com.librestatic.lightforge.core.database.TrashPagingSource
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
@@ -32,6 +34,29 @@ class RoomViewerMediaSourceDeviceTest {
     }
 
     @After fun tearDown() = database.close()
+
+    @Test fun trashGridAndViewerAgreeAcrossTiesAndUnknownExpiries() = runBlocking {
+        val rows = listOf(300L, null, 100L, 100L, null).mapIndexed { index, expiry ->
+            media(index + 1L).copy(isTrashed = true, dateExpiresSeconds = expiry)
+        }
+        database.libraryDao().upsertMedia(rows + media(6))
+        val grid = TrashPagingSource(database)
+        val first = grid.load(PagingSource.LoadParams.Refresh(null, 1, false)) as PagingSource.LoadResult.Page
+        val second = grid.load(
+            PagingSource.LoadParams.Append(requireNotNull(first.nextKey), 3, false),
+        ) as PagingSource.LoadResult.Page
+        val third = grid.load(
+            PagingSource.LoadParams.Append(requireNotNull(second.nextKey), 3, false),
+        ) as PagingSource.LoadResult.Page
+        val expected = listOf(3L, 4L, 1L, 2L, 5L)
+        assertEquals(expected, (first.data + second.data + third.data).map { it.mediaStoreId })
+        assertEquals(null, third.nextKey)
+        val query = MediaQuery(trashedOnly = true, archiveMode = MediaQuery.ArchiveMode.Include)
+        for (row in rows) {
+            val window = source.window(query, row.toTimelineMedia(), radius = 5)
+            assertEquals(expected, window.items.map { it.key.mediaStoreId })
+        }
+    }
 
     @Test fun timelineWindowKeepsSourceOrderAndSignalsBothBoundaries() = runBlocking {
         database.libraryDao().upsertMedia((1L..7L).map(::media))

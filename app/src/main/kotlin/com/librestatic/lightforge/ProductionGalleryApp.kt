@@ -3448,6 +3448,14 @@ internal fun ProductionGalleryApp(
                                         onDismissRequest = { trashMenuExpanded = false },
                                     ) {
                                         GalleryMenuItem(
+                                            text = stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_restore_all),
+                                            icon = GalleryIcons.RestoreFromTrash,
+                                            onClick = {
+                                                trashMenuExpanded = false
+                                                viewModel.restoreAllTrash()
+                                            },
+                                        )
+                                        GalleryMenuItem(
                                             text = stringResource(com.librestatic.lightforge.feature.trash.R.string.trash_empty),
                                             icon = GalleryIcons.Trash,
                                             destructive = true,

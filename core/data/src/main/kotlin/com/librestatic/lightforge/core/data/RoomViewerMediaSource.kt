@@ -66,8 +66,8 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
         require(query.scope !is MediaQuery.Scope.Search) {
             "Search viewer windows are resolved by the search result source"
         }
-        val previous = page(query, anchor, PageSide.Previous, radius + 1)
-        val next = page(query, anchor, PageSide.Next, radius + 1)
+        val previous = page(query, anchor, ViewerPageSide.Previous, radius + 1)
+        val next = page(query, anchor, ViewerPageSide.Next, radius + 1)
         return assembleViewerWindow(
             previous = previous.map(MediaItemEntity::toTimelineMedia),
             anchor = anchor,
@@ -151,138 +151,144 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
     private suspend fun page(
         query: MediaQuery,
         anchor: TimelineMedia,
-        side: PageSide,
+        side: ViewerPageSide,
         limit: Int,
-    ): List<MediaItemEntity> = dao.rawSelectionPage(build(query, anchor, side, limit))
-
-    private data class BaseQuery(
-        val from: String,
-        val where: List<String>,
-        val args: List<Any>,
-    )
-
-    private fun baseQuery(query: MediaQuery): BaseQuery {
-        val args = mutableListOf<Any>()
-        val from = when (val scope = query.scope) {
-            is MediaQuery.Scope.VirtualAlbum -> {
-                args += scope.albumId
-                "virtual_album_media vm JOIN media_items m ON m.volumeName=vm.volumeName " +
-                    "AND m.mediaStoreId=vm.mediaStoreId"
-            }
-            is MediaQuery.Scope.PhysicalAlbum,
-            MediaQuery.Scope.Timeline -> "media_items m"
-            else -> CleanupScopeSql.from(scope)
-                ?: error("Viewer navigation does not support ${scope::class.simpleName}")
-        }
-        val where = mutableListOf<String>()
-        if (query.scope is MediaQuery.Scope.VirtualAlbum) where += "vm.albumId=?"
-        (query.scope as? MediaQuery.Scope.PhysicalAlbum)?.let { scope ->
-            where += "m.volumeName=?"; args += scope.volumeName
-            where += "m.bucketId=?"; args += scope.bucketId
-        }
-        CleanupScopeSql.addPredicates(query.scope, where, args)
-        where += "m.isAccessible=1"
-        where += "m.isTrashed=?"; args += if (query.trashedOnly) 1 else 0
-        when (query.archiveMode) {
-            MediaQuery.ArchiveMode.Exclude -> where +=
-                "NOT EXISTS (SELECT 1 FROM archived_media am WHERE " +
-                    "am.volumeName=m.volumeName AND am.mediaStoreId=m.mediaStoreId)"
-            MediaQuery.ArchiveMode.Include -> Unit
-            MediaQuery.ArchiveMode.Only -> where +=
-                "EXISTS (SELECT 1 FROM archived_media am WHERE " +
-                    "am.volumeName=m.volumeName AND am.mediaStoreId=m.mediaStoreId)"
-        }
-        if (query.favoriteOnly) where += "m.isFavorite=1"
-        kindsClause(listOf(query.kindFilter) + query.extraKinds, "m")?.let(where::add)
-        FolderSelectionSql.predicate(
-            alias = "m",
-            defaultSelected = query.folderMode == MediaQuery.FolderMode.AllExceptExcluded,
-            rules = query.folderRules,
-            args = args,
-        )?.let(where::add)
-        query.fromTimelineMillisInclusive?.let { where += "m.timelineSortMillis>=?"; args += it }
-        query.toTimelineMillisExclusive?.let { where += "m.timelineSortMillis<?"; args += it }
-        return BaseQuery(from, where, args)
-    }
-
-    private fun build(
-        query: MediaQuery,
-        anchor: TimelineMedia,
-        side: PageSide,
-        limit: Int,
-    ): SimpleSQLiteQuery {
-        val base = baseQuery(query)
-        val args = base.args.toMutableList()
-        val where = base.where.toMutableList()
-
-        val ascendingSource = query.sort == MediaQuery.Sort.OldestFirst
-        val beforeInSource = side == PageSide.Previous
-        // In ascending order, rows before/after the anchor have smaller/larger keys.
-        // Descending order reverses those comparisons while keeping the assembled
-        // viewer window in exactly the same order as the source gallery.
-        val useGreaterThan = ascendingSource != beforeInSource
-        val comparison = if (useGreaterThan) ">" else "<"
-        val sortExpression = query.viewerSortExpression()
-        val sortAnchor: Any = when (query.sortField) {
-            MediaQuery.SortField.DateTaken -> anchor.timelineSortMillis
-            MediaQuery.SortField.DateModified -> anchor.dateModifiedSeconds
-            MediaQuery.SortField.Name -> anchor.displayName.orEmpty()
-            MediaQuery.SortField.Size -> anchor.sizeBytes
-        }
-        val components = buildList<Pair<String, Any>> {
-            groupComponent(query.grouping, anchor)?.let(::add)
-            add(sortExpression to sortAnchor)
-            add("m.mediaStoreId" to anchor.key.mediaStoreId)
-            add("m.volumeName" to anchor.key.volumeName)
-        }
-        fun placeholder(index: Int) = if (components[index].first == "LOWER(COALESCE(m.displayName,''))") "LOWER(?)" else "?"
-        where += components.indices.joinToString(prefix = "(", postfix = ")", separator = " OR ") { index ->
-            buildString {
-                append('(')
-                for (prefix in 0 until index) {
-                    if (prefix > 0) append(" AND ")
-                    append(components[prefix].first).append("=").append(placeholder(prefix))
-                    args += components[prefix].second
-                }
-                if (index > 0) append(" AND ")
-                append(components[index].first).append(' ').append(comparison).append(' ').append(placeholder(index)).append(')')
-                args += components[index].second
-            }
-        }
-
-        // Previous rows are queried nearest-first and reversed when the window is assembled.
-        val queryAscending = if (beforeInSource) !ascendingSource else ascendingSource
-        val direction = if (queryAscending) "ASC" else "DESC"
-        args += limit
-        val order = components.joinToString { "${it.first} $direction" }
-        return SimpleSQLiteQuery(
-            "SELECT m.* FROM ${base.from} WHERE ${where.joinToString(" AND ")} " +
-                "ORDER BY $order LIMIT ?",
-            args.toTypedArray(),
-        )
-    }
-
-    private fun groupComponent(
-        grouping: MediaQuery.Grouping,
-        anchor: TimelineMedia,
-    ): Pair<String, Any>? {
-        if (grouping == MediaQuery.Grouping.None) return null
-        val pattern = when (grouping) {
-            MediaQuery.Grouping.Day -> "yyyy-MM-dd"
-            MediaQuery.Grouping.Month -> "yyyy-MM"
-            MediaQuery.Grouping.Year -> "yyyy"
-            MediaQuery.Grouping.None -> error("Handled above")
-        }
-        val key = Instant.ofEpochMilli(anchor.timelineSortMillis).atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern(pattern))
-        return requireNotNull(grouping.viewerGroupExpression()) to key
-    }
-
-    private enum class PageSide { Previous, Next }
+    ): List<MediaItemEntity> = dao.rawSelectionPage(buildViewerPageQuery(query, anchor, side, limit))
 
     companion object {
         const val DefaultRadius = 80
         const val MaxRadius = 200
         const val DefaultMaxAll = 5_000
     }
+}
+
+internal enum class ViewerPageSide { Previous, Next }
+
+private data class BaseQuery(
+    val from: String,
+    val where: List<String>,
+    val args: List<Any>,
+)
+
+private fun baseQuery(query: MediaQuery): BaseQuery {
+    val args = mutableListOf<Any>()
+    val from = when (val scope = query.scope) {
+        is MediaQuery.Scope.VirtualAlbum -> {
+            args += scope.albumId
+            "virtual_album_media vm JOIN media_items m ON m.volumeName=vm.volumeName " +
+                "AND m.mediaStoreId=vm.mediaStoreId"
+        }
+        is MediaQuery.Scope.PhysicalAlbum,
+        MediaQuery.Scope.Timeline -> "media_items m"
+        else -> CleanupScopeSql.from(scope)
+            ?: error("Viewer navigation does not support ${scope::class.simpleName}")
+    }
+    val where = mutableListOf<String>()
+    if (query.scope is MediaQuery.Scope.VirtualAlbum) where += "vm.albumId=?"
+    (query.scope as? MediaQuery.Scope.PhysicalAlbum)?.let { scope ->
+        where += "m.volumeName=?"; args += scope.volumeName
+        where += "m.bucketId=?"; args += scope.bucketId
+    }
+    CleanupScopeSql.addPredicates(query.scope, where, args)
+    where += "m.isAccessible=1"
+    where += "m.isTrashed=?"; args += if (query.trashedOnly) 1 else 0
+    when (query.archiveMode) {
+        MediaQuery.ArchiveMode.Exclude -> where +=
+            "NOT EXISTS (SELECT 1 FROM archived_media am WHERE " +
+                "am.volumeName=m.volumeName AND am.mediaStoreId=m.mediaStoreId)"
+        MediaQuery.ArchiveMode.Include -> Unit
+        MediaQuery.ArchiveMode.Only -> where +=
+            "EXISTS (SELECT 1 FROM archived_media am WHERE " +
+                "am.volumeName=m.volumeName AND am.mediaStoreId=m.mediaStoreId)"
+    }
+    if (query.favoriteOnly) where += "m.isFavorite=1"
+    kindsClause(listOf(query.kindFilter) + query.extraKinds, "m")?.let(where::add)
+    FolderSelectionSql.predicate(
+        alias = "m",
+        defaultSelected = query.folderMode == MediaQuery.FolderMode.AllExceptExcluded,
+        rules = query.folderRules,
+        args = args,
+    )?.let(where::add)
+    query.fromTimelineMillisInclusive?.let { where += "m.timelineSortMillis>=?"; args += it }
+    query.toTimelineMillisExclusive?.let { where += "m.timelineSortMillis<?"; args += it }
+    return BaseQuery(from, where, args)
+}
+
+internal fun buildViewerPageQuery(
+    query: MediaQuery,
+    anchor: TimelineMedia,
+    side: ViewerPageSide,
+    limit: Int,
+): SimpleSQLiteQuery {
+    val base = baseQuery(query)
+    val args = base.args.toMutableList()
+    val where = base.where.toMutableList()
+
+    // Trash navigation follows the expiry order of the grid.
+    val ascendingSource = query.trashedOnly || query.sort == MediaQuery.Sort.OldestFirst
+    val beforeInSource = side == ViewerPageSide.Previous
+    // In ascending order, rows before/after the anchor have smaller/larger keys.
+    // Descending order reverses those comparisons while keeping the assembled
+    // viewer window in exactly the same order as the source gallery.
+    val useGreaterThan = ascendingSource != beforeInSource
+    val comparison = if (useGreaterThan) ">" else "<"
+    val sortExpression = query.viewerSortExpression()
+    val sortAnchor: Any = when (query.sortField) {
+        MediaQuery.SortField.DateTaken -> anchor.timelineSortMillis
+        MediaQuery.SortField.DateModified -> anchor.dateModifiedSeconds
+        MediaQuery.SortField.Name -> anchor.displayName.orEmpty()
+        MediaQuery.SortField.Size -> anchor.sizeBytes
+    }
+    val components = buildList<Pair<String, Any>> {
+        if (query.trashedOnly) {
+            add("COALESCE(m.dateExpiresSeconds, 9223372036854775807)" to
+                (anchor.dateExpiresMillis?.floorDiv(1_000L) ?: Long.MAX_VALUE))
+        } else {
+            groupComponent(query.grouping, anchor)?.let(::add)
+            add(sortExpression to sortAnchor)
+        }
+        add("m.mediaStoreId" to anchor.key.mediaStoreId)
+        add("m.volumeName" to anchor.key.volumeName)
+    }
+    fun placeholder(index: Int) = if (components[index].first == "LOWER(COALESCE(m.displayName,''))") "LOWER(?)" else "?"
+    where += components.indices.joinToString(prefix = "(", postfix = ")", separator = " OR ") { index ->
+        buildString {
+            append('(')
+            for (prefix in 0 until index) {
+                if (prefix > 0) append(" AND ")
+                append(components[prefix].first).append("=").append(placeholder(prefix))
+                args += components[prefix].second
+            }
+            if (index > 0) append(" AND ")
+            append(components[index].first).append(' ').append(comparison).append(' ').append(placeholder(index)).append(')')
+            args += components[index].second
+        }
+    }
+
+    // Previous rows are queried nearest-first and reversed when the window is assembled.
+    val queryAscending = if (beforeInSource) !ascendingSource else ascendingSource
+    val direction = if (queryAscending) "ASC" else "DESC"
+    args += limit
+    val order = components.joinToString { "${it.first} $direction" }
+    return SimpleSQLiteQuery(
+        "SELECT m.* FROM ${base.from} WHERE ${where.joinToString(" AND ")} " +
+            "ORDER BY $order LIMIT ?",
+        args.toTypedArray(),
+    )
+}
+
+private fun groupComponent(
+    grouping: MediaQuery.Grouping,
+    anchor: TimelineMedia,
+): Pair<String, Any>? {
+    if (grouping == MediaQuery.Grouping.None) return null
+    val pattern = when (grouping) {
+        MediaQuery.Grouping.Day -> "yyyy-MM-dd"
+        MediaQuery.Grouping.Month -> "yyyy-MM"
+        MediaQuery.Grouping.Year -> "yyyy"
+        MediaQuery.Grouping.None -> error("Handled above")
+    }
+    val key = Instant.ofEpochMilli(anchor.timelineSortMillis).atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern(pattern))
+    return requireNotNull(grouping.viewerGroupExpression()) to key
 }

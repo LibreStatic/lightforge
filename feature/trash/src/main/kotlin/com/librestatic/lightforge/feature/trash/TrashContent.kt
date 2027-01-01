@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -245,12 +243,12 @@ private fun TrashExpiryBadge(expiresMillis: Long, modifier: Modifier = Modifier)
         else pluralStringResource(R.plurals.trash_days_left, days, days),
         color = GalleryOverlayTokens.Content,
         style = MaterialTheme.typography.labelSmall,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        // Wraps instead of eliding: "3 days …" loses the number's unit at large font scales.
+        maxLines = 2,
         // The tile's own description already announces the exact expiry date.
         modifier = modifier
             .clearAndSetSemantics { }
-            .background(GalleryOverlayTokens.DurationSurface, CircleShape)
+            .background(GalleryOverlayTokens.DurationSurface, RoundedCornerShape(12.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
