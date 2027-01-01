@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_none_title">Noch keine Dokumente erkannt</string>
+    <string name="documents_none_not_started">Die Dokumentenanalyse wurde noch nicht gestartet. Starte sie, um Belege, Tickets und Notizen auf diesem Gerät zu finden.</string>
+    <string name="documents_none_start">Analyse starten</string>
+    <string name="documents_none_running">Die Analyse ist aktiviert. Dokumente erscheinen hier, sobald sie gefunden werden.</string>
+    <string name="documents_none_paused">Die Analyse ist pausiert.</string>
+    <string name="documents_none_resume">Analyse fortsetzen</string>
+    <string name="collections_home_empty_title">Deine Sammlungen erscheinen hier</string>
+    <string name="collections_home_empty_body">Füge Fotos zu diesem Gerät hinzu oder erlaube den Zugriff auf deine Mediathek, dann erscheinen Alben, Personen und Momente.</string>
+    <string name="collections_home_empty_action">Album erstellen</string>
+    <string name="documents_none_other_analysis">Andere pausierte lokale Analysen werden ebenfalls fortgesetzt.</string>
+</resources>

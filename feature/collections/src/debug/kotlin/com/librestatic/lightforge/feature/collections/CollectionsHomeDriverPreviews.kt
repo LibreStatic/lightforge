@@ -162,3 +162,36 @@ fun CollectionsHomeSparsePreview() {
         }
     }
 }
+
+/** Collections home with an empty library: shortcuts plus a centered hero with a create-album action. */
+@Composable
+@Preview
+fun CollectionsHomeEmptyPreview() {
+    val empty = remember { flowOf(PagingData.empty<AlbumSummary>(sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
+    val emptyVirtual = remember { flowOf(PagingData.empty<AlbumSummary>(sourceLoadStates = doneLoadStates)) }.collectAsLazyPagingItems()
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            CollectionsContent(
+                physicalAlbums = empty,
+                virtualAlbums = emptyVirtual,
+                trashCount = 0,
+                archiveCount = 0,
+                momentSummaries = emptyList(),
+                onMomentClick = {},
+                onAlbumClick = {},
+                onCreateAlbum = {},
+                onTrashClick = {},
+                onArchiveClick = {},
+                onLocalAnalysisClick = {},
+                peopleEnabled = false,
+                peopleCount = 0,
+                onPeopleClick = {},
+                petCollectionsEnabled = false,
+                dogCount = 0,
+                catCount = 0,
+                onPetCollectionClick = {},
+                thumbnailLoader = null,
+            )
+        }
+    }
+}

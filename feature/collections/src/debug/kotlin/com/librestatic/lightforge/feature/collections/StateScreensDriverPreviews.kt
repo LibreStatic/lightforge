@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.collections
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -59,24 +60,52 @@ fun PhotoStacksMissingPreview() {
     }
 }
 
-/** Documents with no documents: the category controls above, the empty state centered below. */
+/** Documents with no documents and analysis not started: a centered hero with a start action, no controls. */
 @Composable
-fun DocumentsEmptyPreview() {
-    val repository = GalleryDocumentRepository(emptyDatabase())
+@Preview
+fun DocumentsEmptyPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.NotStarted)
+
+/** No documents while analysis is running: status text only, no action. */
+@Composable
+@Preview
+fun DocumentsEmptyRunningPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.Running)
+
+/** No documents while analysis is paused: status text with a resume action. */
+@Composable
+@Preview
+fun DocumentsEmptyPausedPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.Paused)
+
+@Composable
+private fun DocumentsNoneContent(status: DocumentsAnalysisStatus) {
+    val database = emptyDatabase()
+    val repository = remember(database) { GalleryDocumentRepository(database) }
+    var analysis by remember { mutableStateOf(status) }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
-            DocumentsContent(repository, thumbnailLoader = rememberPreviewThumbnailLoader(), onPdf = {}, onPdfStudio = {}, onBack = {})
+            DocumentsContent(
+                repository, thumbnailLoader = rememberPreviewThumbnailLoader(), onPdf = {}, onPdfStudio = {}, onBack = {},
+                analysis = analysis,
+                resumesOtherAnalysis = analysis == DocumentsAnalysisStatus.Paused,
+                onStartAnalysis = { analysis = DocumentsAnalysisStatus.Running },
+                onResumeAnalysis = { analysis = DocumentsAnalysisStatus.Running },
+            )
         }
     }
 }
 
 /** Documents with a mix of categories: fake thumbnails fill the grid so the hierarchy can be judged. */
 @Composable
-fun DocumentsPopulatedPreview() {
+fun DocumentsPopulatedPreview() = DocumentsSeededContent(listOf("Receipt", "Ticket", "Note", "Other"))
+
+@Composable
+@Preview
+fun DocumentsExcludedOnlyPreview() = DocumentsSeededContent(listOf("Excluded"))
+
+@Composable
+private fun DocumentsSeededContent(categories: List<String>) {
     val database = emptyDatabase()
     var seeded by remember(database) { mutableStateOf(false) }
     LaunchedEffect(database) {
-        val categories = listOf("Receipt", "Ticket", "Note", "Other")
         val rows = (1L..24L).map { id ->
             MediaItemEntity(
                 "external_primary", id, 1, "image/jpeg", "scan-$id.jpg", 240_000, 1200, 1600, 0, 0,
