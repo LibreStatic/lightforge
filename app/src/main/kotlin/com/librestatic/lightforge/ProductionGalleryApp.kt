@@ -59,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -1516,6 +1515,7 @@ internal fun ProductionGalleryApp(
             previous = jobs.associateBy(VideoExportJob::id)
         }
     }
+    TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
     val exportFallbackMessage = stringResource(R.string.video_export_complete_fallback)
@@ -3231,7 +3231,7 @@ internal fun ProductionGalleryApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm),
                 ) {
-                    SnackbarHost(snackbarHostState)
+                    GallerySnackbarHost(snackbarHostState, viewModel::onTrashUndoShown)
                     GalleryAnimatedVisibility(
                         visible = hasUndismissedExport &&
                             !(renderedRoute == SurfaceRoute.VideoEditor &&
