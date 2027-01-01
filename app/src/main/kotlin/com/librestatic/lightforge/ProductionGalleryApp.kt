@@ -1516,6 +1516,7 @@ internal fun ProductionGalleryApp(
             previous = jobs.associateBy(VideoExportJob::id)
         }
     }
+    TrashUndoHost(viewModel.trashUndoOffer, snackbarHostState, viewModel::undoTrash)
     val exportCompleteMessage = stringResource(R.string.video_export_complete)
     val exportSoftwareMessage = stringResource(R.string.video_export_complete_software)
     val exportFallbackMessage = stringResource(R.string.video_export_complete_fallback)
