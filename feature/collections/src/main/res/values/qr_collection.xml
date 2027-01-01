@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_collection_title">Photos with QR codes</string>
+    <plurals name="qr_collection_count">
+        <item quantity="one">%d photo with a QR code</item>
+        <item quantity="other">%d photos with QR codes</item>
+    </plurals>
+</resources>

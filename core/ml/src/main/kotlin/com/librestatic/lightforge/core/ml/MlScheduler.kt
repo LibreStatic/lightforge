@@ -124,7 +124,9 @@ class MlScheduler(context: Context) {
 
     suspend fun deleteDerivedData(task: MlTaskType) {
         workManager.cancelUniqueWork(MlChunkWorker.uniqueName(task)).await()
-        MlRuntimeRegistry.engine(task)?.purgeDerivedData()
+        val engine = MlRuntimeRegistry.engine(task)
+        if (task == MlTaskType.QrCodes) checkNotNull(engine) { "QR cleanup requires the registered engine" }
+        engine?.purgeDerivedData()
         state.clear(task)
         state.setConsent(task, false)
         state.setPaused(task, false)

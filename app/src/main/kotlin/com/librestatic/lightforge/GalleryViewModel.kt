@@ -471,7 +471,9 @@ class GalleryViewModel @Inject constructor(
         MlTaskType.PersonClustering,
     )
     private val contentAnalysisTasks = listOf(MlTaskType.ImageLabels, MlTaskType.Ocr)
-    private val localAnalysisTasks = peopleAnalysisTasks + contentAnalysisTasks
+    private var qrPurgeJob: Job? = null
+    private val qrAnalysisTasks = listOf(MlTaskType.QrCodes)
+    private val localAnalysisTasks = peopleAnalysisTasks + contentAnalysisTasks + qrAnalysisTasks
     /** Opt-in "Free up space" analysis; both run under the full-library charging/foreground gate. */
     private val cleanupAnalysisTasks = listOf(MlTaskType.ExactDuplicates, MlTaskType.Similarity)
     private val gallerySettingsRepository = GallerySettingsRepository(application)
@@ -586,6 +588,7 @@ class GalleryViewModel @Inject constructor(
                 if (peopleAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.People)
                 if (contentAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.Content)
                 if (cleanupAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.Cleanup)
+                if (qrAnalysisTasks.all(mlScheduler::hasConsent)) add(LocalAnalysisFeature.QrCodes)
                 if (petSettings.isEnabled()) add(LocalAnalysisFeature.Pets)
                 if (SemanticModelManager.isEnabled(application)) add(LocalAnalysisFeature.Semantic)
             }
@@ -876,6 +879,12 @@ class GalleryViewModel @Inject constructor(
     val documentCount = runtime.filterNotNull().flatMapLatest {
         com.librestatic.lightforge.core.data.GalleryDocumentRepository(it.database).count()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Photos with a stored QR code behind the Collections shortcut; zero while the QR switch is off. */
+    val qrPhotoCount = combine(
+        runtime.filterNotNull().flatMapLatest { it.database.libraryDao().observeQrPhotoCount() },
+        localAnalysisSwitches.map { it.isActive(LocalAnalysisFeature.QrCodes) }.distinctUntilChanged(),
+    ) { count, enabled -> if (enabled) count else 0L }.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     suspend fun organizeSelectedDocuments(): Boolean {
         val selected = mutableSelection.value as? SelectionSpec.Explicit ?: return false
@@ -2076,6 +2085,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     init {
+        if (localAnalysisSwitchStore.qrCleanupPending) clearQrAnalysis()
         var knownExportStatuses = videoExportStore.jobs.value.associate { it.id to it.status }
         viewModelScope.launch {
             videoExportStore.jobs.collect { jobs ->
@@ -2192,6 +2202,7 @@ class GalleryViewModel @Inject constructor(
             created.monitor = MediaStoreChangeMonitor(application.contentResolver, viewModelScope) { batch ->
                 // The search_index_journal triggers record these writes; observeSearchJournal indexes them.
                 batch.rowHints.forEach { created.synchronizer.applyRowHint(it) }
+                if (batch.rowHints.isNotEmpty()) scheduleQrUpdate()
                 semanticModelManager?.scheduleActiveIndexUpdate()
                 // Most notifications name the synthetic `external` volume and yield no row hint. The
                 // generation delta still finds new and changed rows, and the id-only absence sweep finds
@@ -2264,6 +2275,14 @@ class GalleryViewModel @Inject constructor(
                 }
                 val repository = AppSearchMediaSearchRepository(getApplication())
                 val parsed = repository.parse(raw)
+                if (parsed.hasQr && (!localAnalysisSwitches.value.isActive(LocalAnalysisFeature.QrCodes) ||
+                        qrPurgeJob?.isActive == true)
+                ) {
+                    if (isCurrentSearch(generation, raw)) {
+                        mutableSearch.value = GallerySearchUiState(query = raw, loading = false, terminal = true)
+                    }
+                    return@launch
+                }
                 val scope = searchScopeFilter(parsed)
                 val libraryDao = runtime.value?.database?.libraryDao()
                 // Filter-only RAW / selfie queries are listed from the library: the index is capped per page and
@@ -2271,6 +2290,7 @@ class GalleryViewModel @Inject constructor(
                 val cursor = if (libraryDao != null && isLibraryOnlyTypeQuery(parsed)) {
                     com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
                         libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
+                        qrOnly = parsed.hasQr,
                     )
                 } else repository.search(parsed, 100, scope)
                 if (!isCurrentSearch(generation, raw)) {
@@ -2313,12 +2333,13 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    /** Combines the filters the index cannot judge itself: `in:`, `type:raw` and `type:selfie`. */
+    /** Combines the filters the index cannot judge itself: `in:`, `type:raw`, `type:selfie` and `has:qr`. */
     private fun searchScopeFilter(parsed: ParsedSearchQuery): (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? {
         val filters = buildList {
             parsed.folderPath?.let { add(folderScopeFilter(it)) }
             if (parsed.rawOnly) add(libraryIdFilter { db, volume, ids -> db.rawMediaIds(volume, ids) })
             if (parsed.selfieOnly) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsInSelfieFolders(volume, ids) })
+            if (parsed.hasQr) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsWithQr(volume, ids) })
         }
         if (filters.isEmpty()) return null
         return { hits -> filters.fold(hits) { remaining, filter -> if (remaining.isEmpty()) remaining else filter(remaining) } }
@@ -2515,15 +2536,17 @@ class GalleryViewModel @Inject constructor(
     fun acceptLocalAnalysisDefaults() {
         localAnalysisOnboardingStore.setDecision(LocalAnalysisOnboardingDecision.Accepted)
         mutableLocalAnalysisOnboarding.value = LocalAnalysisOnboardingDecision.Accepted
-        updateLocalAnalysisSwitches(fullLibrary = true) { LocalAnalysisSwitches.AllOn }
+        updateLocalAnalysisSwitches(fullLibrary = true) { LocalAnalysisSwitches.Defaults }
     }
 
     fun declineLocalAnalysisDefaults() {
         localAnalysisOnboardingStore.setDecision(LocalAnalysisOnboardingDecision.Declined)
         mutableLocalAnalysisOnboarding.value = LocalAnalysisOnboardingDecision.Declined
-        updateLocalAnalysisSwitches { LocalAnalysisSwitches.AllOff }
+        updateLocalAnalysisSwitches(purgeQr = true) { LocalAnalysisSwitches.AllOff }
+        clearQrAnalysis()
         viewModelScope.launch {
-            (localAnalysisTasks + cleanupAnalysisTasks).reversed().forEach { mlScheduler.deleteDerivedData(it) }
+            (localAnalysisTasks + cleanupAnalysisTasks).filterNot { it == MlTaskType.QrCodes }
+                .reversed().forEach { mlScheduler.deleteDerivedData(it) }
             refreshLocalAnalysisControls()
         }
     }
@@ -2544,16 +2567,44 @@ class GalleryViewModel @Inject constructor(
         it.withFeature(LocalAnalysisFeature.Cleanup, enabled)
     }
 
+    fun setQrCodeAnalysisEnabled(enabled: Boolean) {
+        updateLocalAnalysisSwitches(purgeQr = !enabled) { it.withFeature(LocalAnalysisFeature.QrCodes, enabled) }
+        // Switching the feature off removes what it stored; the master switch only pauses and keeps it.
+        if (localAnalysisSwitchStore.qrCleanupPending) clearQrAnalysis()
+    }
+
+    private fun clearQrAnalysis() {
+        if (qrPurgeJob?.isActive != true) {
+            qrPurgeJob = viewModelScope.launch {
+                try {
+                    mutableLocalAnalysisSwitches.value = localAnalysisSwitchStore.finishQrCleanup {
+                        mlScheduler.deleteDerivedData(MlTaskType.QrCodes)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    android.util.Log.w("QrAnalysis", "Could not clear QR results: ${failure.javaClass.simpleName}")
+                    return@launch
+                }
+                // Deletion resets consent. Honor a later opt-in only after it has completed.
+                qrPurgeJob = null
+                if (mutableLocalAnalysisSwitches.value.isActive(LocalAnalysisFeature.QrCodes)) runQrAnalysis(true)
+            }
+        }
+    }
+
     /**
      * Persists the new switch state and starts or stops only the features whose effective state
      * changed. [fullLibrary] keeps the master switch's historical full-library pass.
      */
     private fun updateLocalAnalysisSwitches(
         fullLibrary: Boolean = false,
+        purgeQr: Boolean = false,
         transform: (LocalAnalysisSwitches) -> LocalAnalysisSwitches,
     ) {
         val previous = mutableLocalAnalysisSwitches.value
-        val next = transform(previous)
+        // Persist the cleanup request atomically with opt-out, including while paused.
+        val next = transform(previous).copy(qrCleanupPending = purgeQr || previous.qrCleanupPending)
         localAnalysisSwitchStore.save(next)
         mutableLocalAnalysisSwitches.value = next
         val changes = previous.changedTo(next)
@@ -2564,6 +2615,14 @@ class GalleryViewModel @Inject constructor(
                 LocalAnalysisFeature.Cleanup -> runCleanupAnalysis(active)
                 LocalAnalysisFeature.Pets -> if (active) runPetCollections() else stopPetCollections()
                 LocalAnalysisFeature.Semantic -> runSemanticSearch(active)
+                LocalAnalysisFeature.QrCodes -> {
+                    runQrAnalysis(active)
+                    val query = mutableSearch.value.query
+                    if (!active && SearchQueryParser().parse(query).hasQr) {
+                        cancelSearchExecution()
+                        mutableSearch.value = GallerySearchUiState(query = query, loading = false, terminal = true)
+                    }
+                }
             }
         }
         // Pet collections also need image labels; stop them once neither feature wants them.
@@ -2575,6 +2634,7 @@ class GalleryViewModel @Inject constructor(
             if (changes[LocalAnalysisFeature.Content] == true) {
                 contentAnalysisTasks.forEach { mlScheduler.restart(it, MlRunMode.FullLibrary) }
             }
+            if (changes[LocalAnalysisFeature.QrCodes] == true) mlScheduler.restart(MlTaskType.QrCodes, MlRunMode.FullLibrary)
             refreshLocalAnalysisControls()
         }
         refreshLocalAnalysisControls()
@@ -2598,6 +2658,25 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
+    private fun scheduleQrUpdate() {
+        if (mutableLocalAnalysisSwitches.value.isActive(LocalAnalysisFeature.QrCodes)) {
+            mlScheduler.enqueue(MlTaskType.QrCodes, MlRunMode.Recent)
+        }
+    }
+
+    private fun runQrAnalysis(enabled: Boolean) {
+        if (enabled && qrPurgeJob?.isActive == true) return
+        qrAnalysisTasks.forEach {
+            if (enabled) {
+                mlScheduler.grantConsent(it)
+                mlScheduler.unpause(it)
+                mlScheduler.enqueue(it, MlRunMode.Recent)
+            } else {
+                mlScheduler.setConsent(it, false)
+            }
+        }
+    }
+
     private fun runContentAnalysis(enabled: Boolean) {
         if (enabled) {
             contentAnalysisTasks.forEach {
@@ -2616,9 +2695,11 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun deleteAllLocalAnalysisData() {
-        updateLocalAnalysisSwitches { it.withMaster(false) }
+        updateLocalAnalysisSwitches(purgeQr = true) { it.withMaster(false) }
+        clearQrAnalysis()
         viewModelScope.launch {
-            (localAnalysisTasks + cleanupAnalysisTasks).reversed().forEach { mlScheduler.deleteDerivedData(it) }
+            (localAnalysisTasks + cleanupAnalysisTasks).filterNot { it == MlTaskType.QrCodes }
+                .reversed().forEach { mlScheduler.deleteDerivedData(it) }
             refreshLocalAnalysisControls()
         }
     }
@@ -4253,15 +4334,18 @@ class GalleryViewModel @Inject constructor(
             val cachedThumbnail = (adjacentPreview?.drawable as? BitmapDrawable)?.bitmap
                 ?: active.thumbnails.bestCached(media.key, media.generationModified)
             photoJob = viewModelScope.launch {
+                val displayUri = withContext(Dispatchers.IO) { motionDisplayUri(active, media) }
                 PhotoViewerPipeline(active.decoder).load(
-                    withContext(Dispatchers.IO) { motionDisplayUri(active, media) },
+                    displayUri,
                     1_440,
                     3_120,
                     cachedThumbnail = cachedThumbnail,
                 )
                     .collect { state ->
                         if (state !is PhotoLoadState.Thumbnail || adjacentPreview == null) {
-                            mutablePhotoState.value = state
+                            mutablePhotoState.value = if (state is PhotoLoadState.Ready && displayUri != media.uri()) {
+                                state.copy(replacementSource = displayUri)
+                            } else state
                         }
                     }
             }
@@ -4349,8 +4433,9 @@ class GalleryViewModel @Inject constructor(
                 planned.map { neighbor ->
                     async(Dispatchers.IO) {
                         try {
+                            val displayUri = motionDisplayUri(active, neighbor)
                             val drawable = active.decoder.screenDrawable(
-                                motionDisplayUri(active, neighbor),
+                                displayUri,
                                 ViewerAdjacentPreloadPlanner.PreviewWidthPx,
                                 ViewerAdjacentPreloadPlanner.PreviewHeightPx,
                             )
@@ -4360,6 +4445,7 @@ class GalleryViewModel @Inject constructor(
                                 supportsDeepZoom = false,
                                 deepZoomUnavailableReason = null,
                                 thumbnailTransition = PhotoPreviewTransition.Immediate,
+                                replacementSource = displayUri.takeUnless { it == neighbor.uri() },
                             )
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -8317,6 +8403,7 @@ class GalleryViewModel @Inject constructor(
                     changedItems > 0 || verifiedRuntime !== active)
             ) {
                 verifiedRuntime = active
+                scheduleQrUpdate()
                 Log.i(LibraryLogTag, "Invalidating timeline and collections (changed=$changedItems)")
                 active.timeline.invalidate()
                 active.albums.invalidateSummaries()

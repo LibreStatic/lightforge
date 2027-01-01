@@ -167,6 +167,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import com.librestatic.lightforge.feature.viewer.textselect.PhotoLayerTransform
+import com.librestatic.lightforge.feature.viewer.qr.QrAction
+import com.librestatic.lightforge.feature.viewer.qr.QrChip
+import com.librestatic.lightforge.feature.viewer.qr.QrCodeSheet
+import com.librestatic.lightforge.feature.viewer.qr.QrOutline
+import com.librestatic.lightforge.feature.viewer.qr.QrViewerCode
+import com.librestatic.lightforge.feature.viewer.qr.ViewerChipRow
+import com.librestatic.lightforge.feature.viewer.qr.ViewerQrSource
+import com.librestatic.lightforge.feature.viewer.qr.rememberViewerQrCodes
 import com.librestatic.lightforge.feature.viewer.textselect.TextRecognitionProgress
 import com.librestatic.lightforge.feature.viewer.textselect.TextSelectionController
 import com.librestatic.lightforge.feature.viewer.textselect.TextSelectionHighlights
@@ -232,6 +240,10 @@ fun ViewerContent(
     onPlaybackSpeedChange: (Float) -> Unit = {},
     videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
     textRecognizer: ViewerTextRecognizer? = null,
+    /** Finds QR codes and barcodes in the photo for the chip row; null leaves the feature off. */
+    qrSource: ViewerQrSource? = null,
+    /** Handles a QR code sheet action; null runs the default action launcher. */
+    onQrAction: ((QrViewerCode, QrAction) -> Unit)? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
     detailsState: ViewerDetailsState? = null,
     /** Opens the slideshow options from this item; null hides the menu item. */
@@ -263,6 +275,9 @@ fun ViewerContent(
     val chromeVisible by rememberUpdatedState(chromeShown && !inPip)
     var menuExpanded by remember { mutableStateOf(false) }
     var contentZoomed by remember(media.viewerId) { mutableStateOf(false) }
+    val displaySourceKey = (photoState as? PhotoLoadState.Ready)?.replacementSource
+    val qrCodes = rememberViewerQrCodes(media, photoState, qrSource, displaySourceKey)
+    var selectedQr by remember(media.viewerId, displaySourceKey, qrSource) { mutableStateOf<QrViewerCode?>(null) }
     var seekAccumulation by remember(media.viewerId) { mutableStateOf<SeekAccumulation?>(null) }
     var playPausePulse by remember(media.viewerId) { mutableStateOf<PlayPausePulse?>(null) }
     LaunchedEffect(seekAccumulation) {
@@ -880,6 +895,7 @@ fun ViewerContent(
                             textRecognizer = textRecognizer,
                             onTextSelectionActiveChange = { textSelectionActive = it },
                             onZoomChanged = onPhotoZoomChanged,
+                            qrOutline = selectedQr,
                         )
                     }
                 } else {
@@ -1072,6 +1088,10 @@ fun ViewerContent(
                     .padding(top = if (compactChrome) 8.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // Chips for what the photo holds sit just above the strip and actions; they step aside while zoomed.
+                ViewerChipRow(visible = qrCodes.isNotEmpty() && !contentZoomed && !textSelectionActive) {
+                    qrCodes.forEach { code -> QrChip(code, onClick = { selectedQr = code }) }
+                }
                 if (media.kind == MediaKind.Video && videoDurationMillis > 0L && videoController != null) {
                     VideoScrubberRow(
                         positionMillis = displayedVideoPositionMillis,
@@ -1156,6 +1176,18 @@ fun ViewerContent(
                     filmstrip(Modifier)
                     actionPill(Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
+            }
+        }
+        selectedQr?.let { code ->
+            val handleAction = onQrAction
+            if (handleAction == null) {
+                QrCodeSheet(code, onDismiss = { selectedQr = null })
+            } else {
+                QrCodeSheet(
+                    code,
+                    onDismiss = { selectedQr = null },
+                    onAction = { action -> handleAction(code, action) },
+                )
             }
         }
     }
@@ -1559,6 +1591,7 @@ private fun PhotoSurface(
     textRecognizer: ViewerTextRecognizer?,
     onTextSelectionActiveChange: (Boolean) -> Unit,
     onZoomChanged: ((SharedZoom) -> Unit)? = null,
+    qrOutline: QrViewerCode? = null,
 ) {
     val reducedMotion = rememberGalleryReducedMotion()
     val motionScheme = MaterialTheme.motionScheme
@@ -1593,6 +1626,7 @@ private fun PhotoSurface(
             textRecognizer = textRecognizer,
             onTextSelectionActiveChange = onTextSelectionActiveChange,
             onZoomChanged = onZoomChanged,
+            qrOutline = qrOutline,
         )
     }
 }
@@ -1607,6 +1641,7 @@ private fun PhotoSurfaceState(
     textRecognizer: ViewerTextRecognizer?,
     onTextSelectionActiveChange: (Boolean) -> Unit,
     onZoomChanged: ((SharedZoom) -> Unit)? = null,
+    qrOutline: QrViewerCode? = null,
 ) {
     when (state) {
         is PhotoLoadState.Thumbnail -> Image(
@@ -1777,6 +1812,7 @@ private fun PhotoSurfaceState(
                 if (selection != null) {
                     TextSelectionHighlights(selection, imageRect, layerScale())
                 }
+                if (qrOutline != null) QrOutline(qrOutline, imageRect, layerScale())
             }
             if (selection != null) {
                 if (selection.recognizing) {

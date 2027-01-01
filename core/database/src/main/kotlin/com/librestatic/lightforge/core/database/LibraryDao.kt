@@ -288,6 +288,77 @@ interface LibraryDao {
     )
     suspend fun pendingOcrCandidates(modelVersion: String, limit: Int): List<MediaItemEntity>
 
+    @Query(
+        "SELECT m.* FROM media_items m WHERE m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0 " +
+            "AND NOT EXISTS (SELECT 1 FROM media_qr_runs r WHERE r.volumeName=m.volumeName " +
+            "AND r.mediaStoreId=m.mediaStoreId AND r.generationModified=m.generationModified " +
+            "AND r.modelVersion=:modelVersion) ORDER BY CASE WHEN " +
+            "LOWER(COALESCE(m.bucketDisplayName,'')) LIKE '%screenshot%' OR " +
+            "LOWER(COALESCE(m.relativePath,'')) LIKE '%screenshot%' THEN 0 ELSE 1 END, " +
+            "m.timelineSortMillis DESC, m.mediaStoreId DESC, m.volumeName DESC LIMIT :limit",
+    )
+    suspend fun pendingQrCandidates(modelVersion: String, limit: Int): List<MediaItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQrRun(run: MediaQrRunEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQrCodes(codes: List<MediaQrCodeEntity>)
+
+    @Query("DELETE FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId")
+    suspend fun deleteQrCodes(volumeName: String, mediaStoreId: Long)
+
+    /** Replaces the codes of one item and records the run, so an item without codes is not retried. */
+    @Transaction
+    suspend fun replaceQrResult(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>): Boolean {
+        // The photo can disappear or change while the scanner is running.
+        if (media(run.volumeName, run.mediaStoreId)?.generationModified != run.generationModified) return false
+        deleteQrCodes(run.volumeName, run.mediaStoreId)
+        if (codes.isNotEmpty()) upsertQrCodes(codes)
+        upsertQrRun(run)
+        return true
+    }
+
+    /** Null means the current photo still needs scanning. An empty list is a completed negative scan. */
+    @Transaction
+    suspend fun currentQrCodes(volumeName: String, mediaStoreId: Long, modelVersion: String): List<MediaQrCodeEntity>? =
+        if (hasQrRun(volumeName, mediaStoreId, modelVersion)) qrCodes(volumeName, mediaStoreId) else null
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM media_qr_runs r JOIN media_items m ON m.volumeName=r.volumeName AND " +
+            "m.mediaStoreId=r.mediaStoreId AND m.generationModified=r.generationModified " +
+            "WHERE r.volumeName=:volumeName AND r.mediaStoreId=:mediaStoreId AND r.modelVersion=:modelVersion)",
+    )
+    suspend fun hasQrRun(volumeName: String, mediaStoreId: Long, modelVersion: String): Boolean
+
+    @Query("SELECT * FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId ORDER BY codeIndex")
+    suspend fun qrCodes(volumeName: String, mediaStoreId: Long): List<MediaQrCodeEntity>
+
+    /** Distinct media that currently have a code, for the `has:qr` search and the QR collection. */
+    @Query("SELECT DISTINCT volumeName, mediaStoreId FROM media_qr_codes")
+    fun observeMediaIdsWithQr(): Flow<List<SearchJournalKey>>
+
+    /** Visible, non-archived media with a stored QR code: the count and the grid of the Photos with QR codes collection. */
+    @Query(
+        """SELECT COUNT(*) FROM media_items m WHERE m.isAccessible = 1 AND m.isTrashed = 0
+            AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName = m.volumeName AND a.mediaStoreId = m.mediaStoreId)
+            AND EXISTS (SELECT 1 FROM media_qr_codes q JOIN media_qr_runs r USING (volumeName, mediaStoreId)
+                WHERE q.volumeName = m.volumeName AND q.mediaStoreId = m.mediaStoreId AND r.generationModified = m.generationModified)""",
+    )
+    fun observeQrPhotoCount(): Flow<Long>
+
+    @Query("DELETE FROM media_qr_codes")
+    suspend fun purgeQrCodes(): Int
+
+    @Query("DELETE FROM media_qr_runs")
+    suspend fun purgeQrRuns(): Int
+
+    @Transaction
+    suspend fun purgeQr() {
+        purgeQrCodes()
+        purgeQrRuns()
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLabelRun(run: MediaLabelRunEntity)
 
@@ -1052,6 +1123,16 @@ interface LibraryDao {
                 OR LOWER(COALESCE(relativePath,'')) LIKE '%selfie%')""",
     )
     suspend fun idsInSelfieFolders(volumeName: String, ids: List<Long>): List<Long>
+
+    /** The ids among [ids] with at least one stored QR code, for the `has:qr` filter of an index search. */
+    @Query(
+        """SELECT mediaStoreId FROM media_items WHERE volumeName = :volumeName AND isAccessible = 1 AND isTrashed = 0
+            AND mediaStoreId IN (:ids)
+            AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName=media_items.volumeName AND a.mediaStoreId=media_items.mediaStoreId)
+            AND EXISTS (SELECT 1 FROM media_qr_codes q JOIN media_qr_runs r USING (volumeName, mediaStoreId)
+                WHERE q.volumeName = media_items.volumeName AND q.mediaStoreId = media_items.mediaStoreId AND r.generationModified = media_items.generationModified)""",
+    )
+    suspend fun idsWithQr(volumeName: String, ids: List<Long>): List<Long>
 
     @RawQuery
     suspend fun rawIds(query: SupportSQLiteQuery): List<Long>

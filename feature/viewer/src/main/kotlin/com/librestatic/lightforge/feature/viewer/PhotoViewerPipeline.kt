@@ -26,6 +26,8 @@ sealed interface PhotoLoadState {
         val supportsDeepZoom: Boolean,
         val deepZoomUnavailableReason: DeepZoomUnavailableReason?,
         val thumbnailTransition: PhotoPreviewTransition = PhotoPreviewTransition.Crossfade,
+        /** The actual replacement frame decoded for this drawable, or null for the original. */
+        val replacementSource: Uri? = null,
     ) : PhotoLoadState
     data class Error(val reason: PhotoFailure) : PhotoLoadState
 }

@@ -90,7 +90,7 @@ class CollectionLayoutDeviceTest {
         }
     }
     @Test fun realDialogMovesHidesShowsResetsAndCancelsDraftBeforeExplicitSave() {
-        val defaults = listOf("documents", "people", "archive", "trash", "virtual-albums", "physical-albums",
+        val defaults = listOf("documents", "qr-codes", "people", "favorites", "archive", "trash", "cleanup", "virtual-albums", "physical-albums",
             "dogs", "cats", "memories", "all-memories", "create-album", "private-album",
             "memory-controls", "smart-albums", "photo-stacks", "pdf-studio", "collage", "local-analysis")
         val first = defaults.first()

@@ -59,6 +59,7 @@ fun SettingsAiAnalysisPreview() = SettingsPreviewFrame(GallerySettings(), startO
 @Composable
 private fun SettingsPreviewFrame(initial: GallerySettings, startOnGestures: Boolean = false, startOnAiAnalysis: Boolean = false) {
     var settings by remember { mutableStateOf(initial) }
+    var qrEnabled by remember { mutableStateOf(startOnAiAnalysis) }
     LightforgeTheme(settings.appearance) {
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -79,6 +80,7 @@ private fun SettingsPreviewFrame(initial: GallerySettings, startOnGestures: Bool
                         )
                     } else FaceAnalysisUiState(),
                     peopleAnalysisEnabled = startOnAiAnalysis,
+                    qrCodeSwitch = QrCodeSwitch(qrEnabled) { qrEnabled = it },
                     petIdentity = PetIdentitySettingsUi(enabled = true, identityCount = 3, suggestedGroups = 2, photosWithPets = 640),
                     onPetIdentity = if (startOnAiAnalysis) ({}) else null,
                     onEnable = {},

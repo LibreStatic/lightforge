@@ -9,6 +9,7 @@ enum class LocalAnalysisFeature {
     Cleanup,
     Pets,
     Semantic,
+    QrCodes,
 }
 
 /**
@@ -19,18 +20,20 @@ enum class LocalAnalysisFeature {
 data class LocalAnalysisSwitches(
     val master: Boolean = false,
     val remembered: Set<LocalAnalysisFeature> = emptySet(),
+    val qrCleanupPending: Boolean = false,
 ) {
-    fun isActive(feature: LocalAnalysisFeature): Boolean = master && feature in remembered
+    fun isActive(feature: LocalAnalysisFeature): Boolean = master && feature in remembered &&
+        !(feature == LocalAnalysisFeature.QrCodes && qrCleanupPending)
 
-    /** An explicit master "on" with nothing remembered opts into every feature, as before. */
+    /** QR contents can include passwords. Only an explicit QR choice may enable storage. */
     fun withMaster(enabled: Boolean): LocalAnalysisSwitches = when {
         !enabled -> copy(master = false)
-        remembered.isEmpty() -> LocalAnalysisSwitches(master = true, remembered = LocalAnalysisFeature.entries.toSet())
+        remembered.isEmpty() -> Defaults.copy(qrCleanupPending = qrCleanupPending)
         else -> copy(master = true)
     }
 
     fun withFeature(feature: LocalAnalysisFeature, enabled: Boolean): LocalAnalysisSwitches =
-        if (enabled) LocalAnalysisSwitches(master = true, remembered = remembered + feature)
+        if (enabled) copy(master = true, remembered = remembered + feature)
         else copy(remembered = remembered - feature)
 
     /** Features whose effective (running) state differs between [this] and [next]. */
@@ -41,14 +44,16 @@ data class LocalAnalysisSwitches(
 
     companion object {
         val AllOn = LocalAnalysisSwitches(master = true, remembered = LocalAnalysisFeature.entries.toSet())
+        val Defaults = AllOn.withFeature(LocalAnalysisFeature.QrCodes, false)
         val AllOff = LocalAnalysisSwitches()
     }
 }
 
 /** Persists [LocalAnalysisSwitches]; upgrades seed it from the features that are currently running. */
-class LocalAnalysisSwitchStore(context: Context) {
-    private val preferences =
-        context.applicationContext.getSharedPreferences(PreferencesName, Context.MODE_PRIVATE)
+class LocalAnalysisSwitchStore internal constructor(private val preferences: android.content.SharedPreferences) {
+    constructor(context: Context) : this(context.applicationContext.getSharedPreferences(PreferencesName, Context.MODE_PRIVATE))
+
+    val qrCleanupPending: Boolean get() = preferences.getBoolean(QrCleanupKey, false)
 
     fun load(currentlyActive: () -> Set<LocalAnalysisFeature>): LocalAnalysisSwitches {
         if (!preferences.contains(MasterKey)) {
@@ -58,18 +63,30 @@ class LocalAnalysisSwitchStore(context: Context) {
         val remembered = preferences.getStringSet(RememberedKey, emptySet()).orEmpty()
             .mapNotNull { name -> runCatching { LocalAnalysisFeature.valueOf(name) }.getOrNull() }
             .toSet()
-        return LocalAnalysisSwitches(preferences.getBoolean(MasterKey, false), remembered)
+        return LocalAnalysisSwitches(preferences.getBoolean(MasterKey, false), remembered, qrCleanupPending)
+    }
+
+    /** Keep the request on disk if cancellation or a failed deletion interrupts the operation. */
+    suspend fun finishQrCleanup(delete: suspend () -> Unit): LocalAnalysisSwitches {
+        if (qrCleanupPending) {
+            delete()
+            // A quick re-enable may have changed the saved choice while deletion was running.
+            check(preferences.edit().putBoolean(QrCleanupKey, false).commit())
+        }
+        return load { emptySet() }
     }
 
     fun save(switches: LocalAnalysisSwitches) {
         preferences.edit()
             .putBoolean(MasterKey, switches.master)
+            .putBoolean(QrCleanupKey, switches.qrCleanupPending)
             .putStringSet(RememberedKey, switches.remembered.map { it.name }.toSet())
             .commit()
     }
 
     private companion object {
         const val PreferencesName = "local-analysis-switches"
+        const val QrCleanupKey = "qr-cleanup-pending"
         const val MasterKey = "master"
         const val RememberedKey = "remembered"
     }

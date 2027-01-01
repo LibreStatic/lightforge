@@ -87,7 +87,7 @@ private val CollectionTileTarget = 160.dp
 private val WideCollectionsWidth = 520.dp
 
 /** Library entries shown as compact shortcuts instead of tiles, as in Google Photos. */
-private val ShortcutKeys = setOf("documents", "people", "favorites", "archive", "trash")
+private val ShortcutKeys = setOf("documents", "qr-codes", "people", "favorites", "archive", "trash")
 
 private fun CollectionCardSpec.isShortcut() = wide || key in ShortcutKeys
 
@@ -108,6 +108,12 @@ private data class CollectionCardSpec(
     val wide: Boolean = false,
     val tag: String? = null,
 )
+
+/** The Photos with QR codes shortcut. Tapping it runs [QrPhotosSearchQuery] through `onPetCollectionClick`, the "search this" callback. */
+data class QrPhotosEntry(val count: Long)
+
+/** The search that lists photos with QR codes; the field shows the editable filter. */
+const val QrPhotosSearchQuery = "has:qr"
 
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -139,6 +145,8 @@ fun CollectionsContent(
     documentCount: Long = 0,
     sourcesLoaded: Boolean = true,
     onDocumentsClick: (() -> Unit)? = null,
+    /** Photos with a stored QR code; the app passes null while the QR switch is off or nothing was found. */
+    qrPhotos: QrPhotosEntry? = null,
     onStacksClick: (() -> Unit)? = null,
     onSmartAlbumsClick: (() -> Unit)? = null,
     onMemoryControlsClick: (() -> Unit)? = null,
@@ -148,7 +156,8 @@ fun CollectionsContent(
     onPdfStudioClick: (() -> Unit)? = null,
     collageLabel: String? = null,
     onCollageClick: (() -> Unit)? = null,
-    onFavoritesClick: (() -> Unit)? = null,
+    /** Shows the Favorites shortcut, which searches the localized "Favorites" word through [onPetCollectionClick] (the parser maps it to the favorites filter). */
+    showFavorites: Boolean = false,
     onCleanupClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     momentPlaceLabels: ((String) -> kotlinx.coroutines.flow.Flow<String?>)? = null,
@@ -159,6 +168,7 @@ fun CollectionsContent(
     layoutRevision: Int = 0,
     onSaveLayout: ((List<String>, Set<String>) -> Unit)? = null,
 ) {
+    val favoritesTitle = stringResource(R.string.collections_favorites)
     val dogsTitle = stringResource(R.string.collections_dogs)
     val catsTitle = stringResource(R.string.collections_cats)
     val petCards =
@@ -209,6 +219,17 @@ fun CollectionsContent(
                 )
             )
         }
+        qrPhotos?.let { qr ->
+            add(
+                CollectionCardSpec(
+                    key = "qr-codes",
+                    title = stringResource(R.string.qr_collection_title),
+                    body = pluralStringResource(R.plurals.qr_collection_count, qr.count.toInt(), qr.count),
+                    icon = GalleryIcons.Collections,
+                    onClick = { onPetCollectionClick(QrPhotosSearchQuery) },
+                )
+            )
+        }
 
         if (peopleEnabled)
             add(
@@ -222,14 +243,14 @@ fun CollectionsContent(
                     onClick = onPeopleClick,
                 )
             )
-        onFavoritesClick?.let { action ->
+        if (showFavorites) {
             add(
                 CollectionCardSpec(
                     key = "favorites",
-                    title = stringResource(R.string.collections_favorites),
+                    title = favoritesTitle,
                     body = stringResource(R.string.collections_favorites_body),
                     icon = GalleryIcons.Heart,
-                    onClick = action,
+                    onClick = { onPetCollectionClick(favoritesTitle) },
                 )
             )
         }
@@ -282,7 +303,8 @@ fun CollectionsContent(
         GalleryIcons.Cleanup, onCleanupClick, "collections-cleanup")
     action("local-analysis", stringResource(R.string.collections_local_analysis), stringResource(R.string.collections_local_analysis_body), GalleryIcons.Analyze, onLocalAnalysisClick)
     val labels = mapOf(
-        "documents" to stringResource(R.string.documents_title), "people" to stringResource(R.string.collections_people),
+        "documents" to stringResource(R.string.documents_title), "qr-codes" to stringResource(R.string.qr_collection_title),
+        "people" to stringResource(R.string.collections_people),
         "favorites" to stringResource(R.string.collections_favorites), "cleanup" to stringResource(R.string.cleanup_title),
         "archive" to stringResource(R.string.collections_archive), "trash" to stringResource(R.string.collections_trash),
         "virtual-albums" to stringResource(R.string.collection_layout_virtual), "physical-albums" to stringResource(R.string.collection_layout_physical),
