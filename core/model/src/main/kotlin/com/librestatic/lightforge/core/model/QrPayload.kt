@@ -3,8 +3,13 @@ package com.librestatic.lightforge.core.model
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
-/** Calendar time from a VEVENT; [utc] is true for a trailing `Z`, [allDay] for a date-only value. */
+/**
+ * Calendar time from a VEVENT; [utc] is true for a trailing `Z` or for a recognized `TZID` converted to
+ * UTC, and [allDay] for a date-only value.
+ */
 data class QrCalendarTime(val local: LocalDateTime, val utc: Boolean, val allDay: Boolean)
 
 enum class QrWifiSecurity { Open, Wep, Wpa, Wpa3 }
@@ -234,8 +239,36 @@ object QrPayloadParser {
     private fun QrPayload.Contact.hasContent() =
         name != null || organization != null || phones.isNotEmpty() || emails.isNotEmpty() || urls.isNotEmpty()
 
-    /** A content line of a vCard/iCalendar body: upper-case name, parameters dropped, raw value. */
-    private data class Line(val name: String, val value: String)
+    /** A content line of a vCard/iCalendar body: upper-case name, parameters in upper-case, raw value. */
+    private data class Line(val name: String, val params: Map<String, String>, val value: String)
+
+    private fun findUnquoted(text: String, delimiter: Char): Int {
+        var quoted = false
+        for ((index, ch) in text.withIndex()) {
+            if (ch == '"') {
+                quoted = !quoted
+            } else if (ch == delimiter && !quoted) {
+                return index
+            }
+        }
+        return -1
+    }
+
+    private fun splitUnquoted(text: String, delimiter: Char): List<String> {
+        val out = mutableListOf<String>()
+        var quoted = false
+        var start = 0
+        for ((index, ch) in text.withIndex()) {
+            if (ch == '"') {
+                quoted = !quoted
+            } else if (ch == delimiter && !quoted) {
+                out += text.substring(start, index)
+                start = index + 1
+            }
+        }
+        out += text.substring(start)
+        return out
+    }
 
     private fun contentLines(text: String): List<Line> {
         // Folded lines continue with a leading space or tab.
@@ -248,10 +281,21 @@ object QrPayloadParser {
             }
         }
         return unfolded.mapNotNull { line ->
-            val colon = line.indexOf(':')
+            val colon = findUnquoted(line, ':')
             if (colon <= 0) return@mapNotNull null
-            val name = line.substring(0, colon).substringBefore(';').substringAfterLast('.').uppercase()
-            Line(name, line.substring(colon + 1))
+            val parts = splitUnquoted(line.substring(0, colon), ';')
+            val name = parts.firstOrNull().orEmpty().substringAfterLast('.').uppercase()
+            if (name.isEmpty()) return@mapNotNull null
+            val params = buildMap {
+                for (part in parts.drop(1)) {
+                    val eq = part.indexOf('=')
+                    if (eq <= 0) continue
+                    val key = part.substring(0, eq).trim().uppercase()
+                    val value = part.substring(eq + 1).trim().removeSurrounding("\"")
+                    put(key, value)
+                }
+            }
+            Line(name, params, line.substring(colon + 1))
         }
     }
 
@@ -311,35 +355,83 @@ object QrPayloadParser {
 
     private fun parseCalendar(text: String): QrPayload.CalendarEvent? {
         val lines = contentLines(text)
-        if (lines.none { it.name == "BEGIN" && it.value.equals("VEVENT", ignoreCase = true) }) return null
-        fun first(name: String) = lines.firstOrNull { it.name == name }?.value
-        fun textOf(name: String) = first(name)?.let(::unescapeText)?.trim()?.takeIf { it.isNotEmpty() }
+        val eventLines = firstEventLines(lines) ?: return null
+        fun first(name: String) = eventLines.firstOrNull { it.name == name }
+        fun textOf(name: String) = first(name)?.value?.let(::unescapeText)?.trim()?.takeIf { it.isNotEmpty() }
+        val start = first("DTSTART")?.let(::parseCalendarTime) ?: CalendarTimeResult(null)
+        val end = first("DTEND")?.let(::parseCalendarTime) ?: CalendarTimeResult(null)
+        if (start.unsupportedZone || end.unsupportedZone) return null
         val event = QrPayload.CalendarEvent(
             raw = text,
             summary = textOf("SUMMARY"),
-            start = first("DTSTART")?.let(::parseCalendarTime),
-            end = first("DTEND")?.let(::parseCalendarTime),
+            start = start.time,
+            end = end.time,
             location = textOf("LOCATION"),
             description = textOf("DESCRIPTION"),
         )
         return event.takeIf { it.summary != null || it.start != null }
     }
 
-    private fun parseCalendarTime(value: String): QrCalendarTime? = runCatching {
+    /** Direct properties of the first VEVENT, skipping time zones and nested components such as VALARM. */
+    private fun firstEventLines(lines: List<Line>): List<Line>? {
+        val start = lines.indexOfFirst {
+            it.name == "BEGIN" && it.value.trim().equals("VEVENT", ignoreCase = true)
+        }
+        if (start < 0) return null
+        val properties = mutableListOf<Line>()
+        var nested = 0
+        for (index in start + 1 until lines.size) {
+            val line = lines[index]
+            when {
+                line.name == "BEGIN" -> nested++
+                line.name == "END" -> {
+                    if (nested == 0) break
+                    nested--
+                }
+                nested == 0 -> properties += line
+            }
+        }
+        return properties
+    }
+
+    private data class CalendarTimeResult(val time: QrCalendarTime?, val unsupportedZone: Boolean = false)
+
+    private fun zoneIdOrNull(tzid: String): ZoneId? {
+        val id = tzid.trim().trim('"')
+        if (id.isEmpty()) return null
+        return runCatching { ZoneId.of(id) }.getOrNull()
+            ?: id.takeIf { it.startsWith("/") }?.let { runCatching { ZoneId.of(it.substring(1)) }.getOrNull() }
+    }
+
+    private fun parseCalendarTime(line: Line): CalendarTimeResult {
+        val tzid = line.params["TZID"]
+        val zone = tzid?.let(::zoneIdOrNull)
+        if (tzid != null && zone == null) return CalendarTimeResult(time = null, unsupportedZone = true)
+        val time = runCatching { parseCalendarTimeValue(line.value, zone) }.getOrNull()
+        return CalendarTimeResult(time)
+    }
+
+    private fun parseCalendarTimeValue(value: String, zone: ZoneId?): QrCalendarTime? {
         val v = value.trim()
         val utc = v.endsWith("Z", ignoreCase = true)
         val digits = v.removeSuffix("Z").removeSuffix("z")
         fun int(from: Int, to: Int) = digits.substring(from, to).toInt()
-        when (digits.length) {
+        return when (digits.length) {
             8 -> QrCalendarTime(LocalDate.of(int(0, 4), int(4, 6), int(6, 8)).atStartOfDay(), utc = false, allDay = true)
             15 -> {
                 require(digits[8] == 'T' || digits[8] == 't')
                 val time = LocalTime.of(int(9, 11), int(11, 13), int(13, 15))
-                QrCalendarTime(LocalDate.of(int(0, 4), int(4, 6), int(6, 8)).atTime(time), utc, allDay = false)
+                val local = LocalDate.of(int(0, 4), int(4, 6), int(6, 8)).atTime(time)
+                val converted = if (!utc && zone != null) {
+                    local.atZone(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime()
+                } else {
+                    local
+                }
+                QrCalendarTime(converted, utc = utc || zone != null, allDay = false)
             }
             else -> null
         }
-    }.getOrNull()
+    }
 
     private fun parseTel(text: String): QrPayload.Phone? {
         val parts = text.substring("tel:".length).split(';')
@@ -380,6 +472,6 @@ object QrPayloadParser {
     }
 
     private fun percentDecode(value: String): String = runCatching {
-        java.net.URLDecoder.decode(value.replace("+", "%2B"), Charsets.UTF_8)
+        java.net.URLDecoder.decode(value.replace("+", "%2B"), Charsets.UTF_8.name())
     }.getOrDefault(value)
 }

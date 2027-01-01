@@ -185,6 +185,19 @@ class QrPayloadParserTest {
     }
 
     @Test
+    fun percentEscapesUseUtf8AndPreservePlus() {
+        val mail = parse(
+            "mailto:hi@example.com?subject=Caf%C3%A9%20%2B%20t%C3%A9&body=L%C3%ADnea1%0AL%C3%ADnea2+extra",
+        ) as QrPayload.Email
+        assertEquals("Café + té", mail.subject)
+        assertEquals("Línea1\nLínea2+extra", mail.body)
+        val geo = parse("geo:-34.6037,-58.3816,25?q=Plaza%20de%20Mayo%2B1") as QrPayload.Geo
+        assertEquals("Plaza de Mayo+1", geo.query)
+        val invalid = parse("mailto:hi@example.com?subject=100%25%ZZ") as QrPayload.Email
+        assertEquals("100%25%ZZ", invalid.subject)
+    }
+
+    @Test
     fun matmsgAndBareEmail() {
         val mail = parse("MATMSG:TO:a@b.test;SUB:Hi;BODY:Body\\;text;;") as QrPayload.Email
         assertEquals("a@b.test", mail.address)
@@ -216,6 +229,53 @@ class QrPayloadParserTest {
         assertFalse(local.start!!.utc)
         assertTrue(parse("BEGIN:VEVENT\nEND:VEVENT") is QrPayload.Text)
         assertTrue(parse("BEGIN:VCALENDAR\nBEGIN:VTODO\nSUMMARY:x\nEND:VTODO\nEND:VCALENDAR") is QrPayload.Text)
+    }
+
+    @Test
+    fun calendarReadsOnlyDirectPropertiesOfFirstEvent() {
+        val event = parse(
+            "BEGIN:VCALENDAR\n" +
+                "BEGIN:VTIMEZONE\nTZID:America/New_York\nBEGIN:STANDARD\nDTSTART:20261101T020000\n" +
+                "TZOFFSETFROM:-0400\nTZOFFSETTO:-0500\nEND:STANDARD\nEND:VTIMEZONE\n" +
+                "BEGIN:VEVENT\nBEGIN:VALARM\nACTION:DISPLAY\nSUMMARY:Reminder\n" +
+                "DESCRIPTION:Alarm\\, description\nLOCATION:Alarm room\nTRIGGER:-PT15M\nEND:VALARM\n" +
+                "SUMMARY:Launch\\, party\nDTSTART:20261109T180000Z\nLOCATION:HQ\n" +
+                "DESCRIPTION:Main\\, event\nEND:VEVENT\n" +
+                "BEGIN:VEVENT\nSUMMARY:Other\nDTSTART:20261201T090000Z\nDTEND:20261201T100000Z\n" +
+                "LOCATION:Elsewhere\nEND:VEVENT\nEND:VCALENDAR",
+        ) as QrPayload.CalendarEvent
+        assertEquals("Launch, party", event.summary)
+        assertEquals(QrCalendarTime(LocalDateTime.of(2026, 11, 9, 18, 0), utc = true, allDay = false), event.start)
+        assertEquals("HQ", event.location)
+        assertEquals("Main, event", event.description)
+        assertNull(event.end)
+    }
+
+    @Test
+    fun calendarTimeZonesConvertToUtc() {
+        val winter = parse(
+            "BEGIN:VEVENT\nSUMMARY:Call\nDTSTART;TZID=America/New_York:20261109T090000\n" +
+                "DTEND;TZID=\"America/New_York\":20261109T103000\nEND:VEVENT",
+        ) as QrPayload.CalendarEvent
+        assertEquals(QrCalendarTime(LocalDateTime.of(2026, 11, 9, 14, 0), utc = true, allDay = false), winter.start)
+        assertEquals(QrCalendarTime(LocalDateTime.of(2026, 11, 9, 15, 30), utc = true, allDay = false), winter.end)
+        val summer = parse(
+            "BEGIN:VEVENT\nSUMMARY:Feria\nDTSTART;TZID=Europe/Madrid:20260715T120000\nEND:VEVENT",
+        ) as QrPayload.CalendarEvent
+        assertEquals(QrCalendarTime(LocalDateTime.of(2026, 7, 15, 10, 0), utc = true, allDay = false), summer.start)
+        val invalid = parse(
+            "BEGIN:VEVENT\nSUMMARY:Bad date\nDTSTART;TZID=America/New_York:20261301T000000\nEND:VEVENT",
+        ) as QrPayload.CalendarEvent
+        assertNull(invalid.start)
+    }
+
+    @Test
+    fun calendarUnsupportedZoneFallsBackToText() {
+        val start = "BEGIN:VEVENT\nSUMMARY:Call\nDTSTART;TZID=Mars/Olympus:20261109T090000\nEND:VEVENT"
+        assertEquals(QrPayload.Text(start), parse(start))
+        val end = "BEGIN:VEVENT\nSUMMARY:Call\nDTSTART:20261109T090000Z\n" +
+            "DTEND;TZID=Mars/Olympus:20261109T100000\nEND:VEVENT"
+        assertEquals(QrPayload.Text(end), parse(end))
     }
 
     @Test
