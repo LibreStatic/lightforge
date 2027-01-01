@@ -48,6 +48,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -190,10 +192,17 @@ fun ViewerDetailsScaffold(
     state.requestClose = { latestOnClose() }
     state.isOpen = open
     state.isSidePanel = sidePanel
-    if (sidePanel) {
-        SidePanelLayout(open, onClose, foldInfo, viewer, details, modifier)
+    // Moving between a side panel and sheet during PiP must not dispose and pause the video.
+    val currentViewer by rememberUpdatedState(viewer)
+    val retainedViewer = remember { androidx.compose.runtime.movableContentOf { currentViewer() } }
+    // Keep the open request and sheet position for expansion, without reserving space in PiP.
+    val inPip = LocalViewerPip.current?.isInPip?.collectAsStateWithLifecycle()?.value == true
+    if (inPip) {
+        Box(modifier.fillMaxSize()) { retainedViewer() }
+    } else if (sidePanel) {
+        SidePanelLayout(open, onClose, foldInfo, retainedViewer, details, modifier)
     } else {
-        SheetLayout(open, onClose, state, viewer, details, modifier)
+        SheetLayout(open, onClose, state, retainedViewer, details, modifier)
     }
 }
 

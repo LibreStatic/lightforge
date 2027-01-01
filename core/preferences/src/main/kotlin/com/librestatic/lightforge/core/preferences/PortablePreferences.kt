@@ -45,6 +45,7 @@ enum class PortablePreferenceField(
     RememberPosition(PortablePreferenceGroup.Playback, "playback", "rememberVideoPosition"),
     MaximumBrightness(PortablePreferenceGroup.Playback, "playback", "maximumBrightness"),
     Scrubbing(PortablePreferenceGroup.Playback, "playback", "videoScrubbingMode"),
+    AutoPictureInPicture(PortablePreferenceGroup.Playback, "playback", "autoPictureInPicture"),
     PlaybackSpeed(PortablePreferenceGroup.Playback, "playback", "videoPlaybackSpeed"),
     InterpolationEngine(PortablePreferenceGroup.Playback, "playback", "frameInterpolationEngine"),
     DoubleTap(PortablePreferenceGroup.Gestures, "gestures", "doubleTapZoom"),

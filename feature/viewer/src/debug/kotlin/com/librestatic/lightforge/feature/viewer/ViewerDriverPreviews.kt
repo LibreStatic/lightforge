@@ -149,6 +149,16 @@ fun ViewerSlowMotionPlayingPreview() = ViewerPreviewFrame(selected = 12, details
     )
 }
 
+/** The video chrome with the picture-in-picture button beside the speed chip. */
+@Preview
+@Composable
+fun ViewerVideoPipButtonPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false)
+
+/** The viewer while the activity is in picture-in-picture: bare video, no chrome. */
+@Preview
+@Composable
+fun ViewerVideoInPipPreview() = ViewerPreviewFrame(selected = 12, detailsOpen = false, inPip = true)
+
 /** The playback speed sheet open over the video viewer with 1.5x selected (the chip shows in the scrubber row). */
 @Preview
 @Composable
@@ -253,6 +263,7 @@ private fun ViewerPreviewFrame(
     motion: Boolean = false,
     trashed: Boolean = false,
     sharing: Boolean = false,
+    inPip: Boolean = false,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) = LightforgeTheme {
     val items = previewItems
@@ -316,6 +327,8 @@ private fun ViewerPreviewFrame(
                     onFaceToFace = if (trashed) null else ({}),
                     outerDisplayActive = sharing,
                     onStopOuterDisplay = if (sharing) ({}) else null,
+                    isInPip = inPip,
+                    onEnterPip = {},
                     modifier = Modifier.fillMaxSize(),
                 )
                 overlay?.invoke(this)

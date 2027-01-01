@@ -33,6 +33,7 @@ fun playbackSummary(playback: PlaybackSettings): SettingsSummary {
             SummaryFlag(R.string.settings_summary_loop, playback.loopVideos, d.loopVideos),
             SummaryFlag(R.string.settings_summary_remembers_position, playback.rememberVideoPosition, d.rememberVideoPosition),
             SummaryFlag(R.string.settings_summary_max_brightness, playback.maximumBrightness, d.maximumBrightness),
+            SummaryFlag(R.string.settings_auto_pip, playback.autoPictureInPicture, d.autoPictureInPicture),
         ),
         playback == d,
         max = 3,

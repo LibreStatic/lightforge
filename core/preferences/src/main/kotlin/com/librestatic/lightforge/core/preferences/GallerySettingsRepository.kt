@@ -364,6 +364,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                                 VideoScrubbingMode.LegacySeekBar
                             ) ?: VideoScrubbingMode.LegacySeekBar,
                         videoPlaybackSpeed = p[Keys.VideoPlaybackSpeed] ?: 1f,
+                        autoPictureInPicture = p[Keys.AutoPictureInPicture] ?: true,
                         frameInterpolationEngine =
                             p[Keys.FrameInterpolationEngine]?.enumOrDefault(
                                 FrameInterpolationEngine.Automatic
@@ -486,6 +487,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.MaximumBrightness] = s.playback.maximumBrightness
         p[Keys.VideoScrubbingMode] = s.playback.videoScrubbingMode.name
         p[Keys.VideoPlaybackSpeed] = s.playback.videoPlaybackSpeed
+        p[Keys.AutoPictureInPicture] = s.playback.autoPictureInPicture
         p[Keys.FrameInterpolationEngine] = s.playback.frameInterpolationEngine.name
         p[Keys.DoubleTapZoom] = s.gestures.doubleTapZoom
         p[Keys.PinchZoom] = s.gestures.pinchZoom
@@ -580,6 +582,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("maximumBrightness", playback.maximumBrightness)
                     put("videoScrubbingMode", playback.videoScrubbingMode.name)
                     put("videoPlaybackSpeed", playback.videoPlaybackSpeed)
+                    put("autoPictureInPicture", playback.autoPictureInPicture)
                     put("frameInterpolationEngine", playback.frameInterpolationEngine.name)
                 },
             )
@@ -727,6 +730,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         p.optString("videoScrubbingMode")
                             .enumOrDefault(VideoScrubbingMode.LegacySeekBar),
                     videoPlaybackSpeed = p.optDouble("videoPlaybackSpeed", 1.0).toFloat(),
+                    autoPictureInPicture = p.optBoolean("autoPictureInPicture", true),
                     frameInterpolationEngine =
                         p.optString("frameInterpolationEngine")
                             .enumOrDefault(FrameInterpolationEngine.Automatic),
@@ -848,6 +852,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val MaximumBrightness = booleanPreferencesKey("playback.maximum_brightness")
         val VideoScrubbingMode = stringPreferencesKey("playback.video_scrubbing_mode")
         val VideoPlaybackSpeed = floatPreferencesKey("playback.video_speed")
+        val AutoPictureInPicture = booleanPreferencesKey("playback.auto_pip")
         val FrameInterpolationEngine = stringPreferencesKey("playback.frame_interpolation_engine")
         val DoubleTapZoom = booleanPreferencesKey("gestures.double_tap_zoom")
         val PinchZoom = booleanPreferencesKey("gestures.pinch_zoom")

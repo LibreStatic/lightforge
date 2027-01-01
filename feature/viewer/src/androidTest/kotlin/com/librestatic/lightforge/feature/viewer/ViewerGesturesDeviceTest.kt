@@ -574,6 +574,26 @@ class ViewerGesturesDeviceTest {
         controller.close()
     }
 
+    @Test fun tapRevealsControlsAfterDoubleTapSeekAndAutoHide() {
+        val engine = FakeVideoEngine()
+        val controller = readyController(engine, playing = true)
+        showVideo(controller, GestureSettings(videoSkipSeconds = 1))
+        compose.onRoot().performTouchInput { doubleClick(zonePoint(0.9f)) }
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.waitForIdle()
+        assertEquals(listOf(1_000L), engine.seekPositions)
+        compose.onNode(hasTestTag(VIEWER_CHROME_SCRIM_TEST_TAG)).assertDoesNotExist()
+        compose.onRoot().performTouchInput {
+            advanceEventTime(4_000)
+            click(zonePoint(0.5f))
+        }
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitForIdle()
+        compose.onNode(hasTestTag(VIEWER_CHROME_SCRIM_TEST_TAG)).assertExists()
+        assertTrue(engine.playing)
+        controller.close()
+    }
+
     @Test fun doubleTapThenTapInTheSameSeekZoneSeeksTwice() {
         val engine = FakeVideoEngine()
         val controller = readyController(engine, playing = true)

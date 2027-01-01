@@ -258,6 +258,29 @@ class PortablePreferencesRepositoryTest {
     }
 
     @Test
+    fun autoPictureInPictureRestoresWithPlaybackAndRejectsWrongTypes() = test { repo, _ ->
+        val bytes = payload("""{"playback":{"autoPictureInPicture":false}}""")
+        val review = repo.review(bytes, UUID.randomUUID().toString())
+        assertEquals(PortablePreferenceField.AutoPictureInPicture, review.differences.single().field)
+        repo.apply(bytes, review, setOf(PortablePreferenceGroup.Playback))
+        assertEquals(false, repo.settings.first().playback.autoPictureInPicture)
+        failure(PortablePreferencesFailure.InvalidPayload) {
+            repo.review(payload("""{"playback":{"autoPictureInPicture":"true"}}"""), UUID.randomUUID().toString())
+        }
+        assertEquals(false, repo.settings.first().playback.autoPictureInPicture)
+    }
+
+    @Test
+    fun autoPictureInPictureDefaultsOnAndRoundTrips() = test { repo, _ ->
+        assertEquals(true, repo.settings.first().playback.autoPictureInPicture)
+        repo.update { it.copy(playback = it.playback.copy(autoPictureInPicture = false)) }
+        assertEquals(false, repo.settings.first().playback.autoPictureInPicture)
+        assertEquals(false, repo.exportJson().getJSONObject("playback").getBoolean("autoPictureInPicture"))
+        repo.importJson(org.json.JSONObject().put("playback", org.json.JSONObject().put("autoPictureInPicture", true)))
+        assertEquals(true, repo.settings.first().playback.autoPictureInPicture)
+    }
+
+    @Test
     fun malformedOversizedDeepAndWrongTypedPayloadsRejectBeforeWrite() = test { repo, _ ->
         val invalid =
             listOf(

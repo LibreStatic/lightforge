@@ -3468,7 +3468,12 @@ internal fun ProductionGalleryApp(
             // rail never shifts down when a route with a top bar opens.
             topBar = { if (!routeBarInPane) routeTopBar() },
         ) { padding ->
-            if (adaptiveInfo.navigationType == GalleryNavigationType.Rail) {
+            // The viewer has no navigation chrome. Keep its composition in the same branch
+            // across PiP resizes so the player, playback position and pause state survive.
+            val railLayout = adaptiveInfo.navigationType == GalleryNavigationType.Rail
+            val viewerRailLayout = remember(scaffoldRoute == SurfaceRoute.Viewer) { railLayout }
+            val useRailLayout = if (scaffoldRoute == SurfaceRoute.Viewer) viewerRailLayout else railLayout
+            if (useRailLayout) {
                 Row(Modifier.fillMaxSize().padding(padding)) {
                     if (showsRail) {
                         GalleryExpandedRail(
@@ -4596,7 +4601,9 @@ private fun ExternalViewer(
             cropPromptVisible = false
         },
     )
-    if (showDetails) AlertDialog(
+    val inPip = com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip.current
+        ?.isInPip?.collectAsState()?.value == true
+    if (showDetails && !inPip) AlertDialog(
         onDismissRequest = { showDetails = false },
         title = { Text(media.displayName ?: stringResource(R.string.external_unavailable)) },
         text = {

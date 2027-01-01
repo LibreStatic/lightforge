@@ -355,6 +355,7 @@ private fun fieldLabel(field: PortablePreferenceField): Int =
             R.string.portable_preferences_field_rememberposition
         PortablePreferenceField.MaximumBrightness ->
             R.string.portable_preferences_field_maximumbrightness
+        PortablePreferenceField.AutoPictureInPicture -> R.string.settings_auto_pip
         PortablePreferenceField.PlaybackSpeed -> R.string.settings_playback_speed
         PortablePreferenceField.Scrubbing -> R.string.portable_preferences_field_scrubbing
         PortablePreferenceField.InterpolationEngine -> R.string.portable_preferences_field_frame_interpolation
