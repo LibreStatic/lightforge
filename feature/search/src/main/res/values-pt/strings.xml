@@ -8,4 +8,13 @@
     <string name="search_analysis_delete_confirm">Apagar dados</string>
     <string name="search_cancel">Cancelar</string>
     <string name="search_empty_analysis_hint">Ative a análise no dispositivo para também pesquisar o que há nas suas fotos.</string>
+    <string name="search_recent">Pesquisas recentes</string>
+    <string name="search_recent_clear">Limpar tudo</string>
+    <string name="search_recent_remove">Remover</string>
+    <string name="search_recent_remove_named">Remover %1$s do histórico de pesquisa</string>
+    <string name="search_recent_remove_title">Remover do histórico de pesquisa?</string>
+    <string name="search_history_off">Desativar e apagar o histórico de pesquisa</string>
+    <string name="search_history_on">Guardar o histórico de pesquisa</string>
+    <string name="search_more">Mais opções</string>
+    <string name="search_history_write_failed">Não foi possível atualizar o histórico de pesquisa. Tente novamente.</string>
 </resources>

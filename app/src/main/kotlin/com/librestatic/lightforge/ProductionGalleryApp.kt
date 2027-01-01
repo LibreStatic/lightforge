@@ -1372,6 +1372,11 @@ internal fun ProductionGalleryApp(
             viewModel.importVideoLut(uri, uri.lastPathSegment?.substringAfterLast('/') ?: "Custom LUT")
         }
     }
+    val searchHistory = rememberSearchHistory(gallerySettings, viewModel::updateGallerySettings)
+    fun submitSearch(query: String) {
+        searchHistory.record(query)
+        viewModel.search(query)
+    }
     val voiceSearchLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -1381,7 +1386,7 @@ internal fun ProductionGalleryApp(
                 ?.takeIf(String::isNotBlank)
                 ?.let { spoken ->
                     viewModel.setSearchQuery(spoken)
-                    viewModel.search(spoken)
+                    submitSearch(spoken)
                 }
         }
     }
@@ -1745,6 +1750,15 @@ internal fun ProductionGalleryApp(
                     RootTab.Search -> {
                         val archivedKeys by viewModel.archivedMediaKeys.collectAsState()
                         SearchContent(
+                            recentSearches = searchHistory.items,
+                            onRecentSearch = { recent ->
+                                viewModel.setSearchQuery(recent)
+                                submitSearch(recent)
+                            },
+                            onRemoveRecent = searchHistory::remove,
+                            onClearRecents = searchHistory::clear,
+                            saveHistory = searchHistory.saving,
+                            onToggleSaveHistory = searchHistory::toggleSaving,
                             query = search.query,
                             hits = search.hits,
                             loading = search.loading,
@@ -1768,7 +1782,7 @@ internal fun ProductionGalleryApp(
                             },
                             onOpenPlaces = ::openOfflinePlaces,
                             onQueryChange = viewModel::setSearchQuery,
-                            onSearch = { viewModel.search() },
+                            onSearch = ::submitSearch,
                             onVoiceSearch = {
                                 runCatching {
                                     voiceSearchLauncher.launch(

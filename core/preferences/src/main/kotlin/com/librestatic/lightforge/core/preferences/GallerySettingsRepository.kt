@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Context.gallerySettingsStore by preferencesDataStore("gallery-settings")
+internal val Context.gallerySettingsStore by preferencesDataStore("gallery-settings")
 
 class GallerySettingsRepository(private val store: DataStore<Preferences>) :
     PortablePreferencesPort {
@@ -439,6 +439,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         destructiveActionLockEnabled = p[Keys.DestructiveLock] ?: false,
                         relockTimeoutMinutes = p[Keys.RelockTimeout] ?: 1,
                         protectHiddenItems = p[Keys.ProtectHiddenItems] ?: false,
+                        saveSearchHistory = p[SearchHistoryStore.Enabled] ?: true,
                     ),
                 analysis =
                     AnalysisSettings(
@@ -526,6 +527,8 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.DestructiveLock] = s.security.destructiveActionLockEnabled
         p[Keys.RelockTimeout] = s.security.relockTimeoutMinutes
         p[Keys.ProtectHiddenItems] = s.security.protectHiddenItems
+        p[SearchHistoryStore.Enabled] = s.security.saveSearchHistory
+        if (!s.security.saveSearchHistory) p.remove(SearchHistoryStore.Key)
         p[Keys.FullAnalysisMinimumBattery] = s.analysis.fullAnalysisMinimumBatteryPercent
         p[Keys.ModelDownloadsOnMobileData] = s.analysis.modelDownloadsOnMobileData
         p[Keys.ShowLibraryStatus] = s.analysis.showLibraryStatus
@@ -637,6 +640,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("destructiveActionLockEnabled", security.destructiveActionLockEnabled)
                     put("relockTimeoutMinutes", security.relockTimeoutMinutes)
                     put("protectHiddenItems", security.protectHiddenItems)
+                    put("saveSearchHistory", security.saveSearchHistory)
                 },
             )
             put(
@@ -797,6 +801,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     s.bool("destructiveActionLockEnabled", false),
                     s.optInt("relockTimeoutMinutes", 1),
                     s.optBoolean("protectHiddenItems", false),
+                    s.bool("saveSearchHistory", true),
                 ),
             analysis =
                 AnalysisSettings(

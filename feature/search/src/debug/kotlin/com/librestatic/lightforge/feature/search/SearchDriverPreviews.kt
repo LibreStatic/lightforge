@@ -3,6 +3,10 @@ package com.librestatic.lightforge.feature.search
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
@@ -38,7 +42,10 @@ private fun SearchFrame(
     partialIndex: Boolean = false,
     error: Boolean = false,
     detectedContentEnabled: Boolean = true,
+    recentSearches: List<String> = emptyList(),
 ) {
+    var history by remember { mutableStateOf(recentSearches) }
+    var saving by remember { mutableStateOf(true) }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
             SearchContent(
@@ -59,6 +66,15 @@ private fun SearchFrame(
                 onPauseDetectedContent = {},
                 onDeleteDetectedContent = {},
                 onOpenPlaces = {},
+                recentSearches = history,
+                saveHistory = saving,
+                onRemoveRecent = { history = history - it },
+                onClearRecents = { history = emptyList() },
+                onToggleSaveHistory = {
+                    saving = !saving
+                    if (!saving) history = emptyList()
+                },
+                onVoiceSearch = {},
             )
         }
     }
@@ -93,6 +109,14 @@ fun SearchErrorPreview() = SearchFrame(query = "dogs", error = true)
 @Preview
 @Composable
 fun SearchPartialIndexPreview() = SearchFrame(query = "dogs", hits = hits(9), partialIndex = true)
+
+/** Search with an empty query and saved recent searches above the discovery shortcuts. */
+@Preview
+@Composable
+fun SearchRecentsPreview() = SearchFrame(
+    recentSearches = listOf("dogs on the beach", "receipts 2025", "Anna birthday", "snow", "screenshots",
+        "mountains", "sunset", "bicycles", "flowers", "city lights"),
+)
 
 @Composable
 fun SearchAppendingPreview() = SearchFrame(query = "dogs", hits = hits(1), loading = true, terminal = false)

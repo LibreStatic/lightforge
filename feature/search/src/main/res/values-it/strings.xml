@@ -8,4 +8,13 @@
     <string name="search_analysis_delete_confirm">Elimina dati</string>
     <string name="search_cancel">Annulla</string>
     <string name="search_empty_analysis_hint">Attiva l’analisi sul dispositivo per cercare anche ciò che c’è nelle tue foto.</string>
+    <string name="search_recent">Ricerche recenti</string>
+    <string name="search_recent_clear">Cancella tutto</string>
+    <string name="search_recent_remove">Rimuovi</string>
+    <string name="search_recent_remove_named">Rimuovi %1$s dalla cronologia di ricerca</string>
+    <string name="search_recent_remove_title">Rimuovere dalla cronologia di ricerca?</string>
+    <string name="search_history_off">Disattiva e cancella la cronologia di ricerca</string>
+    <string name="search_history_on">Salva la cronologia di ricerca</string>
+    <string name="search_more">Altre opzioni</string>
+    <string name="search_history_write_failed">Impossibile aggiornare la cronologia di ricerca. Riprova.</string>
 </resources>

@@ -353,4 +353,6 @@
     <string name="settings_summary_warning_hidden">%1$d oculto</string>
     <string name="settings_summary_warnings_hidden">%1$d ocultos</string>
     <string name="settings_summary_with_default">%1$s (padrão)</string>
+    <string name="settings_save_search_history">Guardar histórico de pesquisa</string>
+    <string name="settings_save_search_history_supporting">Mantém as pesquisas recentes neste dispositivo. Ao desativar, são eliminadas.</string>
 </resources>

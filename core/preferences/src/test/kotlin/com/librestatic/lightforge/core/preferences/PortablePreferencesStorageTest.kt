@@ -26,6 +26,7 @@ class PortablePreferencesStorageTest {
         val repository = GallerySettingsRepository(store)
         // Existing live-settings display fallback is deliberately separate from archive reads.
         assertEquals(GallerySettings(), repository.settings.first())
+        assertTrue(SearchHistoryStore(store).history.first().isEmpty())
         try {
             repository.exportJson()
             fail("Default settings exported after read failure")

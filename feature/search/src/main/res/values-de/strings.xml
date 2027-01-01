@@ -8,4 +8,13 @@
     <string name="search_analysis_delete_confirm">Daten löschen</string>
     <string name="search_cancel">Abbrechen</string>
     <string name="search_empty_analysis_hint">Aktiviere die Analyse auf dem Gerät, um auch den Inhalt deiner Fotos zu durchsuchen.</string>
+    <string name="search_recent">Letzte Suchanfragen</string>
+    <string name="search_recent_clear">Alle löschen</string>
+    <string name="search_recent_remove">Entfernen</string>
+    <string name="search_recent_remove_named">%1$s aus dem Suchverlauf entfernen</string>
+    <string name="search_recent_remove_title">Aus dem Suchverlauf entfernen?</string>
+    <string name="search_history_off">Suchverlauf deaktivieren und löschen</string>
+    <string name="search_history_on">Suchverlauf speichern</string>
+    <string name="search_more">Weitere Optionen</string>
+    <string name="search_history_write_failed">Der Suchverlauf konnte nicht aktualisiert werden. Versuche es erneut.</string>
 </resources>
