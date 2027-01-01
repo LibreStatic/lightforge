@@ -258,6 +258,7 @@ fun GalleryTopAppBar(
     onBack: (() -> Unit)? = null,
     navigationContentDescription: String? = null,
     navigation: (@Composable () -> Unit)? = null,
+    titleMaxLines: Int = 1,
     backEnabled: Boolean = true,
     backModifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -275,7 +276,7 @@ fun GalleryTopAppBar(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = titleMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (subtitle != null) {

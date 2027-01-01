@@ -230,6 +230,7 @@ fun MemoryControlsContent(
                             else -> R.string.memory_controls_title
                         }
                     ),
+                titleMaxLines = 2,
                 onBack = { back() },
                 backEnabled = !busy,
                 backModifier = Modifier.testTag("memory-controls-back"),
