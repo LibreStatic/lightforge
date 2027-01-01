@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -516,13 +517,16 @@ internal fun DocumentsGrid(
                             thumbnailLoader,
                             Modifier.fillMaxWidth().aspectRatio(1f).clickable { onOpen(id) },
                         )
+                        val selectionBackground = MaterialTheme.colorScheme.surface
                         Checkbox(
                             checked = id in selection,
                             enabled = !busy && (id in selection || selection.size < 24),
                             onCheckedChange = { selected ->
                                 onSelectionChange(ArrayList(if (selected) selection + id else selection - id))
                             },
-                            modifier = Modifier.align(Alignment.TopStart).semantics { contentDescription = name },
+                            modifier = Modifier.align(Alignment.TopStart)
+                                .drawBehind { drawCircle(selectionBackground, radius = 16.dp.toPx()) }
+                                .semantics { contentDescription = name },
                         )
                     }
                     Column(
