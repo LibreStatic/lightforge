@@ -29,9 +29,18 @@ internal object SmartAlbumQuery {
             mutableListOf(
                 "m.isAccessible=1",
                 "m.isTrashed=0",
-                "m.mediaType=1",
                 "NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)",
             )
+        when (rule.mediaKind) {
+            SmartMediaKind.Photos -> where += "m.mediaType=1"
+            SmartMediaKind.Raw -> where += "m.mediaType=1 AND ${rawPredicate("m")}"
+            SmartMediaKind.Selfie -> where += "m.mediaType=1 AND ${selfiePredicate("m")}"
+            SmartMediaKind.Screenshot -> where += "m.mediaType=1 AND ${screenshotPredicate("m")}"
+            SmartMediaKind.Video -> {
+                where += "m.mediaType=3 AND m.durationMillis>=?"
+                args += rule.minDurationMillis ?: 0L
+            }
+        }
         if (rule.favoritesOnly) where += "m.isFavorite=1"
         val (from, until) = bounds
         require((from == null) == (until == null))
