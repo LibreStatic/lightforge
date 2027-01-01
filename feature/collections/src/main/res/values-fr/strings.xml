@@ -30,4 +30,44 @@
     <string name="collection_layout_private">Album privé</string>
     <string name="collection_layout_pdf">Studio PDF</string>
     <string name="collection_layout_collage">Collage</string>
-<string name="collections_favorites">Favoris</string><string name="collections_favorites_body">Photos et vidéos que vous avez ajoutées aux favoris</string></resources>
+<string name="collections_favorites">Favoris</string><string name="collections_favorites_body">Photos et vidéos que vous avez ajoutées aux favoris</string>    <string name="updates_title">Actualités</string>
+    <string name="updates_empty">Aucune activité locale récente</string>
+    <string name="updates_local_body">L’indexation, l’analyse et les actions restent sur cet appareil.</string>
+    <string name="activity_analysis_complete">Analyse locale terminée</string>
+    <string name="activity_analysis_failed">L’analyse locale requiert votre attention</string>
+    <plurals name="activity_archived">
+        <item quantity="one">%1$d archivé</item>
+        <item quantity="many">%1$d archivés</item>
+        <item quantity="other">%1$d archivés</item>
+    </plurals>
+    <plurals name="activity_unarchived">
+        <item quantity="one">%1$d désarchivé</item>
+        <item quantity="many">%1$d désarchivés</item>
+        <item quantity="other">%1$d désarchivés</item>
+    </plurals>
+    <plurals name="activity_trashed">
+        <item quantity="one">%1$d placé dans la corbeille</item>
+        <item quantity="many">%1$d placés dans la corbeille</item>
+        <item quantity="other">%1$d placés dans la corbeille</item>
+    </plurals>
+    <plurals name="activity_restored">
+        <item quantity="one">%1$d restauré</item>
+        <item quantity="many">%1$d restaurés</item>
+        <item quantity="other">%1$d restaurés</item>
+    </plurals>
+    <plurals name="activity_deleted">
+        <item quantity="one">%1$d supprimé définitivement</item>
+        <item quantity="many">%1$d supprimés définitivement</item>
+        <item quantity="other">%1$d supprimés définitivement</item>
+    </plurals>
+    <plurals name="activity_exported">
+        <item quantity="one">%1$d exporté</item>
+        <item quantity="many">%1$d exportés</item>
+        <item quantity="other">%1$d exportés</item>
+    </plurals>
+    <plurals name="activity_imported">
+        <item quantity="one">%1$d importé</item>
+        <item quantity="many">%1$d importés</item>
+        <item quantity="other">%1$d importés</item>
+    </plurals>
+</resources>

@@ -28,4 +28,37 @@
     <string name="collection_layout_private">Privates Album</string>
     <string name="collection_layout_pdf">PDF-Studio</string>
     <string name="collection_layout_collage">Collage</string>
-<string name="collections_favorites">Favoriten</string><string name="collections_favorites_body">Fotos und Videos, die du als Favoriten markiert hast</string></resources>
+<string name="collections_favorites">Favoriten</string><string name="collections_favorites_body">Fotos und Videos, die du als Favoriten markiert hast</string>    <string name="updates_title">Aktuelles</string>
+    <string name="updates_empty">Keine aktuelle lokale Aktivität</string>
+    <string name="updates_local_body">Indexierung, Analyse und Aktionen bleiben auf diesem Gerät.</string>
+    <string name="activity_analysis_complete">Lokale Analyse abgeschlossen</string>
+    <string name="activity_analysis_failed">Lokale Analyse erfordert Aufmerksamkeit</string>
+    <plurals name="activity_archived">
+        <item quantity="one">%1$d archiviert</item>
+        <item quantity="other">%1$d archiviert</item>
+    </plurals>
+    <plurals name="activity_unarchived">
+        <item quantity="one">%1$d dearchiviert</item>
+        <item quantity="other">%1$d dearchiviert</item>
+    </plurals>
+    <plurals name="activity_trashed">
+        <item quantity="one">%1$d in den Papierkorb verschoben</item>
+        <item quantity="other">%1$d in den Papierkorb verschoben</item>
+    </plurals>
+    <plurals name="activity_restored">
+        <item quantity="one">%1$d wiederhergestellt</item>
+        <item quantity="other">%1$d wiederhergestellt</item>
+    </plurals>
+    <plurals name="activity_deleted">
+        <item quantity="one">%1$d endgültig gelöscht</item>
+        <item quantity="other">%1$d endgültig gelöscht</item>
+    </plurals>
+    <plurals name="activity_exported">
+        <item quantity="one">%1$d exportiert</item>
+        <item quantity="other">%1$d exportiert</item>
+    </plurals>
+    <plurals name="activity_imported">
+        <item quantity="one">%1$d importiert</item>
+        <item quantity="other">%1$d importiert</item>
+    </plurals>
+</resources>
