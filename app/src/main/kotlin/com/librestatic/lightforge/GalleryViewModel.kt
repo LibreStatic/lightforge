@@ -2085,6 +2085,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     init {
+        if (localAnalysisSwitchStore.qrCleanupPending) clearQrAnalysis()
         var knownExportStatuses = videoExportStore.jobs.value.associate { it.id to it.status }
         viewModelScope.launch {
             videoExportStore.jobs.collect { jobs ->
@@ -2201,6 +2202,7 @@ class GalleryViewModel @Inject constructor(
             created.monitor = MediaStoreChangeMonitor(application.contentResolver, viewModelScope) { batch ->
                 // The search_index_journal triggers record these writes; observeSearchJournal indexes them.
                 batch.rowHints.forEach { created.synchronizer.applyRowHint(it) }
+                if (batch.rowHints.isNotEmpty()) scheduleQrUpdate()
                 semanticModelManager?.scheduleActiveIndexUpdate()
                 // Most notifications name the synthetic `external` volume and yield no row hint. The
                 // generation delta still finds new and changed rows, and the id-only absence sweep finds
@@ -2540,7 +2542,7 @@ class GalleryViewModel @Inject constructor(
     fun declineLocalAnalysisDefaults() {
         localAnalysisOnboardingStore.setDecision(LocalAnalysisOnboardingDecision.Declined)
         mutableLocalAnalysisOnboarding.value = LocalAnalysisOnboardingDecision.Declined
-        updateLocalAnalysisSwitches { LocalAnalysisSwitches.AllOff }
+        updateLocalAnalysisSwitches(purgeQr = true) { LocalAnalysisSwitches.AllOff }
         clearQrAnalysis()
         viewModelScope.launch {
             (localAnalysisTasks + cleanupAnalysisTasks).filterNot { it == MlTaskType.QrCodes }
@@ -2566,20 +2568,23 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun setQrCodeAnalysisEnabled(enabled: Boolean) {
-        updateLocalAnalysisSwitches { it.withFeature(LocalAnalysisFeature.QrCodes, enabled) }
+        updateLocalAnalysisSwitches(purgeQr = !enabled) { it.withFeature(LocalAnalysisFeature.QrCodes, enabled) }
         // Switching the feature off removes what it stored; the master switch only pauses and keeps it.
-        if (!enabled) clearQrAnalysis()
+        if (localAnalysisSwitchStore.qrCleanupPending) clearQrAnalysis()
     }
 
     private fun clearQrAnalysis() {
         if (qrPurgeJob?.isActive != true) {
             qrPurgeJob = viewModelScope.launch {
                 try {
-                    mlScheduler.deleteDerivedData(MlTaskType.QrCodes)
+                    mutableLocalAnalysisSwitches.value = localAnalysisSwitchStore.finishQrCleanup {
+                        mlScheduler.deleteDerivedData(MlTaskType.QrCodes)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
                     android.util.Log.w("QrAnalysis", "Could not clear QR results: ${failure.javaClass.simpleName}")
+                    return@launch
                 }
                 // Deletion resets consent. Honor a later opt-in only after it has completed.
                 qrPurgeJob = null
@@ -2594,10 +2599,12 @@ class GalleryViewModel @Inject constructor(
      */
     private fun updateLocalAnalysisSwitches(
         fullLibrary: Boolean = false,
+        purgeQr: Boolean = false,
         transform: (LocalAnalysisSwitches) -> LocalAnalysisSwitches,
     ) {
         val previous = mutableLocalAnalysisSwitches.value
-        val next = transform(previous)
+        // Persist the cleanup request atomically with opt-out, including while paused.
+        val next = transform(previous).copy(qrCleanupPending = purgeQr || previous.qrCleanupPending)
         localAnalysisSwitchStore.save(next)
         mutableLocalAnalysisSwitches.value = next
         val changes = previous.changedTo(next)
@@ -2651,6 +2658,12 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
+    private fun scheduleQrUpdate() {
+        if (mutableLocalAnalysisSwitches.value.isActive(LocalAnalysisFeature.QrCodes)) {
+            mlScheduler.enqueue(MlTaskType.QrCodes, MlRunMode.Recent)
+        }
+    }
+
     private fun runQrAnalysis(enabled: Boolean) {
         if (enabled && qrPurgeJob?.isActive == true) return
         qrAnalysisTasks.forEach {
@@ -2682,7 +2695,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun deleteAllLocalAnalysisData() {
-        updateLocalAnalysisSwitches { it.withMaster(false) }
+        updateLocalAnalysisSwitches(purgeQr = true) { it.withMaster(false) }
         clearQrAnalysis()
         viewModelScope.launch {
             (localAnalysisTasks + cleanupAnalysisTasks).filterNot { it == MlTaskType.QrCodes }
@@ -4321,15 +4334,18 @@ class GalleryViewModel @Inject constructor(
             val cachedThumbnail = (adjacentPreview?.drawable as? BitmapDrawable)?.bitmap
                 ?: active.thumbnails.bestCached(media.key, media.generationModified)
             photoJob = viewModelScope.launch {
+                val displayUri = withContext(Dispatchers.IO) { motionDisplayUri(active, media) }
                 PhotoViewerPipeline(active.decoder).load(
-                    withContext(Dispatchers.IO) { motionDisplayUri(active, media) },
+                    displayUri,
                     1_440,
                     3_120,
                     cachedThumbnail = cachedThumbnail,
                 )
                     .collect { state ->
                         if (state !is PhotoLoadState.Thumbnail || adjacentPreview == null) {
-                            mutablePhotoState.value = state
+                            mutablePhotoState.value = if (state is PhotoLoadState.Ready && displayUri != media.uri()) {
+                                state.copy(replacementSource = displayUri)
+                            } else state
                         }
                     }
             }
@@ -4417,8 +4433,9 @@ class GalleryViewModel @Inject constructor(
                 planned.map { neighbor ->
                     async(Dispatchers.IO) {
                         try {
+                            val displayUri = motionDisplayUri(active, neighbor)
                             val drawable = active.decoder.screenDrawable(
-                                motionDisplayUri(active, neighbor),
+                                displayUri,
                                 ViewerAdjacentPreloadPlanner.PreviewWidthPx,
                                 ViewerAdjacentPreloadPlanner.PreviewHeightPx,
                             )
@@ -4428,6 +4445,7 @@ class GalleryViewModel @Inject constructor(
                                 supportsDeepZoom = false,
                                 deepZoomUnavailableReason = null,
                                 thumbnailTransition = PhotoPreviewTransition.Immediate,
+                                replacementSource = displayUri.takeUnless { it == neighbor.uri() },
                             )
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -8385,6 +8403,7 @@ class GalleryViewModel @Inject constructor(
                     changedItems > 0 || verifiedRuntime !== active)
             ) {
                 verifiedRuntime = active
+                scheduleQrUpdate()
                 Log.i(LibraryLogTag, "Invalidating timeline and collections (changed=$changedItems)")
                 active.timeline.invalidate()
                 active.albums.invalidateSummaries()

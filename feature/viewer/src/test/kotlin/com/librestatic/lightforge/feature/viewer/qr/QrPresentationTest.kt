@@ -148,4 +148,18 @@ class QrPresentationTest {
         assertEquals(listOf(code), resolveQrCodes(null) { listOf(code) })
         assertEquals(listOf(code), resolveQrCodes(listOf(code)) { error("must not scan") })
     }
+
+    @Test
+    fun aReplacementFrameScansInMemoryEvenWhenTheOriginalHasStoredCodes() = runBlocking {
+        val original = QrViewerCode(parse("https://original.example"), 0f, 0f, 1f, 1f)
+        val frame = QrViewerCode(parse("https://frame.example"), 0f, 0f, 1f, 1f)
+        var scans = 0
+        val scan: suspend () -> List<QrViewerCode> = {
+            scans++
+            listOf(frame)
+        }
+        assertEquals(listOf(frame), resolveQrCodes(listOf(original), usePersisted = false, scan = scan))
+        assertEquals(listOf(frame), resolveQrCodes(emptyList(), usePersisted = false, scan = scan))
+        assertEquals(2, scans)
+    }
 }

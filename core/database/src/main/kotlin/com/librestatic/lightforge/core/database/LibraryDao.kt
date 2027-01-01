@@ -310,27 +310,26 @@ interface LibraryDao {
 
     /** Replaces the codes of one item and records the run, so an item without codes is not retried. */
     @Transaction
-    suspend fun replaceQrResult(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>) {
+    suspend fun replaceQrResult(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>): Boolean {
         // The photo can disappear or change while the scanner is running.
-        if (media(run.volumeName, run.mediaStoreId)?.generationModified != run.generationModified) return
+        if (media(run.volumeName, run.mediaStoreId)?.generationModified != run.generationModified) return false
         deleteQrCodes(run.volumeName, run.mediaStoreId)
         if (codes.isNotEmpty()) upsertQrCodes(codes)
         upsertQrRun(run)
+        return true
     }
 
-    @Query("SELECT * FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId ORDER BY codeIndex")
-    fun observeQrCodes(volumeName: String, mediaStoreId: Long): Flow<List<MediaQrCodeEntity>>
+    /** Null means the current photo still needs scanning. An empty list is a completed negative scan. */
+    @Transaction
+    suspend fun currentQrCodes(volumeName: String, mediaStoreId: Long, modelVersion: String): List<MediaQrCodeEntity>? =
+        if (hasQrRun(volumeName, mediaStoreId, modelVersion)) qrCodes(volumeName, mediaStoreId) else null
 
-    /**
-     * True once the background scan has covered the item's current generation with [modelVersion], so an
-     * empty [observeQrCodes] means "no codes" rather than "not scanned yet".
-     */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM media_qr_runs r JOIN media_items m ON m.volumeName=r.volumeName AND " +
             "m.mediaStoreId=r.mediaStoreId AND m.generationModified=r.generationModified " +
             "WHERE r.volumeName=:volumeName AND r.mediaStoreId=:mediaStoreId AND r.modelVersion=:modelVersion)",
     )
-    fun observeQrScanned(volumeName: String, mediaStoreId: Long, modelVersion: String): Flow<Boolean>
+    suspend fun hasQrRun(volumeName: String, mediaStoreId: Long, modelVersion: String): Boolean
 
     @Query("SELECT * FROM media_qr_codes WHERE volumeName=:volumeName AND mediaStoreId=:mediaStoreId ORDER BY codeIndex")
     suspend fun qrCodes(volumeName: String, mediaStoreId: Long): List<MediaQrCodeEntity>

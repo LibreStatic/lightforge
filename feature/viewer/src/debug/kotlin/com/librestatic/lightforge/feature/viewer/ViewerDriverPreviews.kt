@@ -309,6 +309,7 @@ internal fun ViewerPreviewFrame(
                     mediaItems = items,
                     photoState = if (current.kind == MediaKind.Image) photo else null,
                     qrSource = qr?.source,
+                    onQrAction = { _, _ -> },
                     videoController = video,
                     thumbnailLoader = thumbnails,
                     isFavorite = favorite,

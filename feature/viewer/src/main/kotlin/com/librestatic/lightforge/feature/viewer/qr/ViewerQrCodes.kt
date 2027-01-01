@@ -19,21 +19,26 @@ internal const val QrScanSettleMillis = 400L
 
 /**
  * The codes of the photo on screen: the stored ones when the background index has them, otherwise
- * a scan of the decoded photo once it has settled. The work is cancelled when the page changes and
- * nothing is stored. Videos, animated photos and a null [source] (the analysis switch is off) have none.
+ * a scan of the decoded photo once it has settled. Stored results describe the original still only;
+ * when [displaySourceKey] identifies a replacement image such as a chosen motion-photo frame, the
+ * displayed bitmap is always scanned in memory and rescanned when the key changes. The work is
+ * cancelled when the page changes and nothing is stored. Videos, animated photos and a null
+ * [source] (the analysis switch is off) have none.
  */
 @Composable
 internal fun rememberViewerQrCodes(
     media: ViewerMedia,
     photoState: PhotoLoadState?,
     source: ViewerQrSource?,
+    displaySourceKey: Any? = null,
 ): List<QrViewerCode> {
     val ready = photoState as? PhotoLoadState.Ready
     val drawable = ready?.drawable
-    var codes by remember(media.viewerId, drawable, source) { mutableStateOf(emptyList<QrViewerCode>()) }
-    LaunchedEffect(media.viewerId, drawable, source) {
+    val originalStill = displaySourceKey == null
+    var codes by remember(media.viewerId, drawable, source, displaySourceKey) { mutableStateOf(emptyList<QrViewerCode>()) }
+    LaunchedEffect(media.viewerId, drawable, source, displaySourceKey) {
         if (source == null || ready == null || ready.isAnimated || media.kind != MediaKind.Image) return@LaunchedEffect
-        val stored = media.mediaKey?.let { key ->
+        val stored = if (originalStill) media.mediaKey?.let { key ->
             try {
                 source.persisted(key).first()
             } catch (cancelled: CancellationException) {
@@ -41,10 +46,10 @@ internal fun rememberViewerQrCodes(
             } catch (_: Exception) {
                 null
             }
-        }
+        } else null
         if (stored == null) delay(QrScanSettleMillis)
         codes = try {
-            resolveQrCodes(stored) { source.scan(recognitionBitmap(ready.drawable)) }
+            resolveQrCodes(stored, usePersisted = originalStill) { source.scan(recognitionBitmap(ready.drawable)) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

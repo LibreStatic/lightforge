@@ -18,8 +18,6 @@ import com.librestatic.lightforge.feature.viewer.qr.QrViewerCode
 import com.librestatic.lightforge.feature.viewer.qr.ViewerQrSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
@@ -38,12 +36,8 @@ internal fun rememberViewerQrSource(viewModel: GalleryViewModel): ViewerQrSource
         if (!enabled) null else object : ViewerQrSource {
             override fun persisted(key: MediaKey): Flow<List<QrViewerCode>?> = flow {
                 val dao = GalleryDatabaseFactory.open(context).libraryDao()
-                emitAll(
-                    combine(
-                        dao.observeQrScanned(key.volumeName, key.mediaStoreId, QrMlEngine.ModelVersion),
-                        dao.observeQrCodes(key.volumeName, key.mediaStoreId),
-                    ) { scanned, rows -> if (scanned) rows.map(MediaQrCodeEntity::toViewerCode) else null },
-                )
+                emit(dao.currentQrCodes(key.volumeName, key.mediaStoreId, QrMlEngine.ModelVersion)
+                    ?.map(MediaQrCodeEntity::toViewerCode))
             }.flowOn(Dispatchers.IO)
 
             override suspend fun scan(bitmap: Bitmap): List<QrViewerCode> = scanner.scan(bitmap).map { raw ->

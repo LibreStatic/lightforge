@@ -103,15 +103,13 @@ class ThumbnailQrScanner(
 /** The slice of the library index [QrMlEngine] needs, so the engine can be exercised without Room. */
 interface QrIndexStore {
     suspend fun pending(modelVersion: String, limit: Int): List<MediaItemEntity>
-    suspend fun replace(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>)
-    suspend fun deleteMedia(volumeName: String, mediaStoreId: Long)
+    suspend fun replace(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>): Boolean
     suspend fun purge()
 }
 
 class LibraryDaoQrIndexStore(private val dao: LibraryDao) : QrIndexStore {
     override suspend fun pending(modelVersion: String, limit: Int) = dao.pendingQrCandidates(modelVersion, limit)
     override suspend fun replace(run: MediaQrRunEntity, codes: List<MediaQrCodeEntity>) = dao.replaceQrResult(run, codes)
-    override suspend fun deleteMedia(volumeName: String, mediaStoreId: Long) { dao.deleteMedia(volumeName, mediaStoreId) }
     override suspend fun purge() = dao.purgeQr()
 }
 
@@ -144,8 +142,9 @@ class QrMlEngine(
             val found = try {
                 scanner.scan(candidate)
             } catch (_: FileNotFoundException) {
-                store.deleteMedia(candidate.volumeName, candidate.mediaStoreId)
-                continue
+                // A missing thumbnail does not prove the original disappeared. Only library sync
+                // may remove a photo and its archive membership.
+                emptyList()
             } catch (_: android.graphics.ImageDecoder.DecodeException) {
                 // Undecodable bytes are not transient: persist an empty run for this generation and
                 // model version (as OCR does) so the chunk is not retried forever. Editing the file
@@ -162,10 +161,12 @@ class QrMlEngine(
                 )
             }
             // An item without codes still records its run, so it is not scanned again until it changes.
-            store.replace(
+            if (!permission()) return@withContext MlChunkOutcome.PermissionLost
+            val accepted = store.replace(
                 MediaQrRunEntity(candidate.volumeName, candidate.mediaStoreId, candidate.generationModified, modelVersion, nowMillis()),
                 codes,
             )
+            if (!accepted) return@withContext MlChunkOutcome.Retry("Photo changed during QR scan")
         }
         if (candidates.size == limit) MlChunkOutcome.More(MediaKey(candidates.last().volumeName, candidates.last().mediaStoreId), candidates.size)
         else MlChunkOutcome.Complete(candidates.size)

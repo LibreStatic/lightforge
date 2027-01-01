@@ -33,9 +33,16 @@ interface ViewerQrSource {
     suspend fun scan(bitmap: Bitmap): List<QrViewerCode>
 }
 
-/** Stored rows win once the index scanned the photo, even with no codes; only an unscanned photo is scanned here. */
-internal suspend fun resolveQrCodes(stored: List<QrViewerCode>?, scan: suspend () -> List<QrViewerCode>): List<QrViewerCode> =
-    stored ?: scan()
+/**
+ * Stored rows win once the index scanned the photo, even with no codes; only an unscanned photo is
+ * scanned here. Replacement images (for example a chosen motion-photo frame) pass [usePersisted] as
+ * false so the original's stored rows, including an empty list, never describe the displayed frame.
+ */
+internal suspend fun resolveQrCodes(
+    stored: List<QrViewerCode>?,
+    usePersisted: Boolean = true,
+    scan: suspend () -> List<QrViewerCode>,
+): List<QrViewerCode> = if (usePersisted) stored ?: scan() else scan()
 
 internal enum class QrKind { Link, Wifi, Contact, Phone, Email, Event, Place, Text }
 
@@ -83,7 +90,7 @@ internal fun ellipsize(text: String, max: Int): String {
 internal fun coordinates(geo: QrPayload.Geo): String =
     String.format(Locale.ROOT, "%.5f, %.5f", geo.latitude, geo.longitude)
 
-internal enum class QrAction {
+enum class QrAction {
     Open, Copy, Share, ConnectWifi, CopyPassword, AddContact, Call, Email, AddToCalendar, OpenLocation,
 }
 

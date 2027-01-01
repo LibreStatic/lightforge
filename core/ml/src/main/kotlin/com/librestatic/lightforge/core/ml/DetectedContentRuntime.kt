@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.search.AppSearchMediaIndex
@@ -18,6 +20,7 @@ object DetectedContentRuntime {
     private var database: GalleryDatabase? = null
     private var labelEngine: ImageLabelMlEngine? = null
     private var ocrEngine: OcrMlEngine? = null
+    private val qrWork = Mutex()
     private var qrEngine: QrMlEngine? = null
     private var duplicateEngine: ExactDuplicateMlEngine? = null
     private var similarityEngine: SimilarityMlEngine? = null
@@ -100,7 +103,7 @@ object DetectedContentRuntime {
             MlTaskType.QrCodes -> QrMlEngine(
                 context.contentResolver,
                 activeDatabase,
-                imagePermission,
+                { imagePermission() && !LocalAnalysisSwitchStore(context).qrCleanupPending },
             ).also { qrEngine = it }
             MlTaskType.ExactDuplicates -> ExactDuplicateMlEngine(
                 activeDatabase,
@@ -151,7 +154,7 @@ object DetectedContentRuntime {
                     try { rewriteSearchDocuments(dao, index) } finally { index.close() }
                 }
             }
-            MlTaskType.QrCodes -> dao.purgeQr()
+            MlTaskType.QrCodes -> qrWork.withLock { dao.purgeQr() }
             MlTaskType.ExactDuplicates -> dao.purgeDuplicateHashes()
             MlTaskType.Similarity -> {
                 dao.purgeSimilarityFeatures()
@@ -181,7 +184,9 @@ object DetectedContentRuntime {
             else context.hasReadableImages()
         } == true
         override suspend fun process(afterExclusive: com.librestatic.lightforge.core.model.MediaKey?, limit: Int) =
-            resolved(task).process(afterExclusive, limit)
+            if (task == MlTaskType.QrCodes) {
+                qrWork.withLock { resolved(task).process(afterExclusive, limit) }
+            } else resolved(task).process(afterExclusive, limit)
         override suspend fun purgeDerivedData() = purgeWithoutLoadingModel(task)
     }
 }

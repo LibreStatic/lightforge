@@ -21,5 +21,5 @@ internal fun rememberQrPhotosEntry(viewModel: GalleryViewModel): QrPhotosEntry? 
 @Composable
 internal fun rememberQrCodeSwitch(viewModel: GalleryViewModel): QrCodeSwitch {
     val switches by viewModel.localAnalysisSwitches.collectAsState()
-    return QrCodeSwitch(switches.isActive(LocalAnalysisFeature.QrCodes), viewModel::setQrCodeAnalysisEnabled)
+    return QrCodeSwitch(LocalAnalysisFeature.QrCodes in switches.remembered, viewModel::setQrCodeAnalysisEnabled)
 }

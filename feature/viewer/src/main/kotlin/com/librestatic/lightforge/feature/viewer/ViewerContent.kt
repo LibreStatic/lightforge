@@ -167,6 +167,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import com.librestatic.lightforge.feature.viewer.textselect.PhotoLayerTransform
+import com.librestatic.lightforge.feature.viewer.qr.QrAction
 import com.librestatic.lightforge.feature.viewer.qr.QrChip
 import com.librestatic.lightforge.feature.viewer.qr.QrCodeSheet
 import com.librestatic.lightforge.feature.viewer.qr.QrOutline
@@ -241,6 +242,8 @@ fun ViewerContent(
     textRecognizer: ViewerTextRecognizer? = null,
     /** Finds QR codes and barcodes in the photo for the chip row; null leaves the feature off. */
     qrSource: ViewerQrSource? = null,
+    /** Handles a QR code sheet action; null runs the default action launcher. */
+    onQrAction: ((QrViewerCode, QrAction) -> Unit)? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
     detailsState: ViewerDetailsState? = null,
     /** Opens the slideshow options from this item; null hides the menu item. */
@@ -272,8 +275,9 @@ fun ViewerContent(
     val chromeVisible by rememberUpdatedState(chromeShown && !inPip)
     var menuExpanded by remember { mutableStateOf(false) }
     var contentZoomed by remember(media.viewerId) { mutableStateOf(false) }
-    val qrCodes = rememberViewerQrCodes(media, photoState, qrSource)
-    var selectedQr by remember(media.viewerId) { mutableStateOf<QrViewerCode?>(null) }
+    val displaySourceKey = (photoState as? PhotoLoadState.Ready)?.replacementSource
+    val qrCodes = rememberViewerQrCodes(media, photoState, qrSource, displaySourceKey)
+    var selectedQr by remember(media.viewerId, displaySourceKey, qrSource) { mutableStateOf<QrViewerCode?>(null) }
     var seekAccumulation by remember(media.viewerId) { mutableStateOf<SeekAccumulation?>(null) }
     var playPausePulse by remember(media.viewerId) { mutableStateOf<PlayPausePulse?>(null) }
     LaunchedEffect(seekAccumulation) {
@@ -1174,7 +1178,18 @@ fun ViewerContent(
                 }
             }
         }
-        selectedQr?.let { code -> QrCodeSheet(code, onDismiss = { selectedQr = null }) }
+        selectedQr?.let { code ->
+            val handleAction = onQrAction
+            if (handleAction == null) {
+                QrCodeSheet(code, onDismiss = { selectedQr = null })
+            } else {
+                QrCodeSheet(
+                    code,
+                    onDismiss = { selectedQr = null },
+                    onAction = { action -> handleAction(code, action) },
+                )
+            }
+        }
     }
 }
 
