@@ -341,8 +341,6 @@
     <string name="settings_summary_brightness">Brillo</string>
     <string name="settings_summary_volume">Volumen</string>
     <string name="settings_summary_rotate">Girar fotos</string>
-    <string name="settings_summary_hold_speed">Mantener para velocidad</string>
-    <string name="settings_summary_two_finger">Pausa con dos dedos</string>
     <string name="settings_summary_cropped">Recortadas</string>
     <string name="settings_summary_animated">Animadas</string>
     <string name="settings_summary_duration">Duración</string>

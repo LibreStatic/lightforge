@@ -340,8 +340,6 @@
     <string name="settings_summary_brightness">Brightness</string>
     <string name="settings_summary_volume">Volume</string>
     <string name="settings_summary_rotate">Rotate photos</string>
-    <string name="settings_summary_hold_speed">Hold for live speed</string>
-    <string name="settings_summary_two_finger">Two-finger play/pause</string>
     <string name="settings_summary_cropped">Cropped</string>
     <string name="settings_summary_animated">Animated</string>
     <string name="settings_summary_duration">Duration</string>

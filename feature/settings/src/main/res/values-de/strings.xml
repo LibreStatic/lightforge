@@ -334,8 +334,6 @@
     <string name="settings_summary_brightness">Helligkeit</string>
     <string name="settings_summary_volume">Lautstärke</string>
     <string name="settings_summary_rotate">Fotos drehen</string>
-    <string name="settings_summary_hold_speed">Halten für Geschwindigkeit</string>
-    <string name="settings_summary_two_finger">Zwei-Finger-Pause</string>
     <string name="settings_summary_cropped">Zugeschnitten</string>
     <string name="settings_summary_animated">Animiert</string>
     <string name="settings_summary_duration">Dauer</string>

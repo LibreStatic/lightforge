@@ -341,8 +341,6 @@
     <string name="settings_summary_brightness">Luminosità</string>
     <string name="settings_summary_volume">Volume</string>
     <string name="settings_summary_rotate">Ruota foto</string>
-    <string name="settings_summary_hold_speed">Tieni premuto per velocità</string>
-    <string name="settings_summary_two_finger">Pausa con due dita</string>
     <string name="settings_summary_cropped">Ritagliate</string>
     <string name="settings_summary_animated">Animate</string>
     <string name="settings_summary_duration">Durata</string>

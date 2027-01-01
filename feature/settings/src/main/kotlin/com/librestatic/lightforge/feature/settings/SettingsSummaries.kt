@@ -50,8 +50,8 @@ fun gesturesSummary(gestures: GestureSettings): SettingsSummary {
             SummaryFlag(R.string.settings_summary_brightness, gestures.photoBrightness || gestures.videoBrightness, d.photoBrightness || d.videoBrightness),
             SummaryFlag(R.string.settings_summary_volume, gestures.videoVolume, d.videoVolume),
             SummaryFlag(R.string.settings_summary_rotate, gestures.rotatePhotos, d.rotatePhotos),
-            SummaryFlag(R.string.settings_summary_hold_speed, gestures.videoHoldLiveSpeed, d.videoHoldLiveSpeed),
-            SummaryFlag(R.string.settings_summary_two_finger, gestures.videoTwoFingerPlayPause, d.videoTwoFingerPlayPause),
+            SummaryFlag(R.string.settings_video_hold_live_speed, gestures.videoHoldLiveSpeed, d.videoHoldLiveSpeed),
+            SummaryFlag(R.string.settings_video_two_finger_play_pause, gestures.videoTwoFingerPlayPause, d.videoTwoFingerPlayPause),
         ),
         gestures == d,
         max = 2,
@@ -89,7 +89,10 @@ fun operationsSummary(operations: OperationSettings): SettingsSummary {
             SummaryFlag(R.string.settings_summary_no_delete_prompt, operations.skipAppDeleteConfirmation, d.skipAppDeleteConfirmation),
         ),
         // The warnings list has its own page and summary.
-        operations.copy(dismissedWarnings = d.dismissedWarnings) == d,
+        operations.startScreen == d.startScreen &&
+            operations.shareWithoutLocationByDefault == d.shareWithoutLocationByDefault &&
+            operations.keepLastModifiedWhenPossible == d.keepLastModifiedWhenPossible &&
+            operations.skipAppDeleteConfirmation == d.skipAppDeleteConfirmation,
         max = 3,
     )
 }

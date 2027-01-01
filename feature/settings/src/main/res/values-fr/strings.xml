@@ -341,8 +341,6 @@
     <string name="settings_summary_brightness">Luminosité</string>
     <string name="settings_summary_volume">Volume</string>
     <string name="settings_summary_rotate">Rotation des photos</string>
-    <string name="settings_summary_hold_speed">Appui long pour la vitesse</string>
-    <string name="settings_summary_two_finger">Pause à deux doigts</string>
     <string name="settings_summary_cropped">Recadrées</string>
     <string name="settings_summary_animated">Animées</string>
     <string name="settings_summary_duration">Durée</string>

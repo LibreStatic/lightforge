@@ -341,8 +341,6 @@
     <string name="settings_summary_brightness">Brilho</string>
     <string name="settings_summary_volume">Volume</string>
     <string name="settings_summary_rotate">Girar fotos</string>
-    <string name="settings_summary_hold_speed">Segurar para velocidade</string>
-    <string name="settings_summary_two_finger">Pausa com dois dedos</string>
     <string name="settings_summary_cropped">Cortadas</string>
     <string name="settings_summary_animated">Animadas</string>
     <string name="settings_summary_duration">Duração</string>

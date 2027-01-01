@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.settings
 import com.librestatic.lightforge.core.preferences.GestureSettings
 import com.librestatic.lightforge.core.preferences.OperationSettings
 import com.librestatic.lightforge.core.preferences.PlaybackSettings
+import com.librestatic.lightforge.core.preferences.StartScreen
 import com.librestatic.lightforge.core.preferences.ThumbnailSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +62,24 @@ class SettingsSummariesTest {
         val s = operationsSummary(OperationSettings(shareWithoutLocationByDefault = true))
         assertEquals(listOf(R.string.settings_summary_no_location, R.string.settings_summary_keep_dates), s.labels())
         assertFalse(s.isDefault)
+    }
+
+    @Test fun `folder navigation keeps operations at default but changing the start screen does not`() {
+        val visited = OperationSettings(lastFolder = "external_primary|Example/")
+        assertEquals(operationsSummary(OperationSettings()), operationsSummary(visited))
+        assertFalse(operationsSummary(visited.copy(startScreen = StartScreen.Folders)).isDefault)
+    }
+
+    @Test fun `video gesture summaries use the same instructions as the settings page`() {
+        val gestures = GestureSettings(
+            swipeDownToClose = false, doubleTapZoom = false, pinchZoom = false,
+            swipeUpForDetails = false, photoBrightness = false, videoBrightness = false,
+            videoVolume = false, rotatePhotos = false,
+        )
+        assertEquals(
+            listOf(R.string.settings_video_hold_live_speed, R.string.settings_video_two_finger_play_pause),
+            gesturesSummary(gestures).labels(),
+        )
     }
 
     @Test fun `warnings show all or the hidden count`() {
