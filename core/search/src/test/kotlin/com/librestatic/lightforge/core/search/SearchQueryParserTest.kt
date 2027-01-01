@@ -100,4 +100,32 @@ class SearchQueryParserTest {
     }
 
     private fun LocalDate.start() = atStartOfDay(zone).toInstant().toEpochMilli()
+
+    @Test fun `type raw and type selfie are filters, not text terms`() {
+        val raw = parser.parse("type:raw")
+        assertTrue(raw.rawOnly)
+        assertTrue(raw.normalizedTerms.isEmpty())
+        assertFalse(raw.isEmpty)
+        assertTrue(parser.parse("tipo:RAW").rawOnly)
+        assertTrue(parser.parse("type:selfies").selfieOnly)
+        val combined = parser.parse("type:raw beach")
+        assertTrue(combined.rawOnly)
+        assertEquals(listOf("beach"), combined.normalizedTerms)
+        assertEquals(MediaKind.Video, parser.parse("type:video").kind)
+        assertFalse(parser.parse("type:video").rawOnly)
+    }
+
+    @Test fun `only filter-only type queries are answered by the library`() {
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:raw")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:selfie")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:raw type:selfie")))
+        assertTrue(isLibraryOnlyTypeQuery(parser.parse("type:raw in:Pictures/Trip")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw beach")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw favorites")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw persona:abc")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw fecha:2025")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("type:raw type:video")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("in:Pictures/Trip")))
+        assertFalse(isLibraryOnlyTypeQuery(parser.parse("beach")))
+    }
 }

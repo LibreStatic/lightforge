@@ -54,6 +54,9 @@ import com.librestatic.lightforge.core.data.RoomMediaIndexStore
 import com.librestatic.lightforge.core.data.RoomSelectionTargetSource
 import com.librestatic.lightforge.core.data.RoomViewerMediaSource
 import com.librestatic.lightforge.core.data.GallerySearchIndexRepository
+import com.librestatic.lightforge.core.data.rawMediaIds
+import com.librestatic.lightforge.core.search.ParsedSearchQuery
+import com.librestatic.lightforge.core.search.isLibraryOnlyTypeQuery
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
 import com.librestatic.lightforge.core.mediastore.MediaStoreGenerationProbe
@@ -97,7 +100,7 @@ import com.librestatic.lightforge.core.ml.UserHardwareLease
 import com.librestatic.lightforge.core.ml.UserHardwareWorkload
 import com.librestatic.lightforge.core.ml.UserHardwareWorkloadGate
 import com.librestatic.lightforge.core.search.AppSearchMediaSearchRepository
-import com.librestatic.lightforge.core.search.MediaSearchCursor
+import com.librestatic.lightforge.core.search.nextVisiblePage
 import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.search.SearchConcept
 import com.librestatic.lightforge.core.search.SearchRankingDebug
@@ -649,7 +652,7 @@ class GalleryViewModel @Inject constructor(
     private var benchmarkMlJob: Job? = null
     private var videoLutLoadJob: Job? = null
     private var videoLutLoadId: Long? = null
-    private var searchCursor: MediaSearchCursor? = null
+    private var searchCursor: com.librestatic.lightforge.core.search.SearchResultCursor? = null
     private var searchJob: Job? = null
     private var searchGeneration = 0L
     private var semanticModelManager: SemanticModelManager? = null
@@ -1172,6 +1175,32 @@ class GalleryViewModel @Inject constructor(
                         ?.takeIf { it.distanceKm <= 25.0 }?.city?.name
                 }
             }.distinctUntilChanged()
+
+    /**
+     * Search-tab shortcuts from local indexes (named people, geotagged places, content types).
+     * Null until the first build, so the screen shows its static presets meanwhile. Only collected
+     * while Search is on screen; the repository rebuilds on library changes, not per frame.
+     */
+    val searchSuggestions: StateFlow<com.librestatic.lightforge.core.search.SearchSuggestions?> =
+        runtime.filterNotNull().flatMapLatest { active ->
+            val people = PeopleRepository(active.database).people().map { rows ->
+                com.librestatic.lightforge.core.search.namedPeople(
+                    rows.map { com.librestatic.lightforge.core.search.PersonCandidate(it.cluster.clusterId, it.cluster.displayName, it.visibleMemberCount) },
+                )
+            }
+            com.librestatic.lightforge.core.data.SearchSuggestionsRepository(active.database).suggestions(
+                people = people,
+                includePlaces = access.map { it.unredactedLocation }.distinctUntilChanged(),
+                resolvePlace = { lat, lon ->
+                    momentTitleGazetteer.reverseGeocode(lat, lon)?.let { found ->
+                        com.librestatic.lightforge.core.search.ResolvedPlace(
+                            found.city.name, found.city.country, found.city.lat, found.city.lon, found.distanceKm,
+                        )
+                    }
+                },
+            )
+        }
+            .stateIn<com.librestatic.lightforge.core.search.SearchSuggestions?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private var pendingRestoredGif = restoredCreationState?.gif
     private val mutableCreationGifRestoring = MutableStateFlow(pendingRestoredGif != null)
@@ -2223,14 +2252,21 @@ class GalleryViewModel @Inject constructor(
                 }
                 val repository = AppSearchMediaSearchRepository(getApplication())
                 val parsed = repository.parse(raw)
-                val scope = parsed.folderPath?.let { path -> folderScopeFilter(path) }
-                val cursor = repository.search(parsed, 100, scope)
+                val scope = searchScopeFilter(parsed)
+                val libraryDao = runtime.value?.database?.libraryDao()
+                // Filter-only RAW / selfie queries are listed from the library: the index is capped per page and
+                // post-filtering it would show a handful of a count in the hundreds.
+                val cursor = if (libraryDao != null && isLibraryOnlyTypeQuery(parsed)) {
+                    com.librestatic.lightforge.core.data.LibraryTypeSearchCursor(
+                        libraryDao, raw, parsed.rawOnly, parsed.selfieOnly, parsed.folderPath?.let(::likePrefixPattern),
+                    )
+                } else repository.search(parsed, 100, scope)
                 if (!isCurrentSearch(generation, raw)) {
                     cursor.close()
                     return@launch
                 }
                 searchCursor = cursor
-                val page = cursor.nextPage()
+                val page = cursor.nextVisiblePage()
                 // Filter-only queries such as "favorites" have no text to embed; semantic hits
                 // would add unrelated photos to an exact filter.
                 var semanticUnavailable = false
@@ -2262,6 +2298,30 @@ class GalleryViewModel @Inject constructor(
                     mutableSearch.value = GallerySearchUiState(raw, error = true)
                 }
             }
+        }
+    }
+
+    /** Combines the filters the index cannot judge itself: `in:`, `type:raw` and `type:selfie`. */
+    private fun searchScopeFilter(parsed: ParsedSearchQuery): (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? {
+        val filters = buildList {
+            parsed.folderPath?.let { add(folderScopeFilter(it)) }
+            if (parsed.rawOnly) add(libraryIdFilter { db, volume, ids -> db.rawMediaIds(volume, ids) })
+            if (parsed.selfieOnly) add(libraryIdFilter { db, volume, ids -> db.libraryDao().idsInSelfieFolders(volume, ids) })
+        }
+        if (filters.isEmpty()) return null
+        return { hits -> filters.fold(hits) { remaining, filter -> if (remaining.isEmpty()) remaining else filter(remaining) } }
+    }
+
+    /** Keeps the hits whose ids [matching] returns for their volume, judged from the library index. */
+    private fun libraryIdFilter(
+        matching: suspend (GalleryDatabase, String, List<Long>) -> List<Long>,
+    ): suspend (List<MediaSearchHit>) -> List<MediaSearchHit> = { hits ->
+        val database = runtime.value?.database
+        if (database == null) emptyList() else {
+            val inside = hits.groupBy { it.key.volumeName }.flatMap { (volume, group) ->
+                group.map { it.key.mediaStoreId }.chunked(500).flatMap { ids -> matching(database, volume, ids).map { volume to it } }
+            }.toSet()
+            hits.filter { (it.key.volumeName to it.key.mediaStoreId) in inside }
         }
     }
 
@@ -2408,7 +2468,7 @@ class GalleryViewModel @Inject constructor(
         val raw = mutableSearch.value.query.trim()
         mutableSearch.value = mutableSearch.value.copy(loading = true)
         searchJob = viewModelScope.launch {
-            runCatching { cursor.nextPage() }.onSuccess { page ->
+            runCatching { cursor.nextVisiblePage() }.onSuccess { page ->
                 if (isCurrentSearch(generation, raw) && searchCursor === cursor) {
                     mutableSearch.value = mutableSearch.value.copy(
                         hits = (mutableSearch.value.hits + page.hits).distinctBy { hit ->
@@ -4147,7 +4207,7 @@ class GalleryViewModel @Inject constructor(
                 var anchorIndex = hits.indexOfFirst { it.key == media.key }
                 if (anchorIndex >= hits.size - ViewerWindowRefreshThreshold && !mutableSearch.value.terminal) {
                     val cursor = searchCursor
-                    if (cursor != null) runCatching { cursor.nextPage() }.onSuccess { page ->
+                    if (cursor != null) runCatching { cursor.nextVisiblePage() }.onSuccess { page ->
                         hits = (hits + page.hits).distinctBy { "${it.key.volumeName}:${it.key.mediaStoreId}" }
                         mutableSearch.value = mutableSearch.value.copy(
                             hits = hits,

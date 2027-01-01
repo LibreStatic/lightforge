@@ -33,6 +33,16 @@ import com.librestatic.lightforge.core.designsystem.GalleryExpressiveIconButton
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 
 
+@Composable
+private fun recentLabel(query: String, suggestions: com.librestatic.lightforge.core.search.SearchSuggestions?): String =
+    when {
+        query == "type:raw" -> stringResource(R.string.search_raw)
+        query == "type:selfie" -> stringResource(R.string.search_selfies)
+        query.startsWith("person:") -> suggestions?.people?.firstOrNull { it.query == query }?.name
+            ?: stringResource(R.string.search_people)
+        else -> query
+    }
+
 /**
  * Recent searches above the discovery shortcuts: tap runs one, the x removes one, long press asks
  * before removing, Clear all empties the list. Renders nothing when [items] is empty.
@@ -45,6 +55,7 @@ internal fun RecentSearches(
     onRemove: (String) -> Unit,
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
+    suggestions: com.librestatic.lightforge.core.search.SearchSuggestions? = null,
 ) {
     if (items.isEmpty()) return
     var pendingRemoval by rememberSaveable { mutableStateOf<String?>(null) }
@@ -61,6 +72,7 @@ internal fun RecentSearches(
             }
         }
         items.forEach { query ->
+            val label = recentLabel(query, suggestions)
             val removeLabel = stringResource(R.string.search_recent_remove)
             Row(
                 Modifier
@@ -81,7 +93,7 @@ internal fun RecentSearches(
             ) {
                 Icon(GalleryIcons.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    query,
+                    label,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -91,7 +103,7 @@ internal fun RecentSearches(
                 GalleryExpressiveIconButton(onClick = { onRemove(query) }) {
                     Icon(
                         GalleryIcons.Close,
-                        contentDescription = stringResource(R.string.search_recent_remove_named, query),
+                        contentDescription = stringResource(R.string.search_recent_remove_named, label),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -102,7 +114,7 @@ internal fun RecentSearches(
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
             title = { Text(stringResource(R.string.search_recent_remove_title)) },
-            text = { Text(query) },
+            text = { Text(recentLabel(query, suggestions)) },
             confirmButton = {
                 TextButton(onClick = { onRemove(query); pendingRemoval = null }) {
                     Text(stringResource(R.string.search_recent_remove))

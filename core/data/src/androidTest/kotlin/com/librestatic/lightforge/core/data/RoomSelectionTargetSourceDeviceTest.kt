@@ -15,6 +15,8 @@ import com.librestatic.lightforge.core.database.VirtualAlbumMediaEntity
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.selection.MediaQuery
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -165,6 +167,37 @@ class RoomSelectionTargetSourceDeviceTest {
         assertEquals(listOf(3L, 5L), source.memoryKeys(day, 2).map { it.mediaStoreId })
         assertEquals(listOf(4L, 5L), source.memoryKeys(day.copy(sort = MediaQuery.Sort.OldestFirst), 2).map { it.mediaStoreId })
         assertTrue(source.memoryKeys(day.copy(kindFilter = MediaQuery.KindFilter.Videos), 2).isEmpty())
+    }
+
+    @Test fun searchSuggestionsAndFiltersUpdateWhenSourcesAreArchived() = runBlocking {
+        val volume = "external_primary"
+        val dao = database.libraryDao()
+        val photo = media(volume, 1, MediaKind.Image).copy(
+            displayName = "selfie.dng", mimeType = "image/x-adobe-dng", bucketDisplayName = "Selfies",
+        )
+        dao.upsertMedia(listOf(photo, media(volume, 2, MediaKind.Video)))
+        database.documentDao().put(com.librestatic.lightforge.core.database.DocumentAnnotationEntity(volume, 1, "Note", 1))
+        val ids = listOf(1L, 2L)
+        val suggestions = SearchSuggestionsRepository(database).suggestions(
+            kotlinx.coroutines.flow.flowOf(emptyList()), kotlinx.coroutines.flow.flowOf(false),
+        ) { _, _ -> error("No location permission") }
+        val changes = kotlinx.coroutines.channels.Channel<Set<String>>(2)
+        val job = launch { suggestions.collect { result -> changes.send(result.types.map { it.kind.name }.toSet()) } }
+        try {
+            withTimeout(15_000) {
+                assertEquals(setOf("Raw", "Selfies", "Camera", "Videos", "Documents"), changes.receive())
+                assertEquals(listOf(1L), database.rawMediaIds(volume, ids))
+                assertEquals(listOf(1L), dao.idsInSelfieFolders(volume, ids))
+                dao.upsertArchived(com.librestatic.lightforge.core.database.ArchivedMediaEntity(volume, 1, 1))
+                assertEquals(setOf("Camera", "Videos"), changes.receive())
+                assertTrue(database.rawMediaIds(volume, ids).isEmpty())
+                assertTrue(dao.idsInSelfieFolders(volume, ids).isEmpty())
+                assertTrue(LibraryTypeSearchCursor(dao, "type:raw", true, false, null).nextPage().hits.isEmpty())
+                assertEquals(1L, dao.searchTypeCounts().camera)
+            }
+        } finally {
+            job.cancel()
+        }
     }
 
     private fun media(

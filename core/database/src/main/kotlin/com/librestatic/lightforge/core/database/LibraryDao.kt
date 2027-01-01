@@ -1003,6 +1003,34 @@ interface LibraryDao {
     )
     suspend fun selfieFolders(): List<PhysicalAlbumRow>
 
+    /** Which of [ids] sit in a selfie folder: the same rule as [selfieFolders] (`type:selfie`). */
+    @Query(
+        """SELECT m.mediaStoreId FROM media_items m WHERE m.volumeName = :volumeName AND m.isAccessible = 1 AND m.isTrashed = 0
+            AND NOT EXISTS (SELECT 1 FROM archived_media a WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)
+            AND m.mediaStoreId IN (:ids) AND m.bucketId IS NOT NULL
+            AND (LOWER(COALESCE(bucketDisplayName,'')) LIKE '%selfie%'
+                OR LOWER(COALESCE(relativePath,'')) LIKE '%selfie%')""",
+    )
+    suspend fun idsInSelfieFolders(volumeName: String, ids: List<Long>): List<Long>
+
+    @RawQuery
+    suspend fun rawIds(query: SupportSQLiteQuery): List<Long>
+
+    /** Counts behind the Search tab's content-type suggestions; same visibility rules as the library. */
+    @Query(
+        """SELECT
+            COUNT(CASE WHEN m.mediaType=1 AND (LOWER(COALESCE(m.bucketDisplayName,'')) LIKE '%screenshot%'
+                OR LOWER(COALESCE(m.relativePath,'')) LIKE '%screenshot%'
+                OR LOWER(COALESCE(m.displayName,'')) LIKE '%screenshot%') THEN 1 END) AS screenshots,
+            COUNT(CASE WHEN m.mediaType=3 THEN 1 END) AS videos,
+            COUNT(CASE WHEN LOWER(COALESCE(m.bucketDisplayName,''))='camera'
+                OR LOWER(COALESCE(m.relativePath,'')) LIKE '%dcim/camera%' THEN 1 END) AS camera
+            FROM media_items m WHERE m.isAccessible=1 AND m.isTrashed=0
+            AND NOT EXISTS (SELECT 1 FROM archived_media a
+                WHERE a.volumeName=m.volumeName AND a.mediaStoreId=m.mediaStoreId)""",
+    )
+    suspend fun searchTypeCounts(): SearchTypeCountsRow
+
     @Query("SELECT * FROM media_items WHERE volumeName = :volumeName AND mediaStoreId = :id")
     suspend fun media(volumeName: String, id: Long): MediaItemEntity?
 

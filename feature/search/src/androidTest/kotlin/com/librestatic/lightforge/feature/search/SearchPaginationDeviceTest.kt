@@ -10,6 +10,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.hasSetTextAction
+import com.librestatic.lightforge.core.search.SearchSuggestions
+import com.librestatic.lightforge.core.search.TypeCounts
+import com.librestatic.lightforge.core.search.typeSuggestions
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
@@ -24,6 +29,24 @@ import org.junit.runner.RunWith
 class SearchPaginationDeviceTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun submittedFilterUsesHistoryPathAndPresetsRemainAvailable() {
+        var submitted = ""
+        val resources = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent {
+            SearchUnderTest(
+                hits = emptyList(), loading = false, terminal = true, query = "type:raw",
+                suggestions = SearchSuggestions(types = typeSuggestions(TypeCounts(0, 0, 2, 0, 1, 3))),
+                onSearch = { submitted = it },
+            )
+        }
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.runOnIdle { assertEquals("type:raw", submitted) }
+        for (label in listOf(R.string.search_videos, R.string.search_documents)) {
+            compose.onNodeWithText(resources.getString(label)).assertIsDisplayed()
+        }
+    }
 
     @Test
     fun approachingLastThreeResultsRequestsExactlyOneAdditionalPage() {
@@ -130,10 +153,14 @@ private fun SearchUnderTest(
     loading: Boolean,
     terminal: Boolean,
     onLoadMore: () -> Unit = {},
+    query: String = "dogs",
+    suggestions: SearchSuggestions? = null,
+    onSearch: (String) -> Unit = {},
 ) {
     MaterialTheme {
         SearchContent(
-            query = "dogs",
+            query = query,
+            suggestions = suggestions,
             hits = hits,
             loading = loading,
             terminal = terminal,
@@ -142,7 +169,7 @@ private fun SearchUnderTest(
             detectedContentEnabled = false,
             thumbnailLoader = null,
             onQueryChange = {},
-            onSearch = {},
+            onSearch = onSearch,
             onPresetSearch = {},
             onLoadMore = onLoadMore,
             onHit = {},

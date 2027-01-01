@@ -37,6 +37,20 @@ data class MediaSearchPage(
     val isTerminal: Boolean,
 )
 
+/** Pages of search hits, from the AppSearch index or straight from the library. */
+interface SearchResultCursor : Closeable {
+    suspend fun nextPage(): MediaSearchPage
+}
+
+/** Each cursor read stays bounded. Yield between empty filtered batches so a new query cancels promptly. */
+suspend fun SearchResultCursor.nextVisiblePage(): MediaSearchPage {
+    while (true) {
+        val page = nextPage()
+        if (page.isTerminal || page.hits.isNotEmpty()) return page
+        kotlinx.coroutines.yield()
+    }
+}
+
 class MediaSearchCursor internal constructor(
     private val session: AppSearchSession,
     private val results: SearchResults,
@@ -44,10 +58,10 @@ class MediaSearchCursor internal constructor(
     private val strategy: String,
     /** Drops hits the index cannot judge itself (a folder scope); null keeps every hit. */
     private val hitFilter: (suspend (List<MediaSearchHit>) -> List<MediaSearchHit>)? = null,
-) : Closeable {
+) : SearchResultCursor {
     private var closed = false
 
-    suspend fun nextPage(): MediaSearchPage = withContext(Dispatchers.IO) {
+    override suspend fun nextPage(): MediaSearchPage = withContext(Dispatchers.IO) {
         check(!closed) { "Search cursor is closed" }
         var scanned = 0
         var result: MediaSearchPage? = null
