@@ -141,4 +141,5 @@
     <plurals name="adv_hide_files_done"><item quantity="one">%1$d arquivo oculto</item><item quantity="many">%1$d arquivos ocultos</item><item quantity="other">%1$d arquivos ocultos</item></plurals>
     <string name="outer_display_failed">Não foi possível mostrar na tela externa</string>
     <string name="cleanup_review_copies">Não foi possível aplicar a alteração. Confira as cópias e tente novamente.</string>
+    <string name="cleanup_keep_failed">Não foi possível salvar sua escolha. Toque novamente na cópia que deseja manter.</string>
 </resources>

@@ -604,8 +604,8 @@ class GalleryViewModel @Inject constructor(
     private val cleanupGate = CleanupActionGate {
         bulkCursor?.selection?.querySnapshot?.scope is MediaQuery.Scope.ExactDuplicateGroup
     }
-    private val mutableCleanupChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val cleanupChanged = mutableCleanupChanged.asSharedFlow()
+    private val mutableCleanupNotice = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val cleanupNotice = mutableCleanupNotice.asSharedFlow()
     private val cleanupKeepRevision = MutableStateFlow(0)
     val cleanup = combine(runtime.filterNotNull(), mutableCleanupAnalysisEnabled, cleanupKeepRevision) { active, enabled, _ -> active to enabled }
         .flatMapLatest { (active, enabled) ->
@@ -2847,20 +2847,28 @@ class GalleryViewModel @Inject constructor(
             )
         }
 
-    private fun runCleanupAction(action: suspend () -> Boolean) {
+    private fun runCleanupAction(
+        failureMessage: Int = R.string.cleanup_review_copies,
+        action: suspend () -> Boolean,
+    ) {
         viewModelScope.launch {
             // A new choice supersedes a cancelled request, including its saved retry.
             if (bulkCursor?.selection?.querySnapshot?.scope is MediaQuery.Scope.ExactDuplicateGroup) {
                 dismissCancelledSystemAction()
             }
-            if (!cleanupGate.runIfIdle(action)) {
+            val applied = cleanupGate.runIfIdle(action).getOrElse { failure ->
+                android.util.Log.w("GalleryViewModel", "Cleanup action failed: ${failure.javaClass.simpleName}")
+                mutableCleanupNotice.tryEmit(failureMessage)
+                return@launch
+            }
+            if (!applied) {
                 cleanupKeepRevision.value++
-                mutableCleanupChanged.tryEmit(Unit)
+                mutableCleanupNotice.tryEmit(R.string.cleanup_review_copies)
             }
         }
     }
 
-    fun setCleanupKeep(groupId: String, key: MediaKey) = runCleanupAction {
+    fun setCleanupKeep(groupId: String, key: MediaKey) = runCleanupAction(R.string.cleanup_keep_failed) {
         val active = runtime.value ?: return@runCleanupAction false
         val group = cleanupGroups[groupId] ?: return@runCleanupAction false
         val repository = CleanupRepository(active.database)
