@@ -45,6 +45,7 @@ enum class PortablePreferenceField(
     RememberPosition(PortablePreferenceGroup.Playback, "playback", "rememberVideoPosition"),
     MaximumBrightness(PortablePreferenceGroup.Playback, "playback", "maximumBrightness"),
     Scrubbing(PortablePreferenceGroup.Playback, "playback", "videoScrubbingMode"),
+    PlaybackSpeed(PortablePreferenceGroup.Playback, "playback", "videoPlaybackSpeed"),
     InterpolationEngine(PortablePreferenceGroup.Playback, "playback", "frameInterpolationEngine"),
     DoubleTap(PortablePreferenceGroup.Gestures, "gestures", "doubleTapZoom"),
     Pinch(PortablePreferenceGroup.Gestures, "gestures", "pinchZoom"),
@@ -95,7 +96,7 @@ enum class PortablePreferenceField(
             require(value is String && value in allowed) { "Invalid enum: $name" }
             return value
         }
-        if (this in setOf(Columns, SkipSeconds, PhotoZoom, VideoZoom, FastSpeed)) {
+        if (this in setOf(Columns, SkipSeconds, PhotoZoom, VideoZoom, FastSpeed, PlaybackSpeed)) {
             require(value is Number) { "Invalid number: $name" }
             val number = value.toDouble()
             require(number.isFinite())
@@ -103,6 +104,7 @@ enum class PortablePreferenceField(
                 Columns -> require(number % 1.0 == 0.0 && (number == AutoGridColumns.toDouble() ||
                         number in MinGridColumns.toDouble()..MaxGridColumns.toDouble()))
                 SkipSeconds -> require(number in setOf(5.0, 10.0, 15.0, 30.0))
+                PlaybackSpeed -> require(PlaybackSettings.PlaybackSpeeds.any { it.toDouble() == number })
                 FastSpeed -> require(GestureSettings.VideoFastSpeeds.any { it.toDouble() == number })
                 else -> require(number in 2.0..8.0)
             }
@@ -125,7 +127,7 @@ enum class PortablePreferenceField(
             SkipSeconds -> value.toInt()
             PhotoZoom,
             VideoZoom,
-            FastSpeed -> value.toFloat()
+            PlaybackSpeed, FastSpeed -> value.toFloat()
             else -> value.toBooleanStrict()
         }
 }

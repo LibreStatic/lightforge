@@ -50,4 +50,7 @@
     <string name="viewer_face_to_face_switch_axis">Changer le sens de la séparation</string>
     <string name="viewer_face_to_face_exit">Quitter le face à face</string>
     <string name="viewer_face_to_face_position">%1$d / %2$d</string>
+    <string name="viewer_playback_speed">Vitesse de lecture</string>
+    <string name="viewer_playback_speed_normal">Normale</string>
+    <string name="viewer_playback_speed_description">Vitesse de lecture, %1$s</string>
 </resources>
