@@ -99,6 +99,9 @@ class PublicationRecoveriesAppDeviceTest {
         compose.onAllNodesWithContentDescription(label).onFirst().performClick()
         click("interrupted-saves-card")
         waitTag("publication-recoveries-screen")
+        UiDevice.getInstance(instrumentation).pressBack()
+        click("interrupted-saves-card")
+        waitTag("publication-recoveries-screen")
         compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag("publication-recoveries-refresh") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         val row = "publication-recovery-row-motion-${f.id}"
         compose.onNodeWithTag("publication-recoveries-list").performScrollToNode(hasTestTag(row))

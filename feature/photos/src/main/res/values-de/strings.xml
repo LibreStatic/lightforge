@@ -92,5 +92,5 @@
         <item quantity="one">etwa %1$d Std.</item>
         <item quantity="other">etwa %1$d Std.</item>
     </plurals>
-    <string name="photos_updates_attention">Neuigkeiten, unterbrochene Speicherungen brauchen Aufmerksamkeit</string>
+    <string name="photos_updates_attention">Aktuelles, unterbrochene Speicherungen brauchen Aufmerksamkeit</string>
 </resources>

@@ -98,5 +98,5 @@
         <item quantity="many">aprox. %1$d h</item>
         <item quantity="other">aprox. %1$d h</item>
     </plurals>
-    <string name="photos_updates_attention">Novedades, hay guardados interrumpidos que requieren atención</string>
+    <string name="photos_updates_attention">Actualizaciones, hay guardados interrumpidos que requieren atención</string>
 </resources>

@@ -98,5 +98,5 @@
         <item quantity="many">environ %1$d h</item>
         <item quantity="other">environ %1$d h</item>
     </plurals>
-    <string name="photos_updates_attention">Nouveautés, des enregistrements interrompus demandent votre attention</string>
+    <string name="photos_updates_attention">Actualités, des enregistrements interrompus demandent votre attention</string>
 </resources>
