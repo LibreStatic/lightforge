@@ -105,7 +105,6 @@
     <string name="settings_page_ai">Analyse locale</string>
     <string name="settings_back">Retour</string>
     <string name="settings_grid_columns_auto">Automatique</string><string name="settings_summary_columns_auto">Colonnes automatiques</string><string name="settings_summary_columns">%1$d colonnes</string>
-    <string name="settings_summary_enabled">%1$d sur %2$d activées</string>
     <string name="settings_summary_on">Oui</string>
     <string name="settings_summary_off">Non</string>
     <string name="settings_zoom_value">%1$d×</string>
@@ -329,4 +328,31 @@
         <item quantity="many">%1$d fichiers</item>
         <item quantity="other">%1$d fichiers</item>
     </plurals>
+    <string name="settings_summary_none">Rien d’activé</string>
+    <string name="settings_summary_autoplay">Lecture auto</string>
+    <string name="settings_summary_muted">Sans son</string>
+    <string name="settings_summary_loop">Boucle</string>
+    <string name="settings_summary_remembers_position">Mémorise la position</string>
+    <string name="settings_summary_max_brightness">Luminosité max.</string>
+    <string name="settings_summary_swipe_close">Balayer pour fermer</string>
+    <string name="settings_summary_double_tap_zoom">Double appui pour zoomer</string>
+    <string name="settings_summary_pinch_zoom">Pincer pour zoomer</string>
+    <string name="settings_summary_swipe_details">Balayer vers le haut pour les détails</string>
+    <string name="settings_summary_brightness">Luminosité</string>
+    <string name="settings_summary_volume">Volume</string>
+    <string name="settings_summary_rotate">Rotation des photos</string>
+    <string name="settings_summary_hold_speed">Appui long pour la vitesse</string>
+    <string name="settings_summary_two_finger">Pause à deux doigts</string>
+    <string name="settings_summary_cropped">Recadrées</string>
+    <string name="settings_summary_animated">Animées</string>
+    <string name="settings_summary_duration">Durée</string>
+    <string name="settings_summary_file_type">Type de fichier</string>
+    <string name="settings_summary_favorites">Favoris</string>
+    <string name="settings_summary_no_location">Partage sans position</string>
+    <string name="settings_summary_keep_dates">Conserve les dates</string>
+    <string name="settings_summary_no_delete_prompt">Sans confirmation de suppression</string>
+    <string name="settings_summary_all_shown">Tous affichés</string>
+    <string name="settings_summary_warning_hidden">%1$d masqué</string>
+    <string name="settings_summary_warnings_hidden">%1$d masqués</string>
+    <string name="settings_summary_with_default">%1$s (par défaut)</string>
 </resources>

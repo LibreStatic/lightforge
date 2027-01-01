@@ -131,7 +131,6 @@
     <string name="local_analysis_opt_out_decline">Not now</string>
     <string name="settings_back">Back</string>
     <string name="settings_grid_columns_auto">Automatic</string><string name="settings_summary_columns_auto">Automatic columns</string><string name="settings_summary_columns">%1$d columns</string>
-    <string name="settings_summary_enabled">%1$d of %2$d on</string>
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
     <string name="settings_zoom_value">%1$d×</string>
@@ -328,4 +327,31 @@
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
     </plurals>
+    <string name="settings_summary_none">Nothing enabled</string>
+    <string name="settings_summary_autoplay">Autoplay</string>
+    <string name="settings_summary_muted">Muted</string>
+    <string name="settings_summary_loop">Loop</string>
+    <string name="settings_summary_remembers_position">Remembers position</string>
+    <string name="settings_summary_max_brightness">Max brightness</string>
+    <string name="settings_summary_swipe_close">Swipe to close</string>
+    <string name="settings_summary_double_tap_zoom">Double tap to zoom</string>
+    <string name="settings_summary_pinch_zoom">Pinch to zoom</string>
+    <string name="settings_summary_swipe_details">Swipe up for details</string>
+    <string name="settings_summary_brightness">Brightness</string>
+    <string name="settings_summary_volume">Volume</string>
+    <string name="settings_summary_rotate">Rotate photos</string>
+    <string name="settings_summary_hold_speed">Hold for live speed</string>
+    <string name="settings_summary_two_finger">Two-finger play/pause</string>
+    <string name="settings_summary_cropped">Cropped</string>
+    <string name="settings_summary_animated">Animated</string>
+    <string name="settings_summary_duration">Duration</string>
+    <string name="settings_summary_file_type">File type</string>
+    <string name="settings_summary_favorites">Favorites</string>
+    <string name="settings_summary_no_location">Shares without location</string>
+    <string name="settings_summary_keep_dates">Keeps dates</string>
+    <string name="settings_summary_no_delete_prompt">No delete prompt</string>
+    <string name="settings_summary_all_shown">All shown</string>
+    <string name="settings_summary_warning_hidden">%1$d hidden</string>
+    <string name="settings_summary_warnings_hidden">%1$d hidden</string>
+    <string name="settings_summary_with_default">%1$s (default)</string>
 </resources>

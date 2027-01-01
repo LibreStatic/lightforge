@@ -35,6 +35,19 @@ fun SettingsDismissedWarningsPreview() = SettingsPreviewFrame(
     },
 )
 
+/** Settings with playback, gestures, thumbnails and operations changed from their defaults, to check the category summaries. */
+@Composable
+fun SettingsChangedSummariesPreview() = SettingsPreviewFrame(
+    GallerySettings().let {
+        it.copy(
+            playback = it.playback.copy(loopVideos = true, maximumBrightness = true),
+            gestures = it.gestures.copy(doubleTapZoom = false, pinchZoom = false),
+            thumbnails = it.thumbnails.copy(gridColumns = 5, animateMedia = true),
+            operations = it.operations.copy(shareWithoutLocationByDefault = true, dismissedWarnings = setOf(DismissibleWarning.VirtualCropShare)),
+        )
+    },
+)
+
 /** Settings opened on the Viewer gestures page: video hold and double-tap rows open their choice dialogs. */
 @Composable
 fun SettingsGesturesPreview() = SettingsPreviewFrame(GallerySettings(), startOnGestures = true)

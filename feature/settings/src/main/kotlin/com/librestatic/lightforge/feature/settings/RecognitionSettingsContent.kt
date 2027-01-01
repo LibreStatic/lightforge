@@ -460,45 +460,12 @@ private fun SettingsCategoryList(
         LibraryFilter.Animated -> R.string.settings_filter_animated
         LibraryFilter.Raw -> R.string.settings_filter_raw
     })
-    val playbackCount = enabledCount(
-        settings.playback.autoplayVideos,
-        settings.playback.startVideosMuted,
-        settings.playback.loopVideos,
-        settings.playback.rememberVideoPosition,
-        settings.playback.maximumBrightness,
-    )
-    val gestureFlags = listOf(
-        settings.gestures.doubleTapZoom,
-        settings.gestures.pinchZoom,
-        settings.gestures.swipeDownToClose,
-        settings.gestures.swipeUpForDetails,
-        settings.gestures.photoBrightness,
-        settings.gestures.videoBrightness,
-        settings.gestures.videoVolume,
-        settings.gestures.rotatePhotos,
-        settings.gestures.videoHoldLiveSpeed,
-        settings.gestures.videoTwoFingerPlayPause,
-    )
-    val gestureCount = gestureFlags.count { it }
-    val thumbnailCount = enabledCount(
-        settings.thumbnails.cropToFill,
-        settings.thumbnails.animateMedia,
-        settings.thumbnails.showVideoDuration,
-        settings.thumbnails.showFileType,
-        settings.thumbnails.markFavorites,
-    )
-    val operationsCount = enabledCount(
-        settings.operations.shareWithoutLocationByDefault,
-        settings.operations.keepLastModifiedWhenPossible,
-        settings.operations.skipAppDeleteConfirmation,
-    )
+    val playbackSummary = playbackSummary(settings.playback).text()
+    val gesturesSummary = gesturesSummary(settings.gestures).text()
+    val thumbnailsSummary = thumbnailsSummary(settings.thumbnails).text()
+    val operationsSummary = operationsSummary(settings.operations).text()
+    val warningsSummary = warningsSummary(settings.operations.dismissedWarnings.size).text()
     val securityOn = settings.security.appLockEnabled || settings.security.destructiveActionLockEnabled
-    val columnsSummary = if (settings.thumbnails.gridColumns == AutoGridColumns) {
-        stringResource(R.string.settings_summary_columns_auto)
-    } else {
-        stringResource(R.string.settings_summary_columns, settings.thumbnails.gridColumns)
-    }
-    val enabledPattern = stringResource(R.string.settings_summary_enabled)
     val onLabel = stringResource(R.string.settings_summary_on)
     val offLabel = stringResource(R.string.settings_summary_off)
 
@@ -516,20 +483,20 @@ private fun SettingsCategoryList(
             SettingsCategoryRow(
                 GalleryIcons.Play,
                 stringResource(R.string.settings_playback),
-                enabledPattern.format(playbackCount, 5),
+                playbackSummary,
                 1,
                 4,
                 Modifier.testTag("settings_playback_row"),
                 selected = selected(SettingsPage.Playback),
                 chevron = !twoPane,
             ) { onOpen(SettingsPage.Playback) }
-            SettingsCategoryRow(GalleryIcons.Tune, stringResource(R.string.settings_gestures), enabledPattern.format(gestureCount, gestureFlags.size), 2, 4, selected = selected(SettingsPage.Gestures), chevron = !twoPane) { onOpen(SettingsPage.Gestures) }
-            SettingsCategoryRow(GalleryIcons.Image, stringResource(R.string.settings_thumbnails), "$columnsSummary · " + enabledPattern.format(thumbnailCount, 5), 3, 4, selected = selected(SettingsPage.Thumbnails), chevron = !twoPane) { onOpen(SettingsPage.Thumbnails) }
+            SettingsCategoryRow(GalleryIcons.Tune, stringResource(R.string.settings_gestures), gesturesSummary, 2, 4, selected = selected(SettingsPage.Gestures), chevron = !twoPane) { onOpen(SettingsPage.Gestures) }
+            SettingsCategoryRow(GalleryIcons.Image, stringResource(R.string.settings_thumbnails), thumbnailsSummary, 3, 4, selected = selected(SettingsPage.Thumbnails), chevron = !twoPane) { onOpen(SettingsPage.Thumbnails) }
         }
         SettingsCategoryGroup(stringResource(R.string.settings_group_management)) {
-            SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_operations), enabledPattern.format(operationsCount, 3), 0, managementRows, selected = selected(SettingsPage.Operations), chevron = !twoPane) { onOpen(SettingsPage.Operations) }
+            SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_operations), operationsSummary, 0, managementRows, selected = selected(SettingsPage.Operations), chevron = !twoPane) { onOpen(SettingsPage.Operations) }
             SettingsCategoryRow(GalleryIcons.Lock, stringResource(R.string.settings_security), if (securityOn) onLabel else offLabel, 1, managementRows, selected = selected(SettingsPage.Security), chevron = !twoPane) { onOpen(SettingsPage.Security) }
-            SettingsCategoryRow(GalleryIcons.Warning, stringResource(R.string.settings_warnings), enabledPattern.format(DismissibleWarning.entries.size - settings.operations.dismissedWarnings.size, DismissibleWarning.entries.size), 2, managementRows, selected = selected(SettingsPage.Warnings), chevron = !twoPane) { onOpen(SettingsPage.Warnings) }
+            SettingsCategoryRow(GalleryIcons.Warning, stringResource(R.string.settings_warnings), warningsSummary, 2, managementRows, selected = selected(SettingsPage.Warnings), chevron = !twoPane) { onOpen(SettingsPage.Warnings) }
             SettingsCategoryRow(GalleryIcons.Download, stringResource(R.string.settings_backup), null, 3, managementRows, selected = selected(SettingsPage.Backup), chevron = !twoPane) { onOpen(SettingsPage.Backup) }
             if (storageAccessSummary != null) {
                 SettingsCategoryRow(GalleryIcons.Folder, stringResource(R.string.settings_storage_access), storageAccessSummary, 4, managementRows, Modifier.testTag("settings_storage_access_row"), selected = selected(SettingsPage.StorageAccess), chevron = !twoPane) { onOpen(SettingsPage.StorageAccess) }
@@ -576,8 +543,6 @@ private fun SettingsListEnd() {
     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     Spacer(Modifier.height(galleryBottomContentPadding()))
 }
-
-private fun enabledCount(vararg flags: Boolean) = flags.count { it }
 
 /** Per-app language tags; keep in sync with app/src/main/res/xml/locales_config.xml. */
 private val AppLanguageTags = listOf("", "en", "es", "fr", "pt", "it", "de")
