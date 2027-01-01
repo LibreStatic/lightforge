@@ -137,6 +137,7 @@ fun CollectionsContent(
     privateAlbumLabel: String? = null,
     onPrivateAlbumClick: (() -> Unit)? = null,
     documentCount: Long = 0,
+    sourcesLoaded: Boolean = true,
     onDocumentsClick: (() -> Unit)? = null,
     onStacksClick: (() -> Unit)? = null,
     onSmartAlbumsClick: (() -> Unit)? = null,
@@ -253,7 +254,7 @@ fun CollectionsContent(
     }
     val libraryEmpty = collectionsLibraryEmpty(
         virtualAlbums = virtualAlbums.itemCount, physicalAlbums = physicalAlbums.itemCount,
-        albumsSettled = virtualAlbums.loadState.refresh is androidx.paging.LoadState.NotLoading &&
+        albumsSettled = sourcesLoaded && virtualAlbums.loadState.refresh is androidx.paging.LoadState.NotLoading &&
             physicalAlbums.loadState.refresh is androidx.paging.LoadState.NotLoading,
         moments = momentCards.size, documents = documentCount, people = if (peopleEnabled) peopleCount else 0,
         archive = archiveCount, trash = trashCount,

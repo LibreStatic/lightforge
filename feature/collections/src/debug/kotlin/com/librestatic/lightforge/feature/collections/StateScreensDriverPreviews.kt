@@ -95,11 +95,17 @@ private fun DocumentsNoneContent(status: DocumentsAnalysisStatus) {
 
 /** Documents with a mix of categories: fake thumbnails fill the grid so the hierarchy can be judged. */
 @Composable
-fun DocumentsPopulatedPreview() {
+fun DocumentsPopulatedPreview() = DocumentsSeededContent(listOf("Receipt", "Ticket", "Note", "Other"))
+
+@Composable
+@Preview
+fun DocumentsExcludedOnlyPreview() = DocumentsSeededContent(listOf("Excluded"))
+
+@Composable
+private fun DocumentsSeededContent(categories: List<String>) {
     val database = emptyDatabase()
     var seeded by remember(database) { mutableStateOf(false) }
     LaunchedEffect(database) {
-        val categories = listOf("Receipt", "Ticket", "Note", "Other")
         val rows = (1L..24L).map { id ->
             MediaItemEntity(
                 "external_primary", id, 1, "image/jpeg", "scan-$id.jpg", 240_000, 1200, 1600, 0, 0,

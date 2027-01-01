@@ -456,7 +456,8 @@ internal fun ProductionGalleryApp(
     val selectionCount by viewModel.selectionCount.collectAsState()
     val photoState by viewModel.photoState.collectAsState()
     val adjacentPhotoStates by viewModel.adjacentPhotoStates.collectAsState()
-    val trashCount by viewModel.trashCount.collectAsState()
+    val loadedTrashCount by viewModel.trashCount.collectAsState()
+    val trashCount = loadedTrashCount ?: 0L
     var initialStackId by rememberSaveable { mutableStateOf<String?>(null) }
     val smartAlbumRepository by viewModel.smartAlbumRepository.collectAsState()
     val memoryExclusionRepository by viewModel.memoryExclusionRepository.collectAsState()
@@ -484,10 +485,12 @@ internal fun ProductionGalleryApp(
     val photoStackRepository by viewModel.photoStackRepository.collectAsState()
     val stackError = stringResource(com.librestatic.lightforge.feature.collections.R.string.stacks_error)
     val documentRepository by viewModel.documentRepository.collectAsState()
-    val documentCount by viewModel.documentCount.collectAsState()
+    val loadedDocumentCount by viewModel.documentCount.collectAsState()
+    val documentCount = loadedDocumentCount ?: 0L
     val documentError = stringResource(com.librestatic.lightforge.feature.collections.R.string.documents_error)
     val pdfSelectionHint = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_selection_pdf_hint)
-    val archiveCount by viewModel.archiveCount.collectAsState()
+    val loadedArchiveCount by viewModel.archiveCount.collectAsState()
+    val archiveCount = loadedArchiveCount ?: 0L
     val activityEvents by viewModel.activity.collectAsState()
     val highlights by viewModel.highlights.collectAsState()
     val selectedHighlight by viewModel.selectedHighlight.collectAsState()
@@ -510,9 +513,11 @@ internal fun ProductionGalleryApp(
     val localAnalysisOnboarding by viewModel.localAnalysisOnboarding.collectAsState()
     val gallerySettings by viewModel.gallerySettings.collectAsState()
     val galleryFolderOptions by viewModel.galleryFolderOptions.collectAsState()
-    val petSummary by viewModel.petSummary.collectAsState()
+    val loadedPetSummary by viewModel.petSummary.collectAsState()
+    val petSummary = loadedPetSummary ?: com.librestatic.lightforge.core.ml.PetCollectionSummary()
     val selectedMoment by viewModel.selectedMoment.collectAsState()
-    val momentSummaries by viewModel.momentSummaries.collectAsState()
+    val loadedMomentSummaries by viewModel.momentSummaries.collectAsState()
+    val momentSummaries = loadedMomentSummaries.orEmpty()
     val momentRepository by viewModel.momentRepository.collectAsState()
     val creationGifSession by viewModel.creationGifSession.collectAsState()
     val creationGifSources = creationGifSession?.sources.orEmpty()
@@ -524,7 +529,8 @@ internal fun ProductionGalleryApp(
     val creationCollageSources = creationCollageSession?.sources.orEmpty()
     val momentPlaceLabels = remember(viewModel) { viewModel::momentPlaceLabel }
     val momentMembers by viewModel.momentMembers.collectAsState(initial = emptyList())
-    val people by viewModel.peopleSummaries.collectAsState()
+    val loadedPeople by viewModel.peopleSummaries.collectAsState()
+    val people = loadedPeople.orEmpty()
     val hiddenPeople by viewModel.hiddenPeopleSummaries.collectAsState()
     val cleanupAnalysisEnabled by viewModel.cleanupAnalysisEnabled.collectAsState()
     val selectedPerson by viewModel.selectedPerson.collectAsState()
@@ -1749,6 +1755,8 @@ internal fun ProductionGalleryApp(
                         pdfStudioLabel = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
                         pdfStudioBody = stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_local),
                         documentCount = documentCount,
+                        sourcesLoaded = loadedTrashCount != null && loadedArchiveCount != null && loadedDocumentCount != null &&
+                            loadedMomentSummaries != null && loadedPetSummary != null && loadedPeople != null,
                         onSmartAlbumsClick = { route = SurfaceRoute.SmartAlbums },
                         onMemoryControlsClick = { memoryControlsReturnToMoment = false; route = SurfaceRoute.MemoryControls },
                         onDocumentsClick = { route = SurfaceRoute.Documents },

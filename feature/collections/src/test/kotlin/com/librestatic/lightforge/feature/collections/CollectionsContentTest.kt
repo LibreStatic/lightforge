@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.feature.collections
 
 import androidx.compose.ui.unit.dp
+import com.librestatic.lightforge.core.data.DocumentCategory
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,5 +48,16 @@ class CollectionsContentTest {
         assertEquals(R.string.documents_none_resume, documentsEmptyStatusText(DocumentsAnalysisStatus.Paused).actionLabel)
         assertEquals(null, documentsEmptyStatusText(DocumentsAnalysisStatus.Running).actionLabel)
         assertEquals(R.string.documents_none_running, documentsEmptyStatusText(DocumentsAnalysisStatus.Running).body)
+    }
+
+    @Test
+    fun documentFiltersStayReachableUntilBothListsAreEmpty() {
+        val all = DocumentCategory.All
+        assertEquals(false, showDocumentsAnalysisPrompt(all, "", true, true))
+        assertEquals(false, showDocumentsAnalysisPrompt(all, "", true, null))
+        assertEquals(false, showDocumentsAnalysisPrompt(all, "", false, false))
+        assertEquals(false, showDocumentsAnalysisPrompt(all, "scan", true, false))
+        assertEquals(false, showDocumentsAnalysisPrompt(DocumentCategory.Excluded, "", true, false))
+        assertEquals(true, showDocumentsAnalysisPrompt(all, "", true, false))
     }
 }

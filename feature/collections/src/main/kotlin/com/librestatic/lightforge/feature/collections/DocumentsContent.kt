@@ -67,6 +67,9 @@ internal fun DocumentCategory.label() =
 /** Where on-device document analysis stands, so an empty Documents screen can say why it is empty. */
 enum class DocumentsAnalysisStatus { NotStarted, Running, Paused }
 
+internal fun showDocumentsAnalysisPrompt(category: DocumentCategory, query: String, loadedEmpty: Boolean, hasExcluded: Boolean?) =
+    category == DocumentCategory.All && query.isEmpty() && loadedEmpty && hasExcluded == false
+
 internal data class DocumentsEmptyStatusText(val body: Int, val actionLabel: Int?)
 
 internal fun documentsEmptyStatusText(status: DocumentsAnalysisStatus): DocumentsEmptyStatusText =
@@ -171,8 +174,13 @@ fun DocumentsContent(
             modifier = Modifier.padding(vertical = 6.dp),
         )
     }
-    val noDocumentsAtAll = category == DocumentCategory.All && query.isEmpty() && rows.itemCount == 0 &&
-        rows.loadState.refresh is LoadState.NotLoading
+    val loadedEmpty = rows.itemCount == 0 && rows.loadState.refresh is LoadState.NotLoading
+    // All deliberately omits excluded items. Keep the filters reachable until we know both lists are empty.
+    val hasExcluded = if (category == DocumentCategory.All && query.isEmpty() && loadedEmpty) {
+        val excluded = remember(repository) { repository.pages(DocumentCategory.Excluded, "") }.collectAsLazyPagingItems()
+        if (excluded.loadState.refresh is LoadState.NotLoading) excluded.itemCount > 0 else null
+    } else null
+    val noDocumentsAtAll = showDocumentsAnalysisPrompt(category, query, loadedEmpty, hasExcluded)
     val noDocumentsState: @Composable (Modifier) -> Unit = { m ->
         val text = documentsEmptyStatusText(analysis)
         val action = when (analysis) {

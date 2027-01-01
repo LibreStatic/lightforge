@@ -32,7 +32,6 @@ import com.librestatic.lightforge.core.database.VirtualAlbumMediaEntity
 import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.PortableTimelineOverrideEntity
 import com.librestatic.lightforge.core.database.MomentMemberRow
-import com.librestatic.lightforge.core.database.MomentSummaryRow
 import com.librestatic.lightforge.core.data.GalleryTimelineRepository
 import com.librestatic.lightforge.core.data.GalleryAlbumRepository
 import com.librestatic.lightforge.core.data.GalleryTrashRepository
@@ -91,7 +90,6 @@ import com.librestatic.lightforge.core.ml.MlScheduler
 import com.librestatic.lightforge.core.ml.MlTaskType
 import com.librestatic.lightforge.core.ml.PetCollectionRepository
 import com.librestatic.lightforge.core.ml.PetCollectionSettings
-import com.librestatic.lightforge.core.ml.PetCollectionSummary
 import com.librestatic.lightforge.core.ml.PetType
 import com.librestatic.lightforge.core.ml.PeopleRepository
 import com.librestatic.lightforge.core.ml.MlRunMode
@@ -626,12 +624,12 @@ class GalleryViewModel @Inject constructor(
     private val petRefreshGeneration = MutableStateFlow(0L)
     val petSummary = combine(runtime.filterNotNull(), petRefreshGeneration) { current, _ -> current }
         .flatMapLatest { PetCollectionRepository(it.database).summary() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, PetCollectionSummary())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val peopleRefreshGeneration = MutableStateFlow(0L)
     val peopleSummaries = combine(runtime.filterNotNull(), peopleRefreshGeneration) { current, _ -> current }
         .flatMapLatest { PeopleRepository(it.database).people() }
         .map { rows -> rows.map(::personCard) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val hiddenPeopleSummaries = combine(runtime.filterNotNull(), peopleRefreshGeneration) { current, _ -> current }
         .flatMapLatest { PeopleRepository(it.database).hiddenPeople() }
         .map { rows -> rows.map(::personCard) }
@@ -828,7 +826,7 @@ class GalleryViewModel @Inject constructor(
         .cachedIn(viewModelScope)
         .withoutPending(pendingTrashRemovals) { it.key }
     val trashCount = runtime.filterNotNull().flatMapLatest { it.trash.countFlow() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val archive: Flow<PagingData<TimelineMedia>> = runtime.filterNotNull()
         .flatMapLatest { it.archive.media() }
         .cachedIn(viewModelScope)
@@ -868,7 +866,7 @@ class GalleryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val documentCount = runtime.filterNotNull().flatMapLatest {
         com.librestatic.lightforge.core.data.GalleryDocumentRepository(it.database).count()
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     suspend fun organizeSelectedDocuments(): Boolean {
         val selected = mutableSelection.value as? SelectionSpec.Explicit ?: return false
@@ -883,7 +881,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     val archiveCount = runtime.filterNotNull().flatMapLatest { it.archive.count() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val activity = runtime.filterNotNull().flatMapLatest { it.activity.latest() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<GalleryActivityEvent>())
     val highlights = runtime.filterNotNull().flatMapLatest { it.highlights.highlights(ZoneId.systemDefault()) }
@@ -897,7 +895,7 @@ class GalleryViewModel @Inject constructor(
         .cachedIn(viewModelScope)
         .withoutPending(pendingLibraryRemovals) { it.key }
     val momentSummaries = runtime.filterNotNull().flatMapLatest { it.moments.summaries() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<MomentSummaryRow>())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val albumRequest = MutableStateFlow<AlbumRequest?>(null)
     val albumMedia: Flow<PagingData<TimelineMedia>> = runtime.filterNotNull()
         .flatMapLatest { active ->
@@ -2702,7 +2700,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun openPerson(clusterId: String) {
-        val selected = peopleSummaries.value.firstOrNull { it.clusterId == clusterId } ?: return
+        val selected = peopleSummaries.value.orEmpty().firstOrNull { it.clusterId == clusterId } ?: return
         mutableSelectedPerson.value = selected
         personMemberLimit = PersonMemberPageSize
         loadPersonMembers(clusterId)
@@ -2750,7 +2748,7 @@ class GalleryViewModel @Inject constructor(
             }
             peopleRefreshGeneration.value++
             // The merged person no longer exists; show the person it joined.
-            peopleSummaries.first { people -> people.none { it.clusterId == sourceClusterId } }
+            peopleSummaries.first { people -> people != null && people.none { it.clusterId == sourceClusterId } }
             openPerson(targetClusterId)
         }
     }
@@ -2766,12 +2764,12 @@ class GalleryViewModel @Inject constructor(
                 android.util.Log.w("GalleryViewModel", "Splitting a person failed", failure)
                 return@launch
             }
-            val before = peopleSummaries.value.firstOrNull { it.clusterId == clusterId }?.memberCount
+            val before = peopleSummaries.value.orEmpty().firstOrNull { it.clusterId == clusterId }?.memberCount
             peopleRefreshGeneration.value++
             loadPersonMembers(clusterId)
             // The header count comes from the people summary; refresh it so it matches the grid.
             val updated = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
-                peopleSummaries.first { people -> people.firstOrNull { it.clusterId == clusterId }?.memberCount != before }
+                peopleSummaries.first { people -> people != null && people.firstOrNull { it.clusterId == clusterId }?.memberCount != before }
             }?.firstOrNull { it.clusterId == clusterId }
             if (updated != null && mutableSelectedPerson.value?.clusterId == clusterId) mutableSelectedPerson.value = updated
         }
