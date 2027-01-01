@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -64,6 +66,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.database.MomentEntity
 import com.librestatic.lightforge.core.database.MomentSummaryRow
+import com.librestatic.lightforge.core.designsystem.GalleryEmptyState
 import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryShapeIllustration
@@ -248,6 +251,14 @@ fun CollectionsContent(
             )
         )
     }
+    val libraryEmpty = collectionsLibraryEmpty(
+        virtualAlbums = virtualAlbums.itemCount, physicalAlbums = physicalAlbums.itemCount,
+        albumsSettled = virtualAlbums.loadState.refresh is androidx.paging.LoadState.NotLoading &&
+            physicalAlbums.loadState.refresh is androidx.paging.LoadState.NotLoading,
+        moments = momentCards.size, documents = documentCount, people = if (peopleEnabled) peopleCount else 0,
+        archive = archiveCount, trash = trashCount,
+        pets = if (petCollectionsEnabled) dogCount + catCount else 0,
+    )
     val cards = (libraryCards + petCards).associateBy { it.key }.toMutableMap()
     fun action(id: String, title: String, body: String, icon: ImageVector, callback: (() -> Unit)?, tag: String? = null) {
         if (callback != null) cards[id] = CollectionCardSpec(id, title, body, callback, icon = icon, wide = true, tag = tag)
@@ -312,7 +323,24 @@ fun CollectionsContent(
                 val denseColumns = GalleryGridMetrics.adaptiveColumns(maxWidth)
                 val wideShortcuts = maxWidth >= WideCollectionsWidth
                 // Collections scroll under the floating navigation; the last row still clears it.
-                LazyColumn(contentPadding = PaddingValues(bottom = galleryBottomContentPadding(GallerySpacing.Lg))) {
+                if (libraryEmpty) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)) {
+                    val remaining = shortcuts.filterNot { it.key == "create-album" }
+                    if (remaining.isNotEmpty()) Box(Modifier.padding(bottom = CollectionTileGap)) {
+                        CollectionShortcuts(remaining, wrap = wideShortcuts)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    GalleryEmptyState(
+                        title = stringResource(R.string.collections_home_empty_title),
+                        body = stringResource(R.string.collections_home_empty_body),
+                        icon = GalleryIcons.PhotoLibrary,
+                        hero = true,
+                        actionLabel = stringResource(R.string.collections_home_empty_action),
+                        onAction = onCreateAlbum.takeIf { "create-album" !in hiddenCollections },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = galleryBottomContentPadding(GallerySpacing.Lg))
+                            .testTag("collections-empty"),
+                    )
+                    Spacer(Modifier.weight(1f))
+                } else LazyColumn(contentPadding = PaddingValues(bottom = galleryBottomContentPadding(GallerySpacing.Lg))) {
                     if (shortcuts.isNotEmpty()) item(key = "shortcuts") {
                         Box(Modifier.padding(bottom = CollectionTileGap)) { CollectionShortcuts(shortcuts, wrap = wideShortcuts) }
                     }
@@ -360,6 +388,21 @@ fun CollectionsContent(
         }
     }
 }
+
+/** True when nothing in the library feeds the home screen, so it shows a single empty state. */
+internal fun collectionsLibraryEmpty(
+    virtualAlbums: Int,
+    physicalAlbums: Int,
+    albumsSettled: Boolean,
+    moments: Int,
+    documents: Long,
+    people: Long,
+    archive: Long,
+    trash: Long,
+    pets: Long,
+): Boolean =
+    albumsSettled && virtualAlbums == 0 && physicalAlbums == 0 && moments == 0 &&
+        documents == 0L && people == 0L && archive == 0L && trash == 0L && pets == 0L
 
 private fun LazyListScope.pagedAlbumTileRows(
     id: String,

@@ -3,6 +3,7 @@ package com.librestatic.lightforge.feature.collections
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -59,13 +60,35 @@ fun PhotoStacksMissingPreview() {
     }
 }
 
-/** Documents with no documents: the category controls above, the empty state centered below. */
+/** Documents with no documents and analysis not started: a centered hero with a start action, no controls. */
 @Composable
-fun DocumentsEmptyPreview() {
-    val repository = GalleryDocumentRepository(emptyDatabase())
+@Preview
+fun DocumentsEmptyPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.NotStarted)
+
+/** No documents while analysis is running: status text only, no action. */
+@Composable
+@Preview
+fun DocumentsEmptyRunningPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.Running)
+
+/** No documents while analysis is paused: status text with a resume action. */
+@Composable
+@Preview
+fun DocumentsEmptyPausedPreview() = DocumentsNoneContent(DocumentsAnalysisStatus.Paused)
+
+@Composable
+private fun DocumentsNoneContent(status: DocumentsAnalysisStatus) {
+    val database = emptyDatabase()
+    val repository = remember(database) { GalleryDocumentRepository(database) }
+    var analysis by remember { mutableStateOf(status) }
     LightforgeTheme {
         Surface(Modifier.fillMaxSize()) {
-            DocumentsContent(repository, thumbnailLoader = rememberPreviewThumbnailLoader(), onPdf = {}, onPdfStudio = {}, onBack = {})
+            DocumentsContent(
+                repository, thumbnailLoader = rememberPreviewThumbnailLoader(), onPdf = {}, onPdfStudio = {}, onBack = {},
+                analysis = analysis,
+                resumesOtherAnalysis = analysis == DocumentsAnalysisStatus.Paused,
+                onStartAnalysis = { analysis = DocumentsAnalysisStatus.Running },
+                onResumeAnalysis = { analysis = DocumentsAnalysisStatus.Running },
+            )
         }
     }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="documents_none_title">Nessun documento rilevato finora</string>
+    <string name="documents_none_not_started">L’analisi dei documenti non è iniziata. Avviala per trovare ricevute, biglietti e note su questo dispositivo.</string>
+    <string name="documents_none_start">Avvia analisi</string>
+    <string name="documents_none_running">L’analisi è attiva. I documenti compariranno qui man mano che vengono trovati.</string>
+    <string name="documents_none_paused">L’analisi è in pausa.</string>
+    <string name="documents_none_resume">Riprendi analisi</string>
+    <string name="collections_home_empty_title">Le tue raccolte appariranno qui</string>
+    <string name="collections_home_empty_body">Aggiungi foto a questo dispositivo o consenti l’accesso alla libreria, e compariranno album, persone e momenti.</string>
+    <string name="collections_home_empty_action">Crea album</string>
+    <string name="documents_none_other_analysis">Riprenderanno anche le altre analisi locali che hai sospeso.</string>
+</resources>

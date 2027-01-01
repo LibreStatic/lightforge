@@ -2809,6 +2809,18 @@ internal fun ProductionGalleryApp(
                         thumbnailLoader = thumbnails,
                         onBack = { route = SurfaceRoute.Root },
                         onCreateMemory = { keys -> openManualMoment(keys) },
+                        analysis = when {
+                            localAnalysisSwitches.isActive(com.librestatic.lightforge.core.ml.LocalAnalysisFeature.Content) ->
+                                com.librestatic.lightforge.feature.collections.DocumentsAnalysisStatus.Running
+                            com.librestatic.lightforge.core.ml.LocalAnalysisFeature.Content in localAnalysisSwitches.remembered && !localAnalysisSwitches.master ->
+                                com.librestatic.lightforge.feature.collections.DocumentsAnalysisStatus.Paused
+                            else -> com.librestatic.lightforge.feature.collections.DocumentsAnalysisStatus.NotStarted
+                        },
+                        resumesOtherAnalysis = !localAnalysisSwitches.master && localAnalysisSwitches.remembered.any {
+                            it != com.librestatic.lightforge.core.ml.LocalAnalysisFeature.Content
+                        },
+                        onStartAnalysis = { viewModel.setContentAnalysisEnabled(true) },
+                        onResumeAnalysis = { viewModel.setAllLocalAnalysisEnabled(true) },
                         onPdfStudio = {
                             pendingPdfSources = arrayListOf()
                             pdfReturnToDocuments = true
