@@ -162,6 +162,8 @@ class RoomViewerMediaSource(database: GalleryDatabase) {
     }
 }
 
+internal const val TrashExpiryExpression = "COALESCE(m.dateExpiresSeconds, 9223372036854775807)"
+
 internal enum class ViewerPageSide { Previous, Next }
 
 private data class BaseQuery(
@@ -241,8 +243,7 @@ internal fun buildViewerPageQuery(
     }
     val components = buildList<Pair<String, Any>> {
         if (query.trashedOnly) {
-            add("COALESCE(m.dateExpiresSeconds, 9223372036854775807)" to
-                (anchor.dateExpiresMillis?.floorDiv(1_000L) ?: Long.MAX_VALUE))
+            add(TrashExpiryExpression to (anchor.dateExpiresMillis?.floorDiv(1_000L) ?: Long.MAX_VALUE))
         } else {
             groupComponent(query.grouping, anchor)?.let(::add)
             add(sortExpression to sortAnchor)
