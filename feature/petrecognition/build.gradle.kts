@@ -33,6 +33,8 @@ dependencies {
     implementation(project(":core:ml"))
     implementation(libs.androidx.work.runtime)
     implementation(project(":core:designsystem"))
+    // Driver previews use the debug-only fake thumbnails (tools/compose-driver).
+    debugImplementation(project(":core:thumbnail"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(platform(libs.compose.bom))
     implementation("androidx.compose.ui:ui")

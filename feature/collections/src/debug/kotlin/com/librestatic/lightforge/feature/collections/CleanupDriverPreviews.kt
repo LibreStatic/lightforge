@@ -5,11 +5,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.librestatic.lightforge.core.designsystem.rememberPreviewThumbnailLoader
 import com.librestatic.lightforge.core.designsystem.LightforgeTheme
 import com.librestatic.lightforge.core.model.MediaKey
 
 // Debug-only, zero-argument entry points for tools/compose-driver and Android Studio previews.
-// Each one feeds fake state into the real CleanupContent; thumbnails show their placeholders.
+// Each one feeds fake state into the real CleanupContent; thumbnails use the fake loader.
 
 /** Analysis results with duplicates and every section filled. Trash buttons open the confirmation dialog. */
 @Preview
@@ -55,7 +56,7 @@ private fun CleanupFrame(state: CleanupUiState) {
         Surface(Modifier.fillMaxSize()) {
             CleanupContent(
                 state = state,
-                thumbnailLoader = null,
+                thumbnailLoader = rememberPreviewThumbnailLoader(),
                 onBack = {},
                 onEnableAnalysis = {},
                 onOpen = { _, _ -> },

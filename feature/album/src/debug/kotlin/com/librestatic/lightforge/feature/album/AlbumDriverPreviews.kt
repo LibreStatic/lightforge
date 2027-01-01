@@ -1,6 +1,5 @@
 package com.librestatic.lightforge.feature.album
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -25,8 +24,7 @@ import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.core.model.MediaKind
 import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.selection.SelectionSpec
-import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
-import com.librestatic.lightforge.core.thumbnail.ThumbnailSource
+import com.librestatic.lightforge.core.designsystem.rememberPreviewThumbnailLoader
 import kotlinx.coroutines.flow.flowOf
 
 // Debug-only, zero-argument entry points for tools/compose-driver. They feed fake albums into the
@@ -62,7 +60,7 @@ private fun AlbumFrame(
             val items = remember(media) { flowOf(PagingData.from(media)) }.collectAsLazyPagingItems()
             val virtual = remember { flowOf(PagingData.from(albums)) }.collectAsLazyPagingItems()
             val physical = remember { flowOf(PagingData.from(folders)) }.collectAsLazyPagingItems()
-            val loader = remember { ThumbnailLoader(FakeThumbnails, maxCacheBytes = 16L * 1024 * 1024, threadCount = 1) }
+            val loader = rememberPreviewThumbnailLoader()
             var open by remember { mutableStateOf(panelOpen) }
             var filter by remember { mutableStateOf(AlbumMediaFilter.All) }
             var sort by remember { mutableStateOf(AlbumSort.NewestFirst) }
@@ -132,10 +130,3 @@ private fun media(index: Int) = TimelineMedia(
     isFavorite = index == 4,
     displayName = "IMG_$index.jpg",
 )
-
-// Fake photo content (not UI color): a different tint per item so tiles are distinguishable.
-private val FakeThumbnails = ThumbnailSource { request, _ ->
-    val hues = intArrayOf(0xFF7A8F6B.toInt(), 0xFF8C6E5A.toInt(), 0xFF5D7A99.toInt(), 0xFFA38B5C.toInt(), 0xFF6F5F8C.toInt())
-    Bitmap.createBitmap(request.widthPx.coerceAtMost(256), request.heightPx.coerceAtMost(256), Bitmap.Config.ARGB_8888)
-        .apply { eraseColor(hues[(request.mediaKey.mediaStoreId % hues.size).toInt()]) }
-}
