@@ -98,4 +98,5 @@
         <item quantity="many">circa %1$d h</item>
         <item quantity="other">circa %1$d h</item>
     </plurals>
+    <string name="photos_updates_attention">Novità, ci sono salvataggi interrotti da controllare</string>
 </resources>

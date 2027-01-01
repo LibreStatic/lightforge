@@ -683,6 +683,13 @@ internal fun ProductionGalleryApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var route by rememberSaveable { mutableStateOf(SurfaceRoute.Root) }
+    val interruptedSaves by rememberInterruptedSaves(
+        when (route) {
+            SurfaceRoute.Updates, SurfaceRoute.PublicationRecoveries, SurfaceRoute.CreationGif,
+            SurfaceRoute.Collage, SurfaceRoute.MotionPhoto -> route
+            else -> null
+        }
+    )
     val privateAlbumRepo = remember {
         PrivateAlbumRepository.sessionBacked(context.applicationContext)
     }
@@ -1288,7 +1295,7 @@ internal fun ProductionGalleryApp(
             route == SurfaceRoute.Viewer -> restoreViewerReturnDestination()
             route == SurfaceRoute.Moment && momentReturnToBrowser -> route = SurfaceRoute.MemoriesBrowser
             route == SurfaceRoute.MemoriesBrowser -> { rootTab = RootTab.Collections; route = SurfaceRoute.Root }
-            route == SurfaceRoute.PublicationRecoveries -> { route = SurfaceRoute.Root }
+            route == SurfaceRoute.PublicationRecoveries -> { route = SurfaceRoute.Updates }
             route == SurfaceRoute.Album && albumReturnToDeviceFolders -> route = SurfaceRoute.DeviceFolders
             route == SurfaceRoute.DeviceFolders && folderExplorer.navigateUp() -> Unit
             route == SurfaceRoute.LocalBackupTasks -> { backupReviewTaskId = null; route = if (backupTasksReturnRemote) SurfaceRoute.RemoteBackup else SurfaceRoute.LocalBackup }
@@ -1612,6 +1619,7 @@ internal fun ProductionGalleryApp(
                         onOpenDeviceFolders = { route = SurfaceRoute.DeviceFolders },
                         onCreate = { showCreateMenu = true },
                         onOpenUpdates = { route = SurfaceRoute.Updates },
+                        hasInterruptedSaves = interruptedSaves > 0,
                         // The rail already has Create, Updates (with export progress) and Settings.
                         showNavigationActions = adaptiveInfo.navigationType != GalleryNavigationType.Rail,
                         activeExportCount = activeVideoExports.size,
@@ -1803,6 +1811,8 @@ internal fun ProductionGalleryApp(
                 SurfaceRoute.Updates -> UpdatesContent(
                     activityEvents,
                     showTitle = adaptiveInfo.navigationType == GalleryNavigationType.Rail,
+                    interruptedSaves = interruptedSaves,
+                    onOpenInterruptedSaves = { route = SurfaceRoute.PublicationRecoveries },
                 )
                 SurfaceRoute.DeviceFolders -> FolderExplorerHost(
                     viewModel = folderExplorer,
@@ -2149,7 +2159,7 @@ internal fun ProductionGalleryApp(
                     }
                 }
                 SurfaceRoute.PublicationRecoveries -> PublicationRecoveriesContent(
-                    onBack = { route = SurfaceRoute.Root },
+                    onBack = { route = SurfaceRoute.Updates },
                     onTrackingRemoved = ::publicationTrackingRemoved,
                 )
                 SurfaceRoute.MotionPhoto -> {
@@ -3195,7 +3205,6 @@ internal fun ProductionGalleryApp(
             onGif = { openCreationGif() },
             onCollage = { openCreationCollage() },
             onPdf = { pdfReturnToDocuments = false; route = SurfaceRoute.PdfStudio },
-            onRecoveries = { route = SurfaceRoute.PublicationRecoveries },
         )
         val createPopover: @Composable () -> Unit = {
             GalleryActionMenuPopover(
@@ -3432,6 +3441,7 @@ internal fun ProductionGalleryApp(
                             modifier = if (internalTopBarRoute) {
                                 Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                             } else Modifier,
+                            hasInterruptedSaves = interruptedSaves > 0,
                             activeExportCount = activeVideoExports.size,
                             activeExportProgress = globalExportProgress,
                             activeExportDescription = activeExportDescription,
@@ -5020,7 +5030,7 @@ private fun AlbumNameDialog(
 
 /**
  * The Create menu, grouped so the sheet and the popover show every entry: things that organize
- * the library, things made from photos, and the rarely needed recoveries last.
+ * the library and things made from photos.
  */
 @Composable
 private fun createMenuSections(
@@ -5031,7 +5041,6 @@ private fun createMenuSections(
     onGif: () -> Unit,
     onCollage: () -> Unit,
     onPdf: () -> Unit,
-    onRecoveries: () -> Unit,
 ): List<GalleryActionMenuSection> {
     fun entry(title: String, description: String, icon: ImageVector, tag: String, action: () -> Unit) =
         GalleryActionMenuEntry(title, description, icon, tag) { onDone(); action() }
@@ -5061,15 +5070,6 @@ private fun createMenuSections(
                 entry(
                     stringResource(com.librestatic.lightforge.feature.pdfstudio.R.string.pdf_studio),
                     stringResource(R.string.create_pdf_desc), GalleryIcons.PictureAsPdf, "create-pdf", onPdf,
-                ),
-            ),
-        ),
-        GalleryActionMenuSection(
-            stringResource(R.string.create_section_more),
-            listOf(
-                entry(
-                    stringResource(R.string.publication_recoveries_title),
-                    stringResource(R.string.create_recoveries_desc), GalleryIcons.History, "publication-recoveries-entry", onRecoveries,
                 ),
             ),
         ),

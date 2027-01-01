@@ -70,4 +70,9 @@
         <item quantity="many">%1$d importés</item>
         <item quantity="other">%1$d importés</item>
     </plurals>
+    <string name="updates_interrupted_saves_title">Enregistrements interrompus</string>
+    <plurals name="updates_interrupted_saves_body">
+        <item quantity="one">%d enregistrement nécessite votre attention</item>
+        <item quantity="other">%d enregistrements nécessitent votre attention</item>
+    </plurals>
 </resources>

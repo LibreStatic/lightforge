@@ -61,4 +61,9 @@
         <item quantity="one">%1$d imported</item>
         <item quantity="other">%1$d imported</item>
     </plurals>
+    <string name="updates_interrupted_saves_title">Interrupted saves</string>
+    <plurals name="updates_interrupted_saves_body">
+        <item quantity="one">%d save needs your attention</item>
+        <item quantity="other">%d saves need your attention</item>
+    </plurals>
 </resources>

@@ -91,10 +91,13 @@ class PublicationRecoveriesAppDeviceTest {
         node.assertIsEnabled().performClick()
     }
     private fun open(f: Fixture) {
-        val label = context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_create)
+        // Interrupted saves are surfaced from Updates (card), not from the Create menu.
+        // The fixture was created after launch. Recreate to exercise discovery on startup.
+        compose.activityRule.scenario.recreate()
+        val label = context.getString(com.librestatic.lightforge.feature.photos.R.string.photos_updates_attention)
         compose.waitUntil(30_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription(label).onFirst().performClick()
-        click("publication-recoveries-entry")
+        click("interrupted-saves-card")
         waitTag("publication-recoveries-screen")
         compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag("publication-recoveries-refresh") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         val row = "publication-recovery-row-motion-${f.id}"

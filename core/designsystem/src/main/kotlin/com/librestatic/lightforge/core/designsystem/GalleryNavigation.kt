@@ -65,6 +65,7 @@ class GalleryNavItem(
     val isAction: Boolean = false,
     val testTag: String? = null,
     val badgeCount: Int = 0,
+    val attention: Boolean = false,
     val progress: Float? = null,
     val contentDescription: String? = null,
     val anchoredContent: (@Composable () -> Unit)? = null,
@@ -364,7 +365,7 @@ private fun RailEntry(item: GalleryNavItem, showLabel: Boolean, compact: Boolean
                         badge = {
                             if (item.badgeCount > 0) Badge {
                                 Text(if (item.badgeCount > 99) "99+" else item.badgeCount.toString())
-                            }
+                            } else if (item.attention) Badge()
                         },
                     ) {
                         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {

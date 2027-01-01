@@ -99,4 +99,5 @@
         <item quantity="one">about %1$d h</item>
         <item quantity="other">about %1$d h</item>
     </plurals>
+    <string name="photos_updates_attention">Updates, interrupted saves need attention</string>
 </resources>
