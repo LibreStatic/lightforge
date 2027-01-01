@@ -803,7 +803,8 @@ object GalleryDatabaseFactory {
             .enableMultiInstanceInvalidation()
             .addCallback(MomentDiscoverySchema.Callback)
             .addCallback(SearchIndexJournalSchema.Callback)
-            .addMigrations(
+            .addCallback(TrashExpiryIndexSchema.Callback)
+            .addGalleryMigrations(
                 Migration1To2,
                 Migration2To3,
                 Migration3To4,
@@ -842,4 +843,15 @@ object GalleryDatabaseFactory {
                 Migration36To37,
             )
             .build()
+
+    // Remove the non-Room expression index before validation. onOpen restores it afterwards.
+    private fun RoomDatabase.Builder<GalleryDatabase>.addGalleryMigrations(vararg migrations: Migration) =
+        addMigrations(*migrations.map { migration ->
+            object : Migration(migration.startVersion, migration.endVersion) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    TrashExpiryIndexSchema.drop(db)
+                    migration.migrate(db)
+                }
+            }
+        }.toTypedArray())
 }
