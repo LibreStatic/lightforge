@@ -51,6 +51,12 @@
     <string name="photos_filter_empty_action">Alles anzeigen</string>
     <string name="timeline_select_group">Alle vom %1$s auswählen</string>
     <string name="timeline_deselect_group">Auswahl für %1$s aufheben</string>
+    <string name="timeline_day_today">Heute</string>
+    <string name="timeline_day_yesterday">Gestern</string>
+    <string name="timeline_day_options">Tagesoptionen</string>
+    <string name="timeline_day_select">Tag auswählen</string>
+    <string name="timeline_day_share">Tag teilen</string>
+    <string name="timeline_day_create_memory">Erinnerung aus dem Tag erstellen</string>
     <string name="timeline_menu_select_all">Alle auswählen</string>
     <plurals name="library_summary">
         <item quantity="one">%d Element auf diesem Gerät</item>
@@ -76,11 +82,6 @@
     <string name="photos_group_year">Jahr</string>
     <string name="photos_group_none">Keine Gruppierung</string>
     <string name="timeline_hidden_item">Ausgeblendetes Element</string>
-    <string name="library_up_to_date">Mediathek aktuell</string>
-    <plurals name="library_up_to_date_items">
-        <item quantity="one">Mediathek aktuell · %1$s Element</item>
-        <item quantity="other">Mediathek aktuell · %1$s Elemente</item>
-    </plurals>
     <string name="library_progress_of">%1$s von %2$s</string>
     <string name="library_detail_join">%1$s · %2$s</string>
     <string name="library_eta_under_minute">&lt; 1 Min.</string>

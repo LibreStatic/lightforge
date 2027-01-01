@@ -19,7 +19,8 @@ data class SelectionMemoryVideoPreparedSession(val id: String, val sources: List
  * its owned frame snapshot, so an ID reused after this handoff does not select another photo.
  */
 object SelectionMemoryVideoPreparation {
-    fun acceptsSelection(keys: List<MediaKey>): Boolean = keys.size in 1..120 && keys.distinct().size == keys.size
+    const val MaxItems = 120
+    fun acceptsSelection(keys: List<MediaKey>): Boolean = keys.size in 1..MaxItems && keys.distinct().size == keys.size
 
     suspend fun prepare(
         keys: List<MediaKey>,

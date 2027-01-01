@@ -51,6 +51,12 @@
     <string name="photos_filter_empty_action">Mostrar tudo</string>
     <string name="timeline_select_group">Selecionar tudo de %1$s</string>
     <string name="timeline_deselect_group">Desmarcar tudo de %1$s</string>
+    <string name="timeline_day_today">Hoje</string>
+    <string name="timeline_day_yesterday">Ontem</string>
+    <string name="timeline_day_options">Opções do dia</string>
+    <string name="timeline_day_select">Selecionar dia</string>
+    <string name="timeline_day_share">Compartilhar dia</string>
+    <string name="timeline_day_create_memory">Criar memória do dia</string>
     <string name="timeline_menu_select_all">Selecionar tudo</string>
     <plurals name="library_summary">
         <item quantity="one">%d item neste dispositivo</item>
@@ -79,12 +85,6 @@
     <string name="photos_group_year">Ano</string>
     <string name="photos_group_none">Sem agrupamento</string>
     <string name="timeline_hidden_item">Item oculto</string>
-    <string name="library_up_to_date">Biblioteca atualizada</string>
-    <plurals name="library_up_to_date_items">
-        <item quantity="one">Biblioteca atualizada · %1$s item</item>
-        <item quantity="many">Biblioteca atualizada · %1$s itens</item>
-        <item quantity="other">Biblioteca atualizada · %1$s itens</item>
-    </plurals>
     <string name="library_progress_of">%1$s de %2$s</string>
     <string name="library_detail_join">%1$s · %2$s</string>
     <string name="library_eta_under_minute">&lt; 1 min</string>

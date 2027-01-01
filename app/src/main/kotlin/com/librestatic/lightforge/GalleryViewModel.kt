@@ -3299,6 +3299,7 @@ class GalleryViewModel @Inject constructor(
 
     /** Idempotent selection mutation used by drag gestures and accessibility actions. */
     fun setMediaSelected(media: TimelineMedia, selected: Boolean) {
+        if (!mutableSelection.value.includesTimelineMillis(media.timelineSortMillis)) return
         if (media.stack != null && selected) {
             selectTimelineStack(media)
             return
@@ -3390,6 +3391,22 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun selectAllTimeline() = selectAll(currentLibraryQuery())
+
+    /** The timeline query narrowed to one local day, so it covers the whole day, not just loaded pages. */
+    private fun dayQuery(epochDay: Long): MediaQuery {
+        val (from, to) = localDayRangeMillis(epochDay)
+        return currentLibraryQuery().copy(fromTimelineMillisInclusive = from, toTimelineMillisExclusive = to)
+    }
+
+    /** Selects every item of the local day [epochDay] under the current filters (resolved lazily like select all). */
+    fun selectDay(epochDay: Long) = selectAll(dayQuery(epochDay))
+
+    /** Fetch one extra item so oversized days fail the memory limit instead of being truncated. */
+    suspend fun keysForDay(epochDay: Long): List<MediaKey> = withContext(Dispatchers.IO) {
+        val active = runtime.value ?: return@withContext emptyList()
+        active.selectionTargets.page(dayQuery(epochDay), null, SelectionMemoryVideoPreparation.MaxItems + 1)
+            .map { it.key }
+    }
 
     fun selectAllTrash() = selectAll(
         MediaQuery(trashedOnly = true, archiveMode = MediaQuery.ArchiveMode.Include),
