@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 /** Pure list rules for recent searches: newest first, case-insensitive de-duplication, bounded. */
@@ -35,7 +37,12 @@ object SearchHistoryList {
 class SearchHistoryStore(private val store: DataStore<Preferences>) {
     constructor(context: Context) : this(context.applicationContext.gallerySettingsStore)
 
-    val history: Flow<List<String>> = store.data.map { decode(it[Key]) }
+    val history: Flow<List<String>> = store.data
+        .map { decode(it[Key]) }
+        .catch { failure ->
+            if (failure !is IOException) throw failure
+            emit(emptyList())
+        }
 
     suspend fun record(query: String) = update { SearchHistoryList.record(it, query) }
 

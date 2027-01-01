@@ -114,7 +114,8 @@ fun SearchPartialIndexPreview() = SearchFrame(query = "dogs", hits = hits(9), pa
 @Preview
 @Composable
 fun SearchRecentsPreview() = SearchFrame(
-    recentSearches = listOf("dogs on the beach", "receipts 2025", "Anna birthday", "snow", "screenshots"),
+    recentSearches = listOf("dogs on the beach", "receipts 2025", "Anna birthday", "snow", "screenshots",
+        "mountains", "sunset", "bicycles", "flowers", "city lights"),
 )
 
 @Composable

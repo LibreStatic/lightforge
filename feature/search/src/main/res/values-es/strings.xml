@@ -16,4 +16,5 @@
     <string name="search_history_off">Desactivar y borrar el historial de búsqueda</string>
     <string name="search_history_on">Guardar el historial de búsqueda</string>
     <string name="search_more">Más opciones</string>
+    <string name="search_history_write_failed">No se pudo actualizar el historial de búsqueda. Vuelve a intentarlo.</string>
 </resources>

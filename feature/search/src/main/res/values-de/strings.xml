@@ -16,4 +16,5 @@
     <string name="search_history_off">Suchverlauf deaktivieren und löschen</string>
     <string name="search_history_on">Suchverlauf speichern</string>
     <string name="search_more">Weitere Optionen</string>
+    <string name="search_history_write_failed">Der Suchverlauf konnte nicht aktualisiert werden. Versuche es erneut.</string>
 </resources>

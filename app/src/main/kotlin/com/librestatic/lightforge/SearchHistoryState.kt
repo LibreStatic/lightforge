@@ -1,9 +1,10 @@
 package com.librestatic.lightforge
 
 import android.content.Context
+import android.widget.Toast
+import java.io.IOException
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -14,22 +15,35 @@ import kotlinx.coroutines.launch
 
 /** Recent searches for the Search tab, gated by the Save search history setting. */
 internal class SearchHistoryState(
-    val items: List<String>,
     val saving: Boolean,
     private val store: SearchHistoryStore,
     private val scope: CoroutineScope,
+    private val onWriteFailure: () -> Unit,
     private val updateSettings: ((GallerySettings) -> GallerySettings) -> Unit,
 ) {
+    val items: List<String>
+        @Composable get() = if (saving) store.history.collectAsState(initial = emptyList()).value else emptyList()
+
+    private fun write(action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+            } catch (_: IOException) {
+                onWriteFailure()
+            }
+        }
+    }
+
     fun record(query: String) {
-        if (saving) scope.launch { store.record(query) }
+        if (saving) write { store.record(query) }
     }
 
     fun remove(query: String) {
-        scope.launch { store.remove(query) }
+        write { store.remove(query) }
     }
 
     fun clear() {
-        scope.launch { store.clear() }
+        write { store.clear() }
     }
 
     fun toggleSaving() = updateSettings { it.copy(security = it.security.copy(saveSearchHistory = !it.security.saveSearchHistory)) }
@@ -44,6 +58,11 @@ internal fun rememberSearchHistory(
     val store = remember(context) { SearchHistoryStore(context) }
     val scope = rememberCoroutineScope()
     val saving = settings.security.saveSearchHistory
-    val items by store.history.collectAsState(initial = emptyList())
-    return SearchHistoryState(if (saving) items else emptyList(), saving, store, scope, updateSettings)
+    return SearchHistoryState(
+        saving, store, scope,
+        onWriteFailure = {
+            Toast.makeText(context, com.librestatic.lightforge.feature.search.R.string.search_history_write_failed, Toast.LENGTH_LONG).show()
+        },
+        updateSettings = updateSettings,
+    )
 }

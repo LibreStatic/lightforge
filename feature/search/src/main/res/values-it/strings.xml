@@ -16,4 +16,5 @@
     <string name="search_history_off">Disattiva e cancella la cronologia di ricerca</string>
     <string name="search_history_on">Salva la cronologia di ricerca</string>
     <string name="search_more">Altre opzioni</string>
+    <string name="search_history_write_failed">Impossibile aggiornare la cronologia di ricerca. Riprova.</string>
 </resources>

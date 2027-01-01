@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryExpressiveIconButton
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
 
-internal const val RECENT_SEARCHES_MAX_SHOWN = 5
 
 /**
  * Recent searches above the discovery shortcuts: tap runs one, the x removes one, long press asks
@@ -61,7 +60,7 @@ internal fun RecentSearches(
                 Text(stringResource(R.string.search_recent_clear))
             }
         }
-        items.take(RECENT_SEARCHES_MAX_SHOWN).forEach { query ->
+        items.forEach { query ->
             val removeLabel = stringResource(R.string.search_recent_remove)
             Row(
                 Modifier
