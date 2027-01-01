@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,8 +30,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,6 +57,7 @@ import com.librestatic.lightforge.core.designsystem.AdaptiveMediaGrid
 import com.librestatic.lightforge.core.designsystem.GalleryShapes
 import com.librestatic.lightforge.core.designsystem.MediaSelectionAffordance
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
+import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 import com.librestatic.lightforge.core.designsystem.GalleryLoadingIndicator
 import com.librestatic.lightforge.core.designsystem.GallerySpacing
 import com.librestatic.lightforge.core.designsystem.GalleryStateContent
@@ -100,23 +100,19 @@ internal fun PickerScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    if (multiple && selection.isNotEmpty()) {
-                        GalleryExpressiveIconButton(onClick = viewModel::clearSelection) {
-                            Icon(GalleryIcons.Close, contentDescription = stringResource(R.string.picker_clear))
-                        }
-                    } else {
-                        GalleryExpressiveIconButton(onClick = onCancel) {
-                            Icon(GalleryIcons.Close, contentDescription = stringResource(R.string.picker_cancel))
-                        }
+            val clearing = multiple && selection.isNotEmpty()
+            GalleryTopAppBar(
+                title = title,
+                navigation = {
+                    GalleryExpressiveIconButton(onClick = if (clearing) viewModel::clearSelection else onCancel) {
+                        Icon(
+                            GalleryIcons.Close,
+                            contentDescription = stringResource(
+                                if (clearing) R.string.picker_clear else R.string.picker_cancel,
+                            ),
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
             )
         },
         bottomBar = {
@@ -138,7 +134,7 @@ internal fun PickerScreen(
         },
         containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
-        val fill = Modifier.fillMaxSize().padding(padding)
+        val fill = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
         val noAccess = access.images == GrantLevel.None && access.videos == GrantLevel.None
         when {
             request.isUnsatisfiable -> PickerMessage(
