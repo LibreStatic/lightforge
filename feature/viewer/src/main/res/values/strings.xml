@@ -52,4 +52,24 @@
     <string name="viewer_playback_speed_normal">Normal</string>
     <string name="viewer_playback_speed_description">Playback speed, %1$s</string>
     <string name="viewer_enter_pip">Picture-in-picture</string>
+    <string name="slideshow_menu">Slideshow</string>
+    <string name="slideshow_options_title">Slideshow</string>
+    <string name="slideshow_start">Start</string>
+    <string name="slideshow_interval">Time per photo</string>
+    <string name="slideshow_interval_seconds">%1$d s</string>
+    <string name="slideshow_transition">Transition</string>
+    <string name="slideshow_transition_fade">Fade</string>
+    <string name="slideshow_transition_ken_burns">Ken Burns</string>
+    <string name="slideshow_shuffle">Shuffle</string>
+    <string name="slideshow_include_videos">Include videos</string>
+    <string name="slideshow_repeat">Repeat</string>
+    <string name="slideshow_keep_screen_on">Keep screen on</string>
+    <string name="slideshow_description">Slideshow</string>
+    <string name="slideshow_close">Close slideshow</string>
+    <string name="slideshow_options">Slideshow options</string>
+    <string name="slideshow_pause">Pause slideshow</string>
+    <string name="slideshow_play">Resume slideshow</string>
+    <string name="slideshow_next">Next</string>
+    <string name="slideshow_previous">Previous</string>
+    <string name="slideshow_empty">There is nothing to show in a slideshow here.</string>
 </resources>

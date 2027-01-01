@@ -357,4 +357,6 @@
     <string name="settings_save_search_history">Guardar histórico de pesquisa</string>
     <string name="settings_save_search_history_supporting">Mantém as pesquisas recentes neste dispositivo. Ao desativar, são eliminadas.</string>
     <string name="settings_playback_speed">Velocidade de reprodução</string>
+    <string name="settings_slideshow_mirror">Espelhar a apresentação no ecrã exterior ou cara a cara</string>
+    <string name="settings_slideshow_mirror_summary">Mostrar as apresentações no ecrã exterior ou cara a cara</string>
 </resources>

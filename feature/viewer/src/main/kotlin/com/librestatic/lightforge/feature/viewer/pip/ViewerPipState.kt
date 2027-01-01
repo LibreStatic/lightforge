@@ -90,6 +90,7 @@ class ViewerPipController {
     private val mutableSpec = MutableStateFlow<PipSpec?>(null)
     private val mutableIsInPip = MutableStateFlow(false)
     private var video: VideoViewerController? = null
+    private var holds = 0
 
     /** Null whenever no video can enter picture-in-picture, so the system never auto-enters. */
     val spec: StateFlow<PipSpec?> = mutableSpec
@@ -107,7 +108,25 @@ class ViewerPipController {
     }
 
     fun update(spec: PipSpec) {
+        if (holds > 0) return
         mutableSpec.value = spec
+    }
+
+    /**
+     * Keeps picture-in-picture off while a full-screen surface such as the slideshow covers the
+     * viewer: the published spec is cleared and later updates are ignored until the returned
+     * release function runs (once; further calls do nothing).
+     */
+    fun hold(): () -> Unit {
+        holds++
+        mutableSpec.value = null
+        var released = false
+        return {
+            if (!released) {
+                released = true
+                holds--
+            }
+        }
     }
 
     /** Drops the registration only if [controller] still owns it, so a newer viewer page is kept. */

@@ -54,4 +54,24 @@
     <string name="viewer_playback_speed_normal">Normale</string>
     <string name="viewer_playback_speed_description">Velocità di riproduzione, %1$s</string>
     <string name="viewer_enter_pip">Picture-in-picture</string>
+    <string name="slideshow_menu">Presentazione</string>
+    <string name="slideshow_options_title">Presentazione</string>
+    <string name="slideshow_start">Avvia</string>
+    <string name="slideshow_interval">Durata per foto</string>
+    <string name="slideshow_interval_seconds">%1$d s</string>
+    <string name="slideshow_transition">Transizione</string>
+    <string name="slideshow_transition_fade">Dissolvenza</string>
+    <string name="slideshow_transition_ken_burns">Ken Burns</string>
+    <string name="slideshow_shuffle">Ordine casuale</string>
+    <string name="slideshow_include_videos">Includi i video</string>
+    <string name="slideshow_repeat">Ripeti</string>
+    <string name="slideshow_keep_screen_on">Mantieni lo schermo acceso</string>
+    <string name="slideshow_description">Presentazione</string>
+    <string name="slideshow_close">Chiudi la presentazione</string>
+    <string name="slideshow_options">Opzioni della presentazione</string>
+    <string name="slideshow_pause">Metti in pausa la presentazione</string>
+    <string name="slideshow_play">Riprendi la presentazione</string>
+    <string name="slideshow_next">Avanti</string>
+    <string name="slideshow_previous">Indietro</string>
+    <string name="slideshow_empty">Non c’è nulla da mostrare in una presentazione qui.</string>
 </resources>

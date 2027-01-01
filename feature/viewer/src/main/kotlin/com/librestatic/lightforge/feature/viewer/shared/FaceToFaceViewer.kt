@@ -83,6 +83,7 @@ fun FaceToFaceViewer(
     onSelectMedia: (ViewerMedia) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    playbackControls: (@Composable () -> Unit)? = null,
 ) {
     BackHandler(onBack = onExit)
     val density = LocalDensity.current
@@ -121,6 +122,7 @@ fun FaceToFaceViewer(
                     onSelectMedia = onSelectMedia,
                     onSwitchAxis = { axisSwitched = !axisSwitched },
                     onExit = onExit,
+                    playbackControls = playbackControls,
                 )
             }
         }
@@ -144,6 +146,7 @@ private fun FaceToFaceHalfPane(
     onSelectMedia: (ViewerMedia) -> Unit,
     onSwitchAxis: () -> Unit,
     onExit: () -> Unit,
+    playbackControls: (@Composable () -> Unit)?,
 ) {
     val pagerState = rememberPagerState(initialPage = selectedIndex) { displayedItems.size }
     val latestDisplayedItems by rememberUpdatedState(displayedItems)
@@ -230,12 +233,15 @@ private fun FaceToFaceHalfPane(
                     position = selectedIndex + 1,
                     total = displayedItems.size,
                     axis = axis,
-                    videoController = videoController.takeIf { media.kind == MediaKind.Video },
+                    videoController = videoController.takeIf { media.kind == MediaKind.Video && playbackControls == null },
                     videoState = videoState,
                     onSwitchAxis = onSwitchAxis,
                     onExit = onExit,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
+                if (playbackControls != null) {
+                    Box(Modifier.align(Alignment.BottomCenter)) { playbackControls() }
+                }
             }
         }
     }

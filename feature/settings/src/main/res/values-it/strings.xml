@@ -357,4 +357,6 @@
     <string name="settings_save_search_history">Salva la cronologia di ricerca</string>
     <string name="settings_save_search_history_supporting">Conserva le ricerche recenti su questo dispositivo. Disattivandola vengono eliminate.</string>
     <string name="settings_playback_speed">Velocità di riproduzione</string>
+    <string name="settings_slideshow_mirror">Riproduci la presentazione sullo schermo esterno o faccia a faccia</string>
+    <string name="settings_slideshow_mirror_summary">Mostra le presentazioni sullo schermo esterno o faccia a faccia</string>
 </resources>

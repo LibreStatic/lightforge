@@ -78,4 +78,12 @@
     <string name="portable_preferences_value_legacyseekbar">Suchleiste</string>
     <string name="portable_preferences_value_filmstrip">Filmstreifen</string>
     <string name="portable_preferences_field_swipeup">Nach oben wischen für Details</string>
+    <string name="portable_preferences_field_slideshow_interval">Diashow-Intervall</string>
+    <string name="portable_preferences_field_slideshow_shuffle">Diashow zufällig</string>
+    <string name="portable_preferences_field_slideshow_transition">Diashow-Übergang</string>
+    <string name="portable_preferences_field_slideshow_videos">Videos in der Diashow</string>
+    <string name="portable_preferences_field_slideshow_keep_screen_on">Bildschirm während der Diashow anlassen</string>
+    <string name="portable_preferences_field_slideshow_repeat">Diashow wiederholen</string>
+    <string name="portable_preferences_value_fade">Überblenden</string>
+    <string name="portable_preferences_value_kenburns">Ken Burns</string>
 </resources>

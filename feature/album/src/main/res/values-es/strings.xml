@@ -33,4 +33,5 @@
     <string name="album_more_options">Más opciones</string>
     <string name="album_cover_action">Elegir portada</string>
     <string name="album_rename_folder">Renombrar carpeta</string>
+    <string name="album_slideshow">Presentación de diapositivas</string>
 </resources>

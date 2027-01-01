@@ -33,4 +33,5 @@
     <string name="album_more_options">Mais opções</string>
     <string name="album_cover_action">Escolher capa</string>
     <string name="album_rename_folder">Renomear pasta</string>
+    <string name="album_slideshow">Apresentação de slides</string>
 </resources>

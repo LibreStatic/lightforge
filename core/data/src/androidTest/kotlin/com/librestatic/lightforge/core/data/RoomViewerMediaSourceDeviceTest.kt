@@ -91,6 +91,79 @@ class RoomViewerMediaSourceDeviceTest {
         assertEquals(listOf(4L, 3L, 1L), window.items.map { it.key.mediaStoreId })
     }
 
+    @Test fun albumAllWalksEveryWindowInViewerOrderAndFirstMediaStartsIt() = runBlocking {
+        database.libraryDao().upsertMedia((1L..410L).map(::media) + media(999).copy(bucketId = 99))
+        val selection = RoomSelectionTargetSource(database)
+        val base = MediaQuery(
+            scope = MediaQuery.Scope.PhysicalAlbum("external_primary", 10),
+            kindFilter = MediaQuery.KindFilter.Images,
+        )
+        val cases = listOf(
+            MediaQuery.Sort.NewestFirst to (410L downTo 1L).toList(),
+            MediaQuery.Sort.OldestFirst to (1L..410L).toList(),
+        )
+        for ((sort, expected) in cases) {
+            val query = base.copy(sort = sort)
+            val all = source.all(query, timeline(205))
+
+            assertEquals(expected, all.map { it.key.mediaStoreId })
+            assertEquals(expected.size, all.map { it.key }.toSet().size)
+            val first = requireNotNull(selection.firstMedia(query))
+            assertEquals(MediaKey("external_primary", expected.first()), first.key)
+            assertEquals(expected.take(207), source.all(query, first, maxItems = 207).map { it.key.mediaStoreId })
+        }
+    }
+
+    @Test fun viewerAnchorUsesCurrentWhenItStillBelongsToTheQuery() = runBlocking {
+        database.libraryDao().upsertMedia((1L..420L).map(::media))
+        val query = MediaQuery(
+            scope = MediaQuery.Scope.PhysicalAlbum("external_primary", 10),
+            kindFilter = MediaQuery.KindFilter.Images,
+        )
+        val current = timeline(5)
+        assertTrue(source.contains(query, current))
+        assertFalse(source.contains(query, timeline(999)))
+        assertFalse(
+            source.contains(
+                query.copy(scope = MediaQuery.Scope.PhysicalAlbum("external_primary", 99)),
+                current,
+            ),
+        )
+
+        val items = source.all(query, current, maxItems = 7)
+
+        assertEquals((11L downTo 5L).toList(), items.map { it.key.mediaStoreId })
+    }
+
+    @Test fun queryAllExclusionsAreSkippedBeforeReducedLimitAndKeepViewerOrder() = runBlocking {
+        database.libraryDao().upsertMedia((1L..1_020L).map(::media))
+        val selection = RoomSelectionTargetSource(database)
+        val base = MediaQuery(
+            scope = MediaQuery.Scope.PhysicalAlbum("external_primary", 10),
+            kindFilter = MediaQuery.KindFilter.Images,
+        )
+        val cases = listOf(
+            MediaQuery.Sort.NewestFirst to (1_020L downTo 21L).toList(),
+            MediaQuery.Sort.OldestFirst to (1L..1_000L).toList(),
+        )
+        for ((sort, excludedIds) in cases) {
+            val query = base.copy(sort = sort)
+            val exclusions = excludedIds.map { MediaKey("external_primary", it) }.toSet()
+            val anchor = requireNotNull(selection.firstMedia(query))
+            assertTrue(anchor.key in exclusions)
+
+            val items = source.all(query, anchor, maxItems = 7, exclusions = exclusions)
+
+            val expected = if (sort == MediaQuery.Sort.NewestFirst) {
+                (20L downTo 14L).toList()
+            } else {
+                (1_001L..1_007L).toList()
+            }
+            assertEquals(expected, items.map { it.key.mediaStoreId })
+            assertTrue(items.none { it.key in exclusions })
+        }
+    }
+
     private fun timeline(id: Long) = TimelineMedia(
         MediaKey("external_primary", id), MediaKind.Image, 1, id, 1, 1, 0,
     )

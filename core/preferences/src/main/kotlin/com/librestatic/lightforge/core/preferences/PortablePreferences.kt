@@ -48,6 +48,13 @@ enum class PortablePreferenceField(
     AutoPictureInPicture(PortablePreferenceGroup.Playback, "playback", "autoPictureInPicture"),
     PlaybackSpeed(PortablePreferenceGroup.Playback, "playback", "videoPlaybackSpeed"),
     InterpolationEngine(PortablePreferenceGroup.Playback, "playback", "frameInterpolationEngine"),
+    SlideshowInterval(PortablePreferenceGroup.Playback, "slideshow", "intervalSeconds"),
+    SlideshowShuffle(PortablePreferenceGroup.Playback, "slideshow", "shuffle"),
+    SlideshowTransitionStyle(PortablePreferenceGroup.Playback, "slideshow", "transition"),
+    SlideshowIncludeVideos(PortablePreferenceGroup.Playback, "slideshow", "includeVideos"),
+    SlideshowKeepScreenOn(PortablePreferenceGroup.Playback, "slideshow", "keepScreenOn"),
+    SlideshowRepeat(PortablePreferenceGroup.Playback, "slideshow", "repeat"),
+    SlideshowMirror(PortablePreferenceGroup.Playback, "slideshow", "mirrorToSharedView"),
     DoubleTap(PortablePreferenceGroup.Gestures, "gestures", "doubleTapZoom"),
     Pinch(PortablePreferenceGroup.Gestures, "gestures", "pinchZoom"),
     SwipeDown(PortablePreferenceGroup.Gestures, "gestures", "swipeDownToClose"),
@@ -87,6 +94,7 @@ enum class PortablePreferenceField(
                 InterpolationEngine -> FrameInterpolationEngine.entries.map { it.name }
                 Palette -> ThemePalette.entries.map { it.name }
                 Mode -> ThemeMode.entries.map { it.name }
+                SlideshowTransitionStyle -> SlideshowTransition.entries.map { it.name }
                 HoldLeft, HoldCenter, HoldRight -> VideoHoldAction.entries.map { it.name }
                 SlowMotionDrag -> SlowMotionDragMode.entries.map { it.name }
                 DoubleTapLeft, DoubleTapCenter, DoubleTapRight ->
@@ -97,7 +105,7 @@ enum class PortablePreferenceField(
             require(value is String && value in allowed) { "Invalid enum: $name" }
             return value
         }
-        if (this in setOf(Columns, SkipSeconds, PhotoZoom, VideoZoom, FastSpeed, PlaybackSpeed)) {
+        if (this in setOf(Columns, SkipSeconds, PhotoZoom, VideoZoom, FastSpeed, PlaybackSpeed, SlideshowInterval)) {
             require(value is Number) { "Invalid number: $name" }
             val number = value.toDouble()
             require(number.isFinite())
@@ -106,10 +114,12 @@ enum class PortablePreferenceField(
                         number in MinGridColumns.toDouble()..MaxGridColumns.toDouble()))
                 SkipSeconds -> require(number in setOf(5.0, 10.0, 15.0, 30.0))
                 PlaybackSpeed -> require(PlaybackSettings.PlaybackSpeeds.any { it.toDouble() == number })
+                SlideshowInterval ->
+                    require(number % 1.0 == 0.0 && number.toInt() in SlideshowSettings.IntervalSeconds)
                 FastSpeed -> require(GestureSettings.VideoFastSpeeds.any { it.toDouble() == number })
                 else -> require(number in 2.0..8.0)
             }
-            return if (this == Columns || this == SkipSeconds) number.toInt().toString()
+            return if (this == Columns || this == SkipSeconds || this == SlideshowInterval) number.toInt().toString()
             else number.toFloat().toString()
         }
         require(value is Boolean) { "Invalid boolean: $name" }
@@ -122,10 +132,12 @@ enum class PortablePreferenceField(
             Filter,
             Grouping,
             Scrubbing, InterpolationEngine, Palette, Mode, CollectionOrder, HiddenCollections,
+            SlideshowTransitionStyle,
             HoldLeft, HoldCenter, HoldRight, SlowMotionDrag,
             DoubleTapLeft, DoubleTapCenter, DoubleTapRight -> value
             Columns,
-            SkipSeconds -> value.toInt()
+            SkipSeconds,
+            SlideshowInterval -> value.toInt()
             PhotoZoom,
             VideoZoom,
             PlaybackSpeed, FastSpeed -> value.toFloat()
