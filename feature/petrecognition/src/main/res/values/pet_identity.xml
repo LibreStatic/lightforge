@@ -31,7 +31,6 @@
     <string name="pet_unassigned">Review unassigned</string>
     <string name="pet_excluded">Excluded</string>
     <string name="pet_all">All observations</string>
-    <string name="pet_next">Next page</string>
     <string name="pet_refresh">Refresh / first page</string>
     <string name="pet_name">Pet name</string>
     <string name="pet_create">Create group</string>

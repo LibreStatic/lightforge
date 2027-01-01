@@ -81,6 +81,7 @@ class PetIdentityContentDeviceTest {
             assertEquals("created", (repo.edits.last() as PetEdit.AcceptSuggestion).identityId)
             compose.onNodeWithTag("pet-identity-screen").performScrollToNode(hasText(context.getString(R.string.pet_groups)))
             compose.onNodeWithText(context.getString(R.string.pet_groups)).performClick()
+            click("pet-group-menu-created")
             click("pet-open-created")
             click("pet-select-b")
             selectionAction("pet-split")

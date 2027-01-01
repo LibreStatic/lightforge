@@ -4,4 +4,7 @@
     <string name="pet_import_summary">Carrega um pacote de modelos que você já verificou, sem baixar</string>
     <string name="pet_enable_summary">Ativa o reconhecimento de animais com os modelos instalados</string>
     <string name="pet_analyze_summary">Procura gatos e cães nas fotos deste dispositivo</string>
+    <string name="pet_reason_models_missing">Transfira primeiro os modelos</string>
+    <string name="pet_reason_analysis_running">A análise já está em execução</string>
+    <string name="pet_reason_busy">Aguarde a conclusão da tarefa atual</string>
 </resources>

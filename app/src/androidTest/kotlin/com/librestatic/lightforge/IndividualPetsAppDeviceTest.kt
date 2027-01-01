@@ -110,9 +110,8 @@ class IndividualPetsAppDeviceTest {
                         if(current?.scroll(Direction.DOWN,.7f)==false) return@repeat
                     } catch(_:StaleObjectException) { }
                 }
-                val next=device.findObject(By.res("pet-next"))
-                check(next!=null && next.isEnabled) { "Owned observation $id missing from review pages" }
-                tag("pet-next")
+                // Pages load on scroll; give the next page a moment to append before scanning again.
+                Thread.sleep(500)
             }
             error("Pet review exceeded bounded page count")
         }
@@ -172,7 +171,7 @@ class IndividualPetsAppDeviceTest {
                     tag("pet-accept-$identityId")
                     await("Reviewed same group has two sources") { ownedObservations().all { it.identityId==identityId } }
                     click(By.text(context.getString(com.librestatic.lightforge.feature.petrecognition.R.string.pet_groups)),Direction.UP)
-                    tag("pet-open-$identityId")
+                    tag("pet-group-menu-$identityId");tag("pet-open-$identityId")
                     capture("group-before-recreate")
                     scenario.recreate()
                     await("Pets route restored") { device.hasObject(By.res("pet-identity-screen")) }

@@ -33,7 +33,6 @@
     <string name="pet_unassigned">Revisar sin asignar</string>
     <string name="pet_excluded">Excluidas</string>
     <string name="pet_all">Todas las observaciones</string>
-    <string name="pet_next">Página siguiente</string>
     <string name="pet_refresh">Actualizar / primera página</string>
     <string name="pet_name">Nombre de mascota</string>
     <string name="pet_create">Crear grupo</string>
