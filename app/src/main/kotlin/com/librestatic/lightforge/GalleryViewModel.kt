@@ -216,6 +216,8 @@ import com.librestatic.lightforge.feature.semanticsearch.SemanticModelManagerSta
 import com.librestatic.lightforge.feature.semanticsearch.SemanticSearchEngine
 import com.librestatic.lightforge.feature.semanticsearch.SemanticAnalysisPriority
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -945,8 +947,12 @@ class GalleryViewModel @Inject constructor(
     val actionLaunches = mutableActionLaunches.asSharedFlow()
 
     /** Offers an undo for the latest approved move to trash; the deferred advanced-mode folder clean-up rides on it. */
-    private val trashUndo = TrashUndoController(viewModelScope) { parents -> advancedOperations.deleteEmptyParents(parents) }
+    private val trashUndo = TrashUndoController(viewModelScope, cleanupScope = trashCleanupScope) { parents ->
+        advancedOperations.deleteEmptyParents(parents)
+    }
     val trashUndoOffer = trashUndo.offer
+
+    fun onTrashUndoShown(id: Long) = trashUndo.onShown(id)
 
     fun undoTrash(offerId: Long) {
         val targets = trashUndo.undo(offerId) ?: return
@@ -7716,11 +7722,19 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
+    private fun finishActionCursors() {
+        bulkCursor = null
+        savedStateHandle[BulkStateKey] = null
+        favoriteImportCursor = null
+        savedStateHandle[FavoriteImportStateKey] = null
+        trashUndo.onActionFinished()
+    }
+
     /** A denied confirmation belongs to the surface that asked for it; leaving drops its retry. */
     fun dismissCancelledSystemAction() {
         if (mutableSystemAction.value?.phase !is com.librestatic.lightforge.core.mediastore.MediaActionPhase.Cancelled) return
         if (pendingPathMove != null) viewModelScope.launch { finishPathMove() }
-        trashUndo.onActionFinished()
+        finishActionCursors()
         currentSystemCoordinator = null
         mutableSystemAction.value = null
         savedStateHandle[ActionStateKey] = null
@@ -7776,7 +7790,6 @@ class GalleryViewModel @Inject constructor(
                 }
             } else if (snapshot?.phase == com.librestatic.lightforge.core.mediastore.MediaActionPhase.Complete) {
                 if (approvedAction == MediaAction.Write) finishPathMove()
-                trashUndo.onActionFinished()
                 val completedProgress = snapshot.progress
                 runtime.value?.activity?.let { activity ->
                     when (val action = completedProgress.action) {
@@ -7794,10 +7807,7 @@ class GalleryViewModel @Inject constructor(
                 val action = completedProgress.action
                 if ((action is MediaAction.Trash && action.enabled) || action == MediaAction.Delete) refreshWidget()
                 clearSelection()
-                bulkCursor = null
-                savedStateHandle[BulkStateKey] = null
-                favoriteImportCursor = null
-                savedStateHandle[FavoriteImportStateKey] = null
+                finishActionCursors()
             }
         }
     }
@@ -8043,6 +8053,7 @@ class GalleryViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        trashUndo.close()
         mediaDetailsJob?.cancel()
         mutableLocalSharingController.value?.close()
         ownSyncController.close()
@@ -8231,8 +8242,7 @@ class GalleryViewModel @Inject constructor(
             val coordinator = currentSystemCoordinator ?: return
             val finished = MediaActionReducer.failUnresolvedRemainder(coordinator.snapshot.value)
             currentSystemCoordinator = coordinator(finished)
-            favoriteImportCursor = null
-            savedStateHandle[FavoriteImportStateKey] = null
+            finishActionCursors()
             return
         }
         favoriteImportCursor = FavoriteImportCursor(ArrayList(cursor.remaining.drop(chunk.size))).also {
@@ -8262,8 +8272,7 @@ class GalleryViewModel @Inject constructor(
                 val coordinator = currentSystemCoordinator ?: return
                 val finished = MediaActionReducer.failUnresolvedRemainder(coordinator.snapshot.value)
                 currentSystemCoordinator = coordinator(finished)
-                bulkCursor = null
-                savedStateHandle[BulkStateKey] = null
+                finishActionCursors()
                 return
             }
             after = page.last().key
@@ -8530,3 +8539,6 @@ private const val SelectionShareLimit = 500
 
 /** Serialises library refreshes across every GalleryViewModel instance in the process. */
 private val processWideRefreshMutex = Mutex()
+
+// Empty-folder checks must finish even after Android clears the activity's ViewModel.
+private val trashCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

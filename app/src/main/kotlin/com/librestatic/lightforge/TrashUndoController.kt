@@ -24,6 +24,7 @@ class TrashUndoController(
     private val scope: CoroutineScope,
     private val windowMillis: Long = DefaultWindowMillis,
     private val delayFn: suspend (Long) -> Unit = { delay(it) },
+    private val cleanupScope: CoroutineScope = scope,
     private val cleanup: suspend (List<Pair<String, String>>) -> Unit,
 ) {
     private val pendingTargets = ArrayList<MediaActionTarget>()
@@ -55,9 +56,14 @@ class TrashUndoController(
         pendingTargets.clear()
         pendingParents.clear()
         mutableOffer.value = offer
+    }
+
+    /** Time spent queued behind other messages does not count against the undo window. */
+    fun onShown(id: Long) {
+        if (mutableOffer.value?.id != id || expiry != null) return
         expiry = scope.launch {
             delayFn(windowMillis)
-            if (mutableOffer.value?.id == offer.id) expireNow()
+            if (mutableOffer.value?.id == id) expireNow()
         }
     }
 
@@ -79,7 +85,15 @@ class TrashUndoController(
         offeredParents = emptyList()
         mutableOffer.value = null
         job?.cancel()
-        if (parents.isNotEmpty()) scope.launch { cleanup(parents) }
+        if (parents.isNotEmpty()) cleanupScope.launch { cleanup(parents) }
+    }
+
+    /** Finish both visible and partially approved moves when the screen owner goes away. */
+    fun close() {
+        offeredParents = (offeredParents + pendingParents).distinct()
+        pendingParents.clear()
+        pendingTargets.clear()
+        expireNow()
     }
 
     companion object {
