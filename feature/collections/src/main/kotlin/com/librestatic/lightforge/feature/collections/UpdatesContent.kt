@@ -2,6 +2,8 @@ package com.librestatic.lightforge.feature.collections
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -93,7 +95,7 @@ private fun UpdatesTwoPane(
         Modifier.fillMaxSize().padding(horizontal = GallerySpacing.Xl),
         horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Xl),
     ) {
-        Column(Modifier.width(340.dp).fillMaxHeight()) {
+        Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             if (showTitle) title() else Spacer(Modifier.height(GallerySpacing.Xl))
             Text(
                 stringResource(R.string.updates_local_body),

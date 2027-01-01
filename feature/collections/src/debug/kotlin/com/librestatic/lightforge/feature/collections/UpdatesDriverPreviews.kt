@@ -51,6 +51,7 @@ fun UpdatesEmptyPreview() {
 }
 
 /** Updates with two interrupted saves above the activity list. */
+@Preview
 @Composable
 fun UpdatesInterruptedSavesPreview() {
     LightforgeTheme {
@@ -68,6 +69,7 @@ fun UpdatesInterruptedSavesPreview() {
 }
 
 /** Empty Updates that still shows the interrupted-saves card. */
+@Preview
 @Composable
 fun UpdatesEmptyInterruptedSavesPreview() {
     LightforgeTheme {
