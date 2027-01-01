@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -115,8 +116,6 @@ fun LibraryPhotosRoute(
     backgroundStatus: LibraryBackgroundStatus? = null,
     /** False hides the library status card in every state, without reserving space. */
     showStatusCards: Boolean = true,
-    /** Total items in the library, shown on the idle status card; null omits the count. */
-    libraryItemCount: Long? = null,
     /** The kinds shown together; empty shows everything. */
     filters: Set<PhotosFilter> = emptySet(),
     /** Adds or removes a kind (All clears them); null hides the filter row. */
@@ -135,6 +134,12 @@ fun LibraryPhotosRoute(
     onSelectAll: (() -> Unit)? = null,
     /** Esc while selecting. */
     onClearSelection: (() -> Unit)? = null,
+    /** Day header menu "Select day"; null hides the entry. Receives the day's epoch day (the whole day, not just loaded pages). */
+    onSelectDay: ((Long) -> Unit)? = null,
+    /** Day header menu "Share day"; null hides the entry. */
+    onShareDay: ((Long) -> Unit)? = null,
+    /** Day header menu "Create memory from day"; null hides the entry. */
+    onCreateMemoryFromDay: ((Long) -> Unit)? = null,
 ) {
     val densityState = rememberTimelineDensityState()
     val pagingError = entries.loadState.refresh as? LoadState.Error
@@ -149,6 +154,9 @@ fun LibraryPhotosRoute(
     // The route's own width, not the window's: a rail or a side panel narrows it.
     BoxWithConstraints(modifier.fillMaxSize()) {
     val wideToolbar = maxWidth >= 600.dp
+    // A library that cannot be read or indexed dots the bell, next to the status card.
+    val needsAttention = hasInterruptedSaves || presentationState == LibraryUiState.Error ||
+        presentationState == LibraryUiState.PermissionRequired
     val gridEdge = com.librestatic.lightforge.core.designsystem.AdaptiveMediaGridDefaults.edgePadding(maxWidth)
     val page = GalleryColorRoles.current.page
     androidx.compose.runtime.CompositionLocalProvider(
@@ -160,6 +168,10 @@ fun LibraryPhotosRoute(
         !(thumbnailLoader == null || engineState == LibraryUiState.Starting ||
             entries.loadState.refresh is LoadState.Loading && entries.itemCount == 0) &&
         entries.itemCount > 0
+    val showFilterBar = onFilterToggle != null && thumbnailLoader != null &&
+        presentationState != LibraryUiState.PermissionRequired &&
+        presentationState != LibraryUiState.Error &&
+        presentationState != LibraryUiState.Starting
     // Like Google Photos the header lives at the top of the timeline and scrolls away with it; it
     // is not brought back by scrolling up, only by reaching the top again.
     CollapsingHeaderLayout(
@@ -186,7 +198,6 @@ fun LibraryPhotosRoute(
                     if (showStatusCards) LibraryIndexStatus(
                         state = presentationState,
                         background = backgroundStatus,
-                        libraryItemCount = libraryItemCount,
                     )
                 }
             } else {
@@ -196,11 +207,18 @@ fun LibraryPhotosRoute(
                 // Create lives in the navigation, so the header keeps only Updates and an overflow.
                 UpdatesAction(
                     onClick = if (activeExportCount > 0) onOpenExportQueue else onOpenUpdates,
-                    attention = hasInterruptedSaves,
+                    attention = needsAttention,
                     activeExportCount = activeExportCount,
                     activeExportProgress = activeExportProgress,
                     contentDescription = activeExportDescription
-                        ?: stringResource(if (hasInterruptedSaves) R.string.photos_updates_attention else R.string.photos_updates),
+                        ?: when {
+                            hasInterruptedSaves -> stringResource(R.string.photos_updates_attention)
+                            presentationState == LibraryUiState.Error ->
+                                stringResource(R.string.photos_updates) + ", " + stringResource(R.string.library_error_title)
+                            presentationState == LibraryUiState.PermissionRequired ->
+                                stringResource(R.string.photos_updates) + ", " + stringResource(R.string.permission_title)
+                            else -> stringResource(R.string.photos_updates)
+                        },
                 )
                 PhotosOverflowMenu(
                     onOpenSettings = onOpenSettings,
@@ -220,7 +238,6 @@ fun LibraryPhotosRoute(
         if (!wideToolbar && showStatusCards) LibraryIndexStatus(
             state = presentationState,
             background = backgroundStatus,
-            libraryItemCount = libraryItemCount,
             modifier = Modifier.padding(horizontal = GallerySpacing.Lg, vertical = GallerySpacing.Sm),
         )
         if (highlights.isNotEmpty() && thumbnailLoader != null) {
@@ -268,28 +285,29 @@ fun LibraryPhotosRoute(
                     modifier = Modifier.padding(horizontal = GallerySpacing.Lg, vertical = GallerySpacing.Sm))
             }
         }
-        val showFilterBar = onFilterToggle != null && thumbnailLoader != null &&
-            presentationState != LibraryUiState.PermissionRequired &&
-            presentationState != LibraryUiState.Error &&
-            presentationState != LibraryUiState.Starting
-        if (showFilterBar) {
-            PhotosFilterBar(
-                filters = filters,
-                onFilterToggle = requireNotNull(onFilterToggle),
-                sort = sort,
-                onSortChange = onSortChange,
-                totalCount = scrubberIndex?.total,
-                wide = wideToolbar,
-                // Wide windows line the row up with the grid's edge (the shell gutter).
-                modifier = Modifier.padding(
-                    start = if (wideToolbar) gridEdge else GallerySpacing.Lg,
-                    end = if (wideToolbar) gridEdge else GallerySpacing.Xs,
-                    bottom = GallerySpacing.Xs,
-                ),
-            )
-        }
         }
         },
+        sticky = if (showFilterBar) {
+            {
+                // Opaque, so rows scrolling underneath never show through the chips.
+                PhotosFilterBar(
+                    filters = filters,
+                    onFilterToggle = requireNotNull(onFilterToggle),
+                    sort = sort,
+                    onSortChange = onSortChange,
+                    totalCount = scrubberIndex?.total,
+                    wide = wideToolbar,
+                    // Wide windows line the row up with the grid's edge (the shell gutter).
+                    modifier = Modifier.fillMaxWidth().background(page.container).padding(
+                        start = if (wideToolbar) gridEdge else GallerySpacing.Lg,
+                        end = if (wideToolbar) gridEdge else GallerySpacing.Xs,
+                        bottom = GallerySpacing.Xs,
+                    ),
+                )
+            }
+        } else null,
+        stickyActive = showsGrid,
+        stickyScrollPx = { gridState.headerScrollPx() },
         content = { headerHeight ->
         val fill = Modifier.fillMaxSize().padding(top = headerHeight)
         when {
@@ -343,6 +361,9 @@ fun LibraryPhotosRoute(
                     selectionMode = selectionMode,
                     onSelectAll = onSelectAll,
                     onClearSelection = onClearSelection,
+                    onSelectDay = onSelectDay,
+                    onShareDay = onShareDay,
+                    onCreateMemoryFromDay = onCreateMemoryFromDay,
                 )
             }
         }
@@ -360,6 +381,7 @@ private fun UpdatesAction(
     activeExportCount: Int,
     activeExportProgress: Float?,
     contentDescription: String,
+    /** Dots the bell when something needs a look; a running export's count badge takes precedence. */
     attention: Boolean = false,
 ) {
     androidx.compose.foundation.layout.Box(
@@ -391,7 +413,8 @@ private fun UpdatesAction(
             Badge(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = (-10).dp, y = 10.dp),
+                    .offset(x = (-10).dp, y = 10.dp)
+                    .testTag("updates_attention_dot"),
             )
         }
     }
@@ -573,9 +596,11 @@ internal fun LazyGridState.headerScrollPx(): Int {
 }
 
 /**
- * Lays [content] out under [header]: the header is measured first so [content] knows its height
- * (as a top padding) on the very first frame, and is then drawn above the content and translated
- * by [headerOffsetPx] without recomposing or relaying out anything per scroll frame.
+ * Lays [content] out under [header] and an optional [sticky] row: both are measured first so [content]
+ * knows their height (as a top padding) on the very first frame, and are then drawn above the content.
+ * The header is translated by [headerOffsetPx] without recomposing or relaying out anything per scroll
+ * frame. The sticky row sits just under the header and follows it away, then stays at the top: it hides
+ * while the timeline scrolls down and returns on the first scroll up (see [stickyChipsY]).
  */
 @Composable
 private fun CollapsingHeaderLayout(
@@ -583,15 +608,43 @@ private fun CollapsingHeaderLayout(
     header: @Composable () -> Unit,
     content: @Composable (headerHeight: androidx.compose.ui.unit.Dp) -> Unit,
     modifier: Modifier = Modifier,
+    sticky: (@Composable () -> Unit)? = null,
+    /** False while there is no timeline to scroll (the row then just stays under the header). */
+    stickyActive: Boolean = false,
+    stickyScrollPx: () -> Int = { 0 },
 ) {
-    androidx.compose.ui.layout.SubcomposeLayout(modifier.clipToBounds()) { constraints ->
-        val headerPlaceables = subcompose("header", header)
-            .map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+    val hideOffset = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val stickyHeight = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val connection = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                hideOffset.floatValue = stickyChipsOffset(hideOffset.floatValue, available.y, stickyHeight.intValue.toFloat())
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    androidx.compose.ui.layout.SubcomposeLayout(
+        modifier.clipToBounds().then(if (sticky != null) Modifier.nestedScroll(connection) else Modifier),
+    ) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val headerPlaceables = subcompose("header", header).map { it.measure(loose) }
         val headerHeight = headerPlaceables.maxOfOrNull { it.height } ?: 0
-        val contentPlaceables = subcompose("content") { content(headerHeight.toDp()) }
+        val stickyPlaceables = sticky?.let { subcompose("sticky", it).map { p -> p.measure(loose) } }.orEmpty()
+        val stickyPx = stickyPlaceables.maxOfOrNull { it.height } ?: 0
+        stickyHeight.intValue = stickyPx
+        val contentPlaceables = subcompose("content") { content((headerHeight + stickyPx).toDp()) }
             .map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             contentPlaceables.forEach { it.placeRelative(0, 0) }
+            stickyPlaceables.forEach {
+                it.placeRelativeWithLayer(0, headerHeight, zIndex = 1f) {
+                    val scroll = if (stickyActive) stickyScrollPx().toFloat() else 0f
+                    translationY = stickyChipsY(headerHeight.toFloat(), scroll, hideOffset.floatValue) - headerHeight
+                }
+            }
             headerPlaceables.forEach {
                 it.placeRelativeWithLayer(0, 0, zIndex = 1f) { translationY = headerOffsetPx(headerHeight) }
             }

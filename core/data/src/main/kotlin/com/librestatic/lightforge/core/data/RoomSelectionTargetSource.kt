@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.core.data
 
 import androidx.sqlite.db.SimpleSQLiteQuery
+import com.librestatic.lightforge.core.database.MemoryVisibleCte
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.mediastore.MediaActionTarget
 import com.librestatic.lightforge.core.model.MediaKey
@@ -22,10 +23,18 @@ class RoomSelectionTargetSource(database: GalleryDatabase) {
 
     suspend fun count(query: MediaQuery): Long = dao.rawSelectionCount(build(query, null, null))
 
-    private fun build(query: MediaQuery, after: MediaKey?, limit: Int?): SimpleSQLiteQuery {
+    /** Apply the same privacy exclusions as manualSource before counting toward the draft limit. */
+    suspend fun memoryKeys(query: MediaQuery, limit: Int): List<MediaKey> {
+        require(query.scope == MediaQuery.Scope.Timeline && limit in 1..500)
+        return dao.rawSelectionPage(build(query, null, limit, memory = true)).map {
+            MediaKey(it.volumeName, it.mediaStoreId)
+        }
+    }
+
+    private fun build(query: MediaQuery, after: MediaKey?, limit: Int?, memory: Boolean = false): SimpleSQLiteQuery {
         require(query.sort == MediaQuery.Sort.NewestFirst || query.sort == MediaQuery.Sort.OldestFirst)
         val args = mutableListOf<Any>()
-        val from = when (val scope = query.scope) {
+        val from = if (memory) "memory_base m" else when (val scope = query.scope) {
             is MediaQuery.Scope.VirtualAlbum -> {
                 args += scope.albumId
                 "virtual_album_media vm JOIN media_items m ON m.volumeName=vm.volumeName " +
@@ -70,9 +79,12 @@ class RoomSelectionTargetSource(database: GalleryDatabase) {
         val select = if (limit == null) "SELECT COUNT(*)" else "SELECT m.*"
         val tail = if (limit == null) "" else {
             args += limit
-            " ORDER BY m.volumeName ASC, m.mediaStoreId ASC LIMIT ?"
+            val direction = if (query.sort == MediaQuery.Sort.OldestFirst) "ASC" else "DESC"
+            val chronological = if (memory) "m.timelineSortMillis $direction, " else ""
+            " ORDER BY ${chronological}m.volumeName ASC, m.mediaStoreId ASC LIMIT ?"
         }
-        return SimpleSQLiteQuery("$select FROM $from WHERE ${where.joinToString(" AND ")}$tail", args.toTypedArray())
+        val prefix = if (memory) MemoryVisibleCte else ""
+        return SimpleSQLiteQuery("$prefix$select FROM $from WHERE ${where.joinToString(" AND ")}$tail", args.toTypedArray())
     }
 }
 

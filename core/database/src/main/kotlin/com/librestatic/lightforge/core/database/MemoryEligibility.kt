@@ -24,7 +24,7 @@ internal const val MemoryNotConfirmedDocument =
         "AND document.category IN " + MemoryConfirmedDocumentCategories + ")"
 
 /** A reversible view filter. Generation retains references so removing a rule restores stories. */
-internal const val MemoryVisibleCte =
+const val MemoryVisibleCte =
     """
 WITH current_hidden AS (
 """ +

@@ -147,6 +147,26 @@ class RoomSelectionTargetSourceDeviceTest {
         )
     }
 
+    @Test fun memoryLimitCountsOnlyAvailablePhotosInTimelineOrder() = runBlocking {
+        val volume = "external_primary"
+        database.libraryDao().upsertMedia(listOf(
+            media(volume, 1, MediaKind.Video),
+            media(volume, 2, MediaKind.Image, trashed = true),
+            media(volume, 3, MediaKind.Image).copy(timelineSortMillis = 9),
+            media(volume, 4, MediaKind.Image),
+            media(volume, 5, MediaKind.Image),
+            media(volume, 6, MediaKind.Image).copy(timelineSortMillis = 10),
+            media(volume, 7, MediaKind.Image),
+        ))
+        database.memoryExclusionDao().insertDate(
+            com.librestatic.lightforge.core.database.MemoryDateExclusionEntity("hidden", 0, 0, "UTC", 7, 8, 1),
+        )
+        val day = MediaQuery(fromTimelineMillisInclusive = 1, toTimelineMillisExclusive = 10)
+        assertEquals(listOf(3L, 5L), source.memoryKeys(day, 2).map { it.mediaStoreId })
+        assertEquals(listOf(4L, 5L), source.memoryKeys(day.copy(sort = MediaQuery.Sort.OldestFirst), 2).map { it.mediaStoreId })
+        assertTrue(source.memoryKeys(day.copy(kindFilter = MediaQuery.KindFilter.Videos), 2).isEmpty())
+    }
+
     private fun media(
         volume: String,
         id: Long,

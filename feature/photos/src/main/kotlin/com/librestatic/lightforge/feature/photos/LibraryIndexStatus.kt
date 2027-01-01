@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -128,7 +129,7 @@ private fun taskNameRes(work: LibraryBackgroundWork): Int? = when (work) {
 /**
  * The library status, always in one slot. While preparing it is the neutral progress card; after a
  * shown preparation it is a success "Library ready" card until "Got it"; from then on, and on a cold
- * start over a ready library, it is a quiet information card that cannot be dismissed. States
+ * start over a ready library, it is a quiet information card that cannot be dismissed while background work runs, and nothing at all (no reserved height) once idle. States
  * crossfade without a size animation, and each is at least [CardMinHeight] tall, so nothing below
  * ever shifts. Hiding the card altogether is the caller's decision (the "show status" setting).
  */
@@ -137,8 +138,6 @@ internal fun LibraryIndexStatus(
     state: LibraryUiState,
     modifier: Modifier = Modifier,
     background: LibraryBackgroundStatus? = null,
-    /** Total items shown on the idle card; null leaves the count out. */
-    libraryItemCount: Long? = null,
 ) {
     val hint by produceState<LibraryBackgroundStatus?>(null, background) {
         if (background != null && value == null) delay(BackgroundHintDelayMillis)
@@ -186,7 +185,7 @@ internal fun LibraryIndexStatus(
     if (hint != null) lastHint = hint
     AnimatedContent(
         targetState = slot,
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         transitionSpec = {
             (fadeIn(tween(250, delayMillis = 60)) togetherWith fadeOut(tween(200)))
                 .using(SizeTransform(clip = false) { _, _ -> snap() })
@@ -194,24 +193,28 @@ internal fun LibraryIndexStatus(
         label = "library-status-slot",
     ) { target ->
         when (target) {
-            StatusSlot.None -> Spacer(Modifier.fillMaxWidth().heightIn(min = CardMinHeight))
-            StatusSlot.Preparing, StatusSlot.Alert -> PreparingCard(
-                title = when (state) {
-                    LibraryUiState.Error -> R.string.library_error_title
-                    LibraryUiState.PermissionRequired -> R.string.permission_title
-                    else -> R.string.library_loading_title
-                },
-                showProgress = preparing,
-            )
-            StatusSlot.Ready -> ReadyCard(
-                busy = lastHint.takeIf { hint != null },
-                onDismiss = {
-                    awaitingReady = false
-                    phase = StatusPhase.Soft
-                },
-            )
-            StatusSlot.SoftBusy -> lastHint?.let { SoftBusyCard(it) }
-            StatusSlot.SoftIdle -> SoftIdleCard(libraryItemCount)
+            // Idle is silent and reserves no height; the caller's padding only wraps a visible card.
+            StatusSlot.None, StatusSlot.SoftIdle -> Unit
+            StatusSlot.Preparing, StatusSlot.Alert -> Box(modifier) {
+                PreparingCard(
+                    title = when (state) {
+                        LibraryUiState.Error -> R.string.library_error_title
+                        LibraryUiState.PermissionRequired -> R.string.permission_title
+                        else -> R.string.library_loading_title
+                    },
+                    showProgress = preparing,
+                )
+            }
+            StatusSlot.Ready -> Box(modifier) {
+                ReadyCard(
+                    busy = lastHint.takeIf { hint != null },
+                    onDismiss = {
+                        awaitingReady = false
+                        phase = StatusPhase.Soft
+                    },
+                )
+            }
+            StatusSlot.SoftBusy -> lastHint?.let { Box(modifier) { SoftBusyCard(it) } }
         }
     }
 }
@@ -357,28 +360,6 @@ private fun SoftBusyCard(status: LibraryBackgroundStatus) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SoftIdleCard(itemCount: Long?) {
-    SoftCard {
-        Icon(GalleryIcons.CheckCircle, contentDescription = null, Modifier.size(24.dp))
-        Spacer(Modifier.width(12.dp))
-        val locale = LocalConfiguration.current.locales[0]
-        val text = if (itemCount != null && itemCount > 0) {
-            val formatted = remember(locale, itemCount) { NumberFormat.getIntegerInstance(locale).format(itemCount) }
-            pluralStringResource(R.plurals.library_up_to_date_items, itemCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), formatted)
-        } else {
-            stringResource(R.string.library_up_to_date)
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.testTag("library-soft-status"),
-        )
     }
 }
 

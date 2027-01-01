@@ -90,10 +90,11 @@ class LibraryIndexStatusDeviceTest {
         val after = compose.onNodeWithTag("library-status-root").fetchSemanticsNode().boundsInWindow
         check(after.top == cardTop.top && after.bottom == cardTop.bottom) { "Layout shift: $cardTop -> $after" }
         check(before.width > 0f)
-        // Idle again: the card stays as "Library up to date".
+        // Idle again: the card disappears and reserves no height.
         compose.runOnIdle { background = null }
         compose.mainClock.advanceTimeBy(5_000)
-        compose.onNodeWithText(context.getString(R.string.library_up_to_date), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("library-soft-status", useUnmergedTree = true).assertDoesNotExist()
+        check(compose.onNodeWithTag("library-status-root").fetchSemanticsNode().boundsInWindow.height == 0f)
         compose.runOnIdle { state = LibraryUiState.Indexing }
         compose.mainClock.advanceTimeBy(LibraryPreparingGraceMillis + SettleMillis)
         compose.onNodeWithText(context.getString(R.string.library_loading_title), useUnmergedTree = true).assertIsDisplayed()

@@ -506,7 +506,6 @@ internal fun ProductionGalleryApp(
     val petAnalysisProgress by viewModel.petAnalysisProgress.collectAsState()
     val petIdentityProgress by viewModel.petIdentityProgress.collectAsState()
     val showLibraryStatus by viewModel.showLibraryStatus.collectAsState()
-    val libraryItemCount by viewModel.libraryItemCount.collectAsState()
     val libraryMaintenance by viewModel.libraryMaintenance.collectAsState()
     val localAnalysisOnboarding by viewModel.localAnalysisOnboarding.collectAsState()
     val gallerySettings by viewModel.gallerySettings.collectAsState()
@@ -891,17 +890,24 @@ internal fun ProductionGalleryApp(
             rootTab = manualReturnTab; route = manualReturnRoute
         }
     }
-    fun openManualMoment(keys: List<com.librestatic.lightforge.core.model.MediaKey>? = null) {
+    fun openManualMoment(keys: List<com.librestatic.lightforge.core.model.MediaKey>? = null, day: Long? = null) {
         if (manualPreparing) return
         manualPreparing = true
         val requestedRoute = route
         val requestedTab = rootTab
-        val hasSelection = keys != null || viewModel.canCreateSelectionVideo()
+        val hasSelection = day != null || keys != null || viewModel.canCreateSelectionVideo()
         appScope.launch {
             try {
-                val ready = try { viewModel.prepareManualMoment(keys) }
-                    catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: Exception) { false }
+                val ready = try {
+                    val sources = if (day != null) viewModel.keysForDay(day) else keys
+                    if (route != requestedRoute || rootTab != requestedTab) return@launch
+                    if (day != null && (sources.isNullOrEmpty() || sources.size > SelectionMemoryVideoPreparation.MaxItems)) {
+                        snackbarHostState.showSnackbar(manualSelectionHint)
+                        return@launch
+                    }
+                    viewModel.prepareManualMoment(sources)
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { false }
                 if (route != requestedRoute || rootTab != requestedTab) return@launch
                 if (ready) {
                     pendingCreation = null
@@ -1612,9 +1618,15 @@ internal fun ProductionGalleryApp(
                         },
                         onSelectAll = viewModel::selectAllTimeline,
                         onClearSelection = viewModel::clearSelection,
+                        onSelectDay = viewModel::selectDay,
+                        onShareDay = { day ->
+                            viewModel.selectDay(day)
+                            if (gallerySettings.operations.shareWithoutLocationByDefault) viewModel.sanitizedSelectionShare()
+                            else viewModel.shareSelectionOriginals()
+                        },
+                        onCreateMemoryFromDay = { day -> openManualMoment(day = day) },
                         backgroundStatus = libraryBackgroundStatus(libraryMaintenance, peopleAnalysis, petAnalysis, faceAnalysisProgress, petAnalysisProgress, petIdentityProgress),
                         showStatusCards = showLibraryStatus,
-                        libraryItemCount = libraryItemCount,
                         access = access,
                         engineState = engineState.toUiState(),
                         entries = timeline,
@@ -1669,7 +1681,9 @@ internal fun ProductionGalleryApp(
                             }
                         },
                         isMediaSelected = { media ->
-                            SelectionReducer.isSelected(selection, media.key)
+                            !media.isHiddenOverlay && SelectionReducer.isSelected(
+                                selection, media.key, selection.includesTimelineMillis(media.timelineSortMillis),
+                            )
                         },
                         selectionOrder = { media -> pdfSelectionOrder[media.key] },
                         onMediaSelectionChange = { media, selected ->
