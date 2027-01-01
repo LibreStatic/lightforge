@@ -9,7 +9,9 @@ import com.librestatic.lightforge.core.database.DuplicateHashEntity
 import com.librestatic.lightforge.core.database.GalleryDatabase
 import com.librestatic.lightforge.core.database.LibraryDao
 import com.librestatic.lightforge.core.database.MediaItemEntity
+import com.librestatic.lightforge.core.database.SimilarityFeatureEntity
 import com.librestatic.lightforge.core.selection.MediaQuery
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -86,6 +88,17 @@ class CleanupKeepSelectionDeviceTest {
         dao.upsertMedia(listOf(chosen.copy(generationModified = chosen.generationModified + 1)))
         val regenerated = requireNotNull(dao.media(VOLUME, CHOSEN_ID))
         assertFalse(source.contains(duplicateQuery(), regenerated.toTimelineMedia()))
+    }
+
+    @Test fun blurryCountAndBytesBothIgnoreVideos() = runBlocking {
+        val dao = database.libraryDao()
+        dao.upsertMedia(listOf(media(1), media(2).copy(mediaType = 3, mimeType = "video/mp4")))
+        dao.upsertSimilarityFeatures((1L..2L).map { id ->
+            SimilarityFeatureEntity(VOLUME, id, 1, "test", 0, byteArrayOf(), 0, 0, 0, 0, 1f, 1)
+        })
+        val summary = dao.cleanupSummaryFlow(HASH_VERSION, "test", 100L, 20f).first()
+        assertEquals(1L, summary.blurryCandidateCount)
+        assertEquals(SIZE_BYTES, summary.blurryBytes)
     }
 
     private suspend fun seedExactDuplicateGroup(dao: LibraryDao): List<MediaItemEntity> {

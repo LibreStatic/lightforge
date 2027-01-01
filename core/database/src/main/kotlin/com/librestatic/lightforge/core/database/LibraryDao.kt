@@ -604,7 +604,7 @@ interface LibraryDao {
             (SELECT COUNT(*) FROM similarity_features f JOIN media_items m ON m.volumeName=f.volumeName
                 AND m.mediaStoreId=f.mediaStoreId WHERE f.algorithmVersion=:similarityVersion
                 AND f.generationModified=m.generationModified AND f.blurScore<=:maximumBlurScore
-                AND m.isAccessible=1 AND m.isTrashed=0
+                AND m.mediaType=1 AND m.isAccessible=1 AND m.isTrashed=0
                 AND NOT EXISTS (SELECT 1 FROM archived_media am WHERE am.volumeName=m.volumeName AND am.mediaStoreId=m.mediaStoreId)) AS blurryCandidateCount,
             COALESCE((SELECT SUM(m.sizeBytes) FROM similarity_features f JOIN media_items m
                 ON m.volumeName=f.volumeName AND m.mediaStoreId=f.mediaStoreId

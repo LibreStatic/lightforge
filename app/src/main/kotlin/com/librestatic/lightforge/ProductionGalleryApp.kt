@@ -2803,6 +2803,10 @@ internal fun ProductionGalleryApp(
                 SurfaceRoute.Cleanup -> {
                     // Collected only here so the cleanup queries run while the screen is shown.
                     val cleanup by viewModel.cleanup.collectAsState()
+                    val reviewCopies = stringResource(R.string.cleanup_review_copies)
+                    LaunchedEffect(viewModel, reviewCopies) {
+                        viewModel.cleanupChanged.collect { snackbarHostState.showSnackbar(reviewCopies) }
+                    }
                     com.librestatic.lightforge.feature.collections.CleanupContent(
                         state = cleanup,
                         thumbnailLoader = thumbnails,

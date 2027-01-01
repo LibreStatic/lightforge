@@ -601,8 +601,11 @@ class GalleryViewModel @Inject constructor(
     private val mutableCleanupAnalysisEnabled = MutableStateFlow(cleanupAnalysisTasks.all(mlScheduler::hasConsent))
     val cleanupAnalysisEnabled = mutableCleanupAnalysisEnabled.asStateFlow()
     @Volatile private var cleanupGroups: Map<String, ExactDuplicateGroup> = emptyMap()
-    /** Re-read whenever Room reports a change to hashes, similarity features or media. */
-    private val cleanupKeepMutex = Mutex()
+    private val cleanupGate = CleanupActionGate {
+        bulkCursor?.selection?.querySnapshot?.scope is MediaQuery.Scope.ExactDuplicateGroup
+    }
+    private val mutableCleanupChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val cleanupChanged = mutableCleanupChanged.asSharedFlow()
     private val cleanupKeepRevision = MutableStateFlow(0)
     val cleanup = combine(runtime.filterNotNull(), mutableCleanupAnalysisEnabled, cleanupKeepRevision) { active, enabled, _ -> active to enabled }
         .flatMapLatest { (active, enabled) ->
@@ -2844,39 +2847,43 @@ class GalleryViewModel @Inject constructor(
             )
         }
 
-    /** Remembers which copy of a duplicate group to keep, then refreshes the cleanup state. */
-    fun setCleanupKeep(groupId: String, key: MediaKey) {
-        val active = runtime.value ?: return
+    private fun runCleanupAction(action: suspend () -> Boolean) {
         viewModelScope.launch {
-            cleanupKeepMutex.withLock {
-                CleanupRepository(active.database).setKeepChoice(groupId, key)
+            // A new choice supersedes a cancelled request, including its saved retry.
+            if (bulkCursor?.selection?.querySnapshot?.scope is MediaQuery.Scope.ExactDuplicateGroup) {
+                dismissCancelledSystemAction()
             }
-            // The summary flow does not change when only the choice does, so force a reload.
-            cleanupKeepRevision.value++
-        }
-    }
-
-    /** Every copy except the effective keep goes through the shared select-all trash pipeline. */
-    fun trashDuplicateCopies(groupId: String, keep: MediaKey) {
-        val active = runtime.value ?: return
-        val group = cleanupGroups[groupId] ?: return
-        val query = CleanupRepository(active.database).exactDuplicateGroupQuery(group)
-        viewModelScope.launch {
-            cleanupKeepMutex.withLock {
-                if (cleanupGroups[groupId]?.recommendedKeep != keep || !active.viewerMedia.contains(query, keep)) {
-                    cleanupKeepRevision.value++
-                    return@withLock
-                }
-                val stored = CleanupRepository(active.database).keepChoices()[groupId]
-                if (stored != null && stored != keep && active.viewerMedia.contains(query, stored)) return@withLock
-                beginQueryAction(SelectionSpec.queryAll(query, listOf(keep)), MediaAction.Trash(true))
+            if (!cleanupGate.runIfIdle(action)) {
+                cleanupKeepRevision.value++
+                mutableCleanupChanged.tryEmit(Unit)
             }
         }
     }
 
-    fun trashCleanupSection(section: CleanupSection) {
-        val repository = runtime.value?.database?.let(::CleanupRepository) ?: return
-        beginQueryAction(SelectionSpec.queryAll(cleanupSectionQuery(repository, section)), MediaAction.Trash(true))
+    fun setCleanupKeep(groupId: String, key: MediaKey) = runCleanupAction {
+        val active = runtime.value ?: return@runCleanupAction false
+        val group = cleanupGroups[groupId] ?: return@runCleanupAction false
+        val repository = CleanupRepository(active.database)
+        if (!active.viewerMedia.contains(repository.exactDuplicateGroupQuery(group), key)) return@runCleanupAction false
+        repository.setKeepChoice(groupId, key)
+        cleanupKeepRevision.value++
+        true
+    }
+
+    fun trashDuplicateCopies(groupId: String, keep: MediaKey) = runCleanupAction {
+        val active = runtime.value ?: return@runCleanupAction false
+        val group = cleanupGroups[groupId] ?: return@runCleanupAction false
+        val repository = CleanupRepository(active.database)
+        val query = repository.exactDuplicateGroupQuery(group)
+        if (group.recommendedKeep != keep || !active.viewerMedia.contains(query, keep)) return@runCleanupAction false
+        val stored = repository.keepChoices()[groupId]
+        if (stored != null && stored != keep && active.viewerMedia.contains(query, stored)) return@runCleanupAction false
+        stageQueryAction(SelectionSpec.queryAll(query, listOf(keep)), MediaAction.Trash(true))
+    }
+
+    fun trashCleanupSection(section: CleanupSection) = runCleanupAction {
+        val repository = runtime.value?.database?.let(::CleanupRepository) ?: return@runCleanupAction false
+        stageQueryAction(SelectionSpec.queryAll(cleanupSectionQuery(repository, section)), MediaAction.Trash(true))
     }
 
     private fun cleanupSectionQuery(repository: CleanupRepository, section: CleanupSection) = when (section) {
@@ -7906,9 +7913,10 @@ class GalleryViewModel @Inject constructor(
     /** A denied confirmation belongs to the surface that asked for it; leaving drops its retry. */
     fun dismissCancelledSystemAction() {
         val state = mutableSystemAction.value ?: return
-        val failedRestore = state.progress.action == MediaAction.Trash(false) &&
+        val failedRequest = (state.progress.action == MediaAction.Trash(false) ||
+            bulkCursor?.selection?.querySnapshot?.scope is MediaQuery.Scope.ExactDuplicateGroup) &&
             state.phase is com.librestatic.lightforge.core.mediastore.MediaActionPhase.RequestFailed
-        if (!failedRestore && state.phase !is com.librestatic.lightforge.core.mediastore.MediaActionPhase.Cancelled) return
+        if (!failedRequest && state.phase !is com.librestatic.lightforge.core.mediastore.MediaActionPhase.Cancelled) return
         if (pendingPathMove != null) viewModelScope.launch { finishPathMove() }
         finishActionCursors()
         currentSystemCoordinator = null
@@ -8429,15 +8437,17 @@ class GalleryViewModel @Inject constructor(
     }
 
     private fun beginQueryAction(selection: SelectionSpec.QueryAll, action: MediaAction) {
-        viewModelScope.launch {
-            val source = runtime.value?.selectionTargets ?: return@launch
-            val total = (source.count(selection.querySnapshot) - selection.exclusions.size).coerceAtLeast(0)
-            if (total == 0L) return@launch
-            val coordinator = coordinator(MediaActionReducer.start(action, total))
-            currentSystemCoordinator = coordinator
-            bulkCursor = BulkCursor(selection, action, null).also { savedStateHandle[BulkStateKey] = it }
-            stageNextBulkChunk()
-        }
+        viewModelScope.launch { stageQueryAction(selection, action) }
+    }
+
+    private suspend fun stageQueryAction(selection: SelectionSpec.QueryAll, action: MediaAction): Boolean {
+        val source = runtime.value?.selectionTargets ?: return false
+        val total = source.count(selection.querySnapshot) - selection.exclusions.size
+        if (total <= 0L) return false
+        currentSystemCoordinator = coordinator(MediaActionReducer.start(action, total))
+        bulkCursor = BulkCursor(selection, action, null).also { savedStateHandle[BulkStateKey] = it }
+        stageNextBulkChunk()
+        return true
     }
 
     private suspend fun beginFavoriteImport(targets: List<MediaActionTarget>) =
