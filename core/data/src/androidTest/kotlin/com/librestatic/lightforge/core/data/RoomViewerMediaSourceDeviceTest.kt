@@ -91,6 +91,29 @@ class RoomViewerMediaSourceDeviceTest {
         assertEquals(listOf(4L, 3L, 1L), window.items.map { it.key.mediaStoreId })
     }
 
+    @Test fun albumAllWalksEveryWindowInViewerOrderAndFirstMediaStartsIt() = runBlocking {
+        database.libraryDao().upsertMedia((1L..410L).map(::media) + media(999).copy(bucketId = 99))
+        val selection = RoomSelectionTargetSource(database)
+        val base = MediaQuery(
+            scope = MediaQuery.Scope.PhysicalAlbum("external_primary", 10),
+            kindFilter = MediaQuery.KindFilter.Images,
+        )
+        val cases = listOf(
+            MediaQuery.Sort.NewestFirst to (410L downTo 1L).toList(),
+            MediaQuery.Sort.OldestFirst to (1L..410L).toList(),
+        )
+        for ((sort, expected) in cases) {
+            val query = base.copy(sort = sort)
+            val all = source.all(query, timeline(205))
+
+            assertEquals(expected, all.map { it.key.mediaStoreId })
+            assertEquals(expected.size, all.map { it.key }.toSet().size)
+            val first = requireNotNull(selection.firstMedia(query))
+            assertEquals(MediaKey("external_primary", expected.first()), first.key)
+            assertEquals(expected.take(207), source.all(query, first, maxItems = 207).map { it.key.mediaStoreId })
+        }
+    }
+
     private fun timeline(id: Long) = TimelineMedia(
         MediaKey("external_primary", id), MediaKind.Image, 1, id, 1, 1, 0,
     )
