@@ -42,6 +42,15 @@ interface SearchResultCursor : Closeable {
     suspend fun nextPage(): MediaSearchPage
 }
 
+/** Each cursor read stays bounded. Yield between empty filtered batches so a new query cancels promptly. */
+suspend fun SearchResultCursor.nextVisiblePage(): MediaSearchPage {
+    while (true) {
+        val page = nextPage()
+        if (page.isTerminal || page.hits.isNotEmpty()) return page
+        kotlinx.coroutines.yield()
+    }
+}
+
 class MediaSearchCursor internal constructor(
     private val session: AppSearchSession,
     private val results: SearchResults,

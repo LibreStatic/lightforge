@@ -194,8 +194,7 @@ fun SearchContent(
             onExpandedChange = {},
             onSearch = {
                 if (it.isNotBlank()) {
-                    if (it == fieldQuery && fieldQuery != query) (onSuggestionSearch ?: onPresetSearch)(query)
-                    else onSearch(it)
+                    onSearch(if (it == fieldQuery) query else it)
                     focusManager.clearFocus()
                 }
             },
@@ -261,7 +260,7 @@ fun SearchContent(
             R.string.search_videos to onPresetSearch,
             R.string.search_documents to onPresetSearch,
             R.string.search_local_analysis to { _ -> showDetectedContent = true },
-        ).filterNot { (res, _) -> presetDuplicatesType(res, suggestedTypes) }
+        ).filterNot { (res, _) -> query.isBlank() && presetDuplicatesType(res, suggestedTypes) }
         val presetChip: @Composable (Pair<Int, (String) -> Unit>) -> Unit = { (res, action) ->
             val label = stringResource(res)
             AssistChip(onClick = { action(label) }, label = { Text(label) })
@@ -581,7 +580,7 @@ private fun SearchDiscovery(
         verticalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 10.dp),
     ) {
         if (recentSearches.isNotEmpty()) {
-            item { RecentSearches(recentSearches, onRecentSearch, onRemoveRecent, onClearRecents) }
+            item { RecentSearches(recentSearches, onRecentSearch, onRemoveRecent, onClearRecents, suggestions = suggestions) }
         }
         if (wide) {
             // Width is plentiful: two tonal cards per row instead of stacked scrolling rows.

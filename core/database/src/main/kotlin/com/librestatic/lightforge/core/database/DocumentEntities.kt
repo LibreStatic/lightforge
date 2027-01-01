@@ -76,6 +76,9 @@ interface DocumentDao {
     @Query("SELECT COUNT(*) " + DocumentFrom + DocumentEligible)
     fun count(): kotlinx.coroutines.flow.Flow<Long>
 
+    @Query("SELECT COUNT(*) " + DocumentFrom + DocumentEligible + " AND a.mediaStoreId IS NULL")
+    fun visibleSuggestionCount(): kotlinx.coroutines.flow.Flow<Long>
+
     @Query(DocumentProjection + DocumentFrom + " AND m.volumeName=:volume AND m.mediaStoreId=:id")
     fun observe(volume: String, id: Long): kotlinx.coroutines.flow.Flow<DocumentRow?>
 

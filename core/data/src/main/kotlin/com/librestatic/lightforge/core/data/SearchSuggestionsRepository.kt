@@ -45,7 +45,7 @@ class SearchSuggestionsRepository(database: GalleryDatabase) {
         combine(
             library.observeHighlightInvalidation(),
             places.observeInputs(),
-            documents.count(),
+            documents.visibleSuggestionCount(),
             people,
             includePlaces,
         ) { _, _, _, namedPeople, withPlaces -> namedPeople to withPlaces }
@@ -81,7 +81,7 @@ class SearchSuggestionsRepository(database: GalleryDatabase) {
                     videos = counts.videos,
                     camera = counts.camera,
                     raw = raw,
-                    documents = documents.count().first(),
+                    documents = documents.visibleSuggestionCount().first(),
                 ),
             ),
         )

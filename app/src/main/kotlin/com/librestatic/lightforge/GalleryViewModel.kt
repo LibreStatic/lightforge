@@ -100,7 +100,7 @@ import com.librestatic.lightforge.core.ml.UserHardwareLease
 import com.librestatic.lightforge.core.ml.UserHardwareWorkload
 import com.librestatic.lightforge.core.ml.UserHardwareWorkloadGate
 import com.librestatic.lightforge.core.search.AppSearchMediaSearchRepository
-import com.librestatic.lightforge.core.search.MediaSearchCursor
+import com.librestatic.lightforge.core.search.nextVisiblePage
 import com.librestatic.lightforge.core.search.MediaSearchHit
 import com.librestatic.lightforge.core.search.SearchConcept
 import com.librestatic.lightforge.core.search.SearchRankingDebug
@@ -2266,7 +2266,7 @@ class GalleryViewModel @Inject constructor(
                     return@launch
                 }
                 searchCursor = cursor
-                val page = cursor.nextPage()
+                val page = cursor.nextVisiblePage()
                 // Filter-only queries such as "favorites" have no text to embed; semantic hits
                 // would add unrelated photos to an exact filter.
                 var semanticUnavailable = false
@@ -2468,7 +2468,7 @@ class GalleryViewModel @Inject constructor(
         val raw = mutableSearch.value.query.trim()
         mutableSearch.value = mutableSearch.value.copy(loading = true)
         searchJob = viewModelScope.launch {
-            runCatching { cursor.nextPage() }.onSuccess { page ->
+            runCatching { cursor.nextVisiblePage() }.onSuccess { page ->
                 if (isCurrentSearch(generation, raw) && searchCursor === cursor) {
                     mutableSearch.value = mutableSearch.value.copy(
                         hits = (mutableSearch.value.hits + page.hits).distinctBy { hit ->
@@ -4207,7 +4207,7 @@ class GalleryViewModel @Inject constructor(
                 var anchorIndex = hits.indexOfFirst { it.key == media.key }
                 if (anchorIndex >= hits.size - ViewerWindowRefreshThreshold && !mutableSearch.value.terminal) {
                     val cursor = searchCursor
-                    if (cursor != null) runCatching { cursor.nextPage() }.onSuccess { page ->
+                    if (cursor != null) runCatching { cursor.nextVisiblePage() }.onSuccess { page ->
                         hits = (hits + page.hits).distinctBy { "${it.key.volumeName}:${it.key.mediaStoreId}" }
                         mutableSearch.value = mutableSearch.value.copy(
                             hits = hits,

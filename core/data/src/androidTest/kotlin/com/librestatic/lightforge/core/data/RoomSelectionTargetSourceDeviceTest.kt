@@ -176,6 +176,7 @@ class RoomSelectionTargetSourceDeviceTest {
             displayName = "selfie.dng", mimeType = "image/x-adobe-dng", bucketDisplayName = "Selfies",
         )
         dao.upsertMedia(listOf(photo, media(volume, 2, MediaKind.Video)))
+        database.documentDao().put(com.librestatic.lightforge.core.database.DocumentAnnotationEntity(volume, 1, "Note", 1))
         val ids = listOf(1L, 2L)
         val suggestions = SearchSuggestionsRepository(database).suggestions(
             kotlinx.coroutines.flow.flowOf(emptyList()), kotlinx.coroutines.flow.flowOf(false),
@@ -184,7 +185,7 @@ class RoomSelectionTargetSourceDeviceTest {
         val job = launch { suggestions.collect { result -> changes.send(result.types.map { it.kind.name }.toSet()) } }
         try {
             withTimeout(15_000) {
-                assertEquals(setOf("Raw", "Selfies", "Camera", "Videos"), changes.receive())
+                assertEquals(setOf("Raw", "Selfies", "Camera", "Videos", "Documents"), changes.receive())
                 assertEquals(listOf(1L), database.rawMediaIds(volume, ids))
                 assertEquals(listOf(1L), dao.idsInSelfieFolders(volume, ids))
                 dao.upsertArchived(com.librestatic.lightforge.core.database.ArchivedMediaEntity(volume, 1, 1))
