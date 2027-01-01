@@ -32,6 +32,7 @@ internal fun surfaceOwnsTopBar(route: SurfaceRoute): Boolean = when (route) {
     SurfaceRoute.Collage,
     SurfaceRoute.MemoryControls,
     SurfaceRoute.MemoriesBrowser,
+    SurfaceRoute.AllAlbums,
     SurfaceRoute.PdfStudio,
     -> true
     else -> false

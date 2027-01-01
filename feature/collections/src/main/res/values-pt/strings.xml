@@ -84,4 +84,10 @@
     <string name="updates_action_photos">Ver fotos</string>
     <string name="updates_action_review">Revisar</string>
     <string name="updates_action_settings">Abrir definições</string>
+    <string name="collections_see_all">Ver tudo</string>
+    <string name="collections_see_all_for">Ver tudo, %1$s</string>
+    <string name="collections_pets">Animais de estimação</string>
+    <string name="collections_albums_all_empty_body">Os álbuns que você criar aparecerão aqui.</string>
+    <string name="collections_albums_all_title">Álbuns</string>
+    <string name="collections_albums_all_back">Coleções</string>
 </resources>

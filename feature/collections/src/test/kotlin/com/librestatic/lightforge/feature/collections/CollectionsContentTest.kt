@@ -3,9 +3,21 @@ package com.librestatic.lightforge.feature.collections
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.data.DocumentCategory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CollectionsContentTest {
+    @Test
+    fun petsShareARowOnlyWhenAdjacentInTheVisibleOrder() {
+        val split = listOf("dogs", "memories", "cats")
+        assertEquals(listOf("dogs"), petRowAt(split, 0))
+        assertEquals(listOf("cats"), petRowAt(split, 2))
+        val adjacent = listOf("cats", "dogs")
+        assertEquals(adjacent, petRowAt(adjacent, 0))
+        assertEquals(emptyList<String>(), petRowAt(adjacent, 1))
+    }
+
     @Test
     fun tileColumnsFollowWidthWithATwoColumnFloor() {
         assertEquals(2, collectionGridColumns(200.dp))
@@ -14,6 +26,35 @@ class CollectionsContentTest {
         assertEquals(3, collectionGridColumns(496.dp))
         assertEquals(5, collectionGridColumns(840.dp))
         assertEquals(6, collectionGridColumns(1_600.dp))
+    }
+
+    @Test
+    fun previewCountNeverExceedsTheLimitOrTheTotal() {
+        assertEquals(0, sectionPreviewCount(total = 0, limit = 6))
+        assertEquals(3, sectionPreviewCount(total = 3, limit = 6))
+        assertEquals(6, sectionPreviewCount(total = 6, limit = 6))
+        assertEquals(6, sectionPreviewCount(total = 5_000, limit = 6))
+    }
+
+    @Test
+    fun hiddenBrowserLeavesEveryMemoryReachableInTheRow() {
+        assertEquals(8, sectionPreviewCount(total = 8, limit = 6, hasAction = false))
+    }
+
+    @Test
+    fun seeAllNeedsAnActionAndHiddenItems() {
+        assertFalse(sectionSeeAllVisible(total = 6, limit = 6, hasAction = true))
+        assertTrue(sectionSeeAllVisible(total = 7, limit = 6, hasAction = true))
+        assertFalse(sectionSeeAllVisible(total = 50, limit = 6, hasAction = false))
+        assertFalse(sectionSeeAllVisible(total = 0, limit = 6, hasAction = true))
+    }
+
+    @Test
+    fun previewTileLeavesAPeekOfTheNextTile() {
+        val width = collectionPreviewTileWidth(360.dp, columns = 2)
+        // Two tiles, their gaps and a partial third fit the width.
+        assertTrue(width * 2 + 16.dp < 360.dp && width * 3 + 24.dp > 360.dp)
+        assertEquals(240.dp, collectionPreviewTileWidth(2_000.dp, columns = 2))
     }
 
     @Test
