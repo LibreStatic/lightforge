@@ -142,4 +142,7 @@
     <string name="outer_display_failed">Impossible d’afficher sur l’écran externe</string>
     <string name="cleanup_review_copies">Modification impossible. Vérifiez les copies et réessayez.</string>
     <string name="cleanup_keep_failed">Impossible d’enregistrer votre choix. Touchez à nouveau la copie à conserver.</string>
+    <string name="video_frame_saved">Image enregistrée</string>
+    <string name="video_frame_save_failed">Impossible d\'enregistrer l\'image. Réessayez.</string>
+    <string name="video_frame_view">Afficher</string>
 </resources>

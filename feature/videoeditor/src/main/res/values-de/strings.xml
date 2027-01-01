@@ -250,4 +250,5 @@
     <string name="video_editor_hevc_8bit">HEVC · 8 Bit</string>
     <string name="video_editor_output_codec_set">Codec: %1$s, in den Ausgabeeinstellungen gewählt.</string>
     <string name="video_editor_dismiss_message">Meldung schließen</string>
+    <string name="video_editor_save_frame">Standbild speichern</string>
 </resources>

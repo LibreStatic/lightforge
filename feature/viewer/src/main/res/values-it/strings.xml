@@ -74,4 +74,5 @@
     <string name="slideshow_next">Avanti</string>
     <string name="slideshow_previous">Indietro</string>
     <string name="slideshow_empty">Non c’è nulla da mostrare in una presentazione qui.</string>
+    <string name="viewer_save_frame">Salva fotogramma</string>
 </resources>

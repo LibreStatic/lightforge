@@ -142,4 +142,7 @@
     <string name="outer_display_failed">No se pudo mostrar en la pantalla externa</string>
     <string name="cleanup_review_copies">No se pudo aplicar el cambio. Revisa las copias y vuelve a intentarlo.</string>
     <string name="cleanup_keep_failed">No se pudo guardar tu elección. Toca de nuevo la copia que quieres conservar.</string>
+    <string name="video_frame_saved">Fotograma guardado</string>
+    <string name="video_frame_save_failed">No se pudo guardar el fotograma. Volvé a intentarlo.</string>
+    <string name="video_frame_view">Ver</string>
 </resources>

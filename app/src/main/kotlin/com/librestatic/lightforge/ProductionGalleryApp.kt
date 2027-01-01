@@ -1532,6 +1532,7 @@ internal fun ProductionGalleryApp(
     LaunchedEffect(Unit) {
         viewModel.editorCopyNotice.collect { notice -> snackbarHostState.showSnackbar(notice) }
     }
+    VideoFrameSavedHost(viewModel, snackbarHostState, route == SurfaceRoute.VideoEditor) { route = SurfaceRoute.Viewer }
     LaunchedEffect(Unit) {
         viewModel.settingsNotice.collect { notice -> snackbarHostState.showSnackbar(notice) }
     }
@@ -2124,6 +2125,7 @@ internal fun ProductionGalleryApp(
                     DisposableEffect(controller) { onDispose { controller.close() } }
                     VideoEditorContent(
                         sessionId = session.id,
+                        onSaveFrame = viewModel::saveVideoEditorFrame,
                         state = session.content,
                         onPositionCheckpoint = { viewModel.checkpointVideoPosition(session.id, it) },
                         controller = controller,
@@ -3517,7 +3519,11 @@ internal fun ProductionGalleryApp(
         Scaffold(
             snackbarHost = {
                 if (!accessibleViewerWindow) {
-                    Box(Modifier.padding(bottom = floatingNavChrome + shellBottomOverlay)) { globalStatus() }
+                    // Full-bleed screens omit Scaffold insets, but the frame action must stay tappable.
+                    val statusInsets = if (surfaceIsFullBleed(scaffoldRoute)) {
+                        Modifier.windowInsetsPadding(shellInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    } else Modifier
+                    Box(statusInsets.padding(bottom = floatingNavChrome + shellBottomOverlay)) { globalStatus() }
                 }
             },
             contentWindowInsets = contentInsets,
@@ -5022,6 +5028,7 @@ private fun ViewerRoute(
             detailsState = viewerDetailsState,
             modifier = Modifier.fillMaxSize(),
             onSlideshow = onSlideshow.takeUnless { trashContext },
+            onSaveFrame = if (trashContext || media.isHiddenOverlay) null else { positionMs -> viewModel.saveVideoFrame(media, positionMs) },
             onShowOnOuterDisplay = sharedView.onShowOnOuterDisplay,
             onFaceToFace = sharedView.onFaceToFace,
             outerDisplayActive = sharedView.outerDisplayActive,

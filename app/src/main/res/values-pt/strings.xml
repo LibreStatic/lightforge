@@ -142,4 +142,7 @@
     <string name="outer_display_failed">Não foi possível mostrar na tela externa</string>
     <string name="cleanup_review_copies">Não foi possível aplicar a alteração. Confira as cópias e tente novamente.</string>
     <string name="cleanup_keep_failed">Não foi possível salvar sua escolha. Toque novamente na cópia que deseja manter.</string>
+    <string name="video_frame_saved">Quadro salvo</string>
+    <string name="video_frame_save_failed">Não foi possível salvar o quadro. Tente novamente.</string>
+    <string name="video_frame_view">Ver</string>
 </resources>

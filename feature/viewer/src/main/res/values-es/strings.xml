@@ -74,4 +74,5 @@
     <string name="slideshow_next">Siguiente</string>
     <string name="slideshow_previous">Anterior</string>
     <string name="slideshow_empty">No hay nada que mostrar en una presentación aquí.</string>
+    <string name="viewer_save_frame">Guardar fotograma</string>
 </resources>

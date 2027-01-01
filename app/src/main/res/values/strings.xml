@@ -162,4 +162,7 @@
     <string name="outer_display_failed">Couldn’t show on the outer screen</string>
     <string name="cleanup_review_copies">Could not apply this change. Review the copies and try again.</string>
     <string name="cleanup_keep_failed">Could not save your choice. Tap the copy you want to keep to try again.</string>
+    <string name="video_frame_saved">Frame saved</string>
+    <string name="video_frame_save_failed">Couldn\'t save the frame. Try again.</string>
+    <string name="video_frame_view">View</string>
 </resources>
