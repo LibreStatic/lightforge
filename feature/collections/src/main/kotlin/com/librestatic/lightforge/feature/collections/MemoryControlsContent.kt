@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import com.librestatic.lightforge.core.designsystem.GalleryIndeterminateProgressIndicator
 import com.librestatic.lightforge.core.designsystem.GalleryProgressSlot
+import com.librestatic.lightforge.core.designsystem.GalleryTopAppBar
 
 private enum class MemoryControlPage {
     Home,
@@ -218,15 +219,8 @@ fun MemoryControlsContent(
             modifier.testTag("memory-controls-screen").semantics { testTagsAsResourceId = true },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                TextButton(
-                    { back() },
-                    enabled = !busy,
-                    modifier = Modifier.testTag("memory-controls-back"),
-                ) {
-                    Text(stringResource(R.string.memory_controls_back))
-                }
-                Text(
+            GalleryTopAppBar(
+                title =
                     stringResource(
                         when (page) {
                             MemoryControlPage.Dates -> R.string.memory_controls_add_dates
@@ -236,13 +230,17 @@ fun MemoryControlsContent(
                             else -> R.string.memory_controls_title
                         }
                     ),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
-            }
+                onBack = { back() },
+                backEnabled = !busy,
+                backModifier = Modifier.testTag("memory-controls-back"),
+                navigationContentDescription = stringResource(R.string.memory_controls_back),
+            )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             LazyColumn(
                 Modifier.widthIn(max = 800.dp).fillMaxSize().testTag("memory-controls-list"),
                 state = listState,
