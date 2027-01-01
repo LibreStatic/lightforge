@@ -35,9 +35,9 @@ fun groupActivityEvents(
 }
 
 fun updatesActionFor(type: GalleryActivityType): UpdatesAction = when (type) {
-    GalleryActivityType.Archived, GalleryActivityType.Unarchived -> UpdatesAction.OpenArchive
+    GalleryActivityType.Archived -> UpdatesAction.OpenArchive
     GalleryActivityType.Trashed, GalleryActivityType.Deleted -> UpdatesAction.OpenTrash
-    GalleryActivityType.Restored, GalleryActivityType.Imported, GalleryActivityType.Exported -> UpdatesAction.OpenPhotos
+    GalleryActivityType.Unarchived, GalleryActivityType.Restored, GalleryActivityType.Imported, GalleryActivityType.Exported -> UpdatesAction.OpenPhotos
     GalleryActivityType.AnalysisCompleted -> UpdatesAction.OpenCleanup
     GalleryActivityType.AnalysisFailed -> UpdatesAction.OpenSettings
 }

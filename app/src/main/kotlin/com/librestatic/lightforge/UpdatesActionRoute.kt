@@ -14,6 +14,10 @@ internal fun updatesActionRoute(action: UpdatesAction): SurfaceRoute = when (act
     UpdatesAction.OpenPhotos -> SurfaceRoute.Root
 }
 
+/** Back returns to the event list only for a destination opened from that list. */
+internal fun updatesBackRoute(current: SurfaceRoute, openedFromUpdates: SurfaceRoute?): SurfaceRoute =
+    if (current == openedFromUpdates && current != SurfaceRoute.Root) SurfaceRoute.Updates else SurfaceRoute.Root
+
 /** Updates with its navigation wired; kept out of ProductionGalleryApp, whose method is near the JVM size limit. */
 @Composable
 internal fun UpdatesRoute(

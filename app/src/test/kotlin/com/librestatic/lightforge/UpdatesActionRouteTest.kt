@@ -9,7 +9,7 @@ import org.junit.Test
 class UpdatesActionRouteTest {
     private val eventActions = mapOf(
         GalleryActivityType.Archived to UpdatesAction.OpenArchive,
-        GalleryActivityType.Unarchived to UpdatesAction.OpenArchive,
+        GalleryActivityType.Unarchived to UpdatesAction.OpenPhotos,
         GalleryActivityType.Trashed to UpdatesAction.OpenTrash,
         GalleryActivityType.Deleted to UpdatesAction.OpenTrash,
         GalleryActivityType.Restored to UpdatesAction.OpenPhotos,
@@ -37,5 +37,15 @@ class UpdatesActionRouteTest {
     fun actionsMapToExpectedRoutes() {
         assertEquals(UpdatesAction.entries.toSet(), actionRoutes.keys)
         actionRoutes.forEach { (action, expected) -> assertEquals(action.name, expected, updatesActionRoute(action)) }
+    }
+
+    @Test
+    fun backReturnsToUpdatesOnlyForTheDestinationOpenedByAnEvent() {
+        for (route in actionRoutes.values.filterNot { it == SurfaceRoute.Root }) {
+            assertEquals(SurfaceRoute.Updates, updatesBackRoute(route, route))
+            assertEquals(SurfaceRoute.Root, updatesBackRoute(route, null))
+        }
+        assertEquals(SurfaceRoute.Root, updatesBackRoute(SurfaceRoute.Settings, SurfaceRoute.Trash))
+        assertEquals(SurfaceRoute.Root, updatesBackRoute(SurfaceRoute.Root, SurfaceRoute.Root))
     }
 }
