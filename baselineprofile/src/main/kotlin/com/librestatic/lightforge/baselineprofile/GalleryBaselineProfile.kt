@@ -111,6 +111,21 @@ class GalleryBaselineProfile {
         }
     }
 
+    /** Navigate from the indexed timeline to Collections on either the dock or the rail. */
+    @Test
+    fun productionCollections() = withProfileFixture("collections") { _, fixture ->
+        rule.collect(packageName = TargetPackage, includeInStartupProfile = false) {
+            killProcess()
+            startActivityAndWait { it.putExtra(ProductionTimelineExtra, true) }
+            awaitNode(device, fixtureCell(fixture), 90_000)
+            awaitNode(device, By.res(Pattern.compile("(nav|rail)-collections"))).click()
+            awaitNode(device, By.res("collections-shortcuts"))
+            device.waitForIdle(1_000)
+            device.pressBack()
+            awaitNode(device, fixtureCell(fixture))
+        }
+    }
+
     /** Viewer -> photo editor, every visible tab, one Adjust slider drag, then back out (discarding). */
     @Test
     fun productionPhotoEditor() = withProfileFixture("photo-editor") { context, fixture ->
