@@ -77,6 +77,8 @@ internal object SettingsSearchCatalog {
         SettingsSearchEntry(SettingsPage.Playback, R.string.settings_auto_pip, "pip picture in picture floating window ventana flotante image dans l'image fenêtre finestra janela flutuante Bild im Bild Fenster"),
         SettingsSearchEntry(SettingsPage.Playback, R.string.settings_max_brightness, "brightness screen brillo pantalla luminosité écran luminosità schermo brilho tela Helligkeit Bildschirm"),
         SettingsSearchEntry(SettingsPage.Playback, R.string.settings_slideshow_mirror, "slideshow second outer screen shared fold presentación segunda pantalla exterior diaporama écran presentazione schermo apresentação tela Diashow Bildschirm", R.string.settings_slideshow_mirror_summary),
+        SettingsSearchEntry(SettingsPage.Playback, R.string.settings_viewer_hdr_photos, "viewer visor visionneuse visualizzatore visualizador Betrachter hdr ultra hdr highlights brillo altas luces hautes lumières alte luci realces Helligkeit Lichter", R.string.settings_viewer_hdr_photos_summary),
+        SettingsSearchEntry(SettingsPage.Playback, R.string.settings_slideshow_hdr_photos, "slideshow presentación diaporama presentazione apresentação Diashow hdr ultra hdr highlights brillo altas luces hautes lumières alte luci realces Helligkeit Lichter", R.string.settings_slideshow_hdr_photos_summary),
 
         SettingsSearchEntry(SettingsPage.Gestures, R.string.settings_double_tap_zoom, "double tap zoom enlarge doble toque ampliar double appui agrandir doppio tocco ingrandire duplo toque doppelt tippen vergrößern"),
         SettingsSearchEntry(SettingsPage.Gestures, R.string.settings_pinch_zoom, "pinch zoom fingers pellizcar dedos pincer doigts pizzicare dita pinçar Finger"),
