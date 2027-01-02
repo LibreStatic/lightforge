@@ -410,7 +410,7 @@ private class ScrubberController(
         if (destination != null && plan != null) {
             val header = packedHeaderOf(destination.epochDay, loaded, plan)
             val timeline = index.value
-            if (header != null && timeline.days.getOrNull(timeline.bucketIndexOf(destination.epochDay)) != null) {
+            if (header != null && timeline.days.getOrNull(timeline.bucketIndexOf(destination.epochDay))?.epochDay == destination.epochDay) {
                 val current = destination.copy(fraction = timeline.fractionOf(destination.epochDay, destination.fraction))
                 plan.packedRestingPosition(header, current, gridState.firstVisibleItemIndex)?.let { return it }
             }
