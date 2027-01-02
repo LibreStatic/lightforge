@@ -321,6 +321,7 @@ fun VideoEditorContent(
     var comparingOriginal by remember(sessionId) { mutableStateOf(false) }
     // Crop editing shows the whole, unrotated frame so the rectangle maps 1:1 onto the source.
     var cropEditing by rememberSaveable(sessionId) { mutableStateOf(false) }
+    val advancedSlowMotion = rememberSaveable(sessionId, saver = AdvancedSlowMotionState.Saver) { AdvancedSlowMotionState() }
     val cropActive = cropEditing && VideoEditorTool.fromIndex(selectedTab) == VideoEditorTool.Transform
     val previewGeometry = if (cropActive) VideoGeometry() else state.geometry
     var annotationTool by rememberSaveable(sessionId, stateSaver = VideoAnnotationToolStateSaver) {
@@ -726,6 +727,7 @@ fun VideoEditorContent(
                     onTabChange = { selectedTab = it },
                     annotationTool = annotationTool,
                     onAnnotationToolChange = { annotationTool = it },
+                    advancedSlowMotion = advancedSlowMotion,
                     annotationActions = annotationActions,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -818,6 +820,7 @@ private fun VideoEditingPanel(
     annotationTool: VideoAnnotationToolState,
     onAnnotationToolChange: (VideoAnnotationToolState) -> Unit,
     annotationActions: VideoAnnotationActions,
+    advancedSlowMotion: AdvancedSlowMotionState,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -865,6 +868,7 @@ private fun VideoEditingPanel(
             selectedTab = selectedTab,
             annotationTool = annotationTool,
             onAnnotationToolChange = onAnnotationToolChange,
+            advancedSlowMotion = advancedSlowMotion,
             annotationActions = annotationActions,
             modifier = Modifier.weight(1f),
         )
@@ -1206,6 +1210,7 @@ private fun VideoControls(
     annotationTool: VideoAnnotationToolState,
     onAnnotationToolChange: (VideoAnnotationToolState) -> Unit,
     annotationActions: VideoAnnotationActions,
+    advancedSlowMotion: AdvancedSlowMotionState,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().padding(top = GallerySpacing.Xs)) {
@@ -1221,6 +1226,7 @@ private fun VideoControls(
                     onSelect = onSelectSlowMotionSegment,
                     onUpdate = onUpdateSlowMotionSegment,
                     onDelete = onDeleteSlowMotionSegment,
+                    advancedSlowMotion = advancedSlowMotion,
                     modifier = Modifier.fillMaxSize(),
                 )
                 VideoEditorTool.Audio -> AudioControls(state, onOriginalVolumeChange, Modifier.fillMaxSize())

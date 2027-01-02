@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -83,6 +84,7 @@ internal fun SpeedControls(
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
     onInterpolateSlowMotionChange: (Boolean) -> Unit = {},
+    advancedSlowMotion: AdvancedSlowMotionState = remember { AdvancedSlowMotionState() },
 ) {
     val selected = state.slowMotionSegments.firstOrNull { it.id == state.selectedSlowMotionSegmentId }
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -206,6 +208,7 @@ internal fun SpeedControls(
             resultText()
             AdvancedSlowMotionSection(
                 inUse = isAdvancedSlowMotionInUse(state),
+                state = advancedSlowMotion,
             ) {
                 interpolationToggle()
                 Text(stringResource(R.string.video_editor_slow_segments), style = MaterialTheme.typography.titleSmall)

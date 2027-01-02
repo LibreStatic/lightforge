@@ -13,9 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,8 +40,25 @@ internal fun isAdvancedSlowMotionInUse(state: VideoEditorContentState): Boolean 
         state.slowMotionMarkInMillis != null ||
         (state.interpolateSlowMotion && state.speed < 1f)
 
-internal fun isAdvancedSlowMotionExpanded(userChoice: Boolean?, openedByUse: Boolean, inUse: Boolean): Boolean =
-    userChoice ?: (openedByUse || inUse)
+/**
+ * Open or closed state of the section. The editor holds it for the whole session, so switching tools
+ * does not forget it. The section opens when its content comes into use and never closes by itself;
+ * once the person toggles it, their choice wins.
+ */
+@Stable
+internal class AdvancedSlowMotionState(userChoice: Boolean? = null, openedByUse: Boolean = false) {
+    var userChoice by mutableStateOf(userChoice)
+    var openedByUse by mutableStateOf(openedByUse)
+
+    fun isExpanded(inUse: Boolean): Boolean = userChoice ?: (openedByUse || inUse)
+
+    companion object {
+        val Saver: Saver<AdvancedSlowMotionState, Any> = listSaver(
+            save = { listOf(it.userChoice, it.openedByUse) },
+            restore = { AdvancedSlowMotionState(it[0], it[1] == true) },
+        )
+    }
+}
 
 internal const val ADVANCED_SLOW_MOTION_TOGGLE_TEST_TAG = "advanced-slow-motion-toggle"
 
@@ -47,22 +66,20 @@ internal const val ADVANCED_SLOW_MOTION_TOGGLE_TEST_TAG = "advanced-slow-motion-
 @Composable
 internal fun AdvancedSlowMotionSection(
     inUse: Boolean,
+    state: AdvancedSlowMotionState,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    // Opens when its content comes into use (also from shortcuts or undo/redo) and never closes by itself.
-    // Once the person toggles it, their choice wins.
-    var userChoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var openedByUse by rememberSaveable { mutableStateOf(inUse) }
-    SideEffect { if (inUse) openedByUse = true }
-    val expanded = isAdvancedSlowMotionExpanded(userChoice, openedByUse, inUse)
+    // Latches use that appears later too, from shortcuts or undo/redo.
+    SideEffect { if (inUse) state.openedByUse = true }
+    val expanded = state.isExpanded(inUse)
     val title = stringResource(R.string.video_editor_advanced_slow_motion)
     val stateLabel = stringResource(if (expanded) R.string.video_editor_section_expanded else R.string.video_editor_section_collapsed)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
         Row(
             Modifier.fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .toggleable(value = expanded, role = Role.Button, onValueChange = { userChoice = it })
+                .toggleable(value = expanded, role = Role.Button, onValueChange = { state.userChoice = it })
                 .semantics { stateDescription = stateLabel }
                 .testTag(ADVANCED_SLOW_MOTION_TOGGLE_TEST_TAG),
             verticalAlignment = Alignment.CenterVertically,
