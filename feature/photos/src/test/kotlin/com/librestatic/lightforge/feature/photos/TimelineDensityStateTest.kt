@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.photos
 
+import androidx.compose.runtime.saveable.SaverScope
 import com.librestatic.lightforge.core.preferences.MaxGridColumns
 import com.librestatic.lightforge.core.preferences.MinGridColumns
 import org.junit.Assert.assertEquals
@@ -156,5 +157,15 @@ class TimelineDensityStateTest {
         state.prepareColumnChange(columns = 5, index = 42, stableKey = "media:sd:42", packingKey = 2)
         assertEquals(42, state.anchorIndex)
         assertEquals(7, state.resolveRestoreIndex { if (it == "media:sd:42") 7 else null })
+    }
+
+    @Test fun aRecreatedStateFindsItsEntryByKeyNotByIndex() {
+        val state = TimelineDensityState(densityIndex = 0, anchorIndex = 0, anchorOffset = 0)
+        state.observeAnchor(index = 6, offset = 2, stableKey = "header:c")
+        val saved = with(TimelineDensityState.Saver) { SaverScope { true }.save(state) }!!
+
+        val restored = TimelineDensityState.Saver.restore(saved)!!
+
+        assertEquals(4, restored.resolveRestoreIndex { key -> 4.takeIf { key == "header:c" } })
     }
 }

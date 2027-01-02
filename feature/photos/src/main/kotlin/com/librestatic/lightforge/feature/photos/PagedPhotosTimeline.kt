@@ -179,7 +179,9 @@ fun AdaptivePagedPhotosTimeline(
         val cellWidth = (maxWidth - mediaGridLayout(maxWidth).startPadding * 2 -
             GalleryGridMetrics.Gap * (columns - 1)) / columns
         val packMinSlot = timelinePackMinSlot(cellWidth.value.coerceAtLeast(1f), GalleryGridMetrics.Gap.value)
-        val packs = widthDp >= TimelinePackMinWidthDp && columns >= TimelinePackMinColumns
+        // Without day counts nothing packs, so a resize must not count as a layout change.
+        val packs = groupCounts != null &&
+            widthDp >= TimelinePackMinWidthDp && columns >= TimelinePackMinColumns
         // How the window packs days, apart from the data: a change here moves items like a column change.
         val packingKey = if (packs) packMinSlot else 0
         val planner = remember(columns, groupCounts, packMinSlot, packs) {
@@ -965,7 +967,7 @@ private fun KeepLeadingRowAcrossPrepends(
 private const val FillerKey = "filler:"
 
 /** Key of the first real entry on screen; fillers and off-screen items are not anchors. */
-private fun LazyGridState.leadingEntryKey(): String? = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+internal fun LazyGridState.leadingEntryKey(): String? = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
     val first = firstVisibleItemIndex
     layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
         (item.key as? String)?.takeUnless {

@@ -173,8 +173,12 @@ class TimelineDensityState internal constructor(
         return true
     }
 
-    internal fun observeAnchor(index: Int, offset: Int) {
+    /** Key of the leading entry: an index only means something in the layout that produced it. */
+    private var leadingStableKey: String? = null
+
+    internal fun observeAnchor(index: Int, offset: Int, stableKey: String? = null) {
         if (anchorRestorePending) return
+        leadingStableKey = stableKey
         anchorIndex = index.coerceAtLeast(0)
         anchorOffset = offset.coerceAtLeast(0)
     }
@@ -210,9 +214,19 @@ class TimelineDensityState internal constructor(
         anchorStableKey?.let(resolveStableKey) ?: anchorIndex
 
     companion object {
-        val Saver = Saver<TimelineDensityState, List<Int>>(
-            save = { listOf(it.densityIndex, it.anchorIndex, it.anchorOffset) },
-            restore = { TimelineDensityState(it[0], it[1], it[2]) },
+        val Saver = Saver<TimelineDensityState, List<Any>>(
+            save = {
+                val key = if (it.anchorRestorePending) it.anchorStableKey else it.leadingStableKey
+                listOf(it.densityIndex, it.anchorIndex, it.anchorOffset, key.orEmpty())
+            },
+            restore = { saved ->
+                TimelineDensityState(saved[0] as Int, saved[1] as Int, saved[2] as Int).apply {
+                    val key = (saved[3] as String).ifEmpty { null } ?: return@apply
+                    anchorStableKey = key
+                    leadingStableKey = key
+                    anchorRestorePending = true
+                }
+            },
         )
     }
 }
@@ -256,7 +270,9 @@ internal fun PreserveTimelineAnchor(
     }
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
-            .collectLatest { (index, offset) -> densityState.observeAnchor(index, offset) }
+            .collectLatest { (index, offset) ->
+                densityState.observeAnchor(index, offset, gridState.leadingEntryKey())
+            }
     }
 }
 

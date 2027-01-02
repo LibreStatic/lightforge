@@ -204,7 +204,7 @@ private class ScrubberController(
     private var fingerPx = 0f
     private var loadedCache: LoadedDays? = null
     private var scrollJob: Job? = null
-    private var scrolledTo: Triple<Any, Int, Int>? = null
+    private var scrolledTo: List<Any?>? = null
     private var tilePx = 0f
     private var headerPx = 0f
     private var jumpJob: Job? = null
@@ -297,8 +297,10 @@ private class ScrubberController(
 
     private fun scrollTo(target: Int, offsetPx: Int) {
         val snapshot = entries.value.itemSnapshotList
-        if (scrolledTo == Triple(snapshot, target, offsetPx)) return
-        scrolledTo = Triple(snapshot, target, offsetPx)
+        // A repack can keep the target index while the rows around it move, so the planner counts too.
+        val placement = listOf(snapshot, planner.value, target, offsetPx)
+        if (scrolledTo == placement) return
+        scrolledTo = placement
         scrollJob?.cancel()
         scrollJob = scope.launch {
             gridState.scrollToItem(target, offsetPx)
