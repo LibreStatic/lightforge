@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.librestatic.lightforge.core.database.GalleryDatabaseFactory
+import com.librestatic.lightforge.core.database.MediaOcrEntity
 import com.librestatic.lightforge.core.ml.DetectedContentRepository
 import com.librestatic.lightforge.core.ml.LocalAnalysisFeature
+import com.librestatic.lightforge.core.ml.OcrMlEngine
 import com.librestatic.lightforge.core.model.MediaKey
 import com.librestatic.lightforge.feature.viewer.text.ViewerTextSource
 import kotlinx.coroutines.Dispatchers
@@ -26,9 +28,14 @@ internal fun rememberViewerTextSource(viewModel: GalleryViewModel): ViewerTextSo
     val context = LocalContext.current.applicationContext
     return remember(enabled) {
         if (!enabled) null else object : ViewerTextSource {
-            override fun persisted(key: MediaKey): Flow<String?> = flow {
-                emit(DetectedContentRepository(GalleryDatabaseFactory.open(context)).ocr(key)?.rawText)
+            override fun persisted(key: MediaKey, generationModified: Long): Flow<String?> = flow {
+                val row = DetectedContentRepository(GalleryDatabaseFactory.open(context)).ocr(key)
+                emit(currentOcrText(row, generationModified))
             }.flowOn(Dispatchers.IO)
         }
     }
 }
+
+/** The stored text only when it was read from this generation of the file by the current model. */
+internal fun currentOcrText(row: MediaOcrEntity?, generationModified: Long): String? =
+    row?.takeIf { it.generationModified == generationModified && it.modelVersion == OcrMlEngine.ModelVersion }?.rawText

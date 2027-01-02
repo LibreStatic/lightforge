@@ -10,7 +10,7 @@ private const val MaxDisplayChars = 14
 private const val MinDigitsInNumber = 8
 private const val MaxDigitsInPhone = 15
 
-private val UrlRegex = Regex("""(?:https?://|www\.)[^\s<>"']+""", RegexOption.IGNORE_CASE)
+private val UrlRegex = Regex("""(?:https?://|(?<![\p{L}\p{N}@._-])www\.)[^\s<>"']+""", RegexOption.IGNORE_CASE)
 private val EmailRegex = Regex("""[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+""")
 private val MoneyRegex = Regex(
     """[$€£¥]\h?\d+(?:[.,' ]\d{3})*(?:[.,]\d{1,2})?""" +

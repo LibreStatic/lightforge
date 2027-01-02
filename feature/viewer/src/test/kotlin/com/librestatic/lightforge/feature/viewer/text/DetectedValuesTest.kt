@@ -58,7 +58,9 @@ class DetectedValuesTest {
 
     @Test
     fun emailDomainIsNotAlsoAUrl() {
-        assertEquals(1, detectValues("ana@www.example.com").size)
+        assertEquals(listOf(DetectedValueKind.Email to "ana@www.example.com"), kinds("ana@www.example.com"))
+        assertEquals(listOf(DetectedValueKind.Email to "ana@mail.www.example.com"), kinds("ana@mail.www.example.com"))
+        assertEquals(listOf(DetectedValueKind.Url to "www.example.com/?to=ana@example.com"), kinds("www.example.com/?to=ana@example.com"))
     }
 
     @Test

@@ -84,9 +84,18 @@ internal fun textPanelPlan(width: Float, height: Float, aspect: Float?, density:
 }
 
 /** Where the photo sits for a [plan]; null for [TextPanelLayout.Compact], whose frame depends on the panel's measured height. */
-internal fun photoFrameFor(plan: TextPanelPlan, width: Float, height: Float, topInset: Float): Rect? = when (plan.layout) {
+internal fun photoFrameFor(
+    plan: TextPanelPlan,
+    width: Float,
+    height: Float,
+    topInset: Float,
+    rightToLeft: Boolean = false,
+): Rect? = when (plan.layout) {
     TextPanelLayout.Compact -> null
-    TextPanelLayout.Landscape, TextPanelLayout.Expanded -> Rect(0f, 0f, (width - plan.panelSize).coerceAtLeast(0f), height)
+    // The side panel sits at the end edge, which is the left one in right-to-left layouts.
+    TextPanelLayout.Landscape, TextPanelLayout.Expanded ->
+        if (rightToLeft) Rect(plan.panelSize.coerceAtMost(width), 0f, width, height)
+        else Rect(0f, 0f, (width - plan.panelSize).coerceAtLeast(0f), height)
     TextPanelLayout.Stacked -> Rect(0f, topInset, width, (height - plan.panelSize).coerceAtLeast(topInset))
 }
 

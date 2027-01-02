@@ -2124,7 +2124,7 @@ internal fun ProductionGalleryApp(
                         onSlideshow = { viewModel.slideshowSession.value = SlideshowSession(SlideshowSource.Viewer(media, viewerState.items)) },
                         onSearchText = { query ->
                             restoreViewerReturnDestination()
-                            viewModel.setSearchQuery(query)
+                            submitSearch(query)
                             rootTab = RootTab.Search
                             route = SurfaceRoute.Root
                         },

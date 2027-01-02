@@ -26,8 +26,11 @@ internal const val MinDetectedTextChars = 3
 
 /** Where the viewer gets the text the background index already recognized, provided by the app. */
 interface ViewerTextSource {
-    /** The raw recognized text stored for [key] (possibly blank once scanned), or null while the photo is not indexed. */
-    fun persisted(key: MediaKey): Flow<String?>
+    /**
+     * The raw recognized text stored for [key] (possibly blank once scanned), or null while the photo is not indexed
+     * or the stored text was read from another [generationModified] or by an older model.
+     */
+    fun persisted(key: MediaKey, generationModified: Long): Flow<String?>
 }
 
 /** Plain reading order text of [text]: words joined by spaces within a line, lines by newlines. */
@@ -76,12 +79,12 @@ internal fun rememberViewerDetectedText(
     val ready = photoState as? PhotoLoadState.Ready
     val drawable = ready?.drawable
     val originalStill = displaySourceKey == null
-    var text by remember(media.viewerId, drawable, source, displaySourceKey) { mutableStateOf<String?>(null) }
-    LaunchedEffect(media.viewerId, drawable, source, displaySourceKey, recognizer) {
+    var text by remember(media.viewerId, media.generationModified, drawable, source, displaySourceKey) { mutableStateOf<String?>(null) }
+    LaunchedEffect(media.viewerId, media.generationModified, drawable, source, displaySourceKey, recognizer) {
         if (source == null || ready == null || ready.isAnimated || media.kind != MediaKind.Image) return@LaunchedEffect
         val stored = if (originalStill) media.mediaKey?.let { key ->
             try {
-                source.persisted(key).first()
+                source.persisted(key, media.generationModified).first()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

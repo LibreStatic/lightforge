@@ -18,14 +18,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -61,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -97,6 +97,7 @@ import kotlin.math.roundToInt
 private const val CopiedNoticeMillis = 2_000L
 private const val CopiedValueMillis = 1_500L
 private val BlockOutset = 4.dp
+private val ValuesMaxHeight = 144.dp
 private val BackButtonSpace = 56.dp
 
 /**
@@ -364,7 +365,7 @@ private fun TextInPhotoBody(
             blocks = blocks,
             state = state,
             frame = {
-                val whole = photoFrameFor(plan, full.width, full.height, topInset)
+                val whole = photoFrameFor(plan, full.width, full.height, topInset, rightToLeft)
                     ?: compactPhotoFrame(
                         full.width,
                         full.height,
@@ -407,7 +408,14 @@ private fun ColumnScope.FullPanelContent(
     // Under the photo the text needs the height, so the values stay on one row that scrolls sideways.
     // While something is picked the pick bar takes the values' place there, as in the compact panel.
     Reveal(values.isNotEmpty() && !(scrollValues && state.selected.isNotEmpty())) {
-        ValuesStrip(values, state, actions, scrolling = scrollValues, maxLines = 2)
+        if (scrollValues) {
+            ValuesStrip(values, state, actions, scrolling = true)
+        } else {
+            // Room for two rows of chips; the rest scroll into view, so the text keeps most of the panel.
+            Box(Modifier.heightIn(max = ValuesMaxHeight).verticalScroll(rememberScrollState())) {
+                ValuesStrip(values, state, actions, scrolling = false)
+            }
+        }
     }
     Reveal(state.selected.isNotEmpty()) { SelectionBar(state) }
     Box(Modifier.weight(1f).padding(top = 12.dp)) { ReadingList(blocks, state, Modifier.fillMaxSize()) }
@@ -493,11 +501,12 @@ private fun CompactPanelLayout(
             { Box { actionBar() } },
         ),
     ) { measurables, constraints ->
-        val padStart = 16.dp.toPx() + insets.calculateStartPadding(layoutDirection).toPx()
-        val padEnd = 16.dp.toPx() + insets.calculateEndPadding(layoutDirection).toPx()
+        // Children are placed at absolute coordinates, so the sides are left and right rather than start and end.
+        val padLeft = 16.dp.toPx() + insets.calculateLeftPadding(layoutDirection).toPx()
+        val padRight = 16.dp.toPx() + insets.calculateRightPadding(layoutDirection).toPx()
         val padTop = 12.dp.toPx()
         val padBottom = 12.dp.toPx() + insets.calculateBottomPadding().toPx()
-        val innerWidth = (constraints.maxWidth - padStart - padEnd).roundToInt().coerceAtLeast(0)
+        val innerWidth = (constraints.maxWidth - padLeft - padRight).roundToInt().coerceAtLeast(0)
         val loose = Constraints(maxWidth = innerWidth)
         val headerPlaceable = measurables[0].first().measure(loose)
         val stripPlaceable = measurables[1].first().measure(loose)
@@ -516,7 +525,7 @@ private fun CompactPanelLayout(
         onCollapsed(metrics.collapsed)
         val total = metrics.panel.roundToInt().coerceIn(0, constraints.maxHeight)
         val listPlaceable = measurables[2].first().measure(Constraints.fixed(innerWidth, metrics.list.roundToInt().coerceAtLeast(0)))
-        val x = padStart.roundToInt()
+        val x = padLeft.roundToInt()
         layout(constraints.maxWidth, total) {
             var y = padTop.roundToInt()
             headerPlaceable.place(x, y)
@@ -596,7 +605,8 @@ private fun PhotoWithBlocks(photo: ImageBitmap, blocks: List<TextBlock>, state: 
         )
         val outset = with(density) { BlockOutset.toPx() }
         // The outlines fade in as the photo settles, so they never swim over a half-sized photo.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() }) {
+        // The boxes are positions on the photo, which does not mirror in right-to-left layouts.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() }, contentAlignment = AbsoluteAlignment.TopLeft) {
             blocks.forEach { block ->
                 val box = block.box ?: return@forEach
                 val left = rect.left + box.left * rect.width - outset
@@ -608,7 +618,7 @@ private fun PhotoWithBlocks(photo: ImageBitmap, blocks: List<TextBlock>, state: 
                     selected = block.id in state.selected,
                     onToggle = { state.toggle(block.id) },
                     modifier = Modifier
-                        .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+                        .absoluteOffset { IntOffset(left.roundToInt(), top.roundToInt()) }
                         .size(with(density) { width.toDp() }, with(density) { height.toDp() }),
                 )
             }

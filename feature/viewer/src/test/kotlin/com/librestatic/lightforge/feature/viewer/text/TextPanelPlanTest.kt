@@ -177,4 +177,17 @@ class TextPanelPlanTest {
         assertEquals(frame, photoFrameClearOfBack(frame, 0.4f, 400f, 56f, 80f, rightToLeft = true))
         assertEquals(frame, photoFrameClearOfBack(frame, null, 400f, 56f, 80f))
     }
+
+    @Test
+    fun sidePanelLayoutsKeepThePhotoOnTheOtherSideInRightToLeft() {
+        listOf(TextPanelLayout.Landscape, TextPanelLayout.Expanded).forEach { layout ->
+            val plan = TextPanelPlan(layout, 400f)
+            val leftToRight = photoFrameFor(plan, 1000f, 600f, 24f)!!
+            val rightToLeft = photoFrameFor(plan, 1000f, 600f, 24f, rightToLeft = true)!!
+            assertEquals(0f, leftToRight.left, 0.01f)
+            assertEquals(600f, leftToRight.right, 0.01f)
+            assertEquals(400f, rightToLeft.left, 0.01f)
+            assertEquals(1000f, rightToLeft.right, 0.01f)
+        }
+    }
 }

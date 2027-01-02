@@ -170,7 +170,7 @@ internal fun StripContent(strip: Strip, values: List<DetectedValue>, state: Pane
 /** The values with a plain label saying what a tap does. In a narrow panel they scroll sideways, otherwise they wrap. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ValuesStrip(values: List<DetectedValue>, state: PanelState, actions: PanelActions, scrolling: Boolean, maxLines: Int = Int.MAX_VALUE) {
+internal fun ValuesStrip(values: List<DetectedValue>, state: PanelState, actions: PanelActions, scrolling: Boolean) {
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().testTag("viewerTextValues"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             stringResource(R.string.viewer_detected_text_values_label),
@@ -182,7 +182,7 @@ internal fun ValuesStrip(values: List<DetectedValue>, state: PanelState, actions
                 values.forEachIndexed { index, value -> ValueChip(value, index, state, actions) }
             }
         } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxLines = maxLines) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 values.forEachIndexed { index, value -> ValueChip(value, index, state, actions) }
             }
         }
