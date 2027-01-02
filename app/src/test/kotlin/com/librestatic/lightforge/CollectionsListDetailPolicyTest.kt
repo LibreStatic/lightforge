@@ -3,6 +3,9 @@ package com.librestatic.lightforge
 import androidx.compose.ui.unit.dp
 import com.librestatic.lightforge.core.designsystem.GalleryNavigationType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CollectionsListDetailPolicyTest {
@@ -88,6 +91,13 @@ class CollectionsListDetailPolicyTest {
         assertEquals(null, collectionsListDetailNarrowMove(true, false, SurfaceRoute.Album, RootTab.Collections, true, SurfaceRoute.Root))
         assertEquals(null, collectionsListDetailNarrowMove(true, true, SurfaceRoute.Root, RootTab.Collections, true, SurfaceRoute.Root))
         assertEquals(null, collectionsListDetailNarrowMove(null, false, SurfaceRoute.Root, RootTab.Collections, true, SurfaceRoute.Root))
+    }
+
+    @Test
+    fun `an album opened from Free up space never moves into a pane`() {
+        assertNull(collectionsListDetailWidenMove(false, true, SurfaceRoute.Album, true, SurfaceRoute.Cleanup, false))
+        assertFalse(hostsAlbumPane(SurfaceRoute.Cleanup))
+        assertTrue(hostsAlbumPane(SurfaceRoute.Root))
     }
 
     @Test

@@ -62,4 +62,21 @@
     <string name="cleanup_copy_in_folder">Copia in %1$s, tocca per mantenerla</string>
     <string name="cleanup_folder_unknown">Cartella sconosciuta</string>
     <string name="cleanup_open_copy">Apri copia in %1$s</string>
+    <string name="cleanup_storage_title">Spazio occupato dalla tua libreria</string>
+    <string name="cleanup_storage_device">%1$s usati su %2$s su questo dispositivo</string>
+    <string name="cleanup_storage_photos">Foto</string>
+    <string name="cleanup_storage_videos">Video</string>
+    <string name="cleanup_storage_screenshots">Screenshot</string>
+    <string name="cleanup_storage_raw">RAW</string>
+    <string name="cleanup_storage_documents">Documenti</string>
+    <string name="cleanup_storage_trash">Cestino</string>
+    <string name="cleanup_storage_percent">%1$d%%</string>
+    <string name="cleanup_storage_percent_under_one" formatted="false">&lt;1%</string>
+    <string name="cleanup_storage_bar_description">Spazio della libreria per tipo: %1$s</string>
+    <string name="cleanup_storage_folders">Cartelle più grandi</string>
+    <string name="cleanup_storage_open_folder">Apri cartella</string>
+    <plurals name="cleanup_storage_folder_summary">
+        <item quantity="one">%1$d elemento · %2$s</item>
+        <item quantity="other">%1$d elementi · %2$s</item>
+    </plurals>
 </resources>

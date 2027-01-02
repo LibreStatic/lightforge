@@ -85,6 +85,9 @@ internal fun collectionsListDetailNarrowMove(
         CollectionsListDetailMove(SurfaceRoute.Album, null, returnRoute)
     } else null
 
+/** False when the album was opened from Free up space, which has no pane to keep it in: it stays full width. */
+internal fun hostsAlbumPane(albumReturnRoute: SurfaceRoute): Boolean = albumReturnRoute != SurfaceRoute.Cleanup
+
 /**
  * Widening into list-detail while the single-pane Album route is open moves to the surface the album
  * was opened from, keeping it in the pane. Skipped while a media selection is active.
@@ -97,7 +100,9 @@ internal fun collectionsListDetailWidenMove(
     albumReturnRoute: SurfaceRoute,
     selectionActive: Boolean,
 ): CollectionsListDetailMove? =
-    if (wasListDetail == false && listDetail && route == SurfaceRoute.Album && albumSelected && !selectionActive) {
+    if (wasListDetail == false && listDetail && route == SurfaceRoute.Album && albumSelected && !selectionActive &&
+        hostsAlbumPane(albumReturnRoute)
+    ) {
         CollectionsListDetailMove(albumReturnRoute, RootTab.Collections.takeIf { albumReturnRoute == SurfaceRoute.Root }, albumReturnRoute)
     } else null
 

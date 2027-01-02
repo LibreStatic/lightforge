@@ -70,6 +70,13 @@ fun cleanupFolderLabel(relativePath: String?, bucketDisplayName: String?): Strin
     relativePath?.trim('/')?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         ?: bucketDisplayName?.takeIf { it.isNotBlank() }
 
+/**
+ * The folder that holds [relativePath], shown under the name so two folders called the same
+ * (Pictures/Lightforge and Movies/Lightforge) can be told apart; null for a top-level folder.
+ */
+fun cleanupFolderParent(relativePath: String?): String? =
+    relativePath?.trim('/')?.takeIf { '/' in it }?.substringBeforeLast('/')?.takeIf { it.isNotBlank() }
+
 data class CleanupUiState(
     val loading: Boolean = true,
     val analysisEnabled: Boolean = false,
@@ -85,6 +92,7 @@ data class CleanupUiState(
     val blurry: List<MediaKey> = emptyList(),
     val blurryCount: Long = 0,
     val blurryBytes: Long = 0,
+    val storage: StorageBreakdownUi = StorageBreakdownUi(),
 )
 
 /** Sections that move every listed item to the trash in one select-all action. */
@@ -124,6 +132,7 @@ fun CleanupContent(
     onTrashDuplicateCopies: (groupId: String, keep: MediaKey) -> Unit,
     onTrashSection: (CleanupSection) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFolder: (StorageFolderUi) -> Unit = {},
 ) {
     val context = LocalContext.current
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
@@ -174,6 +183,9 @@ fun CleanupContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { GalleryProgressSlot(state.loading) }
+            if (state.storage.segments.isNotEmpty()) item(key = "storage") {
+                StorageUsageCard(state.storage, ::size, onOpenFolder)
+            }
             if (!state.analysisEnabled) item {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,

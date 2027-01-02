@@ -691,6 +691,18 @@ interface LibraryDao {
         maximumBlurScore: Float,
     ): Flow<CleanupSummaryRow>
 
+    @Query(StorageBreakdownSql)
+    fun storageBreakdown(): Flow<List<StorageCategoryRow>>
+
+    @Query(
+        """SELECT volumeName, relativePath, MAX(bucketId) AS bucketId, MAX(bucketDisplayName) AS displayName,
+            COUNT(*) AS itemCount, SUM(sizeBytes) AS totalBytes
+        FROM media_items WHERE isAccessible=1 AND isTrashed=0
+        GROUP BY volumeName, relativePath, CASE WHEN relativePath IS NULL THEN bucketId END
+        ORDER BY totalBytes DESC, volumeName, relativePath LIMIT :limit""",
+    )
+    fun biggestFolders(limit: Int): Flow<List<StorageFolderRow>>
+
     @Query("SELECT * FROM cleanup_keep_choices")
     suspend fun cleanupKeepChoices(): List<CleanupKeepChoiceEntity>
 
