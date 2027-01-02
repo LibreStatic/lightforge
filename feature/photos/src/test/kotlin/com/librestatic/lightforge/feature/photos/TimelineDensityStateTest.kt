@@ -148,4 +148,13 @@ class TimelineDensityStateTest {
         assertEquals(42, state.anchorIndex)
         assertEquals(37, state.resolveRestoreIndex { key -> if (key == "media:sd:42") 37 else null })
     }
+
+    @Test
+    fun aPackingChangeAtTheSameColumnCountRestoresTheLeadingEntry() {
+        val state = TimelineDensityState(densityIndex = 0, anchorIndex = 0, anchorOffset = 0)
+        state.prepareColumnChange(columns = 5, index = 0, stableKey = null, packingKey = 0)
+        state.prepareColumnChange(columns = 5, index = 42, stableKey = "media:sd:42", packingKey = 2)
+        assertEquals(42, state.anchorIndex)
+        assertEquals(7, state.resolveRestoreIndex { if (it == "media:sd:42") 7 else null })
+    }
 }

@@ -179,14 +179,18 @@ fun AdaptivePagedPhotosTimeline(
         val cellWidth = (maxWidth - mediaGridLayout(maxWidth).startPadding * 2 -
             GalleryGridMetrics.Gap * (columns - 1)) / columns
         val packMinSlot = timelinePackMinSlot(cellWidth.value.coerceAtLeast(1f), GalleryGridMetrics.Gap.value)
-        val planner = remember(columns, groupCounts, packMinSlot, widthDp >= TimelinePackMinWidthDp) {
-            if (groupCounts != null && widthDp >= TimelinePackMinWidthDp && columns >= TimelinePackMinColumns) {
+        val packs = widthDp >= TimelinePackMinWidthDp && columns >= TimelinePackMinColumns
+        // How the window packs days, apart from the data: a change here moves items like a column change.
+        val packingKey = if (packs) packMinSlot else 0
+        val planner = remember(columns, groupCounts, packMinSlot, packs) {
+            if (groupCounts != null && packs) {
                 TimelinePlanner(columns, packMinSlot) { day -> groupCounts.count(day, TimelineGrouping.Day) }
             } else null
         }
         val leadingIndex = state.firstVisibleItemIndex
         densityState.prepareColumnChange(
             columns = columns,
+            packingKey = packingKey,
             index = leadingIndex,
             // The old layout still says what the person is looking at; a filler falls through to the next entry.
             stableKey = state.leadingEntryKey() ?: if (leadingIndex < entries.itemCount) {
@@ -223,6 +227,7 @@ fun AdaptivePagedPhotosTimeline(
             selectionMode = selectionMode,
             groupCounts = groupCounts,
             planner = planner,
+            packingKey = packingKey,
             onSelectAll = onSelectAll,
             onClearSelection = onClearSelection,
             onSelectDay = onSelectDay,
@@ -282,6 +287,8 @@ fun PagedPhotosTimeline(
     groupCounts: TimelineGroupCounts? = null,
     /** Lets short days share rows on wide windows; null (the default) keeps one day per block of rows. */
     planner: TimelinePlanner? = null,
+    /** How the window packs days; a change restores the leading entry like a column change. */
+    packingKey: Int = 0,
     onSelectAll: (() -> Unit)? = null,
     onClearSelection: (() -> Unit)? = null,
     /** Day header menu "Select day"; null hides the entry. Receives the day's epoch day. */
@@ -337,7 +344,7 @@ fun PagedPhotosTimeline(
     if (scrubbing && !userScrolled) userScrolled = true
     PinTimelineToNewestUntilUserScrolls(state, columns, focusReturn, userScrolled) { userScrolled = true }
     // Mid-scrub the scrubber re-places the grid on every page; a second correction would fight it.
-    KeepLeadingRowAcrossPrepends(state, entries, planner, enabled = userScrolled && !scrubbing)
+    KeepLeadingRowAcrossPrepends(state, entries, planner, columns to packingKey, enabled = userScrolled && !scrubbing)
     // The pointer handler survives column changes, including multiple steps in one pinch.
     val pinchPlanner by rememberUpdatedState(planner)
     val pinchEntries by rememberUpdatedState(entries)
@@ -540,6 +547,7 @@ fun PagedPhotosTimeline(
             densityState = densityState,
             gridState = state,
             columns = columns,
+            packingKey = packingKey,
             itemCount = planner.planOf(entries.itemSnapshotList)?.size ?: entries.itemCount,
             resolveStableKey = { stableKey ->
                 val snapshot = entries.itemSnapshotList
@@ -904,30 +912,39 @@ private fun PinTimelineToNewestUntilUserScrolls(
  * Keeps the leading row on screen when Paging publishes rows above it. The grid follows its first
  * visible key by itself only within a window of a few hundred items, and a jump lands on a page
  * that at once grows two prepends taller than that, which left the grid on an unrelated day.
- * Only a new page snapshot is corrected; the user's own scrolling moves the key freely.
+ * Only a new page snapshot or new day counts are corrected; the user's own scrolling moves the key freely.
  */
 @Composable
 private fun KeepLeadingRowAcrossPrepends(
     state: LazyGridState,
     entries: LazyPagingItems<TimelineEntry>,
     planner: TimelinePlanner?,
+    windowLayout: Any,
     enabled: Boolean,
 ) {
     val active by rememberUpdatedState(enabled)
     // Keep the remembered key if a prepend also replaces the day counts.
-    val currentPlanner by rememberUpdatedState(planner)
+    val currentPlanner by rememberUpdatedState(planner to windowLayout)
     LaunchedEffect(state, entries) {
         var lastSnapshot: Any? = null
+        var lastPlanner: TimelinePlanner? = null
+        var lastWindowLayout: Any? = null
         var lastKey: String? = null
         var lastOffset = 0
         snapshotFlow {
             Triple(entries.itemSnapshotList, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) to currentPlanner
-        }.collect { (viewport, layout) ->
+        }.collect { (viewport, current) ->
             val (snapshot, index, offset) = viewport
+            val (layout, window) = current
+            // New day counts repack an unchanged snapshot. Column and width changes restore elsewhere.
+            val repacked = layout !== lastPlanner && window == lastWindowLayout
+            val moveExpected = snapshot !== lastSnapshot || repacked
+            lastPlanner = layout
+            lastWindowLayout = window
             val plan = layout.planOf(snapshot)
             val key = snapshot.anchorKeyAt(plan, index)
             val remembered = lastKey
-            if (active && snapshot !== lastSnapshot && remembered != null && key != remembered &&
+            if (active && moveExpected && remembered != null && key != remembered &&
                 !state.isScrollInProgress
             ) {
                 val moved = snapshot.items.indexOfFirst { it.stableKey == remembered }

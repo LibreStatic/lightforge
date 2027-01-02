@@ -74,6 +74,7 @@ class TimelineDensityState internal constructor(
     private var anchorRestorePending = false
     private var anchorStableKey: String? = null
     private var lastColumns = -1
+    private var lastPackingKey = 0
     private var seededFromPreferredColumns = false
     var densityIndex by mutableIntStateOf(densityIndex)
         private set
@@ -178,13 +179,15 @@ class TimelineDensityState internal constructor(
         anchorOffset = offset.coerceAtLeast(0)
     }
 
-    internal fun prepareColumnChange(columns: Int, index: Int, stableKey: String?) {
+    internal fun prepareColumnChange(columns: Int, index: Int, stableKey: String?, packingKey: Int = 0) {
         if (lastColumns < 0) {
             lastColumns = columns
+            lastPackingKey = packingKey
             return
         }
-        if (columns == lastColumns) return
+        if (columns == lastColumns && packingKey == lastPackingKey) return
         lastColumns = columns
+        lastPackingKey = packingKey
         if (!anchorRestorePending) {
             anchorIndex = index.coerceAtLeast(0)
             anchorOffset = 0
@@ -225,12 +228,13 @@ internal fun PreserveTimelineAnchor(
     gridState: LazyGridState,
     columns: Int,
     itemCount: Int,
+    packingKey: Int = 0,
     resolveStableKey: (String) -> Int? = { null },
 ) {
     val hasItems = itemCount > 0
     val restoreIndex = densityState.anchorIndex
     val restoreOffset = densityState.anchorOffset
-    LaunchedEffect(columns, hasItems) {
+    LaunchedEffect(columns, packingKey, hasItems) {
         if (hasItems) {
             val resolvedIndex = densityState.resolveRestoreIndex(resolveStableKey)
             val targetIndex = resolvedIndex.coerceIn(0, itemCount - 1)
