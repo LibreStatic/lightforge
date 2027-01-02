@@ -336,6 +336,7 @@
     <string name="settings_summary_loop">Loop</string>
     <string name="settings_summary_remembers_position">Remembers position</string>
     <string name="settings_summary_max_brightness">Max brightness</string>
+    <string name="settings_summary_hdr_photos">HDR photos</string>
     <string name="settings_summary_swipe_close">Swipe to close</string>
     <string name="settings_summary_double_tap_zoom">Double tap to zoom</string>
     <string name="settings_summary_pinch_zoom">Pinch to zoom</string>

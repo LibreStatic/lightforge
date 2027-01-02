@@ -87,14 +87,17 @@ fun FaceToFaceViewer(
     playbackControls: (@Composable () -> Unit)? = null,
     /** Show Ultra HDR photos with their gain map (HDR window mode on capable screens). */
     viewerHdrPhotos: Boolean = true,
+    /** False when the host already drives the window colour mode, as the slideshow does. */
+    manageColorMode: Boolean = true,
 ) {
     BackHandler(onBack = onExit)
-    // This replaces ViewerContent, so it has to hold the window colour mode itself. Inside a
-    // slideshow the slideshow's own claim outranks this one.
-    ViewerColorModeEffect(
-        photoHdr = if (media.kind == MediaKind.Image) (photoState as? PhotoLoadState.Ready)?.hdr else null,
-        hdrEnabled = viewerHdrPhotos,
-    )
+    // This replaces ViewerContent, so it has to hold the window colour mode itself.
+    if (manageColorMode) {
+        ViewerColorModeEffect(
+            photoHdr = if (media.kind == MediaKind.Image) (photoState as? PhotoLoadState.Ready)?.hdr else null,
+            hdrEnabled = viewerHdrPhotos,
+        )
+    }
     val density = LocalDensity.current
     var axisSwitched by rememberSaveable { mutableStateOf(false) }
     var origin by remember { mutableStateOf(Offset.Zero) }

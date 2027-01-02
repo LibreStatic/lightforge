@@ -337,6 +337,7 @@
     <string name="settings_summary_loop">Ripeti</string>
     <string name="settings_summary_remembers_position">Ricorda la posizione</string>
     <string name="settings_summary_max_brightness">Luminosità massima</string>
+    <string name="settings_summary_hdr_photos">Foto HDR</string>
     <string name="settings_summary_swipe_close">Scorri per chiudere</string>
     <string name="settings_summary_double_tap_zoom">Doppio tocco per ingrandire</string>
     <string name="settings_summary_pinch_zoom">Pizzica per ingrandire</string>

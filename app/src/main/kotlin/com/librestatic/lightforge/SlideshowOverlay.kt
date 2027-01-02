@@ -188,6 +188,7 @@ private fun RunningSlideshow(
                 onSelectMedia = {},
                 onExit = sharedView.onExitFaceToFace,
                 playbackControls = controls,
+                manageColorMode = false,
                 modifier = Modifier.fillMaxSize(),
             )
         } else null

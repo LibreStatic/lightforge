@@ -337,6 +337,7 @@
     <string name="settings_summary_loop">Boucle</string>
     <string name="settings_summary_remembers_position">Mémorise la position</string>
     <string name="settings_summary_max_brightness">Luminosité max.</string>
+    <string name="settings_summary_hdr_photos">Photos HDR</string>
     <string name="settings_summary_swipe_close">Balayer pour fermer</string>
     <string name="settings_summary_double_tap_zoom">Double appui pour zoomer</string>
     <string name="settings_summary_pinch_zoom">Pincer pour zoomer</string>
