@@ -196,7 +196,7 @@ class NativeImageDecoder private constructor(
                 if (n <= 0) break
                 read += n
             }
-            containsAscii(head, read, "hdrgm") || containsAscii(head, read, "gainmap")
+            headerAdvertisesGainmap(head, read)
         } ?: false
     } catch (_: IOException) {
         false
@@ -341,9 +341,20 @@ class NativeImageDecoder private constructor(
     }
 }
 
-/** Ultra HDR metadata (XMP `hdrgm:` namespace, HEIC/AVIF gain map item) sits in the first bytes of the file. */
+/** Ultra HDR metadata (XMP `hdrgm:`, ISO 21496-1 segment or HEIC/AVIF gain map item) sits in the first bytes of the file. */
 private const val GAINMAP_SCAN_BYTES = 256 * 1024
 private val GAINMAP_MIME_TYPES = setOf("image/jpeg", "image/heic", "image/heif", "image/avif")
+
+/**
+ * Whether the file header mentions a gain map. ISO 21496-1 files need not carry the Ultra HDR XMP:
+ * JPEG names the standard in an APP2 segment and HEIF/AVIF declare a `tmap` derived image item.
+ */
+internal fun headerAdvertisesGainmap(head: ByteArray, length: Int): Boolean =
+    containsAscii(head, length, "hdrgm") ||
+        containsAscii(head, length, "gainmap") ||
+        containsAscii(head, length, "urn:iso:std:iso:ts:21496") ||
+        // Four letters can turn up by chance in compressed data, so only trust them in ISO BMFF.
+        (length >= 8 && String(head, 4, 4, Charsets.US_ASCII) == "ftyp" && containsAscii(head, length, "tmap"))
 
 internal fun containsAscii(data: ByteArray, length: Int, needle: String): Boolean {
     val pattern = needle.toByteArray(Charsets.US_ASCII)
