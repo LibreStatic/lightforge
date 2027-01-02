@@ -187,6 +187,7 @@ fun SlideshowHost(
         photoHdr = slide?.photo?.hdr,
         hdrEnabled = settings.hdrPhotos,
         wideGamutFallback = false,
+        overlay = true,
     )
 
     val animatorScale = remember { animatorDurationScale(context) }
