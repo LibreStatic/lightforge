@@ -175,9 +175,10 @@ fun AdaptivePagedPhotosTimeline(
         }
         // Wide windows let short days share rows; below that the plan is null and nothing changes.
         val groupCounts = remember(scrubberIndex) { scrubberIndex?.let(::TimelineGroupCounts) }
-        val planner = remember(columns, groupCounts, widthDp >= TimelinePackMinWidthDp) {
+        val packMinSlot = timelinePackMinSlot(widthDp.toFloat() / columns)
+        val planner = remember(columns, groupCounts, packMinSlot, widthDp >= TimelinePackMinWidthDp) {
             if (groupCounts != null && widthDp >= TimelinePackMinWidthDp && columns >= TimelinePackMinColumns) {
-                TimelinePlanner(columns) { day -> groupCounts.count(day, TimelineGrouping.Day) }
+                TimelinePlanner(columns, packMinSlot) { day -> groupCounts.count(day, TimelineGrouping.Day) }
             } else null
         }
         val leadingIndex = state.firstVisibleItemIndex

@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.photos
 
+import kotlin.math.ceil
 import androidx.paging.ItemSnapshotList
 import com.librestatic.lightforge.core.model.TimelineEntry
 import com.librestatic.lightforge.core.model.TimelineGrouping
@@ -16,6 +17,13 @@ private const val HeaderFillerBase = -(1 shl 30)
 
 /** A day with one tile still gets this many columns so its header stays readable. */
 const val TimelinePackMinSlot = 2
+
+/** Room a packed header needs for its date, item count, selection toggle and day menu. */
+private const val TimelinePackMinHeaderDp = 208
+
+/** Columns a day's slot must span for its header to stay readable with cells of [cellDp]. */
+fun timelinePackMinSlot(cellDp: Float): Int =
+    maxOf(TimelinePackMinSlot, ceil(TimelinePackMinHeaderDp / cellDp).toInt())
 
 /**
  * What the grid shows for a page snapshot when short days share rows: a permutation of the source
@@ -80,6 +88,14 @@ class TimelinePlan internal constructor(
         return sourceAt(shown)
     }
 
+    /** Source that stands for [display]: an empty tile slot keeps to the entry on its own row. */
+    internal fun anchorSourceAt(display: Int): Int {
+        if (!isTileGap(display)) return firstSourceFrom(display)
+        var shown = display - 1
+        while (shown >= 0 && source[shown] < 0) shown--
+        return if (shown >= 0) source[shown] else firstSourceFrom(display)
+    }
+
     /** True for an item on the grid's first row: it takes no extra space above. */
     fun inFirstRow(display: Int): Boolean = display < firstRowCount
 }
@@ -90,13 +106,14 @@ class TimelinePlan internal constructor(
  * a pack is only formed when every item of all its days is loaded and the loaded rows agree with the
  * counts; otherwise those days keep the plain layout.
  *
- * Consecutive days share a row while their slots (at least [TimelinePackMinSlot] columns each, or
+ * Consecutive days share a row while their slots (at least [minSlot] columns each, or
  * the day's item count when larger) fit in [columns] and they fall in the same month.
  */
 fun planTimelinePacks(
     entries: List<TimelineEntry?>,
     columns: Int,
     snapshot: Any = entries,
+    minSlot: Int = TimelinePackMinSlot,
     dayCount: (Long) -> Int?,
 ): TimelinePlan? {
     if (columns < TimelinePackMinColumns) return null
@@ -107,7 +124,7 @@ fun planTimelinePacks(
     var usedColumns = 0
     var i = 0
     while (i < n) {
-        val pack = packAt(entries, i, columns, dayCount)
+        val pack = packAt(entries, i, columns, minSlot, dayCount)
         if (pack.size < 2) {
             val entry = entries[i]
             source.add(i)
@@ -162,9 +179,10 @@ private fun packAt(
     entries: List<TimelineEntry?>,
     start: Int,
     columns: Int,
+    minSlot: Int,
     dayCount: (Long) -> Int?,
 ): List<PackDay> {
-    val days = ArrayList<PackDay>(columns / TimelinePackMinSlot)
+    val days = ArrayList<PackDay>(columns / minSlot)
     var used = 0
     var month: YearMonth? = null
     var cursor = start
@@ -174,7 +192,7 @@ private fun packAt(
         val count = dayCount(header.epochDay)?.takeIf { it > 0 } ?: break
         val dayMonth = YearMonth.from(LocalDate.ofEpochDay(header.epochDay))
         if (month != null && dayMonth != month) break
-        val slot = maxOf(count, TimelinePackMinSlot)
+        val slot = maxOf(count, minSlot)
         if (used + slot > columns) break
         val next = cursor + 1 + count
         if (next > entries.size) break
@@ -207,14 +225,18 @@ private class IntList(capacity: Int) {
  * grid, the drag brush and the scrubber always agree on the layout of the snapshot they hold.
  * Main thread only.
  */
-class TimelinePlanner(val columns: Int, private val dayCount: (Long) -> Int?) {
+class TimelinePlanner(
+    val columns: Int,
+    private val minSlot: Int = TimelinePackMinSlot,
+    private val dayCount: (Long) -> Int?,
+) {
     private var lastSnapshot: Any? = null
     private var lastPlan: TimelinePlan? = null
 
     fun planFor(snapshot: ItemSnapshotList<TimelineEntry>): TimelinePlan? {
         if (snapshot === lastSnapshot) return lastPlan
         lastSnapshot = snapshot
-        lastPlan = planTimelinePacks(snapshot, columns, snapshot, dayCount)
+        lastPlan = planTimelinePacks(snapshot, columns, snapshot, minSlot, dayCount)
         return lastPlan
     }
 }
@@ -230,4 +252,4 @@ internal fun ItemSnapshotList<TimelineEntry>.entryAtDisplay(plan: TimelinePlan?,
 
 /** Key of the entry to come back to when the grid changes its columns: the one at [display], or the next one for a filler. */
 internal fun ItemSnapshotList<TimelineEntry>.anchorKeyAt(plan: TimelinePlan?, display: Int): String? =
-    getOrNull(plan?.firstSourceFrom(display) ?: display)?.stableKey
+    getOrNull(plan?.anchorSourceAt(display) ?: display)?.stableKey

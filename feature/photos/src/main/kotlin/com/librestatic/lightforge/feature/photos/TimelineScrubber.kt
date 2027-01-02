@@ -212,6 +212,7 @@ private class ScrubberController(
     private var lastMonth: YearMonth? = null
 
     /** Last scrub target on a packed day; shown while that pack's header row stays visible. */
+    /** Its fraction is the one within the day, not the timeline one. */
     private var packedDestination by mutableStateOf<RestingPosition?>(null)
 
     fun beginScrub(fromFraction: Float, travelPx: Float) {
@@ -283,7 +284,8 @@ private class ScrubberController(
         val loaded = loaded()
         val plan = planner.value.planOf(loaded.snapshot)
         packedDestination = packedHeaderOf(position.bucket.epochDay, loaded, plan)?.let {
-            RestingPosition(position.bucket.epochDay, fraction)
+            // The fraction within the day survives an index that grows; the global one does not.
+            RestingPosition(position.bucket.epochDay, position.fractionInBucket)
         }
         val target = loadedIndexOf(position, loaded, plan)
         when {
@@ -407,8 +409,10 @@ private class ScrubberController(
         val destination = packedDestination
         if (destination != null && plan != null) {
             val header = packedHeaderOf(destination.epochDay, loaded, plan)
-            if (header != null) {
-                plan.packedRestingPosition(header, destination, gridState.firstVisibleItemIndex)?.let { return it }
+            val timeline = index.value
+            if (header != null && timeline.days.getOrNull(timeline.bucketIndexOf(destination.epochDay)) != null) {
+                val current = destination.copy(fraction = timeline.fractionOf(destination.epochDay, destination.fraction))
+                plan.packedRestingPosition(header, current, gridState.firstVisibleItemIndex)?.let { return it }
             }
         }
         var first = gridState.firstVisibleItemIndex

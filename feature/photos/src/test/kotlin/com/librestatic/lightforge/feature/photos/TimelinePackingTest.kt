@@ -50,6 +50,26 @@ class TimelinePackingTest {
     }
 
     @Test
+    fun emptyTileSlotsAnchorOnTheirOwnRow() {
+        val days = arrayOf(day(2026, 9, 28) to 1, day(2026, 9, 27) to 1)
+        val entries = timeline(*days)
+        val plan = planTimelinePacks(entries, 6, dayCount = counts(*days))!!
+        val gaps = (0 until plan.size).filter(plan::isTileGap)
+        assertTrue(gaps.isNotEmpty())
+        gaps.forEach { gap ->
+            val before = (gap - 1 downTo 0).first { !plan.isFiller(it) }
+            assertEquals(plan.sourceAt(before), plan.anchorSourceAt(gap))
+        }
+    }
+
+    @Test
+    fun denseColumnsWidenTheSlotSoHeadersStayReadable() {
+        assertEquals(2, timelinePackMinSlot(cellDp = 140f))
+        assertEquals(3, timelinePackMinSlot(cellDp = 70f))
+        assertEquals(4, timelinePackMinSlot(cellDp = 56f))
+    }
+
+    @Test
     fun twoShortDaysShareARowWithFillerAfterEachDay() {
         val days = arrayOf(day(2026, 9, 28) to 2, day(2026, 9, 27) to 3)
         val entries = timeline(*days)
@@ -80,7 +100,7 @@ class TimelinePackingTest {
         val target = items[1]
         val key = snapshot.anchorKeyAt(null, 1)
         for (columns in listOf(6, 5, 4)) {
-            val planner = TimelinePlanner(columns, counts(*days))
+            val planner = TimelinePlanner(columns, dayCount = counts(*days))
             val plan = planner.planFor(snapshot)
             val display = plan?.displayOf(1) ?: 1
             assertEquals(key, snapshot.anchorKeyAt(plan, display))
