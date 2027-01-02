@@ -29,6 +29,11 @@ class GainmapHeaderScanTest {
     }
 
     @Test
+    fun readsAJpegWhosePrimaryOnlyDeclaresTheContainerItem() {
+        assertTrue(advertises(jpeg(segment(0xE1, "http://ns.adobe.com/xap Item:Semantic=\"GainMap\""))))
+    }
+
+    @Test
     fun plainOrTruncatedJpegStaysSdr() {
         assertFalse(advertises(jpeg(segment(0xE1, "Exif"), segment(0xFE, "hdrgm in a comment"))))
         // Compressed data after the start of scan is not metadata.

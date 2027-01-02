@@ -331,7 +331,7 @@ class NativeImageDecoder private constructor(
     }
 }
 
-private val GAINMAP_MIME_TYPES = setOf("image/jpeg", "image/heic", "image/heif", "image/avif")
+private val GAINMAP_MIME_TYPES = setOf("image/jpeg", "image/jpg", "image/heic", "image/heif", "image/avif")
 
 /** URIs whose platform thumbnail failed but decoded through the HEIF fallback (skips ~1.5 s of codec churn). */
 private val failedThumbnailUris: MutableMap<String, Boolean> = java.util.Collections.synchronizedMap(

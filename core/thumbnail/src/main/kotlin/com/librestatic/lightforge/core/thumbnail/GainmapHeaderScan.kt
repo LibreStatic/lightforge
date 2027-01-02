@@ -126,5 +126,5 @@ internal fun containsAscii(data: ByteArray, length: Int, needle: String): Boolea
 }
 
 private const val ScanChunkBytes = 64 * 1024
-private val JpegNeedles = listOf("hdrgm", "gainmap", "urn:iso:std:iso:ts:21496")
-private val IsoNeedles = listOf("tmap", "hdrgm", "gainmap")
+private val JpegNeedles = listOf("hdrgm", "gainmap", "GainMap", "urn:iso:std:iso:ts:21496")
+private val IsoNeedles = listOf("tmap", "hdrgm", "gainmap", "GainMap")
