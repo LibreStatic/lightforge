@@ -365,6 +365,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         loopVideos = p[Keys.Loop] ?: false,
                         rememberVideoPosition = p[Keys.RememberPosition] ?: true,
                         maximumBrightness = p[Keys.MaximumBrightness] ?: false,
+                        viewerHdrPhotos = p[Keys.ViewerHdrPhotos] ?: true,
                         videoScrubbingMode =
                             p[Keys.VideoScrubbingMode]?.enumOrDefault(
                                 VideoScrubbingMode.LegacySeekBar
@@ -480,6 +481,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                         keepScreenOn = p[Keys.SlideshowKeepScreenOn] ?: true,
                         repeat = p[Keys.SlideshowRepeat] ?: true,
                         mirrorToSharedView = p[Keys.SlideshowMirror] ?: false,
+                        hdrPhotos = p[Keys.SlideshowHdrPhotos] ?: false,
                     ),
             )
             .normalized()
@@ -503,6 +505,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.Loop] = s.playback.loopVideos
         p[Keys.RememberPosition] = s.playback.rememberVideoPosition
         p[Keys.MaximumBrightness] = s.playback.maximumBrightness
+        p[Keys.ViewerHdrPhotos] = s.playback.viewerHdrPhotos
         p[Keys.VideoScrubbingMode] = s.playback.videoScrubbingMode.name
         p[Keys.VideoPlaybackSpeed] = s.playback.videoPlaybackSpeed
         p[Keys.AutoPictureInPicture] = s.playback.autoPictureInPicture
@@ -570,6 +573,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         p[Keys.SlideshowKeepScreenOn] = s.slideshow.keepScreenOn
         p[Keys.SlideshowRepeat] = s.slideshow.repeat
         p[Keys.SlideshowMirror] = s.slideshow.mirrorToSharedView
+        p[Keys.SlideshowHdrPhotos] = s.slideshow.hdrPhotos
     }
 
     private fun GallerySettings.toJson() =
@@ -605,6 +609,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("loopVideos", playback.loopVideos)
                     put("rememberVideoPosition", playback.rememberVideoPosition)
                     put("maximumBrightness", playback.maximumBrightness)
+                    put("viewerHdrPhotos", playback.viewerHdrPhotos)
                     put("videoScrubbingMode", playback.videoScrubbingMode.name)
                     put("videoPlaybackSpeed", playback.videoPlaybackSpeed)
                     put("autoPictureInPicture", playback.autoPictureInPicture)
@@ -709,6 +714,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     put("keepScreenOn", slideshow.keepScreenOn)
                     put("repeat", slideshow.repeat)
                     put("mirrorToSharedView", slideshow.mirrorToSharedView)
+                    put("hdrPhotos", slideshow.hdrPhotos)
                 },
             )
         }
@@ -764,6 +770,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     loopVideos = p.bool("loopVideos", false),
                     rememberVideoPosition = p.bool("rememberVideoPosition", true),
                     maximumBrightness = p.bool("maximumBrightness", false),
+                    viewerHdrPhotos = p.bool("viewerHdrPhotos", true),
                     videoScrubbingMode =
                         p.optString("videoScrubbingMode")
                             .enumOrDefault(VideoScrubbingMode.LegacySeekBar),
@@ -876,6 +883,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
                     keepScreenOn = sl.bool("keepScreenOn", true),
                     repeat = sl.bool("repeat", true),
                     mirrorToSharedView = sl.bool("mirrorToSharedView", false),
+                    hdrPhotos = sl.bool("hdrPhotos", false),
                 ),
         )
     }
@@ -898,6 +906,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val Loop = booleanPreferencesKey("playback.loop")
         val RememberPosition = booleanPreferencesKey("playback.remember_position")
         val MaximumBrightness = booleanPreferencesKey("playback.maximum_brightness")
+        val ViewerHdrPhotos = booleanPreferencesKey("playback.viewer_hdr_photos")
         val VideoScrubbingMode = stringPreferencesKey("playback.video_scrubbing_mode")
         val VideoPlaybackSpeed = floatPreferencesKey("playback.video_speed")
         val AutoPictureInPicture = booleanPreferencesKey("playback.auto_pip")
@@ -965,6 +974,7 @@ class GallerySettingsRepository(private val store: DataStore<Preferences>) :
         val SlideshowKeepScreenOn = booleanPreferencesKey("slideshow.keep_screen_on")
         val SlideshowRepeat = booleanPreferencesKey("slideshow.repeat")
         val SlideshowMirror = booleanPreferencesKey("slideshow.mirror_to_shared_view")
+        val SlideshowHdrPhotos = booleanPreferencesKey("slideshow.hdr_photos")
     }
 
     private inline fun <reified T : Enum<T>> String.enumOrDefault(default: T): T =

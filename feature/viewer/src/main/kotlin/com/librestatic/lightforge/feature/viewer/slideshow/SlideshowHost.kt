@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.viewer.slideshow
 
+import com.librestatic.lightforge.feature.viewer.ViewerColorModeEffect
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -33,6 +34,7 @@ import com.librestatic.lightforge.feature.viewer.PhotoLoadState
 import com.librestatic.lightforge.feature.viewer.VideoViewerController
 import com.librestatic.lightforge.feature.viewer.VideoViewerState
 import com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlin.random.Random
 
@@ -182,6 +184,21 @@ fun SlideshowHost(
     DisposableEffect(Unit) { onDispose { onShown(null, null) } }
 
     SlideshowWindowEffects(keepScreenOn = settings.keepScreenOn)
+    // An HDR photo keeps the HDR window until it has faded out under an SDR one. A video and the alternate stage
+    // cut, so nothing fades there.
+    val currentHdr = slide?.photo?.hdr
+    val fades = alternateStage == null && slide?.isVideo != true
+    var fadingHdr by remember { mutableStateOf(currentHdr) }
+    LaunchedEffect(slide?.generation, currentHdr, fades) {
+        if (currentHdr == null && fades) delay(SLIDESHOW_FADE_MILLIS.toLong())
+        fadingHdr = currentHdr
+    }
+    ViewerColorModeEffect(
+        photoHdr = currentHdr ?: fadingHdr.takeIf { fades },
+        hdrEnabled = settings.hdrPhotos,
+        wideGamutFallback = false,
+        overlay = true,
+    )
 
     val animatorScale = remember { animatorDurationScale(context) }
     val transition = effectiveTransition(settings.transition, animatorScale)

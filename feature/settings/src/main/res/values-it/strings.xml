@@ -337,6 +337,7 @@
     <string name="settings_summary_loop">Ripeti</string>
     <string name="settings_summary_remembers_position">Ricorda la posizione</string>
     <string name="settings_summary_max_brightness">Luminosità massima</string>
+    <string name="settings_summary_hdr_photos">Foto HDR</string>
     <string name="settings_summary_swipe_close">Scorri per chiudere</string>
     <string name="settings_summary_double_tap_zoom">Doppio tocco per ingrandire</string>
     <string name="settings_summary_pinch_zoom">Pizzica per ingrandire</string>
@@ -361,4 +362,8 @@
     <string name="settings_playback_speed">Velocità di riproduzione</string>
     <string name="settings_slideshow_mirror">Riproduci la presentazione sullo schermo esterno o faccia a faccia</string>
     <string name="settings_slideshow_mirror_summary">Mostra le presentazioni sullo schermo esterno o faccia a faccia</string>
+    <string name="settings_viewer_hdr_photos">Mostra le foto HDR in HDR</string>
+    <string name="settings_viewer_hdr_photos_summary">Esalta le alte luci delle foto Ultra HDR sugli schermi compatibili con HDR</string>
+    <string name="settings_slideshow_hdr_photos">Mostra le foto HDR nelle presentazioni</string>
+    <string name="settings_slideshow_hdr_photos_summary">Rende le foto Ultra HDR più luminose e vivaci nelle presentazioni</string>
 </resources>

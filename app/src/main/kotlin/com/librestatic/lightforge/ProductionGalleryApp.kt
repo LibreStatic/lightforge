@@ -4657,6 +4657,7 @@ private fun ExternalViewer(
             if (shareWithoutLocation) shareSanitized() else requestShareOriginal()
         },
         onShareSanitized = ::shareSanitized,
+        viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
         onDetails = { showDetails = true },
         onEdit = onEdit,
         onRename = null,
@@ -5058,6 +5059,7 @@ private fun ViewerRoute(
             onCancelSlowMotionSave = viewModel::cancelQuickSlowMotionSave,
             slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
             gestureSettings = gallerySettings.gestures,
+            viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
             onMuteToggle = { muted -> onSessionVideoMutedChange(muted) },
             onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
@@ -5085,10 +5087,9 @@ private fun ViewerRoute(
             videoController = videoController,
             thumbnailLoader = thumbnailLoader,
             foldInfo = adaptiveInfo.foldInfo,
-            onSelectMedia = { selected ->
-                mediaItems.firstOrNull { it.viewerId == selected.viewerId }?.let(viewModel::selectViewerMedia)
-            },
+            onSelectMedia = { selected -> mediaItems.firstOrNull { it.viewerId == selected.viewerId }?.let(viewModel::selectViewerMedia) },
             onExit = sharedView.onExitFaceToFace,
+            viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
             modifier = Modifier.fillMaxSize(),
         )
     } else com.librestatic.lightforge.feature.viewer.ViewerDetailsScaffold(

@@ -330,6 +330,7 @@
     <string name="settings_summary_loop">Wiederholen</string>
     <string name="settings_summary_remembers_position">Merkt sich die Position</string>
     <string name="settings_summary_max_brightness">Maximale Helligkeit</string>
+    <string name="settings_summary_hdr_photos">HDR-Fotos</string>
     <string name="settings_summary_swipe_close">Zum Schließen wischen</string>
     <string name="settings_summary_double_tap_zoom">Doppeltippen zum Zoomen</string>
     <string name="settings_summary_pinch_zoom">Zum Zoomen zusammenziehen</string>
@@ -354,4 +355,8 @@
     <string name="settings_playback_speed">Wiedergabegeschwindigkeit</string>
     <string name="settings_slideshow_mirror">Diashow auf dem Außendisplay oder als Face to Face spiegeln</string>
     <string name="settings_slideshow_mirror_summary">Diashows auf dem Außendisplay oder als Face to Face zeigen</string>
+    <string name="settings_viewer_hdr_photos">HDR-Fotos in HDR anzeigen</string>
+    <string name="settings_viewer_hdr_photos_summary">Hebt Lichter von Ultra-HDR-Fotos auf HDR-fähigen Displays an</string>
+    <string name="settings_slideshow_hdr_photos">HDR-Fotos in Diashows anzeigen</string>
+    <string name="settings_slideshow_hdr_photos_summary">Macht Ultra-HDR-Fotos in Diashows heller und lebendiger</string>
 </resources>

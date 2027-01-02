@@ -337,6 +337,7 @@
     <string name="settings_summary_loop">Boucle</string>
     <string name="settings_summary_remembers_position">Mémorise la position</string>
     <string name="settings_summary_max_brightness">Luminosité max.</string>
+    <string name="settings_summary_hdr_photos">Photos HDR</string>
     <string name="settings_summary_swipe_close">Balayer pour fermer</string>
     <string name="settings_summary_double_tap_zoom">Double appui pour zoomer</string>
     <string name="settings_summary_pinch_zoom">Pincer pour zoomer</string>
@@ -361,4 +362,8 @@
     <string name="settings_playback_speed">Vitesse de lecture</string>
     <string name="settings_slideshow_mirror">Reproduire le diaporama sur l’écran externe ou en face à face</string>
     <string name="settings_slideshow_mirror_summary">Afficher les diaporamas sur l’écran externe ou en face à face</string>
+    <string name="settings_viewer_hdr_photos">Afficher les photos HDR en HDR</string>
+    <string name="settings_viewer_hdr_photos_summary">Accentue les hautes lumières des photos Ultra HDR sur les écrans compatibles HDR</string>
+    <string name="settings_slideshow_hdr_photos">Afficher les photos HDR dans les diaporamas</string>
+    <string name="settings_slideshow_hdr_photos_summary">Rend les photos Ultra HDR plus lumineuses et plus éclatantes dans les diaporamas</string>
 </resources>

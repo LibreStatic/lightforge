@@ -151,6 +151,8 @@ data class PlaybackSettings(
     val loopVideos: Boolean = false,
     val rememberVideoPosition: Boolean = true,
     val maximumBrightness: Boolean = false,
+    /** Show Ultra HDR photos with their gain map in the viewer (HDR window mode on capable screens). */
+    val viewerHdrPhotos: Boolean = true,
     val videoScrubbingMode: VideoScrubbingMode = VideoScrubbingMode.LegacySeekBar,
     val frameInterpolationEngine: FrameInterpolationEngine = FrameInterpolationEngine.Automatic,
     /** Speed chosen in the viewer's speed picker; applies to every video until changed. */
@@ -177,6 +179,8 @@ data class SlideshowSettings(
     val repeat: Boolean = true,
     /** Also show the slideshow on the outer display or face to face when the device offers it. */
     val mirrorToSharedView: Boolean = false,
+    /** Show Ultra HDR photos with their gain map during the slideshow. */
+    val hdrPhotos: Boolean = false,
 ) {
     companion object {
         /** Seconds each photo stays on screen, shortest first. */

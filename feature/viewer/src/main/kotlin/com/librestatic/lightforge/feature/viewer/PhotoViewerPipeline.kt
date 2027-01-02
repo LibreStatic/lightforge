@@ -28,6 +28,8 @@ sealed interface PhotoLoadState {
         val thumbnailTransition: PhotoPreviewTransition = PhotoPreviewTransition.Crossfade,
         /** The actual replacement frame decoded for this drawable, or null for the original. */
         val replacementSource: Uri? = null,
+        /** Gain map of an Ultra HDR photo, read from the decoded bitmap; null for SDR. */
+        val hdr: HdrInfo? = drawable.hdrInfoOrNull(),
     ) : PhotoLoadState
     data class Error(val reason: PhotoFailure) : PhotoLoadState
 }

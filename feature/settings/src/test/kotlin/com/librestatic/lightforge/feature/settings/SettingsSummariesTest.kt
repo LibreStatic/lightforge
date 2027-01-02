@@ -32,14 +32,22 @@ class SettingsSummariesTest {
     }
 
     @Test fun `automatic picture in picture alone appears in the playback summary`() {
-        val s = playbackSummary(PlaybackSettings(false, false, false, false, false, autoPictureInPicture = true))
+        val s = playbackSummary(PlaybackSettings(false, false, false, false, false, viewerHdrPhotos = false, autoPictureInPicture = true))
         assertEquals(listOf(R.string.settings_auto_pip), s.labels())
     }
 
     @Test fun `playback with nothing enabled says so`() {
-        val s = playbackSummary(PlaybackSettings(false, false, false, false, false, autoPictureInPicture = false))
+        val s = playbackSummary(PlaybackSettings(false, false, false, false, false, viewerHdrPhotos = false, autoPictureInPicture = false))
         assertEquals(listOf(R.string.settings_summary_none), s.labels())
         assertFalse(s.isDefault)
+    }
+
+    @Test fun `HDR photos are listed when on and count as a change when off`() {
+        val only = playbackSummary(PlaybackSettings(false, false, false, false, false, autoPictureInPicture = false))
+        assertEquals(listOf(R.string.settings_summary_hdr_photos), only.labels())
+        val off = playbackSummary(PlaybackSettings(viewerHdrPhotos = false))
+        assertFalse(off.labels().contains(R.string.settings_summary_hdr_photos))
+        assertFalse(off.isDefault)
     }
 
     @Test fun `default gestures show two phrases`() {

@@ -18,6 +18,7 @@ import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.util.Size
+import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.exifinterface.media.ExifInterface
 import java.io.IOException
@@ -98,8 +99,20 @@ class NativeImageDecoder private constructor(
 
     /** Sample before decode, then orient/fit the small preview; never materialize the full bitmap. */
     @WorkerThread
-    fun screenPreview(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap {
+    fun screenPreview(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap =
+        screenPreview(uri, targetWidth, targetHeight, preserveGainmap = false)
+
+    /**
+     * With [preserveGainmap], Ultra HDR images (API 34+) decode through [ImageDecoder] so the
+     * returned bitmap keeps its [android.graphics.Gainmap] (possibly a hardware bitmap); every
+     * other image, and every older device, takes the SDR path below.
+     */
+    @WorkerThread
+    internal fun screenPreview(uri: Uri, targetWidth: Int, targetHeight: Int, preserveGainmap: Boolean): Bitmap {
         require(targetWidth > 0 && targetHeight > 0) { "Preview bounds must be positive" }
+        if (preserveGainmap && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            gainmapPreview(uri, targetWidth, targetHeight)?.let { return it }
+        }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openFileDescriptor(uri, "r")?.use {
             BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, bounds)
@@ -135,6 +148,50 @@ class NativeImageDecoder private constructor(
         ).also { if (it !== oriented) oriented.recycle() }
     }
 
+    /**
+     * Decodes a JPEG/HEIC/AVIF that advertises a gain map, with EXIF orientation applied natively
+     * and the base and gain map scaled together. Returns null when the file is not Ultra HDR or
+     * the platform cannot decode it, so the caller falls back to the SDR path.
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun gainmapPreview(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap? {
+        val mimeType = resolver.getType(uri).orEmpty().lowercase()
+        // A blank type (file: URIs) is let through; the header scan and the decoded bitmap decide.
+        if (mimeType.isNotEmpty() && mimeType !in GAINMAP_MIME_TYPES) return null
+        if (!mayHaveGainmap(uri)) return null
+        val bitmap = try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+                // info.size is already in display orientation, so the fit needs no EXIF handling.
+                val scale = minOf(
+                    1.0,
+                    targetWidth.toDouble() / info.size.width,
+                    targetHeight.toDouble() / info.size.height,
+                )
+                if (scale < 1.0) {
+                    decoder.setTargetSize(
+                        (info.size.width * scale).toInt().coerceAtLeast(1),
+                        (info.size.height * scale).toInt().coerceAtLeast(1),
+                    )
+                }
+            }
+        } catch (e: OperationCanceledException) {
+            throw e
+        } catch (_: IOException) {
+            return null
+        } catch (_: RuntimeException) {
+            return null
+        }
+        if (bitmap.hasGainmap()) return bitmap
+        bitmap.recycle()
+        return null
+    }
+
+    private fun mayHaveGainmap(uri: Uri): Boolean = try {
+        resolver.openInputStream(uri)?.use { advertisesGainmap(it.buffered()) } ?: false
+    } catch (_: IOException) {
+        false
+    }
+
     /** HEIF fallback for the viewer; its orientation comes from irot/imir, so EXIF is not applied. */
     private fun heifPreview(uri: Uri, targetWidth: Int, targetHeight: Int, original: IOException): Bitmap {
         try {
@@ -155,7 +212,7 @@ class NativeImageDecoder private constructor(
         require(targetWidth > 0 && targetHeight > 0) { "Preview bounds must be positive" }
         val mimeType = resolver.getType(uri).orEmpty().lowercase()
         if (mimeType != "image/gif" && mimeType != "image/webp") {
-            return BitmapDrawable(null, screenPreview(uri, targetWidth, targetHeight))
+            return BitmapDrawable(null, screenPreview(uri, targetWidth, targetHeight, preserveGainmap = true))
         }
         return ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
             val divisor = max(
@@ -273,6 +330,8 @@ class NativeImageDecoder private constructor(
             .also { if (it !== source) source.recycle() }
     }
 }
+
+private val GAINMAP_MIME_TYPES = setOf("image/jpeg", "image/jpg", "image/heic", "image/heif", "image/avif")
 
 /** URIs whose platform thumbnail failed but decoded through the HEIF fallback (skips ~1.5 s of codec churn). */
 private val failedThumbnailUris: MutableMap<String, Boolean> = java.util.Collections.synchronizedMap(

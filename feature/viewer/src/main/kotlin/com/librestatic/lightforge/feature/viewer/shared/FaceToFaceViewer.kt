@@ -55,6 +55,7 @@ import com.librestatic.lightforge.feature.viewer.PhotoLoadState
 import com.librestatic.lightforge.feature.viewer.R
 import com.librestatic.lightforge.feature.viewer.VideoViewerController
 import com.librestatic.lightforge.feature.viewer.VideoViewerState
+import com.librestatic.lightforge.feature.viewer.ViewerColorModeEffect
 import com.librestatic.lightforge.feature.viewer.viewerTopScrim
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -84,8 +85,19 @@ fun FaceToFaceViewer(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     playbackControls: (@Composable () -> Unit)? = null,
+    /** Show Ultra HDR photos with their gain map (HDR window mode on capable screens). */
+    viewerHdrPhotos: Boolean = true,
+    /** False when the host already drives the window colour mode, as the slideshow does. */
+    manageColorMode: Boolean = true,
 ) {
     BackHandler(onBack = onExit)
+    // This replaces ViewerContent, so it has to hold the window colour mode itself.
+    if (manageColorMode) {
+        ViewerColorModeEffect(
+            photoHdr = if (media.kind == MediaKind.Image) (photoState as? PhotoLoadState.Ready)?.hdr else null,
+            hdrEnabled = viewerHdrPhotos,
+        )
+    }
     val density = LocalDensity.current
     var axisSwitched by rememberSaveable { mutableStateOf(false) }
     var origin by remember { mutableStateOf(Offset.Zero) }
