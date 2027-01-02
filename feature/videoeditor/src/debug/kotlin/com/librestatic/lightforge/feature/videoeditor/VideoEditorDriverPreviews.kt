@@ -91,6 +91,26 @@ fun VideoSpeedControlsPreview() = DriverFrame {
     )
 }
 
+/** Speed tool with nothing advanced in use: speeds and result up front, Advanced slow motion collapsed. */
+@Preview
+@Composable
+fun VideoSpeedControlsSimplePreview() = DriverFrame {
+    var state by remember {
+        mutableStateOf(VideoEditorContentState(durationMillis = 18_000, trimEndMillis = 18_000, speed = 0.5f, interpolateSlowMotion = false))
+    }
+    SpeedControls(
+        state = state,
+        currentMillis = 4_000,
+        onSpeedChange = { state = state.copy(speed = it) },
+        onMarkIn = {},
+        onMarkOut = {},
+        onSelect = {},
+        onUpdate = {},
+        onDelete = {},
+        onInterpolateSlowMotionChange = { state = state.copy(interpolateSlowMotion = it) },
+    )
+}
+
 /** The filmstrip half loaded, coarse to fine: frames where decoded, placeholders elsewhere. */
 @Preview(heightDp = 200)
 @Composable

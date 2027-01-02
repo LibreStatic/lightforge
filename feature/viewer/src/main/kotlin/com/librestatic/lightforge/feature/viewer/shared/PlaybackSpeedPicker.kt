@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.librestatic.lightforge.core.designsystem.GalleryIcons
 import com.librestatic.lightforge.core.designsystem.GalleryOverlayTokens
 import com.librestatic.lightforge.core.preferences.PlaybackSettings
 import com.librestatic.lightforge.feature.viewer.R
@@ -63,6 +65,7 @@ internal object PlaybackSpeedOptions {
 
 const val PLAYBACK_SPEED_CHIP_TEST_TAG = "playback_speed_chip"
 const val PLAYBACK_SPEED_SHEET_TEST_TAG = "playback_speed_sheet"
+const val PLAYBACK_SPEED_PIP_TEST_TAG = "playback_speed_pip"
 
 /** Compact "1×" button for the video chrome; sits on the dark viewer scrim. */
 @Composable
@@ -97,7 +100,12 @@ fun PlaybackSpeedChip(speed: Float, onClick: () -> Unit, modifier: Modifier = Mo
 /** Radio-style list of the offered speeds in a modal bottom sheet. Selecting one also dismisses it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaybackSpeedSheet(current: Float, onSelect: (Float) -> Unit, onDismiss: () -> Unit) {
+fun PlaybackSpeedSheet(
+    current: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+    onEnterPip: (() -> Unit)? = null,
+) {
     val selected = remember(current) { PlaybackSpeedOptions.nearest(current) }
     val locale = currentLocale()
     ModalBottomSheet(
@@ -105,13 +113,16 @@ fun PlaybackSpeedSheet(current: Float, onSelect: (Float) -> Unit, onDismiss: () 
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.testTag(PLAYBACK_SPEED_SHEET_TEST_TAG),
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
             Text(
                 stringResource(R.string.viewer_playback_speed),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
             )
-            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PlaybackSpeedOptions.Speeds.forEach { speed ->
                     val isSelected = speed == selected
                     val label =
@@ -156,6 +167,33 @@ fun PlaybackSpeedSheet(current: Float, onSelect: (Float) -> Unit, onDismiss: () 
                     }
                 }
             }
+            onEnterPip?.let { enterPip ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button) {
+                            onDismiss()
+                            enterPip()
+                        }
+                        .padding(horizontal = 12.dp)
+                        .testTag(PLAYBACK_SPEED_PIP_TEST_TAG),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        GalleryIcons.PictureInPicture,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                    Text(
+                        stringResource(R.string.viewer_enter_pip),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }
@@ -168,6 +206,7 @@ internal fun VideoPlaybackSpeedControl(
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
+    onEnterPip: (() -> Unit)? = null,
 ) {
     val ready = state as? VideoViewerState.Ready ?: return
     PlaybackSpeedChip(speed = ready.playbackSpeed, onClick = { onOpenChange(true) })
@@ -179,6 +218,7 @@ internal fun VideoPlaybackSpeedControl(
                 onPlaybackSpeedChange(speed)
             },
             onDismiss = { onOpenChange(false) },
+            onEnterPip = onEnterPip,
         )
     }
 }

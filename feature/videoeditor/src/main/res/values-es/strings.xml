@@ -75,6 +75,9 @@
     <string name="video_editor_interpolate_frames_description">Crea fotogramas intermedios al ralentizar para un movimiento fluido. La exportación tarda más.</string>
     <string name="video_editor_marked_in_at">Entrada marcada en %1$s</string>
     <string name="video_editor_slow_segments">Tramos en cámara lenta</string>
+    <string name="video_editor_advanced_slow_motion">Cámara lenta avanzada</string>
+    <string name="video_editor_section_expanded">Expandido</string>
+    <string name="video_editor_section_collapsed">Contraído</string>
     <string name="video_editor_segment_speed">Velocidad del tramo</string>
     <string name="video_editor_segment_audio">Audio del tramo</string>
     <string name="video_editor_audio_preserve_pitch">Conservar tono</string>

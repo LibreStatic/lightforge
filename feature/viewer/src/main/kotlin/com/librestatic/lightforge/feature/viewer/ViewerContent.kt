@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1105,6 +1106,14 @@ fun ViewerContent(
                     detectedText?.let { TextChip(onClick = { textSheetOpen = true }) }
                     qrCodes.forEach { code -> QrChip(code, onClick = { selectedQr = code }) }
                 }
+                val barVisibility = VideoBarVisibility.of(
+                    isVideo = media.kind == MediaKind.Video,
+                    isPlaying = videoIsPlaying,
+                    hasSaveFrame = onSaveFrame != null,
+                    videoReady = videoState is VideoViewerState.Ready,
+                    // In filmstrip mode the strip is how the video is sought, unless its frames cannot be read.
+                    stripSeeks = videoScrubbingMode == VideoScrubbingMode.Filmstrip && !filmstripUnavailable,
+                )
                 if (media.kind == MediaKind.Video && videoDurationMillis > 0L && videoController != null) {
                     VideoScrubberRow(
                         positionMillis = displayedVideoPositionMillis,
@@ -1119,8 +1128,9 @@ fun ViewerContent(
                                 open = speedPickerOpen,
                                 onOpenChange = { speedPickerOpen = it },
                                 onPlaybackSpeedChange = onPlaybackSpeedChange,
+                                onEnterPip = enterPip?.let { enter -> { chromeInteractionGeneration++; enter() } },
                             )
-                            if (onSaveFrame != null && !videoIsPlaying && videoState is VideoViewerState.Ready) {
+                            if (onSaveFrame != null && barVisibility.showSaveFrame) {
                                 val saveFrameLabel = stringResource(R.string.viewer_save_frame)
                                 GalleryExpressiveIconButton(
                                     onClick = {
@@ -1132,7 +1142,6 @@ fun ViewerContent(
                                     Icon(GalleryIcons.Camera, contentDescription = saveFrameLabel, tint = GalleryOverlayTokens.Content)
                                 }
                             }
-                            if (enterPip != null) VideoPipButton(onClick = { chromeInteractionGeneration++; enterPip() })
                             VideoMuteButton(
                                 controller = videoController,
                                 state = videoState,
@@ -1143,6 +1152,10 @@ fun ViewerContent(
                     )
                 }
                 val filmstrip = @Composable { stripModifier: Modifier ->
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = barVisibility.showFilmstrip,
+                        modifier = stripModifier,
+                    ) {
                     ViewerFilmstrip(
                         items = displayedItems,
                         selectedIndex = selectedIndex,
@@ -1159,8 +1172,9 @@ fun ViewerContent(
                         collapsed = media.kind == MediaKind.Video && videoStripCollapsed,
                         onToggleCollapsed = if (media.kind == MediaKind.Video) ({ videoStripCollapsed = !videoStripCollapsed }) else null,
                         compact = compactChrome,
-                        modifier = stripModifier,
+                        modifier = Modifier,
                     )
+                    }
                 }
                 val actionPill = @Composable { pillModifier: Modifier ->
                     ViewerActionPill(
@@ -1420,13 +1434,19 @@ private fun ViewerFilmstrip(
     onToggleCollapsed?.let { toggle ->
         val label = stringResource(if (collapsed) R.string.viewer_show_more_thumbnails else R.string.viewer_show_fewer_thumbnails)
         ViewerTooltip(label, shortcut = null, above = true) {
-            GalleryExpressiveIconButton(onClick = toggle, modifier = Modifier.padding(end = 4.dp)) {
+            val visibleLabel = stringResource(if (collapsed) R.string.viewer_thumbnails_more else R.string.viewer_thumbnails_fewer)
+            TextButton(
+                onClick = toggle,
+                modifier = Modifier.padding(end = 4.dp).semantics { contentDescription = label },
+                colors = ButtonDefaults.textButtonColors(contentColor = GalleryOverlayTokens.Content),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) {
                 Icon(
                     if (collapsed) Icons.Filled.UnfoldMore else Icons.Filled.UnfoldLess,
-                    contentDescription = label,
-                    tint = GalleryOverlayTokens.Content,
-                    modifier = Modifier.graphicsLayer { rotationZ = 90f },
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 90f },
                 )
+                Text(visibleLabel, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
             }
         }
     }
@@ -2178,17 +2198,6 @@ private fun VideoPlaybackControl(
 }
 
 /** Mute toggle for the scrubber row. */
-@Composable
-private fun VideoPipButton(onClick: () -> Unit) {
-    GalleryExpressiveIconButton(onClick = onClick) {
-        Icon(
-            imageVector = GalleryIcons.PictureInPicture,
-            contentDescription = stringResource(R.string.viewer_enter_pip),
-            tint = GalleryOverlayTokens.Content,
-        )
-    }
-}
-
 @Composable
 private fun VideoMuteButton(
     controller: VideoViewerController,

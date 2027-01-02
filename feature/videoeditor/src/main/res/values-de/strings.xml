@@ -75,6 +75,9 @@
     <string name="video_editor_interpolate_frames_description">Erzeugt beim Verlangsamen Zwischenbilder für flüssige Bewegung. Der Export dauert länger.</string>
     <string name="video_editor_marked_in_at">Start bei %1$s markiert</string>
     <string name="video_editor_slow_segments">Zeitlupensegmente</string>
+    <string name="video_editor_advanced_slow_motion">Erweiterte Zeitlupe</string>
+    <string name="video_editor_section_expanded">Aufgeklappt</string>
+    <string name="video_editor_section_collapsed">Eingeklappt</string>
     <string name="video_editor_segment_speed">Segmentgeschwindigkeit</string>
     <string name="video_editor_segment_audio">Segmentaudio</string>
     <string name="video_editor_audio_preserve_pitch">Tonhöhe beibehalten</string>

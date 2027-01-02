@@ -75,6 +75,9 @@
     <string name="video_editor_interpolate_frames_description">Crea fotogrammi intermedi al rallentatore per un movimento fluido. L’esportazione richiede più tempo.</string>
     <string name="video_editor_marked_in_at">Inizio segnato a %1$s</string>
     <string name="video_editor_slow_segments">Segmenti al rallentatore</string>
+    <string name="video_editor_advanced_slow_motion">Slow motion avanzato</string>
+    <string name="video_editor_section_expanded">Espanso</string>
+    <string name="video_editor_section_collapsed">Compresso</string>
     <string name="video_editor_segment_speed">Velocità segmento</string>
     <string name="video_editor_segment_audio">Audio segmento</string>
     <string name="video_editor_audio_preserve_pitch">Mantieni tonalità</string>

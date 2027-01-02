@@ -178,7 +178,9 @@ internal fun SpeedControls(
                                     colors = editorFilterChipColors(),
                                     selected = segment.id == state.selectedSlowMotionSegmentId,
                                     onClick = { onSelect(segment.id) },
-                                    label = { Text("${index + 1}: ${formatMillis(segment.startMillis)}–${formatMillis(segment.endMillis)}") },
+                                    // The label is isolated left-to-right (U+2066/U+2069) so RTL locales keep start before end;
+                                    // U+2060 keeps the dash with its times when a large font wraps the chip.
+                                    label = { Text("\u2066${index + 1}: ${formatMillis(segment.startMillis)}\u2060–\u2060${formatMillis(segment.endMillis)}\u2069") },
                                     modifier = EditorChipModifier,
                                 )
                             }
@@ -199,27 +201,16 @@ internal fun SpeedControls(
                     }
                 }
             }
-            if (singleRow) {
-                // Two columns: the whole clip on the left, the slow-motion ranges on the right.
-                Row(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Md), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
-                        Text(stringResource(R.string.video_editor_base_speed), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        speedChips()
-                        resultText()
-                        interpolationToggle()
-                    }
-                    // Sized by the mark buttons; more ranges wrap instead of widening the column.
-                    Column(Modifier.width(IntrinsicSize.Min), verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
-                        Text(stringResource(R.string.video_editor_slow_segments), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        markButtons()
-                        markedInText()
-                        segmentList(true)
-                    }
-                }
-            } else {
-                Text(stringResource(R.string.video_editor_base_speed), style = MaterialTheme.typography.titleSmall)
-                speedChips()
-                resultText()
+            Text(stringResource(R.string.video_editor_base_speed), style = MaterialTheme.typography.titleSmall)
+            speedChips()
+            resultText()
+            AdvancedSlowMotionSection(
+                initiallyExpanded = shouldStartAdvancedSlowMotionExpanded(
+                    hasSegments = state.slowMotionSegments.isNotEmpty(),
+                    interpolating = state.interpolateSlowMotion,
+                    hasPendingMarkIn = state.slowMotionMarkInMillis != null,
+                ),
+            ) {
                 interpolationToggle()
                 Text(stringResource(R.string.video_editor_slow_segments), style = MaterialTheme.typography.titleSmall)
                 if (wide) {
@@ -233,62 +224,62 @@ internal fun SpeedControls(
                     segmentList(false)
                 }
                 markedInText()
-            }
-            selected?.let { segment ->
-                val segmentSpeeds = listOf(0.5f, 0.25f, 0.125f)
-                val audioModes = listOf(
-                    SlowMotionAudioMode.PreservePitch to stringResource(R.string.video_editor_audio_preserve_pitch),
-                    SlowMotionAudioMode.Muted to stringResource(R.string.video_editor_audio_muted),
-                    SlowMotionAudioMode.Varispeed to stringResource(R.string.video_editor_audio_varispeed),
-                )
-                // Equal chips per group on wide panels: the two groups share one row in proportion to what they
-                // need, or each takes a full row when they do not fit together.
-                val speedGroupWidth = (segmentSpeeds.maxOf { labelWidth(speedMultiplierLabel(it)) } + ChipChromeWidth) * 3 + GallerySpacing.Xs * 2
-                val audioGroupWidth = (audioModes.maxOf { labelWidth(it.second) } + PlainChipChromeWidth) * 3 + GallerySpacing.Xs * 2
-                val sideBySide = wide && contentWidth >= speedGroupWidth + GallerySpacing.Lg + audioGroupWidth
-                val speedGroup: @Composable (Modifier) -> Unit = { groupModifier ->
-                    Column(groupModifier, verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
-                        Text(stringResource(R.string.video_editor_segment_speed), style = MaterialTheme.typography.titleSmall)
-                        ChipRow(stretch = wide) { chipModifier ->
-                            segmentSpeeds.forEach { speed ->
-                                FilterChip(
-                                    colors = editorFilterChipColors(),
-                                    selected = segment.speed == speed,
-                                    leadingIcon = {
-                                        Icon(GalleryIcons.SlowMotion, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
-                                    },
-                                    onClick = { onUpdate(segment.copy(speed = speed)) },
-                                    label = { Text(speedMultiplierLabel(speed), maxLines = 1, softWrap = false) },
-                                    modifier = chipModifier(),
-                                )
+                selected?.let { segment ->
+                    val segmentSpeeds = listOf(0.5f, 0.25f, 0.125f)
+                    val audioModes = listOf(
+                        SlowMotionAudioMode.PreservePitch to stringResource(R.string.video_editor_audio_preserve_pitch),
+                        SlowMotionAudioMode.Muted to stringResource(R.string.video_editor_audio_muted),
+                        SlowMotionAudioMode.Varispeed to stringResource(R.string.video_editor_audio_varispeed),
+                    )
+                    // Equal chips per group on wide panels: the two groups share one row in proportion to what they
+                    // need, or each takes a full row when they do not fit together.
+                    val speedGroupWidth = (segmentSpeeds.maxOf { labelWidth(speedMultiplierLabel(it)) } + ChipChromeWidth) * 3 + GallerySpacing.Xs * 2
+                    val audioGroupWidth = (audioModes.maxOf { labelWidth(it.second) } + PlainChipChromeWidth) * 3 + GallerySpacing.Xs * 2
+                    val sideBySide = wide && contentWidth >= speedGroupWidth + GallerySpacing.Lg + audioGroupWidth
+                    val speedGroup: @Composable (Modifier) -> Unit = { groupModifier ->
+                        Column(groupModifier, verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+                            Text(stringResource(R.string.video_editor_segment_speed), style = MaterialTheme.typography.titleSmall)
+                            ChipRow(stretch = wide) { chipModifier ->
+                                segmentSpeeds.forEach { speed ->
+                                    FilterChip(
+                                        colors = editorFilterChipColors(),
+                                        selected = segment.speed == speed,
+                                        leadingIcon = {
+                                            Icon(GalleryIcons.SlowMotion, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+                                        },
+                                        onClick = { onUpdate(segment.copy(speed = speed)) },
+                                        label = { Text(speedMultiplierLabel(speed), maxLines = 1, softWrap = false) },
+                                        modifier = chipModifier(),
+                                    )
+                                }
                             }
                         }
                     }
-                }
-                val audioGroup: @Composable (Modifier) -> Unit = { groupModifier ->
-                    Column(groupModifier, verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
-                        Text(stringResource(R.string.video_editor_segment_audio), style = MaterialTheme.typography.titleSmall)
-                        ChipRow(stretch = wide) { chipModifier ->
-                            audioModes.forEach { (mode, label) ->
-                                FilterChip(
-                                    colors = editorFilterChipColors(),
-                                    selected = segment.audioMode == mode,
-                                    onClick = { onUpdate(segment.copy(audioMode = mode)) },
-                                    label = { Text(label, maxLines = 1, softWrap = false) },
-                                    modifier = chipModifier(),
-                                )
+                    val audioGroup: @Composable (Modifier) -> Unit = { groupModifier ->
+                        Column(groupModifier, verticalArrangement = Arrangement.spacedBy(GallerySpacing.Sm)) {
+                            Text(stringResource(R.string.video_editor_segment_audio), style = MaterialTheme.typography.titleSmall)
+                            ChipRow(stretch = wide) { chipModifier ->
+                                audioModes.forEach { (mode, label) ->
+                                    FilterChip(
+                                        colors = editorFilterChipColors(),
+                                        selected = segment.audioMode == mode,
+                                        onClick = { onUpdate(segment.copy(audioMode = mode)) },
+                                        label = { Text(label, maxLines = 1, softWrap = false) },
+                                        modifier = chipModifier(),
+                                    )
+                                }
                             }
                         }
                     }
-                }
-                if (sideBySide) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Lg)) {
-                        speedGroup(Modifier.weight(speedGroupWidth.value))
-                        audioGroup(Modifier.weight(audioGroupWidth.value))
+                    if (sideBySide) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.Lg)) {
+                            speedGroup(Modifier.weight(speedGroupWidth.value))
+                            audioGroup(Modifier.weight(audioGroupWidth.value))
+                        }
+                    } else {
+                        speedGroup(Modifier)
+                        audioGroup(Modifier)
                     }
-                } else {
-                    speedGroup(Modifier)
-                    audioGroup(Modifier)
                 }
             }
         }
