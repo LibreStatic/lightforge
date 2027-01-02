@@ -58,7 +58,8 @@ internal fun stackedPanelHeight(width: Float, height: Float, topInset: Float, as
 internal fun textPanelPlan(width: Float, height: Float, aspect: Float?, density: Float, topInset: Float = 0f): TextPanelPlan {
     val widthDp = width / density
     val heightDp = height / density
-    if (heightDp < LandscapeMaxHeightDp) return TextPanelPlan(TextPanelLayout.Landscape, width * LandscapePanelShare)
+    // A short window that is not wider than it is tall would leave the side panel too narrow for its actions.
+    if (heightDp < LandscapeMaxHeightDp && width > height) return TextPanelPlan(TextPanelLayout.Landscape, width * LandscapePanelShare)
     if (widthDp < CompactMaxWidthDp) return TextPanelPlan(TextPanelLayout.Compact, 0f)
     val fallback = if (widthDp >= WideMinWidthDp) TextPanelPlan(TextPanelLayout.Expanded, width / 2f) else TextPanelPlan(TextPanelLayout.Compact, 0f)
     if (aspect == null || aspect <= 0f) return fallback

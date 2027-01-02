@@ -51,6 +51,11 @@ class TextPanelPlanTest {
     }
 
     @Test
+    fun shortUprightWindowKeepsTheBottomPanel() {
+        assertEquals(TextPanelLayout.Compact, layout(360f, 400f, 0.75f))
+    }
+
+    @Test
     fun compactPhoneAndShortLandscapeAreUnchanged() {
         for (aspect in listOf(wide, fourThree, 1f, tall, veryTall, null)) {
             assertEquals(TextPanelLayout.Compact, layout(360f, 740f, aspect))
