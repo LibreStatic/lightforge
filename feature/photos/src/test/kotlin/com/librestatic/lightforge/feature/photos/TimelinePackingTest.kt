@@ -67,6 +67,8 @@ class TimelinePackingTest {
         assertEquals(2, timelinePackMinSlot(cellDp = 140f))
         assertEquals(3, timelinePackMinSlot(cellDp = 70f))
         assertEquals(4, timelinePackMinSlot(cellDp = 56f))
+        // Three 68 dp cells plus their two gaps reach the header width.
+        assertEquals(3, timelinePackMinSlot(cellDp = 68f, gapDp = 4f))
     }
 
     @Test

@@ -175,7 +175,10 @@ fun AdaptivePagedPhotosTimeline(
         }
         // Wide windows let short days share rows; below that the plan is null and nothing changes.
         val groupCounts = remember(scrubberIndex) { scrubberIndex?.let(::TimelineGroupCounts) }
-        val packMinSlot = timelinePackMinSlot(widthDp.toFloat() / columns)
+        // The cell as drawn: the edge padding and the gaps are not room for a header.
+        val cellWidth = (maxWidth - mediaGridLayout(maxWidth).startPadding * 2 -
+            GalleryGridMetrics.Gap * (columns - 1)) / columns
+        val packMinSlot = timelinePackMinSlot(cellWidth.value.coerceAtLeast(1f), GalleryGridMetrics.Gap.value)
         val planner = remember(columns, groupCounts, packMinSlot, widthDp >= TimelinePackMinWidthDp) {
             if (groupCounts != null && widthDp >= TimelinePackMinWidthDp && columns >= TimelinePackMinColumns) {
                 TimelinePlanner(columns, packMinSlot) { day -> groupCounts.count(day, TimelineGrouping.Day) }

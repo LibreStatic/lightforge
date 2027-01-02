@@ -480,7 +480,9 @@ internal fun TimelineScrubber(
         snapshotFlow { entriesState.value.itemSnapshotList }.collect { controller.onRowsChanged() }
     }
     LaunchedEffect(controller) {
-        snapshotFlow { gridState.firstVisibleItemIndex }.collect { controller.onGridRowChanged() }
+        // The offset counts too: a scroll within the row also leaves the programmatic target behind.
+        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+            .collect { controller.onGridRowChanged() }
     }
     val resting by remember(controller) { derivedStateOf { controller.restingPosition() } }
     val fastScrubState = rememberUpdatedState(onFastScrubChange)

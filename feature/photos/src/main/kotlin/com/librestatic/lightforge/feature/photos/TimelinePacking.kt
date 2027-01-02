@@ -21,9 +21,12 @@ const val TimelinePackMinSlot = 2
 /** Room a packed header needs for its date, item count, selection toggle and day menu. */
 private const val TimelinePackMinHeaderDp = 208
 
-/** Columns a day's slot must span for its header to stay readable with cells of [cellDp]. */
-fun timelinePackMinSlot(cellDp: Float): Int =
-    maxOf(TimelinePackMinSlot, ceil(TimelinePackMinHeaderDp / cellDp).toInt())
+/**
+ * Columns a day's slot must span for its header to stay readable with cells of [cellDp] set
+ * [gapDp] apart; a slot of n cells also covers the n - 1 gaps between them.
+ */
+fun timelinePackMinSlot(cellDp: Float, gapDp: Float = 0f): Int =
+    maxOf(TimelinePackMinSlot, ceil((TimelinePackMinHeaderDp + gapDp) / (cellDp + gapDp)).toInt())
 
 /**
  * What the grid shows for a page snapshot when short days share rows: a permutation of the source
