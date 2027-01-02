@@ -58,6 +58,20 @@ class TimelinePackingTest {
     }
 
     @Test
+    fun packStartsOnAFreshRowAfterAPartialDayInAnotherMonth() {
+        val days = arrayOf(day(2026, 8, 2) to 1, day(2026, 7, 31) to 1, day(2026, 7, 17) to 2)
+        val entries = timeline(*days)
+        val plan = plan(6, *days, entries = entries)!!
+        assertEquals(
+            listOf("H6", "t", "HF5", "H2", "H2", "HF2", "t", "F1", "t", "t", "F2"),
+            plan.layout(entries),
+        )
+        assertEquals(2, plan.firstSourceFrom(2))
+        assertEquals(2, plan.fillerOwner(2))
+        assertEquals(4, plan.fillerOwner(5))
+    }
+
+    @Test
     fun exactFitLeavesNoFiller() {
         val days = arrayOf(day(2026, 9, 28) to 2, day(2026, 9, 27) to 4)
         val entries = timeline(*days)

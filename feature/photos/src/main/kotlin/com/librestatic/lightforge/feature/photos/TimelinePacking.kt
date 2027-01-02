@@ -24,7 +24,7 @@ const val TimelinePackMinSlot = 2
  *
  * Source indices are positions in the Paging snapshot, display indices are positions in the grid.
  * A negative entry of [source] is a filler owned by a day header: `-1 - value` for a tile-row
- * filler, `HeaderFillerBase - value` for the one closing the header row.
+ * filler, `HeaderFillerBase - value` for padding before or after a run of headers.
  */
 class TimelinePlan internal constructor(
     /** The snapshot this plan was built for. */
@@ -58,7 +58,7 @@ class TimelinePlan internal constructor(
     fun fillerOwner(display: Int): Int =
         if (source[display] <= HeaderFillerBase) HeaderFillerBase - source[display] else -1 - source[display]
 
-    /** True for the filler that closes a pack's header row (as opposed to one in the tile row). */
+    /** True for padding keyed to the first or last header of a pack, not its tiles. */
     fun isHeaderFiller(display: Int): Boolean = source.getOrNull(display)?.let { it <= HeaderFillerBase } ?: false
 
     fun spanAt(display: Int): Int = spans.getOrElse(display) { 1 }
@@ -100,6 +100,7 @@ fun planTimelinePacks(
     val source = IntList(n + n / 4)
     val spans = IntList(n + n / 4)
     val packedHeaders = HashSet<Int>()
+    var usedColumns = 0
     var i = 0
     while (i < n) {
         val pack = packAt(entries, i, columns, dayCount)
@@ -107,8 +108,16 @@ fun planTimelinePacks(
             val entry = entries[i]
             source.add(i)
             spans.add(if (entry is TimelineEntry.DayHeader) columns else 1)
+            usedColumns = if (entry is TimelineEntry.DayHeader) 0 else (usedColumns + 1) % columns
             i++
             continue
+        }
+        // A narrow header could otherwise fit beside the previous day's last photo.
+        // The first header owns this gap; the last owns the trailing header gap.
+        if (usedColumns != 0) {
+            source.add(HeaderFillerBase - pack.first().header)
+            spans.add(columns - usedColumns)
+            usedColumns = 0
         }
         pack.forEach { packedHeaders += it.header }
         val remainder = columns - pack.sumOf { it.slot }
