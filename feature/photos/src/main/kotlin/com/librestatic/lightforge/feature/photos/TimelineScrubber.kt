@@ -132,7 +132,45 @@ private class LoadedDays(val snapshot: ItemSnapshotList<TimelineEntry>, zone: Zo
     }
 }
 
-private class RestingPosition(val epochDay: Long, val fraction: Float)
+internal data class RestingPosition(val epochDay: Long, val fraction: Float)
+
+/**
+ * Display row of the headers of the pack that contains [headerSource], or null when that day is
+ * not packed. Packed headers sit next to each other on a fresh grid row, followed by an optional
+ * padding filler that closes the row.
+ */
+internal fun TimelinePlan.packedHeaderRow(headerSource: Int): IntRange? {
+    if (!isInPack(headerSource)) return null
+    var first = displayOf(headerSource)
+    var last = first
+    while (first > 0) {
+        val source = sourceAt(first - 1)
+        if (source < 0 || !isInPack(source)) break
+        first--
+    }
+    while (last + 1 < size) {
+        val source = sourceAt(last + 1)
+        if (source < 0 || !isInPack(source)) break
+        last++
+    }
+    // Padding after the last header closes the same row; a gap filler before a pack belongs to the previous row.
+    if (last + 1 < size && isHeaderFiller(last + 1)) last++
+    return first..last
+}
+
+/**
+ * Resting position to keep after a scrub lands on a packed day: [destination] stays valid only
+ * while the grid still shows the header row of its pack, so normal scrolling elsewhere is never
+ * affected. Returns null when the plain first-visible lookup should decide.
+ */
+internal fun TimelinePlan.packedRestingPosition(
+    headerSource: Int,
+    destination: RestingPosition,
+    firstVisibleDisplay: Int,
+): RestingPosition? {
+    val row = packedHeaderRow(headerSource) ?: return null
+    return destination.takeIf { firstVisibleDisplay in row }
+}
 
 @Stable
 private class ScrubberController(
@@ -172,6 +210,9 @@ private class ScrubberController(
     private var jumpJob: Job? = null
     private var missingDay: Long? = null
     private var lastMonth: YearMonth? = null
+
+    /** Last scrub target on a packed day; shown while that pack's header row stays visible. */
+    private var packedDestination by mutableStateOf<RestingPosition?>(null)
 
     fun beginScrub(fromFraction: Float, travelPx: Float) {
         dragFraction = fromFraction
@@ -227,15 +268,26 @@ private class ScrubberController(
     private fun seek(fraction: Float, allowJump: Boolean = true) {
         val list = entries.value
         if (fraction <= NewestFraction) {
+            packedDestination = null
             val atNewest = list.loadState.refresh is LoadState.NotLoading &&
                 (list.loadState.prepend as? LoadState.NotLoading)?.endOfPaginationReached == true
             if (atNewest) scrollTo(0, 0) else if (allowJump) startJump(null)
             return
         }
-        val position = index.value.positionAt(fraction) ?: return
-        val loaded = loadedIndexOf(position)
+        val timeline = index.value
+        val position = timeline.positionAt(fraction)
+        if (position == null) {
+            packedDestination = null
+            return
+        }
+        val loaded = loaded()
+        val plan = planner.value.planOf(loaded.snapshot)
+        packedDestination = packedHeaderOf(position.bucket.epochDay, loaded, plan)?.let {
+            RestingPosition(position.bucket.epochDay, fraction)
+        }
+        val target = loadedIndexOf(position, loaded, plan)
         when {
-            loaded != null -> scrollTo(loaded.first, loaded.second)
+            target != null -> scrollTo(target.first, target.second)
             // A day the index still lists but the rows no longer have: stay where the last jump landed.
             allowJump && position.bucket.epochDay != missingDay -> startJump(position.bucket.epochDay)
         }
@@ -246,7 +298,10 @@ private class ScrubberController(
         if (scrolledTo == Triple(snapshot, target, offsetPx)) return
         scrolledTo = Triple(snapshot, target, offsetPx)
         scrollJob?.cancel()
-        scrollJob = scope.launch { gridState.scrollToItem(target, offsetPx) }
+        scrollJob = scope.launch {
+            gridState.scrollToItem(target, offsetPx)
+            prunePackedDestination()
+        }
     }
 
     private fun startJump(day: Long?) {
@@ -280,10 +335,12 @@ private class ScrubberController(
      * Grid index and scroll offset for [position] when its day is paged in. The day is walked in
      * pixels (its header, then its rows) so the grid glides with the finger.
      */
-    private fun loadedIndexOf(position: TimelineIndexPosition): Pair<Int, Int>? {
-        val loaded = loaded()
+    private fun loadedIndexOf(
+        position: TimelineIndexPosition,
+        loaded: LoadedDays,
+        plan: TimelinePlan?,
+    ): Pair<Int, Int>? {
         val day = loaded.days[position.bucket.epochDay] ?: return null
-        val plan = planner.value.planOf(loaded.snapshot)
         measureRows(loaded, plan)
         val header = day.first - 1
         val hasHeader = header >= 0 && loaded.snapshot[header] is TimelineEntry.DayHeader
@@ -319,9 +376,41 @@ private class ScrubberController(
         if (headerPx == 0f) headerPx = tilePx / 2f
     }
 
+    /** Source index of a packed day's header, or null when the day is not packed or not loaded. */
+    private fun packedHeaderOf(day: Long, loaded: LoadedDays, plan: TimelinePlan?): Int? {
+        if (plan == null) return null
+        val header = loaded.days[day]?.first?.minus(1) ?: return null
+        if (header < 0 || loaded.snapshot[header] !is TimelineEntry.DayHeader) return null
+        return header.takeIf(plan::isInPack)
+    }
+
+    /** Drops a packed destination once the grid no longer shows its header row. */
+    fun onGridRowChanged() {
+        if (pointing || scrollJob?.isActive == true) return
+        // Manual scrolling invalidates the previous programmatic target.
+        scrolledTo = null
+        prunePackedDestination()
+    }
+
+    private fun prunePackedDestination() {
+        val destination = packedDestination ?: return
+        val loaded = loaded()
+        val plan = planner.value.planOf(loaded.snapshot)
+        val header = if (plan != null) packedHeaderOf(destination.epochDay, loaded, plan) else null
+        val row = if (plan != null && header != null) plan.packedHeaderRow(header) else null
+        if (row == null || gridState.firstVisibleItemIndex !in row) packedDestination = null
+    }
+
     fun restingPosition(): RestingPosition? {
         val loaded = loaded()
         val plan = planner.value.planOf(loaded.snapshot)
+        val destination = packedDestination
+        if (destination != null && plan != null) {
+            val header = packedHeaderOf(destination.epochDay, loaded, plan)
+            if (header != null) {
+                plan.packedRestingPosition(header, destination, gridState.firstVisibleItemIndex)?.let { return it }
+            }
+        }
         var first = gridState.firstVisibleItemIndex
         if (plan != null) {
             // The first shown item can be a filler; the next real entry stands for the row.
@@ -385,6 +474,9 @@ internal fun TimelineScrubber(
     LaunchedEffect(controller.pointing) { scrubbingState.value(controller.pointing) }
     LaunchedEffect(controller) {
         snapshotFlow { entriesState.value.itemSnapshotList }.collect { controller.onRowsChanged() }
+    }
+    LaunchedEffect(controller) {
+        snapshotFlow { gridState.firstVisibleItemIndex }.collect { controller.onGridRowChanged() }
     }
     val resting by remember(controller) { derivedStateOf { controller.restingPosition() } }
     val fastScrubState = rememberUpdatedState(onFastScrubChange)

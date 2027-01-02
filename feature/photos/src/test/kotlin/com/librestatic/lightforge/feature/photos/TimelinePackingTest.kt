@@ -69,6 +69,28 @@ class TimelinePackingTest {
         assertEquals(2, plan.firstSourceFrom(2))
         assertEquals(2, plan.fillerOwner(2))
         assertEquals(4, plan.fillerOwner(5))
+        assertEquals(listOf(2, 7, 10), (0 until plan.size).filter(plan::isTileGap))
+    }
+
+    @Test
+    fun anchorAndPinchTargetFollowTheSamePhotoAcrossColumnChangesAndPrepend() {
+        val days = arrayOf(day(2026, 9, 28) to 2, day(2026, 9, 27) to 3)
+        val items = timeline(*days).filterNotNull()
+        val snapshot = androidx.paging.ItemSnapshotList(0, 0, items)
+        val target = items[1]
+        val key = snapshot.anchorKeyAt(null, 1)
+        for (columns in listOf(6, 5, 4)) {
+            val planner = TimelinePlanner(columns, counts(*days))
+            val plan = planner.planFor(snapshot)
+            val display = plan?.displayOf(1) ?: 1
+            assertEquals(key, snapshot.anchorKeyAt(plan, display))
+            assertEquals(target, snapshot.entryAtDisplay(plan, display))
+            val prefix = timeline(day(2026, 10, 1) to 1).filterNotNull()
+            val updated = androidx.paging.ItemSnapshotList(0, 0, prefix + items)
+            val next = planner.planFor(updated)
+            val moved = prefix.size + 1
+            assertEquals(key, updated.anchorKeyAt(next, next?.displayOf(moved) ?: moved))
+        }
     }
 
     @Test

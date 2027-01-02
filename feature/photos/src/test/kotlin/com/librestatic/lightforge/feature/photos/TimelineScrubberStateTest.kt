@@ -1,15 +1,37 @@
 package com.librestatic.lightforge.feature.photos
 
+import androidx.paging.ItemSnapshotList
+import com.librestatic.lightforge.core.model.MediaKey
+import com.librestatic.lightforge.core.model.MediaKind
+import com.librestatic.lightforge.core.model.TimelineDayBucket
+import com.librestatic.lightforge.core.model.TimelineEntry
+import com.librestatic.lightforge.core.model.TimelineIndex
+import com.librestatic.lightforge.core.model.TimelineMedia
 import com.librestatic.lightforge.core.model.TimelineYearTick
 import java.time.LocalDate
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TimelineScrubberStateTest {
     private val today = LocalDate.of(2026, 9, 28)
+    private var nextMediaId = 0L
+
+    private fun media() = TimelineEntry.Media(
+        TimelineMedia(
+            key = MediaKey("external_primary", ++nextMediaId),
+            kind = MediaKind.Image,
+            generationModified = 1,
+            timelineSortMillis = nextMediaId,
+            width = 10,
+            height = 10,
+            durationMillis = 0,
+        ),
+    )
+
     private val patterns = mapOf("EEEdMMM" to "EEE, d MMM", "EEEdMMMy" to "EEE, d MMM y", "MMMy" to "MMM y")
     private fun format(date: LocalDate) = formatScrubberDate(
         date.toEpochDay(), today, Locale.ENGLISH, "Today", "Yesterday",
@@ -88,5 +110,41 @@ class TimelineScrubberStateTest {
         assertEquals(0.5f, scrubberFraction(250f, 500f), 0f)
         assertEquals(1f, scrubberFraction(900f, 500f), 0f)
         assertEquals(0f, scrubberFraction(10f, 0f), 0f)
+    }
+
+    @Test fun `packed scrub keeps its destination day while the pack header row is visible`() {
+        val days = listOf(28, 27, 26).map { LocalDate.of(2026, 9, it).toEpochDay() } +
+            LocalDate.of(2026, 8, 31).toEpochDay()
+        val counts = days.associateWith { 1 }
+        val entries = days.flatMap { day ->
+            listOf<TimelineEntry>(TimelineEntry.DayHeader(day)) + List(counts.getValue(day)) { media() }
+        }
+        val snapshot = ItemSnapshotList(0, 0, entries)
+        val plan = planTimelinePacks(snapshot, columns = 8, snapshot = snapshot) { counts[it] }!!
+        val headerOf = { day: Long -> entries.indexOfFirst { it is TimelineEntry.DayHeader && it.epochDay == day } }
+        val (dayA, dayB, dayC, dayD) = days
+        val headerA = headerOf(dayA)
+        val headerB = headerOf(dayB)
+        val headerC = headerOf(dayC)
+        val headerD = headerOf(dayD)
+        // The first three short days share the pack's header row; the fourth stands alone.
+        assertEquals(plan.displayOf(headerA) + 1, plan.displayOf(headerB))
+        assertEquals(plan.displayOf(headerB) + 1, plan.displayOf(headerC))
+        val timeline = TimelineIndex(days.map { TimelineDayBucket(it, counts.getValue(it)) })
+
+        val destinationC = RestingPosition(dayC, timeline.fractionOf(dayC, 0.5f))
+        // Releasing a scrub on the third day lands on the pack's header row, whose first visible
+        // item is the first day's header; the destination must not fall back to the first day.
+        assertEquals(destinationC, plan.packedRestingPosition(headerC, destinationC, plan.displayOf(headerA)))
+        assertEquals(destinationC, plan.packedRestingPosition(headerC, destinationC, plan.displayOf(headerC)))
+        val destinationB = RestingPosition(dayB, timeline.fractionOf(dayB, 0.25f))
+        assertEquals(destinationB, plan.packedRestingPosition(headerB, destinationB, plan.displayOf(headerA)))
+
+        // Once another row is visible, normal navigation decides; a standalone day keeps nothing.
+        val tileRow = plan.displayOf(entries.indexOfFirst { it is TimelineEntry.Media })
+        assertNull(plan.packedRestingPosition(headerC, destinationC, tileRow))
+        assertNull(plan.packedRestingPosition(headerC, destinationC, plan.displayOf(headerD)))
+        assertNull(plan.packedRestingPosition(headerD, destinationC, plan.displayOf(headerA)))
+        assertNull(plan.packedRestingPosition(headerD, destinationC, plan.displayOf(headerD)))
     }
 }

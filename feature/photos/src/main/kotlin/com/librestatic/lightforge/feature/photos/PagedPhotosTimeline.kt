@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -291,7 +292,6 @@ fun PagedPhotosTimeline(
     // Shift-click extends from the last tile the user clicked or toggled, by stable key so the
     // anchor survives paging.
     var rangeAnchorKey by remember { mutableStateOf<String?>(null) }
-    fun mediaAt(index: Int) = (entries.itemSnapshotList.getOrNull(index) as? TimelineEntry.Media)?.value
     // Ranges follow what the grid shows: [index] and the anchor are grid indices.
     fun extendSelectionTo(index: Int, media: TimelineMedia) {
         val snapshot = entries.itemSnapshotList
@@ -335,6 +335,10 @@ fun PagedPhotosTimeline(
     PinTimelineToNewestUntilUserScrolls(state, columns, focusReturn, userScrolled) { userScrolled = true }
     // Mid-scrub the scrubber re-places the grid on every page; a second correction would fight it.
     KeepLeadingRowAcrossPrepends(state, entries, planner, enabled = userScrolled && !scrubbing)
+    // The pointer handler survives column changes, including multiple steps in one pinch.
+    val pinchPlanner by rememberUpdatedState(planner)
+    val pinchEntries by rememberUpdatedState(entries)
+    val openFromPinch by rememberUpdatedState(onMediaClick)
     val entrance = rememberGridEntrance(state, columns, hasItems = { entries.itemCount > 0 })
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
@@ -352,14 +356,14 @@ fun PagedPhotosTimeline(
             densityState,
             state,
             stableKeyAt = { index ->
-                val snapshot = entries.itemSnapshotList
-                snapshot.anchorKeyAt(planner.planOf(snapshot), index)
+                val snapshot = pinchEntries.itemSnapshotList
+                snapshot.anchorKeyAt(pinchPlanner.planOf(snapshot), index)
             },
             haptics = androidx.compose.ui.platform.LocalHapticFeedback.current,
             onPinchOpen = { index ->
-                val snapshot = entries.itemSnapshotList
-                val media = (snapshot.entryAtDisplay(planner.planOf(snapshot), index) as? TimelineEntry.Media)?.value
-                if (media != null) onMediaClick(media)
+                val snapshot = pinchEntries.itemSnapshotList
+                val media = (snapshot.entryAtDisplay(pinchPlanner.planOf(snapshot), index) as? TimelineEntry.Media)?.value
+                if (media != null) openFromPinch(media)
                 media != null
             },
         ))
@@ -486,8 +490,13 @@ fun PagedPhotosTimeline(
                         deferLoad = deferThumbnails,
                     )
                     null -> if (plan?.isFiller(index) == true) {
-                        // Keeps a short day's tiles under its own header; takes no space of its own.
-                        Spacer(Modifier.fillMaxWidth())
+                        // The selection brush needs a hit index even over an empty tile slot.
+                        // Never stretch the shorter header row to tile height.
+                        val slot = Modifier.fillMaxWidth()
+                        Spacer(
+                            if (plan.isTileGap(index)) slot.height(with(LocalDensity.current) { thumbnailSizePx.toDp() })
+                            else slot,
+                        )
                     } else {
                         Box(
                             Modifier
@@ -900,14 +909,18 @@ private fun KeepLeadingRowAcrossPrepends(
     enabled: Boolean,
 ) {
     val active by rememberUpdatedState(enabled)
+    // Keep the remembered key if a prepend also replaces the day counts.
+    val currentPlanner by rememberUpdatedState(planner)
     LaunchedEffect(state, entries) {
         var lastSnapshot: Any? = null
         var lastKey: String? = null
         var lastOffset = 0
         snapshotFlow {
-            Triple(entries.itemSnapshotList, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
-        }.collect { (snapshot, index, offset) ->
-            val key = snapshot.anchorKeyAt(planner.planOf(snapshot), index)
+            Triple(entries.itemSnapshotList, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) to currentPlanner
+        }.collect { (viewport, layout) ->
+            val (snapshot, index, offset) = viewport
+            val plan = layout.planOf(snapshot)
+            val key = snapshot.anchorKeyAt(plan, index)
             val remembered = lastKey
             if (active && snapshot !== lastSnapshot && remembered != null && key != remembered &&
                 !state.isScrollInProgress
@@ -916,7 +929,7 @@ private fun KeepLeadingRowAcrossPrepends(
                 if (moved >= 0) {
                     lastSnapshot = snapshot
                     val sourceIndex = snapshot.placeholdersBefore + moved
-                    state.scrollToItem(planner.planOf(snapshot)?.displayOf(sourceIndex) ?: sourceIndex, lastOffset)
+                    state.scrollToItem(plan?.displayOf(sourceIndex) ?: sourceIndex, lastOffset)
                     return@collect
                 }
             }

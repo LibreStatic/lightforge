@@ -61,6 +61,10 @@ class TimelinePlan internal constructor(
     /** True for padding keyed to the first or last header of a pack, not its tiles. */
     fun isHeaderFiller(display: Int): Boolean = source.getOrNull(display)?.let { it <= HeaderFillerBase } ?: false
 
+    /** Padding before the first packed header still belongs to the preceding photo row. */
+    internal fun isTileGap(display: Int): Boolean =
+        isFiller(display) && (!isHeaderFiller(display) || display < displayOf(fillerOwner(display)))
+
     fun spanAt(display: Int): Int = spans.getOrElse(display) { 1 }
 
     /** Grid index where the source entry [sourceIndex] is shown. */
