@@ -477,7 +477,9 @@ internal fun TimelineScrubber(
     val scrubbingState = rememberUpdatedState(onScrubbingChange)
     LaunchedEffect(controller.pointing) { scrubbingState.value(controller.pointing) }
     LaunchedEffect(controller) {
-        snapshotFlow { entriesState.value.itemSnapshotList }.collect { controller.onRowsChanged() }
+        // New day counts repack the same rows, which moves the target just as new rows do.
+        snapshotFlow { entriesState.value.itemSnapshotList to plannerState.value }
+            .collect { controller.onRowsChanged() }
     }
     LaunchedEffect(controller) {
         // The offset counts too: a scroll within the row also leaves the programmatic target behind.
