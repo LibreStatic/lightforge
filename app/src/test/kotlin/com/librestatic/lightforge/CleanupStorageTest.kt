@@ -41,4 +41,12 @@ class CleanupStorageTest {
         assertEquals(AlbumKey.Physical("external_primary", 42), album?.key)
         assertNull(storageFolderAlbum(StorageFolderUi("external_primary", "X/", null, "X", 10, 3)))
     }
+
+    @Test
+    fun albumIsNamedLikeItsRowWhenTheBucketNameIsMissing() {
+        listOf(null, " ").forEach { bucketName ->
+            val album = storageFolderAlbum(StorageFolderUi("external_primary", "DCIM/Camera/", 42, bucketName, 10, 3))
+            assertEquals("Camera", album?.name)
+        }
+    }
 }

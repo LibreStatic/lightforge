@@ -1,6 +1,7 @@
 package com.librestatic.lightforge.feature.collections
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,5 +43,11 @@ class StorageUsageMathTest {
     fun folderFractionsAreRelativeToTheBiggest() {
         assertEquals(listOf(1f, 0.5f, 0.25f), storageFolderFractions(listOf(8, 4, 2)))
         assertEquals(listOf(0f), storageFolderFractions(listOf(0)))
+    }
+
+    @Test
+    fun onlyFoldersWithABucketCanBeOpened() {
+        assertTrue(StorageFolderUi("external_primary", "DCIM/Camera/", 42, "Camera", 10, 3).openable)
+        assertFalse(StorageFolderUi("external_primary", "X/", null, "X", 10, 3).openable)
     }
 }

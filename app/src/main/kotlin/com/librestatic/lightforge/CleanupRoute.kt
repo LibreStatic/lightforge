@@ -14,12 +14,14 @@ import com.librestatic.lightforge.core.thumbnail.ThumbnailLoader
 import com.librestatic.lightforge.feature.collections.CleanupContent
 import com.librestatic.lightforge.feature.collections.CleanupList
 import com.librestatic.lightforge.feature.collections.StorageFolderUi
+import com.librestatic.lightforge.feature.collections.cleanupFolderLabel
 
 /** The album a storage-chart folder row opens, or null when MediaStore gave the folder no bucket. */
 internal fun storageFolderAlbum(folder: StorageFolderUi): AlbumSummary? = folder.bucketId?.let { bucketId ->
     AlbumSummary(
         key = AlbumKey.Physical(folder.volumeName, bucketId),
-        name = folder.name,
+        // The same label the row shows: the bucket name alone can be blank while the path names the folder.
+        name = cleanupFolderLabel(folder.relativePath, folder.name),
         itemCount = folder.count,
         latestSortMillis = null,
         cover = null,

@@ -143,7 +143,12 @@ fun StorageUsageCard(
                     val name = cleanupFolderLabel(folder.relativePath, folder.name) ?: unknown
                     val parent = cleanupFolderParent(folder.relativePath)
                     Column(
-                        Modifier.fillMaxWidth().clickable(onClickLabel = openLabel, role = Role.Button) { onOpenFolder(folder) }
+                        Modifier.fillMaxWidth()
+                            .then(
+                                if (folder.openable) Modifier.clickable(onClickLabel = openLabel, role = Role.Button) { onOpenFolder(folder) }
+                                // Still one node for a screen reader: name, folder and size read together.
+                                else Modifier.semantics(mergeDescendants = true) {},
+                            )
                             .padding(vertical = 4.dp)
                             .testTag("cleanup-storage-folder-$index"),
                         verticalArrangement = Arrangement.spacedBy(4.dp),

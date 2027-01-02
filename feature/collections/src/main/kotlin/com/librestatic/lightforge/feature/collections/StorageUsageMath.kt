@@ -12,7 +12,10 @@ data class StorageFolderUi(
     val name: String?,
     val bytes: Long,
     val count: Long,
-)
+) {
+    /** Only a MediaStore bucket can be opened as an album; without one the row is information only. */
+    val openable: Boolean get() = bucketId != null
+}
 
 /** Library size by type and the biggest folders. Empty segments hide the card. */
 data class StorageBreakdownUi(
