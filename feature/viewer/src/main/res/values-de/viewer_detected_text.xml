@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_detected_text_chip">Text</string>
+    <string name="viewer_detected_text_title">Text in diesem Foto</string>
+    <string name="viewer_detected_text_search">Nach diesem Text suchen</string>
+    <string name="viewer_detected_text_copy">Kopieren</string>
+    <string name="viewer_detected_text_share">Teilen</string>
+    <string name="viewer_detected_text_clip_label">Text aus dem Foto</string>
+    <string name="viewer_detected_text_copied">Text kopiert</string>
+    <string name="viewer_detected_text_show">Text anzeigen</string>
+    <string name="viewer_detected_text_hide">Text ausblenden</string>
+    <string name="viewer_detected_text_hint">Tippe auf den Text im Foto, um ihn auszuwählen.</string>
+    <string name="viewer_detected_text_tab_text">Text</string>
+    <string name="viewer_detected_text_tab_values">Werte</string>
+    <plurals name="viewer_detected_text_selected_count">
+        <item quantity="one">%1$d Block ausgewählt</item>
+        <item quantity="other">%1$d Blöcke ausgewählt</item>
+    </plurals>
+    <string name="viewer_detected_text_clear_selection">Auswahl aufheben</string>
+    <string name="viewer_detected_text_more">Weitere Optionen</string>
+    <string name="viewer_detected_text_select_all">Gesamten Text auswählen</string>
+    <string name="viewer_detected_text_copy_one_line">In einer Zeile kopieren</string>
+    <string name="viewer_detected_text_copy_value">%1$s kopieren</string>
+    <string name="viewer_detected_text_close">Schließen</string>
+    <string name="viewer_detected_text_photo">Foto mit hervorgehobenem Text</string>
+    <string name="viewer_detected_text_values_label">Tippe auf einen Wert, um ihn zu kopieren</string>
+    <string name="viewer_detected_text_value_copied">Kopiert</string>
+    <string name="viewer_detected_text_copy_link">Link %1$s kopieren</string>
+    <string name="viewer_detected_text_copy_email">E-Mail-Adresse %1$s kopieren</string>
+    <string name="viewer_detected_text_copy_phone">Telefonnummer %1$s kopieren</string>
+    <string name="viewer_detected_text_copy_amount">Betrag %1$s kopieren</string>
+    <string name="viewer_detected_text_copy_date">Datum %1$s kopieren</string>
+</resources>

@@ -2122,6 +2122,12 @@ internal fun ProductionGalleryApp(
                             route = SurfaceRoute.PrivateAlbum
                         },
                         onSlideshow = { viewModel.slideshowSession.value = SlideshowSession(SlideshowSource.Viewer(media, viewerState.items)) },
+                        onSearchText = { query ->
+                            restoreViewerReturnDestination()
+                            viewModel.setSearchQuery(query)
+                            rootTab = RootTab.Search
+                            route = SurfaceRoute.Root
+                        },
                     )
                 } ?: PublicMediaRecoveryContent(
                     title = stringResource(R.string.external_unavailable),
@@ -4670,6 +4676,7 @@ private fun ExternalViewer(
         onCancelSlowMotionSave = viewModel::cancelQuickSlowMotionSave,
         slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
         textRecognizer = rememberViewerTextRecognizer(),
+        textSource = rememberViewerTextSource(viewModel),
         qrSource = rememberViewerQrSource(viewModel),
         modifier = Modifier.fillMaxSize(),
     )
@@ -4782,6 +4789,7 @@ private fun ViewerRoute(
     trashContext: Boolean = false,
     onMoveToPrivate: () -> Unit = {},
     onSlideshow: () -> Unit = {},
+    onSearchText: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -5054,7 +5062,9 @@ private fun ViewerRoute(
             onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,
             textRecognizer = rememberViewerTextRecognizer(),
+            textSource = rememberViewerTextSource(viewModel),
             qrSource = rememberViewerQrSource(viewModel),
+            onSearchText = onSearchText,
             detailsState = viewerDetailsState,
             modifier = Modifier.fillMaxSize(),
             onSlideshow = onSlideshow.takeUnless { trashContext },
