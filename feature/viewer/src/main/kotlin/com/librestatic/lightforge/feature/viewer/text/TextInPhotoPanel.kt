@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,11 +67,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -267,7 +276,14 @@ private fun TextInPhotoBody(
         selectAll = { state.set(blocks.mapTo(mutableSetOf()) { it.id }) },
         copyOneLine = { copy(actionText.lineSequence().map(String::trim).filter(String::isNotEmpty).joinToString(" ")) },
     )
-    BackHandler(enabled = !closing) { if (reading) reading = false else close() }
+    fun back() {
+        if (closing) return
+        if (reading) reading = false else close()
+    }
+    BackHandler(enabled = !closing) { back() }
+    // The panel takes the keyboard and keeps it, so keys never act on the viewer or its controls behind it.
+    val panelFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { panelFocus.requestFocus() } }
 
     val scrim = MaterialTheme.colorScheme.scrim
     BoxWithConstraints(
@@ -275,6 +291,14 @@ private fun TextInPhotoBody(
             .fillMaxSize()
             .drawBehind { drawRect(scrim.copy(alpha = enter.value)) }
             .pointerInput(Unit) { detectTapGestures { } }
+            .focusRequester(panelFocus)
+            .focusProperties { onExit = { cancelFocusChange() } }
+            .onKeyEvent { event ->
+                if (event.key != Key.Escape) return@onKeyEvent false
+                if (event.type == KeyEventType.KeyDown) back()
+                true
+            }
+            .focusable()
             .testTag("viewerTextPanel"),
     ) {
         val density = LocalDensity.current
@@ -445,12 +469,14 @@ private fun PanelSurface(
     padded: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // The side panel sits at the end edge, so it slides in from the left one in right-to-left layouts.
+    val sideSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = if (vertical) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(topStart = 0.dp),
         modifier = modifier.graphicsLayer {
-            if (vertical) translationY = (1f - enter()) * size.height else translationX = (1f - enter()) * size.width
+            if (vertical) translationY = (1f - enter()) * size.height else translationX = sideSign * (1f - enter()) * size.width
             alpha = enter()
         },
     ) {

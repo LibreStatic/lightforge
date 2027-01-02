@@ -57,6 +57,13 @@ class DetectedValuesTest {
     }
 
     @Test
+    fun keepsAClosingParenthesisOnlyWhenItIsPartOfTheAddress() {
+        val wiki = "https://en.wikipedia.org/wiki/Mercury_(planet)"
+        assertEquals(listOf(DetectedValueKind.Url to wiki), kinds("(see $wiki)."))
+        assertEquals(listOf(DetectedValueKind.Url to "https://example.com/menu"), kinds("(https://example.com/menu)"))
+    }
+
+    @Test
     fun emailDomainIsNotAlsoAUrl() {
         assertEquals(listOf(DetectedValueKind.Email to "ana@www.example.com"), kinds("ana@www.example.com"))
         assertEquals(listOf(DetectedValueKind.Email to "ana@mail.www.example.com"), kinds("ana@mail.www.example.com"))

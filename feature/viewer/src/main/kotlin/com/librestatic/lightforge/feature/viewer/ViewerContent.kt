@@ -606,7 +606,9 @@ fun ViewerContent(
         onTrash != null && trashActionLabel == null -> onTrash
         else -> null
     }
-    LaunchedEffect(media.viewerId) { runCatching { keyboardFocus.requestFocus() } }
+    // The Text panel holds the keyboard while it is open; the viewer takes it back when the panel closes.
+    val textPanelOpen = textSheetOpen && detectedText != null
+    LaunchedEffect(media.viewerId, textPanelOpen) { if (!textPanelOpen) runCatching { keyboardFocus.requestFocus() } }
     fun runShortcut(shortcut: ViewerShortcut): Boolean {
         when (shortcut) {
             ViewerShortcut.Previous, ViewerShortcut.Next -> {
@@ -685,7 +687,7 @@ fun ViewerContent(
             .onSizeChanged { viewerSize = it }
             .focusRequester(keyboardFocus)
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (textPanelOpen || event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val key = event.nativeKeyEvent
                 val shortcut = viewerShortcutFor(key.keyCode, key.isCtrlPressed, key.isAltPressed, key.isMetaPressed)
                 shortcut != null && runShortcut(shortcut)

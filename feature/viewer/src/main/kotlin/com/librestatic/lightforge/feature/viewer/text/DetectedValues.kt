@@ -25,6 +25,17 @@ private val DigitsRegex = Regex("""\d{2,}(?:[ \-]\d{2,})*""")
 
 private fun digitCount(text: String) = text.count(Char::isDigit)
 
+/** Drops sentence punctuation after a value; a ")" stays when it closes a "(" inside it, as in some web addresses. */
+private fun trimPunctuation(raw: String): String {
+    var value = raw
+    while (value.isNotEmpty() &&
+        (value.last() in ".,;:!?" || (value.last() == ')' && value.count { it == ')' } > value.count { it == '(' }))
+    ) {
+        value = value.dropLast(1)
+    }
+    return value
+}
+
 /**
  * Money, dates (with their time when it follows), long numbers, emails, phone numbers and web addresses found in [text], in reading
  * order and without repeats. Plain rules on the text alone, so it runs on the device and never guesses a label.
@@ -36,7 +47,7 @@ internal fun detectValues(text: String): List<DetectedValue> {
 
     fun add(kind: DetectedValueKind, regex: Regex, accept: (String) -> Boolean = { true }) {
         for (match in regex.findAll(text)) {
-            val value = match.value.trimEnd('.', ',', ';', ':', ')', '!', '?').trim()
+            val value = trimPunctuation(match.value).trim()
             if (value.isEmpty() || !accept(value)) continue
             val range = match.range.first until (match.range.first + value.length)
             if (taken.any { it.first <= range.last && range.first <= it.last }) continue
