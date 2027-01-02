@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +43,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import com.librestatic.lightforge.core.designsystem.GalleryIcons
@@ -392,25 +396,30 @@ private fun FeatureItemList(items: List<FeatureItem>) {
 @Composable
 internal fun FeatureSample(page: Int, reducedMotion: Boolean) {
     val short = LocalOnboardingShortWindow.current
+    val heroPane = LocalOnboardingHeroPane.current
     Surface(
-        modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth().height(
-            when {
-                LocalOnboardingHeroPane.current -> if (short) 160.dp else 320.dp
-                short -> 140.dp
-                else -> 220.dp
-            },
-        ),
+        modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth()
+            .height(onboardingSampleHeight(heroPane, short)),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Box(Modifier.padding(GallerySpacing.Xl), contentAlignment = Alignment.Center) {
-            when (page) {
-                0 -> SearchSample()
-                1 -> TimelineSample(reducedMotion)
-                2 -> EditSample()
-                StudioFeaturePage -> ShapeSample(MaterialShapes.Clover4Leaf, GalleryIcons.Palette)
-                else -> ShapeSample(MaterialShapes.SoftBurst, GalleryIcons.Plus)
+        // The single column of a short window has no height to spare, so it pads less.
+        BoxWithConstraints(
+            Modifier.padding(if (short && !heroPane) GallerySpacing.Sm else GallerySpacing.Xl),
+            contentAlignment = Alignment.Center,
+        ) {
+            // A smaller density shrinks the whole sample, text included, instead of clipping it.
+            val density = LocalDensity.current
+            val scale = onboardingSampleScale(maxHeight)
+            CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+                when (page) {
+                    0 -> SearchSample()
+                    1 -> TimelineSample(reducedMotion)
+                    2 -> EditSample()
+                    StudioFeaturePage -> ShapeSample(MaterialShapes.Clover4Leaf, GalleryIcons.Palette)
+                    else -> ShapeSample(MaterialShapes.SoftBurst, GalleryIcons.Plus)
+                }
             }
         }
     }
