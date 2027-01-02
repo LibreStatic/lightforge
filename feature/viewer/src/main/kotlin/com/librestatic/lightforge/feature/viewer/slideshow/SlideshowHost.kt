@@ -184,11 +184,12 @@ fun SlideshowHost(
     DisposableEffect(Unit) { onDispose { onShown(null, null) } }
 
     SlideshowWindowEffects(keepScreenOn = settings.keepScreenOn)
-    // An HDR photo keeps the HDR window until it has faded out under an SDR one. A video cuts, so nothing fades.
+    // An HDR photo keeps the HDR window until it has faded out under an SDR one. A video and the alternate stage
+    // cut, so nothing fades there.
     val currentHdr = slide?.photo?.hdr
-    val fades = slide?.isVideo != true
+    val fades = alternateStage == null && slide?.isVideo != true
     var fadingHdr by remember { mutableStateOf(currentHdr) }
-    LaunchedEffect(slide?.generation, currentHdr) {
+    LaunchedEffect(slide?.generation, currentHdr, fades) {
         if (currentHdr == null && fades) delay(SLIDESHOW_FADE_MILLIS.toLong())
         fadingHdr = currentHdr
     }

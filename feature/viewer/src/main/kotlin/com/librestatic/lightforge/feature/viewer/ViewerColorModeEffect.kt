@@ -84,7 +84,8 @@ fun ViewerColorModeEffect(
             return@LaunchedEffect
         }
         if (target <= 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return@LaunchedEffect
-        val from = appliedHeadroom.floatValue
+        // A window handed over while in HDR keeps its headroom; ramping from 1 would dip the brightness.
+        val from = maxOf(appliedHeadroom.floatValue, window?.desiredHdrHeadroom ?: 0f)
         Animatable(0f).animateTo(1f, tween(ViewerColorModePolicy.RampMillis, easing = LinearEasing)) {
             val headroom = ViewerColorModePolicy.rampHeadroom(from, target, value)
             appliedHeadroom.floatValue = headroom
