@@ -311,8 +311,7 @@ fun PagedPhotosTimeline(
         rangeAnchorKey = snapshot.entryAtDisplay(plan, index)?.stableKey
     }
     /** Loaded media of the group whose header sits at snapshot index [headerIndex]; a day's rows stay contiguous there. */
-    fun groupMedia(headerIndex: Int): List<TimelineMedia> {
-        val snapshot = entries.itemSnapshotList
+    fun groupMedia(headerIndex: Int, snapshot: List<TimelineEntry?>): List<TimelineMedia> {
         val result = mutableListOf<TimelineMedia>()
         var index = headerIndex + 1
         while (index < snapshot.size) {
@@ -430,9 +429,11 @@ fun PagedPhotosTimeline(
             }
             Box(galleryGridItemAnimation().gridEntrance(entrance, index).then(order)) {
                 // A previous layout can still request an index after Paging publishes fewer rows.
-                when (val entry = if (sourceIndex in 0 until entries.itemCount) entries[sourceIndex] else null) {
+                // Reading the live list asks Paging to load; what is drawn comes from the same snapshot as its key.
+                if (sourceIndex in 0 until entries.itemCount) entries[sourceIndex]
+                when (val entry = snapshot.getOrNull(sourceIndex)) {
                     is TimelineEntry.DayHeader -> {
-                        val group = if (selectionMode) groupMedia(sourceIndex) else emptyList()
+                        val group = if (selectionMode) groupMedia(sourceIndex, snapshot) else emptyList()
                         val groupSelected = group.isNotEmpty() && group.all(isMediaSelected)
                         TimelineDayHeader(
                             epochDay = entry.epochDay,
