@@ -28,6 +28,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -86,6 +87,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -171,7 +173,7 @@ internal fun StripContent(strip: Strip, values: List<DetectedValue>, state: Pane
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ValuesStrip(values: List<DetectedValue>, state: PanelState, actions: PanelActions, scrolling: Boolean) {
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().testTag("viewerTextValues"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().testTag("viewerTextValues"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             stringResource(R.string.viewer_detected_text_values_label),
             style = MaterialTheme.typography.labelMedium,
@@ -372,43 +374,59 @@ internal fun CopiedNotice(visible: Boolean) {
     }
 }
 
-/** One row that always fits: a filled Copy, then Share, Search and More as icons. */
+/** Whether Copy keeps room for its label next to [iconCount] icon buttons in [width]. */
+internal fun actionsFitOneRow(width: Dp, iconCount: Int): Boolean = width >= (48.dp + 8.dp) * iconCount + 112.dp
+
+/** A filled Copy, then Share, Search and More as icons: on one row, or under Copy in a panel too narrow for both. */
 @Composable
 internal fun ActionBar(actions: PanelActions, modifier: Modifier = Modifier) {
+    // The cap goes first: a caller's fillMaxWidth then fills the capped width, so Copy stays a sensible size on wide panels.
+    BoxWithConstraints(Modifier.widthIn(max = 480.dp).then(modifier).testTag("viewerTextActions")) {
+        val copy: @Composable (Modifier) -> Unit = { copyModifier ->
+            Button(actions.copy, copyModifier.heightIn(min = 48.dp).testTag("viewerTextCopy"), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                Icon(Icons.Outlined.ContentCopy, contentDescription = null, Modifier.size(20.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.viewer_detected_text_copy), maxLines = 1)
+            }
+        }
+        if (actionsFitOneRow(maxWidth, if (actions.search != null) 3 else 2)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                copy(Modifier.weight(1f))
+                SecondaryActions(actions)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                copy(Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SecondaryActions(actions) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecondaryActions(actions: PanelActions) {
     var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        // The cap goes first: a caller's fillMaxWidth then fills the capped width, so Copy stays a sensible size on wide panels.
-        Modifier.widthIn(max = 480.dp).then(modifier).testTag("viewerTextActions"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Button(actions.copy, Modifier.weight(1f).heightIn(min = 48.dp).testTag("viewerTextCopy"), contentPadding = PaddingValues(horizontal = 16.dp)) {
-            Icon(Icons.Outlined.ContentCopy, contentDescription = null, Modifier.size(20.dp))
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.viewer_detected_text_copy), maxLines = 1)
+    FilledTonalIconButton(actions.share, Modifier.testTag("viewerTextShare")) {
+        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.viewer_detected_text_share))
+    }
+    actions.search?.let { search ->
+        FilledTonalIconButton(search, Modifier.testTag("viewerTextSearch")) {
+            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.viewer_detected_text_search))
         }
-        FilledTonalIconButton(actions.share, Modifier.testTag("viewerTextShare")) {
-            Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.viewer_detected_text_share))
+    }
+    Box {
+        FilledTonalIconButton({ menuOpen = true }, Modifier.testTag("viewerTextMore")) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.viewer_detected_text_more))
         }
-        actions.search?.let { search ->
-            FilledTonalIconButton(search, Modifier.testTag("viewerTextSearch")) {
-                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.viewer_detected_text_search))
-            }
-        }
-        Box {
-            FilledTonalIconButton({ menuOpen = true }, Modifier.testTag("viewerTextMore")) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.viewer_detected_text_more))
-            }
-            DropdownMenu(menuOpen, { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.viewer_detected_text_select_all)) },
-                    onClick = { menuOpen = false; actions.selectAll() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.viewer_detected_text_copy_one_line)) },
-                    onClick = { menuOpen = false; actions.copyOneLine() },
-                )
-            }
+        DropdownMenu(menuOpen, { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.viewer_detected_text_select_all)) },
+                onClick = { menuOpen = false; actions.selectAll() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.viewer_detected_text_copy_one_line)) },
+                onClick = { menuOpen = false; actions.copyOneLine() },
+            )
         }
     }
 }

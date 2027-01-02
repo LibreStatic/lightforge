@@ -79,8 +79,10 @@ internal fun rememberViewerDetectedText(
     val ready = photoState as? PhotoLoadState.Ready
     val drawable = ready?.drawable
     val originalStill = displaySourceKey == null
-    var text by remember(media.viewerId, media.generationModified, drawable, source, displaySourceKey) { mutableStateOf<String?>(null) }
+    // Not keyed on the drawable: a sharper decode of the same photo keeps the text, and with it the open panel.
+    var text by remember(media.viewerId, media.generationModified, source, displaySourceKey) { mutableStateOf<String?>(null) }
     LaunchedEffect(media.viewerId, media.generationModified, drawable, source, displaySourceKey, recognizer) {
+        if (ready?.isAnimated == true) text = null
         if (source == null || ready == null || ready.isAnimated || media.kind != MediaKind.Image) return@LaunchedEffect
         val stored = if (originalStill) media.mediaKey?.let { key ->
             try {
@@ -92,7 +94,7 @@ internal fun rememberViewerDetectedText(
             }
         } else null
         if (!hasUsableStoredText(stored)) delay(TextScanSettleMillis)
-        text = try {
+        val found = try {
             resolveDetectedText(stored, usePersisted = originalStill) {
                 recognizer?.invoke(recognitionBitmap(ready.drawable))?.plainText()
             }
@@ -101,6 +103,8 @@ internal fun rememberViewerDetectedText(
         } catch (_: Exception) {
             null
         }
+        // A read that finds nothing does not take away what an earlier decode of this photo showed.
+        text = found ?: text
     }
     return text
 }

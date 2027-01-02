@@ -126,16 +126,18 @@ internal fun TextInPhotoPanel(
 ) {
     val bitmap = remember(drawable) { drawable?.let { runCatching { recognitionBitmap(it) }.getOrNull() } }
     val fallback = remember(text) { blocksFromPlainText(text) }
-    var positioned by remember(bitmap) { mutableStateOf<List<TextBlock>?>(null) }
+    // The positions of an earlier decode stay until the sharper one is read; another photo closes the panel first.
+    var positioned by remember { mutableStateOf<List<TextBlock>?>(null) }
     LaunchedEffect(bitmap, recognizer) {
         if (bitmap == null || recognizer == null) return@LaunchedEffect
-        positioned = try {
+        val read = try {
             groupTextBlocks(recognizer(bitmap)).takeIf { it.isNotEmpty() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             null
         }
+        positioned = read ?: positioned
     }
     TextInPhotoContent(
         photo = remember(bitmap) { bitmap?.asImageBitmap() },

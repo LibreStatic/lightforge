@@ -21,6 +21,22 @@ class DetectedValuesTest {
     }
 
     @Test
+    fun keepsTheSignAndEveryDecimalOfAnAmount() {
+        assertEquals(listOf(DetectedValueKind.Money to "$ 12.3456"), kinds("$ 12.3456"))
+        assertEquals(listOf(DetectedValueKind.Money to "-12.30 EUR"), kinds("Refund -12.30 EUR"))
+        assertEquals(listOf(DetectedValueKind.Money to "-$5"), kinds("-$5"))
+        assertEquals(listOf(DetectedValueKind.Money to "12 EUR"), kinds("10-12 EUR"))
+    }
+
+    @Test
+    fun keepsANumberThatStandsBesideADate() {
+        assertEquals(
+            listOf(DetectedValueKind.Digits to "12345678", DetectedValueKind.DateTime to "21/12/2026"),
+            kinds("Order 12345678 21/12/2026"),
+        )
+    }
+
+    @Test
     fun findsMoneyWithCurrencyAfterTheNumber() {
         assertEquals(listOf(DetectedValueKind.Money to "12.30 EUR"), kinds("Total 12.30 EUR"))
         assertEquals(listOf(DetectedValueKind.Money to "€4,90"), kinds("Cake €4,90"))

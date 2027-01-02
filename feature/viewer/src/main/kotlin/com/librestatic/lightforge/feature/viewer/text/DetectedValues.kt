@@ -12,9 +12,14 @@ private const val MaxDigitsInPhone = 15
 
 private val UrlRegex = Regex("""(?:https?://|(?<![\p{L}\p{N}@._-])www\.)[^\s<>"']+""", RegexOption.IGNORE_CASE)
 private val EmailRegex = Regex("""[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+""")
+// A minus belongs to the amount unless it joins it to a word or number before it, as in a range.
+private const val Sign = """(?:(?<![\p{L}\p{N}])[-−])?"""
+
+// Every decimal digit is taken, so an amount is never copied cut short.
+private const val Amount = """\d+(?:[.,' ]\d{3})*(?:[.,]\d+)?(?![.,]?\d)"""
 private val MoneyRegex = Regex(
-    """[$€£¥]\h?\d+(?:[.,' ]\d{3})*(?:[.,]\d{1,2})?""" +
-        """|\d+(?:[.,' ]\d{3})*(?:[.,]\d{1,2})?\h?(?:€|EUR\b|USD\b|ARS\b|GBP\b|BRL\b|MXN\b)""",
+    """$Sign[$€£¥]\h?[-−]?$Amount""" +
+        """|$Sign$Amount\h?(?:€|EUR\b|USD\b|ARS\b|GBP\b|BRL\b|MXN\b)""",
 )
 private const val TimePart = """\d{1,2}:\d{2}(?::\d{2})?(?:\h?[AaPp]\.?[Mm]\.?)?"""
 private val DateTimeRegex = Regex(
@@ -22,6 +27,9 @@ private val DateTimeRegex = Regex(
 )
 private val PhoneRegex = Regex("""(?:\+\d|\(\d)[\d\h().\-]{6,}\d""")
 private val DigitsRegex = Regex("""\d{2,}(?:[ \-]\d{2,})*""")
+
+/** No pattern matches or spans this. */
+private const val Claimed = '\u0000'
 
 private fun digitCount(text: String) = text.count(Char::isDigit)
 
@@ -42,16 +50,16 @@ private fun trimPunctuation(raw: String): String {
  * Long numbers keep their spaces and dashes exactly as shown.
  */
 internal fun detectValues(text: String): List<DetectedValue> {
-    val taken = mutableListOf<IntRange>()
+    // Claimed characters are blanked, so a later kind still finds what stands next to them.
+    val unclaimed = StringBuilder(text)
     val found = mutableListOf<Pair<Int, DetectedValue>>()
 
     fun add(kind: DetectedValueKind, regex: Regex, accept: (String) -> Boolean = { true }) {
-        for (match in regex.findAll(text)) {
+        for (match in regex.findAll(unclaimed.toString())) {
             val value = trimPunctuation(match.value).trim()
             if (value.isEmpty() || !accept(value)) continue
             val range = match.range.first until (match.range.first + value.length)
-            if (taken.any { it.first <= range.last && range.first <= it.last }) continue
-            taken += range
+            for (index in range) unclaimed.setCharAt(index, Claimed)
             found += range.first to DetectedValue(kind, value, shortenForChip(value, kind))
         }
     }

@@ -1,6 +1,8 @@
 package com.librestatic.lightforge.feature.viewer.text
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -189,5 +191,12 @@ class TextPanelPlanTest {
             assertEquals(400f, rightToLeft.left, 0.01f)
             assertEquals(1000f, rightToLeft.right, 0.01f)
         }
+    }
+
+    @Test
+    fun actionsTakeTwoRowsWhenCopyWouldHaveNoRoom() {
+        assertFalse(actionsFitOneRow(130.dp, 3))
+        assertFalse(actionsFitOneRow(130.dp, 2))
+        assertTrue(actionsFitOneRow(328.dp, 3))
     }
 }
