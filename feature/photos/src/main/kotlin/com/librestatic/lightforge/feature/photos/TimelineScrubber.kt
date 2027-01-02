@@ -139,6 +139,7 @@ private class ScrubberController(
     private val gridState: LazyGridState,
     private val entries: State<LazyPagingItems<TimelineEntry>>,
     private val index: State<TimelineIndex>,
+    private val planner: State<TimelinePlanner?>,
     private val onJump: State<(TimelineAnchor?) -> Unit>,
     private val haptics: ScrubberHaptics,
     private val scope: CoroutineScope,
@@ -282,9 +283,12 @@ private class ScrubberController(
     private fun loadedIndexOf(position: TimelineIndexPosition): Pair<Int, Int>? {
         val loaded = loaded()
         val day = loaded.days[position.bucket.epochDay] ?: return null
-        measureRows(loaded)
+        val plan = planner.value.planOf(loaded.snapshot)
+        measureRows(loaded, plan)
         val header = day.first - 1
         val hasHeader = header >= 0 && loaded.snapshot[header] is TimelineEntry.DayHeader
+        // A day that shares its row is reached through its header; the grid keeps the day's row in view.
+        if (plan != null && hasHeader && plan.isInPack(header)) return plan.displayOf(header) to 0
         val columns = gridColumns()
         val target = scrubberDayTarget(
             fractionInDay = position.fractionInBucket,
@@ -293,18 +297,20 @@ private class ScrubberController(
             headerPx = if (hasHeader) headerPx else 0f,
             rowPx = tilePx,
         )
-        return (day.first + target.itemOffset) to target.scrollPx
+        val sourceIndex = day.first + target.itemOffset
+        return (plan?.displayOf(sourceIndex) ?: sourceIndex) to target.scrollPx
     }
 
+    /** The base column count; packed spans never change it. */
     private fun gridColumns(): Int =
-        (gridState.layoutInfo.visibleItemsInfo.maxOfOrNull { it.column } ?: 0) + 1
+        planner.value?.columns ?: ((gridState.layoutInfo.visibleItemsInfo.maxOfOrNull { it.column } ?: 0) + 1)
 
     /** Remembers how tall a row of tiles and a day header are, spacing included. */
-    private fun measureRows(loaded: LoadedDays) {
+    private fun measureRows(loaded: LoadedDays, plan: TimelinePlan?) {
         val info = gridState.layoutInfo
         val spacing = info.mainAxisItemSpacing
         for (item in info.visibleItemsInfo) {
-            when (loaded.snapshot.getOrNull(item.index)) {
+            when (loaded.snapshot.entryAtDisplay(plan, item.index)) {
                 is TimelineEntry.Media -> tilePx = (item.size.height + spacing).toFloat()
                 is TimelineEntry.DayHeader -> headerPx = (item.size.height + spacing).toFloat()
                 else -> Unit
@@ -315,7 +321,13 @@ private class ScrubberController(
 
     fun restingPosition(): RestingPosition? {
         val loaded = loaded()
-        val first = gridState.firstVisibleItemIndex
+        val plan = planner.value.planOf(loaded.snapshot)
+        var first = gridState.firstVisibleItemIndex
+        if (plan != null) {
+            // The first shown item can be a filler; the next real entry stands for the row.
+            val shown = plan.firstSourceFrom(first)
+            if (shown >= 0) first = shown
+        }
         var i = first
         while (i < loaded.dayAt.size && loaded.dayAt[i] == Long.MIN_VALUE && i - first < 8) i++
         val day = loaded.dayAt.getOrNull(i)?.takeIf { it != Long.MIN_VALUE }
@@ -354,17 +366,20 @@ internal fun TimelineScrubber(
     onFastScrubChange: (Boolean) -> Unit,
     thumbnailLoader: ThumbnailLoader,
     modifier: Modifier = Modifier,
+    /** Display order of a wide window where short days share rows; null for the plain layout. */
+    planner: TimelinePlanner? = null,
 ) {
     val scope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
     val entriesState = rememberUpdatedState(entries)
     val indexState = rememberUpdatedState(index)
+    val plannerState = rememberUpdatedState(planner)
     val jumpState = rememberUpdatedState(onJump)
     val view = androidx.compose.ui.platform.LocalView.current
     val haptics = remember(view) { ScrubberHaptics(view) }
     val deadbandPx = with(LocalDensity.current) { ScrubDeadband.toPx() }
     val controller = remember(gridState) {
-        ScrubberController(gridState, entriesState, indexState, jumpState, haptics, scope, zone, deadbandPx)
+        ScrubberController(gridState, entriesState, indexState, plannerState, jumpState, haptics, scope, zone, deadbandPx)
     }
     val scrubbingState = rememberUpdatedState(onScrubbingChange)
     LaunchedEffect(controller.pointing) { scrubbingState.value(controller.pointing) }
