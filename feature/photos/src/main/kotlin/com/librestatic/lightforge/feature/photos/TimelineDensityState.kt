@@ -201,11 +201,12 @@ class TimelineDensityState internal constructor(
         }
     }
 
-    internal fun completeAnchorRestore(index: Int, offset: Int) {
+    internal fun completeAnchorRestore(index: Int, offset: Int, stableKey: String? = null) {
         anchorRestorePending = false
         anchorStableKey = null
         anchorTopPx = null
-        observeAnchor(index, offset)
+        // The restored position may not move the grid again, so its key is recorded now.
+        observeAnchor(index, offset, stableKey)
     }
 
     internal fun consumeAnchorTop(): Float? = anchorTopPx
@@ -221,7 +222,8 @@ class TimelineDensityState internal constructor(
             },
             restore = { saved ->
                 TimelineDensityState(saved[0] as Int, saved[1] as Int, saved[2] as Int).apply {
-                    val key = (saved[3] as String).ifEmpty { null } ?: return@apply
+                    // State saved before the key existed has three values.
+                    val key = (saved.getOrNull(3) as? String)?.ifEmpty { null } ?: return@apply
                     anchorStableKey = key
                     leadingStableKey = key
                     anchorRestorePending = true
@@ -265,14 +267,20 @@ internal fun PreserveTimelineAnchor(
             densityState.completeAnchorRestore(
                 gridState.firstVisibleItemIndex,
                 gridState.firstVisibleItemScrollOffset,
+                gridState.leadingEntryKey(),
             )
         }
     }
     LaunchedEffect(gridState) {
-        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
-            .collectLatest { (index, offset) ->
-                densityState.observeAnchor(index, offset, gridState.leadingEntryKey())
-            }
+        snapshotFlow {
+            // Reading the layout also reports new content under an unchanged index and offset.
+            gridState.layoutInfo
+            Triple(
+                gridState.firstVisibleItemIndex,
+                gridState.firstVisibleItemScrollOffset,
+                gridState.leadingEntryKey(),
+            )
+        }.collectLatest { (index, offset, key) -> densityState.observeAnchor(index, offset, key) }
     }
 }
 

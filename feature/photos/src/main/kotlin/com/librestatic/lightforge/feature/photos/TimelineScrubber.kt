@@ -396,13 +396,20 @@ private class ScrubberController(
         prunePackedDestination()
     }
 
+    /** At the end of the list a last pack cannot reach the top; being on screen is enough there. */
+    private fun shownDisplayOf(row: IntRange): Int {
+        val first = gridState.firstVisibleItemIndex
+        if (gridState.canScrollForward) return first
+        return gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index in row }?.index ?: first
+    }
+
     private fun prunePackedDestination() {
         val destination = packedDestination ?: return
         val loaded = loaded()
         val plan = planner.value.planOf(loaded.snapshot)
         val header = if (plan != null) packedHeaderOf(destination.epochDay, loaded, plan) else null
         val row = if (plan != null && header != null) plan.packedHeaderRow(header) else null
-        if (row == null || gridState.firstVisibleItemIndex !in row) packedDestination = null
+        if (row == null || shownDisplayOf(row) !in row) packedDestination = null
     }
 
     fun restingPosition(): RestingPosition? {
@@ -414,7 +421,8 @@ private class ScrubberController(
             val timeline = index.value
             if (header != null && timeline.days.getOrNull(timeline.bucketIndexOf(destination.epochDay))?.epochDay == destination.epochDay) {
                 val current = destination.copy(fraction = timeline.fractionOf(destination.epochDay, destination.fraction))
-                plan.packedRestingPosition(header, current, gridState.firstVisibleItemIndex)?.let { return it }
+                val shown = plan.packedHeaderRow(header)?.let(::shownDisplayOf) ?: gridState.firstVisibleItemIndex
+                plan.packedRestingPosition(header, current, shown)?.let { return it }
             }
         }
         var first = gridState.firstVisibleItemIndex

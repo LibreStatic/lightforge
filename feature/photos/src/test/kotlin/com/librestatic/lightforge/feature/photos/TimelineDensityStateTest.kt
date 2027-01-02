@@ -168,4 +168,10 @@ class TimelineDensityStateTest {
 
         assertEquals(4, restored.resolveRestoreIndex { key -> 4.takeIf { key == "header:c" } })
     }
+
+    @Test fun aStateSavedWithoutAKeyStillRestores() {
+        val restored = TimelineDensityState.Saver.restore(listOf(1, 6, 2))!!
+
+        assertEquals(6, restored.resolveRestoreIndex { 0 })
+    }
 }
