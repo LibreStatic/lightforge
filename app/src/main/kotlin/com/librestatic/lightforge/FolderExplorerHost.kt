@@ -45,7 +45,15 @@ internal class MediaSelectionAccess(
     val clear: () -> Unit = {},
     /** Moves the selected files to the Trash (the system asks for its own approval). */
     val trash: () -> Unit = {},
+    /** Release any album selection before the explorer takes ownership. */
+    val beforeExplorerSelection: () -> Unit = {},
 ) {
+    fun selectAllInExplorer(selectFolders: () -> Unit) {
+        beforeExplorerSelection()
+        selectFolders()
+        selectAll()
+    }
+
     companion object {
         val None = MediaSelectionAccess(false, { false }, {})
     }
@@ -162,12 +170,15 @@ internal fun FolderExplorerHost(
         fileCount = mediaSelection.count,
         advanced = active,
         isMediaSelected = mediaSelection.isSelected,
-        onToggleFolder = viewModel::toggleFolder,
-        onToggleMedia = mediaSelection.toggle,
-        onSelectAll = {
-            viewModel.selectAllFolders()
-            mediaSelection.selectAll()
+        onToggleFolder = {
+            mediaSelection.beforeExplorerSelection()
+            viewModel.toggleFolder(it)
         },
+        onToggleMedia = {
+            mediaSelection.beforeExplorerSelection()
+            mediaSelection.toggle(it)
+        },
+        onSelectAll = { mediaSelection.selectAllInExplorer(viewModel::selectAllFolders) },
         onClear = {
             viewModel.clearFolderSelection()
             mediaSelection.clear()

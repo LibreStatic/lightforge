@@ -26,13 +26,15 @@ val CollectionsListDetailDividerWidth: Dp = 1.dp
  */
 @Composable
 fun CollectionsListDetailLayout(
-    listWidth: Dp,
+    listWidth: Dp?,
     list: @Composable () -> Unit,
     detail: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxSize()) {
-        Box(Modifier.width(listWidth).fillMaxHeight()) { list() }
+        // Keep the list at the same composition location when a resize adds or removes the pane.
+        Box(if (listWidth == null) Modifier.fillMaxSize() else Modifier.width(listWidth).fillMaxHeight()) { list() }
+        if (listWidth == null) return@Row
         VerticalDivider(thickness = CollectionsListDetailDividerWidth)
         Box(Modifier.weight(1f).fillMaxHeight()) {
             if (detail != null) detail() else CollectionsDetailPlaceholder()

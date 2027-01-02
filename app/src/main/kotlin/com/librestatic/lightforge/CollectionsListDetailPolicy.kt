@@ -107,3 +107,10 @@ internal fun albumSelectionControlsAllowed(route: SurfaceRoute, paneOpen: Boolea
     SurfaceRoute.AllAlbums -> paneOpen
     else -> true
 }
+
+/** The viewer can stay on the back stack while one of its child screens is visible. */
+internal fun keepsAlbumForViewer(route: SurfaceRoute, fromAlbum: Boolean): Boolean =
+    fromAlbum && when (route) {
+        SurfaceRoute.Viewer, SurfaceRoute.PhotoEditor, SurfaceRoute.VideoEditor, SurfaceRoute.MotionPhoto -> true
+        else -> false
+    }

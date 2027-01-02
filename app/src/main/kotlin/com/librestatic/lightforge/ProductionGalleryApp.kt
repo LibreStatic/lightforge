@@ -1030,6 +1030,7 @@ internal fun ProductionGalleryApp(
     /** In list-detail the album opens beside its list instead of replacing it; false when single-pane. */
     fun openAlbumInPane(album: AlbumSummary): Boolean {
         if (listDetailMemory != true || !collectionsListDetailSurface(route, rootTab)) return false
+        if (route == SurfaceRoute.DeviceFolders) folderExplorer.clearFolderSelection()
         if (album.key != selectedAlbum?.key) viewModel.clearSelection()
         albumReturnRoute = route
         viewModel.selectAlbum(album, filter, sort)
@@ -1668,7 +1669,7 @@ internal fun ProductionGalleryApp(
                     move.rootTab?.let { rootTab = it }
                     route = move.route
                 } else if (listDetail && listDetailMemory == false && route != SurfaceRoute.Album &&
-                    !(route == SurfaceRoute.Viewer && viewerReturnDestination is ViewerReturnDestination.Album)
+                    !keepsAlbumForViewer(route, viewerReturnDestination is ViewerReturnDestination.Album)
                 ) {
                     // Widening onto Collections must not surface an album left open by single-pane browsing.
                     viewModel.clearAlbum()
@@ -2028,10 +2029,11 @@ internal fun ProductionGalleryApp(
                     },
                     runDestructive = ::runDestructive,
                     mediaSelection = MediaSelectionAccess(
-                        selecting = selectionCount > 0L,
-                        isSelected = { key -> SelectionReducer.isSelected(selection, key) },
+                        selecting = !paneAlbumOpen && selectionCount > 0L,
+                        isSelected = { key -> !paneAlbumOpen && SelectionReducer.isSelected(selection, key) },
                         toggle = viewModel::toggleSelection,
-                        count = selectionCount,
+                        count = if (paneAlbumOpen) 0L else selectionCount,
+                        beforeExplorerSelection = { if (paneAlbumOpen) clearAlbumPane() },
                         selectAll = {
                             folderExplorer.currentMediaScope()?.let { scope ->
                                 viewModel.selectAllFolderMedia(scope.volumeName, scope.relativePath, scope.includeSubfolders)
@@ -2976,8 +2978,8 @@ internal fun ProductionGalleryApp(
         }
         // On very wide windows the album lists keep the opened album in a pane beside them.
         val content: @Composable (ScreenMotionKey) -> Unit = { activeKey ->
-            if (listDetail && collectionsListDetailSurface(activeKey.route, activeKey.rootTab)) CollectionsListDetailRoute(
-                windowWidth = maxWidth,
+            if (collectionsListDetailSurface(activeKey.route, activeKey.rootTab)) CollectionsListDetailRoute(
+                windowWidth = maxWidth.takeIf { listDetail },
                 album = selectedAlbum,
                 detailAppliesTopInset = activeKey.route == SurfaceRoute.AllAlbums,
                 list = { baseContent(activeKey) },
@@ -3037,8 +3039,8 @@ internal fun ProductionGalleryApp(
                                 val folderScope = folderExplorer.currentMediaScope()
                                 if ((activeRoute == SurfaceRoute.Album || paneAlbumOpen) && selectedAlbum != null) {
                                     viewModel.selectAllAlbum(requireNotNull(selectedAlbum), filter, sort)
-                                } else if (activeRoute == SurfaceRoute.DeviceFolders && folderScope != null) {
-                                    viewModel.selectAllFolderMedia(folderScope.volumeName, folderScope.relativePath, folderScope.includeSubfolders)
+                                } else if (activeRoute == SurfaceRoute.DeviceFolders) {
+                                    folderScope?.let { viewModel.selectAllFolderMedia(it.volumeName, it.relativePath, it.includeSubfolders) }
                                 } else viewModel.selectAllTimeline()
                             },
                             onFavorite = viewModel::toggleSelectionFavorite,

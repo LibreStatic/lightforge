@@ -23,14 +23,14 @@ import com.librestatic.lightforge.feature.collections.CollectionsListDetailLayou
  */
 @Composable
 internal fun CollectionsListDetailRoute(
-    windowWidth: Dp,
+    windowWidth: Dp?,
     album: AlbumSummary?,
     detailAppliesTopInset: Boolean,
     list: @Composable () -> Unit,
     detail: @Composable (AlbumSummary) -> Unit,
 ) {
     CollectionsListDetailLayout(
-        listWidth = listPaneWidth(windowWidth),
+        listWidth = windowWidth?.let(::listPaneWidth),
         list = list,
         detail = album?.let { open ->
             {

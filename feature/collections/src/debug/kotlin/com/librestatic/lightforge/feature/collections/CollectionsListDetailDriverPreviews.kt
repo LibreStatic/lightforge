@@ -1,14 +1,20 @@
 package com.librestatic.lightforge.feature.collections
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -34,12 +40,35 @@ import kotlinx.coroutines.flow.flowOf
 private val previewListWidth = 384.dp
 
 /** Collections list with an album open in the detail pane. */
+@Preview(widthDp = 1280, heightDp = 800)
 @Composable
 fun CollectionsListDetailPreview() = ListDetailFixture(openAlbum = true)
 
 /** Collections list with nothing selected: the detail pane shows its placeholder. */
+@Preview(widthDp = 1280, heightDp = 800)
 @Composable
 fun CollectionsListDetailPlaceholderPreview() = ListDetailFixture(openAlbum = false)
+
+/** Change panes in place to check that a scrolled list keeps its position. */
+@Preview(widthDp = 1280, heightDp = 800)
+@Composable
+fun CollectionsPaneSwitchPreview() {
+    var wide by remember { mutableStateOf(true) }
+    LightforgeTheme {
+        Surface(Modifier.fillMaxSize()) {
+            Column {
+                Button(onClick = { wide = !wide }, modifier = Modifier.testTag("switch-panes")) {
+                    Text(if (wide) "Show list only" else "Show both panes")
+                }
+                CollectionsListDetailLayout(
+                    listWidth = previewListWidth.takeIf { wide },
+                    list = { CollectionsHomeFixture(albums = 9, folders = 9, memories = 8) },
+                    detail = { AlbumDetailFixture() },
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun ListDetailFixture(openAlbum: Boolean) {
@@ -62,6 +91,7 @@ private fun AlbumDetailFixture() {
     val media = remember { List(album.itemCount.toInt()) { previewMedia(it) } }
     val items = remember { flowOf(PagingData.from(media)) }.collectAsLazyPagingItems()
     val loader = remember { fakeThumbnailLoader() }
+    DisposableEffect(loader) { onDispose { loader.close() } }
     var filter by remember { mutableStateOf(AlbumMediaFilter.All) }
     var sort by remember { mutableStateOf(AlbumSort.NewestFirst) }
     CollectionsAlbumDetailPane(

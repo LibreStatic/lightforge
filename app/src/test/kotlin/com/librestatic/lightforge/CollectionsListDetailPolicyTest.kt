@@ -119,4 +119,27 @@ class CollectionsListDetailPolicyTest {
             assertEquals(open, albumSelectionControlsAllowed(SurfaceRoute.AllAlbums, open))
         }
     }
+
+    @Test
+    fun `viewer children retain only albums belonging to that viewer`() {
+        for (route in listOf(SurfaceRoute.Viewer, SurfaceRoute.PhotoEditor, SurfaceRoute.VideoEditor, SurfaceRoute.MotionPhoto)) {
+            assertEquals(true, keepsAlbumForViewer(route, fromAlbum = true))
+            assertEquals(false, keepsAlbumForViewer(route, fromAlbum = false))
+        }
+        assertEquals(false, keepsAlbumForViewer(SurfaceRoute.Root, fromAlbum = true))
+    }
+
+    @Test
+    fun `explorer select all releases album selection before selecting folders or files`() {
+        val actions = mutableListOf("album")
+        val access = MediaSelectionAccess(
+            selecting = false,
+            isSelected = { false },
+            toggle = {},
+            beforeExplorerSelection = { actions.clear() },
+            selectAll = { actions += "files" },
+        )
+        access.selectAllInExplorer { actions += "folders" }
+        assertEquals(listOf("folders", "files"), actions)
+    }
 }
