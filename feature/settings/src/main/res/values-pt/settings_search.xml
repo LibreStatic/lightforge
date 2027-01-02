@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search">Pesquisar nas configurações</string>
+    <string name="settings_search_clear">Limpar pesquisa</string>
+    <string name="settings_search_empty">Nenhuma configuração encontrada</string>
+    <string name="settings_search_empty_body">Tente outra palavra ou limpe a pesquisa para ver todas as configurações.</string>
+    <plurals name="settings_search_matches">
+        <item quantity="one">%d configuração encontrada</item>
+        <item quantity="many">%d configurações encontradas</item>
+        <item quantity="other">%d configurações encontradas</item>
+    </plurals>
+</resources>

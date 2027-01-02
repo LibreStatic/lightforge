@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search">Buscar en los ajustes</string>
+    <string name="settings_search_clear">Borrar la búsqueda</string>
+    <string name="settings_search_empty">No se encontraron ajustes</string>
+    <string name="settings_search_empty_body">Prueba con otra palabra o borra la búsqueda para ver todos los ajustes.</string>
+    <plurals name="settings_search_matches">
+        <item quantity="one">%d ajuste encontrado</item>
+        <item quantity="many">%d ajustes encontrados</item>
+        <item quantity="other">%d ajustes encontrados</item>
+    </plurals>
+</resources>
