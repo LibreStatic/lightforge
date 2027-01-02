@@ -17,4 +17,16 @@ class CleanupFolderLabelTest {
     }
 
     @Test fun nullWhenNothingIsKnown() = assertNull(cleanupFolderLabel(null, " "))
+
+    @Test fun parentTellsSameNameFoldersApart() {
+        assertEquals("Movies", cleanupFolderParent("Movies/Lightforge/"))
+        assertEquals("Pictures", cleanupFolderParent("Pictures/Lightforge/"))
+        assertEquals("Android/media/com.whatsapp/WhatsApp/Media", cleanupFolderParent("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/"))
+    }
+
+    @Test fun topLevelFolderHasNoParent() {
+        assertNull(cleanupFolderParent("Download/"))
+        assertNull(cleanupFolderParent(""))
+        assertNull(cleanupFolderParent(null))
+    }
 }

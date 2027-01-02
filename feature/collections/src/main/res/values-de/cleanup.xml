@@ -54,4 +54,21 @@
     <string name="cleanup_copy_in_folder">Kopie in %1$s, tippen, um sie zu behalten</string>
     <string name="cleanup_folder_unknown">Unbekannter Ordner</string>
     <string name="cleanup_open_copy">Kopie in %1$s öffnen</string>
+    <string name="cleanup_storage_title">Speicherplatz deiner Mediathek</string>
+    <string name="cleanup_storage_device">%1$s von %2$s auf diesem Gerät belegt</string>
+    <string name="cleanup_storage_photos">Fotos</string>
+    <string name="cleanup_storage_videos">Videos</string>
+    <string name="cleanup_storage_screenshots">Screenshots</string>
+    <string name="cleanup_storage_raw">RAW</string>
+    <string name="cleanup_storage_documents">Dokumente</string>
+    <string name="cleanup_storage_trash">Papierkorb</string>
+    <string name="cleanup_storage_percent">%1$d %%</string>
+    <string name="cleanup_storage_percent_under_one" formatted="false">&lt;1 %</string>
+    <string name="cleanup_storage_bar_description">Speicherplatz der Mediathek nach Typ: %1$s</string>
+    <string name="cleanup_storage_folders">Größte Ordner</string>
+    <string name="cleanup_storage_open_folder">Ordner öffnen</string>
+    <plurals name="cleanup_storage_folder_summary">
+        <item quantity="one">%1$d Element · %2$s</item>
+        <item quantity="other">%1$d Elemente · %2$s</item>
+    </plurals>
 </resources>

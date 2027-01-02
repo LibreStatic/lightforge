@@ -1025,6 +1025,7 @@ internal fun ProductionGalleryApp(
         clearAlbumPane()
         route = destination
     }
+    ForgetPanelessAlbum(viewModel, route, albumReturnRoute, selectedAlbum != null)
     fun openAllAlbums() = changeAlbumList(SurfaceRoute.AllAlbums)
     fun openDeviceFolders() = changeAlbumList(SurfaceRoute.DeviceFolders)
     /** In list-detail the album opens beside its list instead of replacing it; false when single-pane. */
@@ -1305,7 +1306,7 @@ internal fun ProductionGalleryApp(
                 photosViewerOrigin = null
                 photosViewerUsesWindow = false
             }
-            is ViewerReturnDestination.Album -> if (listDetailMemory == true && selectedAlbum != null) {
+            is ViewerReturnDestination.Album -> if (listDetailMemory == true && selectedAlbum != null && hostsAlbumPane(albumReturnRoute)) {
                 // Back to the list-detail surface the album was opened on, with the album still in its pane.
                 if (albumReturnRoute == SurfaceRoute.Root) rootTab = RootTab.Collections
                 route = albumReturnRoute
@@ -2834,24 +2835,11 @@ internal fun ProductionGalleryApp(
                         onBack = { route = SurfaceRoute.Root }, onAnalysis = { route = SurfaceRoute.Settings },
                     )
                 }
-                SurfaceRoute.Cleanup -> {
-                    // Collected only here so the cleanup queries run while the screen is shown.
-                    val cleanup by viewModel.cleanup.collectAsState()
-                    val cleanupContext = androidx.compose.ui.platform.LocalContext.current
-                    LaunchedEffect(viewModel, cleanupContext) {
-                        viewModel.cleanupNotice.collect { snackbarHostState.showSnackbar(cleanupContext.getString(it)) }
-                    }
-                    com.librestatic.lightforge.feature.collections.CleanupContent(
-                        state = cleanup,
-                        thumbnailLoader = thumbnails,
-                        onBack = { leaveActivityDestination() },
-                        onEnableAnalysis = { viewModel.setCleanupAnalysisEnabled(true) },
-                        onOpen = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
-                        onChooseKeep = viewModel::setCleanupKeep,
-                        onTrashDuplicateCopies = viewModel::trashDuplicateCopies,
-                        onTrashSection = viewModel::trashCleanupSection,
-                    )
-                }
+                SurfaceRoute.Cleanup -> CleanupRoute(
+                    viewModel, thumbnails, snackbarHostState, onBack = { leaveActivityDestination() },
+                    onOpenViewer = { key, list -> openViewer(ViewerReturnDestination.Cleanup) { viewModel.openCleanupMedia(key, list) } },
+                    onOpenFolder = ::openAlbumFromList,
+                )
                 SurfaceRoute.Stacks -> photoStackRepository?.let { repository ->
                     com.librestatic.lightforge.feature.collections.PhotoStacksContent(
                         repository = repository, thumbnailLoader = thumbnails, initialStackId = initialStackId,

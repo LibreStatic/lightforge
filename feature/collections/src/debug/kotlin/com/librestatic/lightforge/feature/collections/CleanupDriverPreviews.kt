@@ -44,6 +44,7 @@ fun CleanupPreview() = CleanupFrame(
         blurry = keys(60, 5),
         blurryCount = 5,
         blurryBytes = 21_500_000,
+        storage = previewStorage(),
     ),
 )
 
@@ -69,6 +70,24 @@ fun CleanupLargeGroupPreview() = CleanupFrame(
         duplicateGroupCount = 1,
         duplicateBytes = 84_000_000,
     ),
+)
+
+/** Storage chart only: a tiny RAW segment next to big ones, five folders, no device line. Tapping a folder does nothing. */
+@Preview
+@Composable
+fun CleanupStoragePreview() = CleanupFrame(
+    CleanupUiState(
+        loading = false,
+        analysisEnabled = true,
+        storage = previewStorage().copy(deviceTotalBytes = null, deviceUsedBytes = null),
+    ),
+)
+
+/** Empty library: no segments, so the storage card is hidden. */
+@Preview
+@Composable
+fun CleanupStorageEmptyLibraryPreview() = CleanupFrame(
+    CleanupUiState(loading = false, analysisEnabled = true, storage = StorageBreakdownUi()),
 )
 
 /** First visit: analysis is off, so the screen offers to enable it. */
@@ -109,6 +128,26 @@ private fun CleanupFrame(initial: CleanupUiState) {
         }
     }
 }
+
+private fun previewStorage() = StorageBreakdownUi(
+    segments = listOf(
+        StorageSegmentUi(StorageKind.Photos, 38_400_000_000, 9_210),
+        StorageSegmentUi(StorageKind.Videos, 21_700_000_000, 412),
+        StorageSegmentUi(StorageKind.Screenshots, 1_300_000_000, 1_845),
+        StorageSegmentUi(StorageKind.Raw, 90_000_000, 3),
+        StorageSegmentUi(StorageKind.Documents, 640_000_000, 188),
+        StorageSegmentUi(StorageKind.Trash, 2_900_000_000, 54),
+    ),
+    folders = listOf(
+        StorageFolderUi("external_primary", "DCIM/Camera/", 1, "Camera", 41_000_000_000, 6_120),
+        StorageFolderUi("external_primary", "Pictures/WhatsApp Images/", 2, "WhatsApp Images", 9_800_000_000, 3_300),
+        StorageFolderUi("external_primary", "Movies/Telegram/", 3, "Telegram", 5_200_000_000, 140),
+        StorageFolderUi("external_primary", "Pictures/Screenshots/", 4, "Screenshots", 1_300_000_000, 1_845),
+        StorageFolderUi("external_primary", "Download/", 5, "Download", 640_000_000, 1),
+    ),
+    deviceTotalBytes = 128_000_000_000,
+    deviceUsedBytes = 85_000_000_000,
+)
 
 private fun key(id: Long) = MediaKey("external_primary", id)
 

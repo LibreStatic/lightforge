@@ -62,4 +62,21 @@
     <string name="cleanup_copy_in_folder">Cópia em %1$s, toque para mantê-la</string>
     <string name="cleanup_folder_unknown">Pasta desconhecida</string>
     <string name="cleanup_open_copy">Abrir cópia em %1$s</string>
+    <string name="cleanup_storage_title">Armazenamento usado pela sua biblioteca</string>
+    <string name="cleanup_storage_device">%1$s usados de %2$s neste dispositivo</string>
+    <string name="cleanup_storage_photos">Fotos</string>
+    <string name="cleanup_storage_videos">Vídeos</string>
+    <string name="cleanup_storage_screenshots">Capturas de tela</string>
+    <string name="cleanup_storage_raw">RAW</string>
+    <string name="cleanup_storage_documents">Documentos</string>
+    <string name="cleanup_storage_trash">Lixeira</string>
+    <string name="cleanup_storage_percent">%1$d%%</string>
+    <string name="cleanup_storage_percent_under_one" formatted="false">&lt;1%</string>
+    <string name="cleanup_storage_bar_description">Armazenamento da biblioteca por tipo: %1$s</string>
+    <string name="cleanup_storage_folders">Maiores pastas</string>
+    <string name="cleanup_storage_open_folder">Abrir pasta</string>
+    <plurals name="cleanup_storage_folder_summary">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d itens · %2$s</item>
+    </plurals>
 </resources>
