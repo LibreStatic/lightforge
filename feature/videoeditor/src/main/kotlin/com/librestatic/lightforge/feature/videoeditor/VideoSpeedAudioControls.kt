@@ -205,11 +205,7 @@ internal fun SpeedControls(
             speedChips()
             resultText()
             AdvancedSlowMotionSection(
-                initiallyExpanded = shouldStartAdvancedSlowMotionExpanded(
-                    hasSegments = state.slowMotionSegments.isNotEmpty(),
-                    interpolating = state.interpolateSlowMotion,
-                    hasPendingMarkIn = state.slowMotionMarkInMillis != null,
-                ),
+                inUse = isAdvancedSlowMotionInUse(state),
             ) {
                 interpolationToggle()
                 Text(stringResource(R.string.video_editor_slow_segments), style = MaterialTheme.typography.titleSmall)
