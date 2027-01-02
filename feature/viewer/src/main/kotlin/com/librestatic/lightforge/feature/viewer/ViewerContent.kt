@@ -175,6 +175,10 @@ import com.librestatic.lightforge.feature.viewer.qr.QrViewerCode
 import com.librestatic.lightforge.feature.viewer.qr.ViewerChipRow
 import com.librestatic.lightforge.feature.viewer.qr.ViewerQrSource
 import com.librestatic.lightforge.feature.viewer.qr.rememberViewerQrCodes
+import com.librestatic.lightforge.feature.viewer.text.TextChip
+import com.librestatic.lightforge.feature.viewer.text.TextInPhotoPanel
+import com.librestatic.lightforge.feature.viewer.text.ViewerTextSource
+import com.librestatic.lightforge.feature.viewer.text.rememberViewerDetectedText
 import com.librestatic.lightforge.feature.viewer.textselect.TextRecognitionProgress
 import com.librestatic.lightforge.feature.viewer.textselect.TextSelectionController
 import com.librestatic.lightforge.feature.viewer.textselect.TextSelectionHighlights
@@ -244,6 +248,10 @@ fun ViewerContent(
     qrSource: ViewerQrSource? = null,
     /** Handles a QR code sheet action; null runs the default action launcher. */
     onQrAction: ((QrViewerCode, QrAction) -> Unit)? = null,
+    /** Finds the text of the photo for the chip row; null leaves the Text chip off. */
+    textSource: ViewerTextSource? = null,
+    /** Opens Search with the given words from the Text panel; null hides that action. */
+    onSearchText: ((String) -> Unit)? = null,
     /** Details surface driven by the swipe-up gesture; null opens Details through [onDetails]. */
     detailsState: ViewerDetailsState? = null,
     /** Opens the slideshow options from this item; null hides the menu item. */
@@ -278,6 +286,8 @@ fun ViewerContent(
     val displaySourceKey = (photoState as? PhotoLoadState.Ready)?.replacementSource
     val qrCodes = rememberViewerQrCodes(media, photoState, qrSource, displaySourceKey)
     var selectedQr by remember(media.viewerId, displaySourceKey, qrSource) { mutableStateOf<QrViewerCode?>(null) }
+    val detectedText = rememberViewerDetectedText(media, photoState, textSource, textRecognizer, displaySourceKey)
+    var textSheetOpen by remember(media.viewerId) { mutableStateOf(false) }
     var seekAccumulation by remember(media.viewerId) { mutableStateOf<SeekAccumulation?>(null) }
     var playPausePulse by remember(media.viewerId) { mutableStateOf<PlayPausePulse?>(null) }
     LaunchedEffect(seekAccumulation) {
@@ -596,7 +606,9 @@ fun ViewerContent(
         onTrash != null && trashActionLabel == null -> onTrash
         else -> null
     }
-    LaunchedEffect(media.viewerId) { runCatching { keyboardFocus.requestFocus() } }
+    // The Text panel holds the keyboard while it is open; the viewer takes it back when the panel closes.
+    val textPanelOpen = textSheetOpen && detectedText != null
+    LaunchedEffect(media.viewerId, textPanelOpen) { if (!textPanelOpen) runCatching { keyboardFocus.requestFocus() } }
     fun runShortcut(shortcut: ViewerShortcut): Boolean {
         when (shortcut) {
             ViewerShortcut.Previous, ViewerShortcut.Next -> {
@@ -675,7 +687,7 @@ fun ViewerContent(
             .onSizeChanged { viewerSize = it }
             .focusRequester(keyboardFocus)
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (textPanelOpen || event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val key = event.nativeKeyEvent
                 val shortcut = viewerShortcutFor(key.keyCode, key.isCtrlPressed, key.isAltPressed, key.isMetaPressed)
                 shortcut != null && runShortcut(shortcut)
@@ -1089,7 +1101,8 @@ fun ViewerContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Chips for what the photo holds sit just above the strip and actions; they step aside while zoomed.
-                ViewerChipRow(visible = qrCodes.isNotEmpty() && !contentZoomed && !textSelectionActive) {
+                ViewerChipRow(visible = (qrCodes.isNotEmpty() || detectedText != null) && !contentZoomed && !textSelectionActive) {
+                    detectedText?.let { TextChip(onClick = { textSheetOpen = true }) }
                     qrCodes.forEach { code -> QrChip(code, onClick = { selectedQr = code }) }
                 }
                 if (media.kind == MediaKind.Video && videoDurationMillis > 0L && videoController != null) {
@@ -1189,6 +1202,15 @@ fun ViewerContent(
                     onAction = { action -> handleAction(code, action) },
                 )
             }
+        }
+        detectedText?.takeIf { textSheetOpen }?.let { text ->
+            TextInPhotoPanel(
+                text,
+                drawable = (photoState as? PhotoLoadState.Ready)?.drawable,
+                recognizer = textRecognizer,
+                onDismiss = { textSheetOpen = false },
+                onSearch = onSearchText,
+            )
         }
     }
 }
