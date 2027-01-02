@@ -75,6 +75,9 @@
     <string name="video_editor_interpolate_frames_description">Crée des images intermédiaires au ralenti pour un mouvement fluide. L’exportation est plus longue.</string>
     <string name="video_editor_marked_in_at">Entrée marquée à %1$s</string>
     <string name="video_editor_slow_segments">Segments au ralenti</string>
+    <string name="video_editor_advanced_slow_motion">Ralenti avancé</string>
+    <string name="video_editor_section_expanded">Développé</string>
+    <string name="video_editor_section_collapsed">Réduit</string>
     <string name="video_editor_segment_speed">Vitesse du segment</string>
     <string name="video_editor_segment_audio">Audio du segment</string>
     <string name="video_editor_audio_preserve_pitch">Conserver la hauteur</string>
