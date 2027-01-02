@@ -34,6 +34,7 @@ import com.librestatic.lightforge.feature.viewer.PhotoLoadState
 import com.librestatic.lightforge.feature.viewer.VideoViewerController
 import com.librestatic.lightforge.feature.viewer.VideoViewerState
 import com.librestatic.lightforge.feature.viewer.pip.LocalViewerPip
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlin.random.Random
 
@@ -183,8 +184,16 @@ fun SlideshowHost(
     DisposableEffect(Unit) { onDispose { onShown(null, null) } }
 
     SlideshowWindowEffects(keepScreenOn = settings.keepScreenOn)
+    // An HDR photo keeps the HDR window until it has faded out under an SDR one. A video cuts, so nothing fades.
+    val currentHdr = slide?.photo?.hdr
+    val fades = slide?.isVideo != true
+    var fadingHdr by remember { mutableStateOf(currentHdr) }
+    LaunchedEffect(slide?.generation, currentHdr) {
+        if (currentHdr == null && fades) delay(SLIDESHOW_FADE_MILLIS.toLong())
+        fadingHdr = currentHdr
+    }
     ViewerColorModeEffect(
-        photoHdr = slide?.photo?.hdr,
+        photoHdr = currentHdr ?: fadingHdr.takeIf { fades },
         hdrEnabled = settings.hdrPhotos,
         wideGamutFallback = false,
         overlay = true,
