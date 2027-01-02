@@ -99,4 +99,13 @@ class TextBlocksTest {
         assertEquals("A\nC", textOfBlocks(blocks, setOf(2, 0)))
         assertNotNull(blocks.first())
     }
+
+    @Test
+    fun selectionFollowsTheLinesWhenTheBlocksAreReplaced() {
+        val textOnly = listOf(TextBlock(0, "Total", null), TextBlock(1, "10.00", null), TextBlock(2, "Tax", null), TextBlock(3, "10.00", null))
+        val positioned = listOf(TextBlock(0, "Shop", null), TextBlock(1, "Total\n10.00", null), TextBlock(2, "Tax\n10.00", null))
+        assertEquals(setOf(2), remapSelection(textOnly, positioned, setOf(3)))
+        assertEquals(setOf(1), remapSelection(textOnly, positioned, setOf(0, 1)))
+        assertEquals(emptySet<Int>(), remapSelection(textOnly, listOf(TextBlock(0, "Other", null)), setOf(2)))
+    }
 }

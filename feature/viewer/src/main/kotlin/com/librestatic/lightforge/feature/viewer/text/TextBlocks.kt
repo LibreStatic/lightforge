@@ -75,3 +75,22 @@ internal fun blocksFromPlainText(text: String): List<TextBlock> {
 /** The text of the [selected] blocks in reading order, or of every block when nothing is selected. */
 internal fun textOfBlocks(blocks: List<TextBlock>, selected: Set<Int>): String =
     blocks.filter { selected.isEmpty() || it.id in selected }.joinToString("\n") { it.text }
+
+/**
+ * The ids of [next] that hold a line picked in [previous]. The two lists number and group the text differently, so
+ * lines are matched by their words, and by order among equal lines. A line read differently drops out of the pick.
+ */
+internal fun remapSelection(previous: List<TextBlock>, next: List<TextBlock>, selected: Set<Int>): Set<Int> {
+    fun keys(blocks: List<TextBlock>): List<Pair<Int, Pair<String, Int>>> {
+        val seen = mutableMapOf<String, Int>()
+        return blocks.flatMap { block ->
+            block.text.lines().map { line ->
+                val words = line.trim().lowercase().split(Regex("\\s+")).joinToString(" ")
+                val nth = seen.merge(words, 1, Int::plus)!!
+                block.id to (words to nth)
+            }
+        }
+    }
+    val picked = keys(previous).filter { it.first in selected }.mapTo(mutableSetOf()) { it.second }
+    return keys(next).filter { it.second in picked }.mapTo(mutableSetOf()) { it.first }
+}

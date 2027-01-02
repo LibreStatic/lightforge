@@ -60,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,6 +148,14 @@ internal class PanelState {
     var copiedValue by mutableStateOf<String?>(null)
     var copiedTick by mutableIntStateOf(0)
     var noticeTick by mutableIntStateOf(0)
+    private var blocks = emptyList<TextBlock>()
+
+    /** Takes the blocks now shown, carrying the pick over when positioned blocks replace the text-only ones. */
+    fun adopt(next: List<TextBlock>) {
+        val previous = blocks
+        blocks = next
+        if (previous != next && selected.isNotEmpty()) set(remapSelection(previous, next, selected))
+    }
 
     fun set(ids: Set<Int>) {
         selected = ids
@@ -197,7 +206,8 @@ private fun TextInPhotoBody(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // The pick and the reading state live above the arrangement, so folding, unfolding or rotating keeps them.
-    val state = remember(blocks) { PanelState() }
+    val state = remember { PanelState() }
+    remember(blocks) { Snapshot.withoutReadObservation { state.adopt(blocks) } }
     val values = remember(blocks) { detectValues(blocks.joinToString("\n") { it.text }) }
     var reading by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
