@@ -1,5 +1,6 @@
 package com.librestatic.lightforge.feature.viewer.slideshow
 
+import com.librestatic.lightforge.feature.viewer.ViewerColorModeEffect
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -182,6 +183,11 @@ fun SlideshowHost(
     DisposableEffect(Unit) { onDispose { onShown(null, null) } }
 
     SlideshowWindowEffects(keepScreenOn = settings.keepScreenOn)
+    ViewerColorModeEffect(
+        photoHdr = slide?.photo?.hdr,
+        hdrEnabled = settings.hdrPhotos,
+        wideGamutFallback = false,
+    )
 
     val animatorScale = remember { animatorDurationScale(context) }
     val transition = effectiveTransition(settings.transition, animatorScale)

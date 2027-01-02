@@ -361,4 +361,8 @@
     <string name="settings_playback_speed">Vitesse de lecture</string>
     <string name="settings_slideshow_mirror">Reproduire le diaporama sur l’écran externe ou en face à face</string>
     <string name="settings_slideshow_mirror_summary">Afficher les diaporamas sur l’écran externe ou en face à face</string>
+    <string name="settings_viewer_hdr_photos">Afficher les photos HDR en HDR</string>
+    <string name="settings_viewer_hdr_photos_summary">Accentue les hautes lumières des photos Ultra HDR sur les écrans compatibles HDR</string>
+    <string name="settings_slideshow_hdr_photos">Afficher les photos HDR dans les diaporamas</string>
+    <string name="settings_slideshow_hdr_photos_summary">Rend les photos Ultra HDR plus lumineuses et plus éclatantes dans les diaporamas</string>
 </resources>

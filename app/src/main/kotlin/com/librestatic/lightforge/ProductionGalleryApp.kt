@@ -4657,6 +4657,7 @@ private fun ExternalViewer(
             if (shareWithoutLocation) shareSanitized() else requestShareOriginal()
         },
         onShareSanitized = ::shareSanitized,
+        viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
         onDetails = { showDetails = true },
         onEdit = onEdit,
         onRename = null,
@@ -5058,6 +5059,7 @@ private fun ViewerRoute(
             onCancelSlowMotionSave = viewModel::cancelQuickSlowMotionSave,
             slowMotionSaveCompletionGeneration = quickSlowMotionSave.completionGeneration,
             gestureSettings = gallerySettings.gestures,
+            viewerHdrPhotos = gallerySettings.playback.viewerHdrPhotos,
             onMuteToggle = { muted -> onSessionVideoMutedChange(muted) },
             onPlaybackSpeedChange = { speed -> viewModel.updateGallerySettings { it.copy(playback = it.playback.copy(videoPlaybackSpeed = speed)) } },
             videoScrubbingMode = gallerySettings.playback.videoScrubbingMode,

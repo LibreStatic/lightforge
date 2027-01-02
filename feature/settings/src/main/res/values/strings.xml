@@ -360,4 +360,8 @@
     <string name="settings_playback_speed">Playback speed</string>
     <string name="settings_slideshow_mirror">Mirror slideshow on outer screen or face to face</string>
     <string name="settings_slideshow_mirror_summary">Show slideshows on the outer screen or face to face</string>
+    <string name="settings_viewer_hdr_photos">Show HDR photos in HDR</string>
+    <string name="settings_viewer_hdr_photos_summary">Brighten highlights of Ultra HDR photos on HDR-capable screens</string>
+    <string name="settings_slideshow_hdr_photos">Show HDR photos in slideshows</string>
+    <string name="settings_slideshow_hdr_photos_summary">Make Ultra HDR photos brighter and more vivid in slideshows</string>
 </resources>

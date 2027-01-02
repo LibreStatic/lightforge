@@ -361,4 +361,8 @@
     <string name="settings_playback_speed">Velocidade de reprodução</string>
     <string name="settings_slideshow_mirror">Espelhar a apresentação no ecrã exterior ou cara a cara</string>
     <string name="settings_slideshow_mirror_summary">Mostrar as apresentações no ecrã exterior ou cara a cara</string>
+    <string name="settings_viewer_hdr_photos">Mostrar fotografias HDR em HDR</string>
+    <string name="settings_viewer_hdr_photos_summary">Realça as luzes das fotografias Ultra HDR em ecrãs compatíveis com HDR</string>
+    <string name="settings_slideshow_hdr_photos">Mostrar fotografias HDR nas apresentações</string>
+    <string name="settings_slideshow_hdr_photos_summary">Deixa as fotos Ultra HDR mais brilhantes e vivas nas apresentações de slides</string>
 </resources>
