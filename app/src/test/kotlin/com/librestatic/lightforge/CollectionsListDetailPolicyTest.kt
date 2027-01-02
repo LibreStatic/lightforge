@@ -101,6 +101,18 @@ class CollectionsListDetailPolicyTest {
     }
 
     @Test
+    fun `an album without a pane is forgotten once left`() {
+        listOf(SurfaceRoute.Cleanup, SurfaceRoute.Root, SurfaceRoute.AllAlbums, SurfaceRoute.DeviceFolders).forEach {
+            assertTrue(leftPanelessAlbum(it, SurfaceRoute.Cleanup, true))
+        }
+        listOf(SurfaceRoute.Album, SurfaceRoute.Viewer, SurfaceRoute.PhotoEditor).forEach {
+            assertFalse(leftPanelessAlbum(it, SurfaceRoute.Cleanup, true))
+        }
+        assertFalse(leftPanelessAlbum(SurfaceRoute.Root, SurfaceRoute.Root, true))
+        assertFalse(leftPanelessAlbum(SurfaceRoute.Cleanup, SurfaceRoute.Cleanup, false))
+    }
+
+    @Test
     fun `widening on the Album route moves to the surface it came from`() {
         assertEquals(
             CollectionsListDetailMove(SurfaceRoute.Root, RootTab.Collections, SurfaceRoute.Root),

@@ -29,6 +29,23 @@ internal fun storageFolderAlbum(folder: StorageFolderUi): AlbumSummary? = folder
     )
 }
 
+/** Applies [leftPanelessAlbum]; covers Back as well as the navigation bar or rail. */
+@Composable
+internal fun ForgetPanelessAlbum(
+    viewModel: GalleryViewModel,
+    route: SurfaceRoute,
+    albumReturnRoute: SurfaceRoute,
+    albumSelected: Boolean,
+) {
+    val left = leftPanelessAlbum(route, albumReturnRoute, albumSelected)
+    LaunchedEffect(left) {
+        if (left) {
+            viewModel.clearSelection()
+            viewModel.clearAlbum()
+        }
+    }
+}
+
 /** Free up space with its actions wired; kept out of ProductionGalleryApp, whose method is near the JVM size limit. */
 @Composable
 internal fun CleanupRoute(

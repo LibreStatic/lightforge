@@ -106,6 +106,17 @@ internal fun collectionsListDetailWidenMove(
         CollectionsListDetailMove(albumReturnRoute, RootTab.Collections.takeIf { albumReturnRoute == SurfaceRoute.Root }, albumReturnRoute)
     } else null
 
+/**
+ * True once an album without a pane was left for Free up space or a surface with a pane, so it must be
+ * forgotten: list-detail would otherwise show it, though it was never opened there. The viewer and the
+ * album's other child screens keep it.
+ */
+internal fun leftPanelessAlbum(route: SurfaceRoute, albumReturnRoute: SurfaceRoute, albumSelected: Boolean): Boolean =
+    albumSelected && !hostsAlbumPane(albumReturnRoute) && when (route) {
+        SurfaceRoute.Cleanup, SurfaceRoute.Root, SurfaceRoute.AllAlbums, SurfaceRoute.DeviceFolders -> true
+        else -> false
+    }
+
 /** Private screens own their actions. The album list only has media actions with an open detail. */
 internal fun albumSelectionControlsAllowed(route: SurfaceRoute, paneOpen: Boolean): Boolean = when (route) {
     SurfaceRoute.PrivateAlbum, SurfaceRoute.PrivateAlbumPicker -> false

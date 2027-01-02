@@ -1025,6 +1025,7 @@ internal fun ProductionGalleryApp(
         clearAlbumPane()
         route = destination
     }
+    ForgetPanelessAlbum(viewModel, route, albumReturnRoute, selectedAlbum != null)
     fun openAllAlbums() = changeAlbumList(SurfaceRoute.AllAlbums)
     fun openDeviceFolders() = changeAlbumList(SurfaceRoute.DeviceFolders)
     /** In list-detail the album opens beside its list instead of replacing it; false when single-pane. */
