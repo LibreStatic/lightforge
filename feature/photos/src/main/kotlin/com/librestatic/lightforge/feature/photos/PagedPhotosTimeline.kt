@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -47,8 +48,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import com.librestatic.lightforge.core.designsystem.GalleryGridMetrics
@@ -169,12 +173,31 @@ fun AdaptivePagedPhotosTimeline(
                 if (densityState.userAdjusted && columns in MinGridColumns..MaxGridColumns) onDensityChange(columns)
             }
         }
+        // Wide windows let short days share rows; below that the plan is null and nothing changes.
+        val groupCounts = remember(scrubberIndex) { scrubberIndex?.let(::TimelineGroupCounts) }
+        // The cell as drawn: the edge padding and the gaps are not room for a header.
+        val cellWidth = (maxWidth - mediaGridLayout(maxWidth).startPadding * 2 -
+            GalleryGridMetrics.Gap * (columns - 1)) / columns
+        val packMinSlot = timelinePackMinSlot(cellWidth.value.coerceAtLeast(1f), GalleryGridMetrics.Gap.value)
+        // Without day counts nothing packs, so a resize must not count as a layout change.
+        val packs = groupCounts != null &&
+            widthDp >= TimelinePackMinWidthDp && columns >= TimelinePackMinColumns
+        // How the window packs days, apart from the data: a change here moves items like a column change.
+        val packingKey = if (packs) packMinSlot else 0
+        val planner = remember(columns, groupCounts, packMinSlot, packs) {
+            if (groupCounts != null && packs) {
+                TimelinePlanner(columns, packMinSlot) { day -> groupCounts.count(day, TimelineGrouping.Day) }
+            } else null
+        }
         val leadingIndex = state.firstVisibleItemIndex
         densityState.prepareColumnChange(
             columns = columns,
+            packingKey = packingKey,
             index = leadingIndex,
-            stableKey = if (leadingIndex < entries.itemCount) {
-                entries.itemSnapshotList.getOrNull(leadingIndex)?.stableKey
+            // The old layout still says what the person is looking at; a filler falls through to the next entry.
+            stableKey = state.leadingEntryKey() ?: if (leadingIndex < entries.itemCount) {
+                val snapshot = entries.itemSnapshotList
+                snapshot.anchorKeyAt(planner.planOf(snapshot), leadingIndex)
             } else {
                 null
             },
@@ -184,7 +207,6 @@ fun AdaptivePagedPhotosTimeline(
         val sizePx = with(LocalDensity.current) {
             ((maxWidth - edge * 2 - GalleryGridMetrics.Gap * (columns - 1)) / columns).roundToPx()
         }.coerceAtLeast(1)
-        val groupCounts = remember(scrubberIndex) { scrubberIndex?.let(::TimelineGroupCounts) }
         PagedPhotosTimeline(
             entries = entries,
             thumbnailLoader = thumbnailLoader,
@@ -206,6 +228,8 @@ fun AdaptivePagedPhotosTimeline(
             topContentPadding = topContentPadding,
             selectionMode = selectionMode,
             groupCounts = groupCounts,
+            planner = planner,
+            packingKey = packingKey,
             onSelectAll = onSelectAll,
             onClearSelection = onClearSelection,
             onSelectDay = onSelectDay,
@@ -217,6 +241,7 @@ fun AdaptivePagedPhotosTimeline(
                 entries = entries,
                 gridState = state,
                 index = scrubberIndex,
+                planner = planner,
                 onJump = onScrubberJump,
                 onScrubbingChange = { scrubbing = it },
                 onFastScrubChange = { fastScrub = it },
@@ -262,6 +287,10 @@ fun PagedPhotosTimeline(
     selectionMode: Boolean = false,
     /** Item counts for the date headers; null hides the counts. */
     groupCounts: TimelineGroupCounts? = null,
+    /** Lets short days share rows on wide windows; null (the default) keeps one day per block of rows. */
+    planner: TimelinePlanner? = null,
+    /** How the window packs days; a change restores the leading entry like a column change. */
+    packingKey: Int = 0,
     onSelectAll: (() -> Unit)? = null,
     onClearSelection: (() -> Unit)? = null,
     /** Day header menu "Select day"; null hides the entry. Receives the day's epoch day. */
@@ -276,21 +305,22 @@ fun PagedPhotosTimeline(
     // Shift-click extends from the last tile the user clicked or toggled, by stable key so the
     // anchor survives paging.
     var rangeAnchorKey by remember { mutableStateOf<String?>(null) }
-    fun mediaAt(index: Int) = (entries.itemSnapshotList.getOrNull(index) as? TimelineEntry.Media)?.value
+    // Ranges follow what the grid shows: [index] and the anchor are grid indices.
     fun extendSelectionTo(index: Int, media: TimelineMedia) {
         val snapshot = entries.itemSnapshotList
-        val anchor = rangeAnchorKey?.let { key -> snapshot.indexOfFirst { it?.stableKey == key } } ?: -1
+        val plan = planner.planOf(snapshot)
+        val anchorSource = rangeAnchorKey?.let { key -> snapshot.indexOfFirst { it?.stableKey == key } } ?: -1
+        val anchor = if (anchorSource < 0) -1 else plan?.displayOf(anchorSource) ?: anchorSource
         if (anchor < 0) {
             onMediaSelectionChange(media, !isMediaSelected(media))
         } else {
-            selectionRange(anchor, index, snapshot::getOrNull) { (it as? TimelineEntry.Media)?.value }
+            selectionRange(anchor, index, { snapshot.entryAtDisplay(plan, it) }) { (it as? TimelineEntry.Media)?.value }
                 .forEach { if (!isMediaSelected(it)) onMediaSelectionChange(it, true) }
         }
-        rangeAnchorKey = snapshot.getOrNull(index)?.stableKey
+        rangeAnchorKey = snapshot.entryAtDisplay(plan, index)?.stableKey
     }
-    /** Loaded media of the group whose header sits at [headerIndex]. */
-    fun groupMedia(headerIndex: Int): List<TimelineMedia> {
-        val snapshot = entries.itemSnapshotList
+    /** Loaded media of the group whose header sits at snapshot index [headerIndex]; a day's rows stay contiguous there. */
+    fun groupMedia(headerIndex: Int, snapshot: List<TimelineEntry?>): List<TimelineMedia> {
         val result = mutableListOf<TimelineMedia>()
         var index = headerIndex + 1
         while (index < snapshot.size) {
@@ -316,7 +346,11 @@ fun PagedPhotosTimeline(
     if (scrubbing && !userScrolled) userScrolled = true
     PinTimelineToNewestUntilUserScrolls(state, columns, focusReturn, userScrolled) { userScrolled = true }
     // Mid-scrub the scrubber re-places the grid on every page; a second correction would fight it.
-    KeepLeadingRowAcrossPrepends(state, entries, enabled = userScrolled && !scrubbing)
+    KeepLeadingRowAcrossPrepends(state, entries, planner, columns to packingKey, enabled = userScrolled && !scrubbing)
+    // The pointer handler survives column changes, including multiple steps in one pinch.
+    val pinchPlanner by rememberUpdatedState(planner)
+    val pinchEntries by rememberUpdatedState(entries)
+    val openFromPinch by rememberUpdatedState(onMediaClick)
     val entrance = rememberGridEntrance(state, columns, hasItems = { entries.itemCount > 0 })
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
@@ -333,17 +367,24 @@ fun PagedPhotosTimeline(
         modifier.timelinePinchDensity(
             densityState,
             state,
-            stableKeyAt = { index -> entries.itemSnapshotList.getOrNull(index)?.stableKey },
+            stableKeyAt = { index ->
+                val snapshot = pinchEntries.itemSnapshotList
+                snapshot.anchorKeyAt(pinchPlanner.planOf(snapshot), index)
+            },
             haptics = androidx.compose.ui.platform.LocalHapticFeedback.current,
             onPinchOpen = { index ->
-                val media = (entries.itemSnapshotList.getOrNull(index) as? TimelineEntry.Media)?.value
-                if (media != null) onMediaClick(media)
+                val snapshot = pinchEntries.itemSnapshotList
+                val media = (snapshot.entryAtDisplay(pinchPlanner.planOf(snapshot), index) as? TimelineEntry.Media)?.value
+                if (media != null) openFromPinch(media)
                 media != null
             },
         ))
             .lazyGridDragSelection(
                 state = state,
-                itemAtIndex = { index -> (entries.itemSnapshotList.getOrNull(index) as? TimelineEntry.Media)?.value },
+                itemAtIndex = { index ->
+                    val snapshot = entries.itemSnapshotList
+                    (snapshot.entryAtDisplay(planner.planOf(snapshot), index) as? TimelineEntry.Media)?.value
+                },
                 itemKey = { it.key },
                 isSelected = isMediaSelected,
                 onSelectionChange = { media, selected ->
@@ -366,26 +407,48 @@ fun PagedPhotosTimeline(
             .testTag("timeline_grid")
             .semantics { testTagsAsResourceId = true },
     ) {
+        // Key, span and content read the snapshot the plan was built for, never a newer one.
+        val snapshot = entries.itemSnapshotList
+        val plan = planner.planOf(snapshot)
         items(
-            count = entries.itemCount,
-            key = { index -> entries.itemSnapshotList.getOrNull(index)?.stableKey ?: "unloaded:$index" },
+            count = plan?.size ?: entries.itemCount,
+            key = { index ->
+                if (plan?.isFiller(index) == true) {
+                    FillerKey + (if (plan.isHeaderFiller(index)) "head:" else "tiles:") +
+                        (snapshot.getOrNull(plan.fillerOwner(index))?.stableKey ?: index)
+                } else {
+                    snapshot.getOrNull(plan?.sourceAt(index) ?: index)?.stableKey ?: "unloaded:$index"
+                }
+            },
             span = { index ->
-                if (entries.itemSnapshotList.getOrNull(index) is TimelineEntry.DayHeader) GridItemSpan(maxLineSpan)
+                if (plan != null) GridItemSpan(plan.spanAt(index))
+                else if (snapshot.getOrNull(index) is TimelineEntry.DayHeader) GridItemSpan(maxLineSpan)
                 else GridItemSpan(1)
             },
-            contentType = { index -> entries.itemSnapshotList.getOrNull(index)?.javaClass?.simpleName ?: "unloaded" },
+            contentType = { index ->
+                if (plan?.isFiller(index) == true) "filler"
+                else snapshot.getOrNull(plan?.sourceAt(index) ?: index)?.javaClass?.simpleName ?: "unloaded"
+            },
         ) { index ->
-            Box(galleryGridItemAnimation().gridEntrance(entrance, index)) {
+            val sourceIndex = plan?.sourceAt(index) ?: index
+            // Screen readers keep the timeline's order (each day, then its tiles) even when headers share a row.
+            val order = if (plan == null || sourceIndex < 0) Modifier else Modifier.semantics {
+                isTraversalGroup = true
+                traversalIndex = sourceIndex.toFloat()
+            }
+            Box(galleryGridItemAnimation().gridEntrance(entrance, index).then(order)) {
                 // A previous layout can still request an index after Paging publishes fewer rows.
-                when (val entry = if (index in 0 until entries.itemCount) entries[index] else null) {
+                // Reading the live list asks Paging to load; what is drawn comes from the same snapshot as its key.
+                if (sourceIndex in 0 until entries.itemCount) entries[sourceIndex]
+                when (val entry = snapshot.getOrNull(sourceIndex)) {
                     is TimelineEntry.DayHeader -> {
-                        val group = if (selectionMode) groupMedia(index) else emptyList()
+                        val group = if (selectionMode) groupMedia(sourceIndex, snapshot) else emptyList()
                         val groupSelected = group.isNotEmpty() && group.all(isMediaSelected)
                         TimelineDayHeader(
                             epochDay = entry.epochDay,
                             granularity = entry.granularity,
                             today = localToday,
-                            leading = index == 0,
+                            leading = plan?.inFirstRow(index) ?: (index == 0),
                             count = groupCounts?.count(entry.epochDay, entry.granularity),
                             inset = (GallerySpacing.Md - horizontalPadding).coerceAtLeast(0.dp),
                             groupSelected = groupSelected,
@@ -440,12 +503,22 @@ fun PagedPhotosTimeline(
                         onFocusReturnConsumed = onFocusReturnConsumed,
                         deferLoad = deferThumbnails,
                     )
-                    null -> Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                    )
+                    null -> if (plan?.isFiller(index) == true) {
+                        // The selection brush needs a hit index even over an empty tile slot.
+                        // Never stretch the shorter header row to tile height.
+                        val slot = Modifier.fillMaxWidth()
+                        Spacer(
+                            if (plan.isTileGap(index)) slot.height(with(LocalDensity.current) { thumbnailSizePx.toDp() })
+                            else slot,
+                        )
+                    } else {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                    }
                 }
             }
         }
@@ -454,14 +527,15 @@ fun PagedPhotosTimeline(
         state = state,
         loader = thumbnailLoader,
         columns = columns,
-        itemCount = entries.itemCount,
+        itemCount = planner.planOf(entries.itemSnapshotList)?.size ?: entries.itemCount,
         contentKey = entries.itemSnapshotList,
         paused = deferThumbnails,
         // A scrub can land anywhere, so the settled window reaches both ways.
         aheadRows = 2,
         behindRows = 1,
         itemAtIndex = { index ->
-            val media = (entries.itemSnapshotList.getOrNull(index) as? TimelineEntry.Media)?.value ?: return@RetainGridThumbnailViewport null
+            val snapshot = entries.itemSnapshotList
+            val media = (snapshot.entryAtDisplay(planner.planOf(snapshot), index) as? TimelineEntry.Media)?.value ?: return@RetainGridThumbnailViewport null
             ThumbnailPrefetchCandidate(
                 request = media.thumbnailRequest(thumbnailSizePx),
                 sourceWidth = media.width,
@@ -475,11 +549,15 @@ fun PagedPhotosTimeline(
             densityState = densityState,
             gridState = state,
             columns = columns,
-            itemCount = entries.itemCount,
+            packingKey = packingKey,
+            itemCount = planner.planOf(entries.itemSnapshotList)?.size ?: entries.itemCount,
             resolveStableKey = { stableKey ->
                 val snapshot = entries.itemSnapshotList
                 val loadedIndex = snapshot.items.indexOfFirst { it.stableKey == stableKey }
-                if (loadedIndex < 0) null else snapshot.placeholdersBefore + loadedIndex
+                if (loadedIndex < 0) null else {
+                    val sourceIndex = snapshot.placeholdersBefore + loadedIndex
+                    planner.planOf(snapshot)?.displayOf(sourceIndex) ?: sourceIndex
+                }
             },
         )
     }
@@ -512,13 +590,15 @@ private fun TimelineDayHeader(
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Date and count take the line; the group toggle stays pinned at the end.
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        // Date and count take the line; the group toggle stays pinned at the end. They share a baseline
+        // because their text sizes differ.
+        Row(Modifier.weight(1f)) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
-                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).alignByBaseline().semantics { heading() },
             )
             if (count != null) {
                 Text(
@@ -526,6 +606,7 @@ private fun TimelineDayHeader(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
                 )
             }
         }
@@ -833,37 +914,64 @@ private fun PinTimelineToNewestUntilUserScrolls(
  * Keeps the leading row on screen when Paging publishes rows above it. The grid follows its first
  * visible key by itself only within a window of a few hundred items, and a jump lands on a page
  * that at once grows two prepends taller than that, which left the grid on an unrelated day.
- * Only a new page snapshot is corrected; the user's own scrolling moves the key freely.
+ * Only a new page snapshot or new day counts are corrected; the user's own scrolling moves the key freely.
  */
 @Composable
 private fun KeepLeadingRowAcrossPrepends(
     state: LazyGridState,
     entries: LazyPagingItems<TimelineEntry>,
+    planner: TimelinePlanner?,
+    windowLayout: Any,
     enabled: Boolean,
 ) {
     val active by rememberUpdatedState(enabled)
+    // Keep the remembered key if a prepend also replaces the day counts.
+    val currentPlanner by rememberUpdatedState(planner to windowLayout)
     LaunchedEffect(state, entries) {
         var lastSnapshot: Any? = null
+        var lastPlanner: TimelinePlanner? = null
+        var lastWindowLayout: Any? = null
         var lastKey: String? = null
         var lastOffset = 0
         snapshotFlow {
-            Triple(entries.itemSnapshotList, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
-        }.collect { (snapshot, index, offset) ->
-            val key = snapshot.getOrNull(index)?.stableKey
+            Triple(entries.itemSnapshotList, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) to currentPlanner
+        }.collect { (viewport, current) ->
+            val (snapshot, index, offset) = viewport
+            val (layout, window) = current
+            // New day counts repack an unchanged snapshot. Column and width changes restore elsewhere.
+            val repacked = layout !== lastPlanner && window == lastWindowLayout
+            val moveExpected = snapshot !== lastSnapshot || repacked
+            lastPlanner = layout
+            lastWindowLayout = window
+            val plan = layout.planOf(snapshot)
+            val key = snapshot.anchorKeyAt(plan, index)
             val remembered = lastKey
-            if (active && snapshot !== lastSnapshot && remembered != null && key != remembered &&
+            if (active && moveExpected && remembered != null && key != remembered &&
                 !state.isScrollInProgress
             ) {
                 val moved = snapshot.items.indexOfFirst { it.stableKey == remembered }
                 if (moved >= 0) {
                     lastSnapshot = snapshot
-                    state.scrollToItem(snapshot.placeholdersBefore + moved, lastOffset)
+                    val sourceIndex = snapshot.placeholdersBefore + moved
+                    state.scrollToItem(plan?.displayOf(sourceIndex) ?: sourceIndex, lastOffset)
                     return@collect
                 }
             }
             lastSnapshot = snapshot
             lastKey = key
             lastOffset = offset
+        }
+    }
+}
+
+private const val FillerKey = "filler:"
+
+/** Key of the first real entry on screen; fillers and off-screen items are not anchors. */
+internal fun LazyGridState.leadingEntryKey(): String? = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+    val first = firstVisibleItemIndex
+    layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
+        (item.key as? String)?.takeUnless {
+            item.index < first || it.startsWith(FillerKey) || it.startsWith("unloaded:")
         }
     }
 }

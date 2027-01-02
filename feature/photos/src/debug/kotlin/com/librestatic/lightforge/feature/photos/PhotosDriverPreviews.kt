@@ -152,6 +152,19 @@ fun PhotosDatedPreview() {
     )
 }
 
+/** Many one to three item days over several months: on a wide window they share rows, never across a month. */
+@Preview
+@Composable
+fun PhotosPackedTimelinePreview() = PhotosFrame(
+    days = buildList {
+        listOf(28 to 2, 27 to 1, 25 to 3, 24 to 1, 22 to 2, 21 to 2, 19 to 1, 18 to 3, 15 to 1, 14 to 12, 12 to 2, 10 to 1, 9 to 1, 7 to 3, 3 to 1, 2 to 2)
+            .forEach { (d, n) -> add(LocalDate.of(2026, 9, d) to n) }
+        listOf(30 to 1, 29 to 1, 27 to 2, 20 to 3, 19 to 1, 11 to 2, 2 to 1)
+            .forEach { (d, n) -> add(LocalDate.of(2026, 8, d) to n) }
+        listOf(31 to 2, 17 to 1, 16 to 1).forEach { (d, n) -> add(LocalDate.of(2026, 7, d) to n) }
+    },
+)
+
 /** One day with enough rows to scroll past its header and exercise the day menu. */
 @Preview
 @Composable

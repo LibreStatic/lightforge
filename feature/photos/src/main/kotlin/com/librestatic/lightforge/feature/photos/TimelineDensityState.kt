@@ -74,6 +74,7 @@ class TimelineDensityState internal constructor(
     private var anchorRestorePending = false
     private var anchorStableKey: String? = null
     private var lastColumns = -1
+    private var lastPackingKey = 0
     private var seededFromPreferredColumns = false
     var densityIndex by mutableIntStateOf(densityIndex)
         private set
@@ -172,19 +173,25 @@ class TimelineDensityState internal constructor(
         return true
     }
 
-    internal fun observeAnchor(index: Int, offset: Int) {
+    /** Key of the leading entry: an index only means something in the layout that produced it. */
+    private var leadingStableKey: String? = null
+
+    internal fun observeAnchor(index: Int, offset: Int, stableKey: String? = null) {
         if (anchorRestorePending) return
+        leadingStableKey = stableKey
         anchorIndex = index.coerceAtLeast(0)
         anchorOffset = offset.coerceAtLeast(0)
     }
 
-    internal fun prepareColumnChange(columns: Int, index: Int, stableKey: String?) {
+    internal fun prepareColumnChange(columns: Int, index: Int, stableKey: String?, packingKey: Int = 0) {
         if (lastColumns < 0) {
             lastColumns = columns
+            lastPackingKey = packingKey
             return
         }
-        if (columns == lastColumns) return
+        if (columns == lastColumns && packingKey == lastPackingKey) return
         lastColumns = columns
+        lastPackingKey = packingKey
         if (!anchorRestorePending) {
             anchorIndex = index.coerceAtLeast(0)
             anchorOffset = 0
@@ -194,11 +201,12 @@ class TimelineDensityState internal constructor(
         }
     }
 
-    internal fun completeAnchorRestore(index: Int, offset: Int) {
+    internal fun completeAnchorRestore(index: Int, offset: Int, stableKey: String? = null) {
         anchorRestorePending = false
         anchorStableKey = null
         anchorTopPx = null
-        observeAnchor(index, offset)
+        // The restored position may not move the grid again, so its key is recorded now.
+        observeAnchor(index, offset, stableKey)
     }
 
     internal fun consumeAnchorTop(): Float? = anchorTopPx
@@ -207,9 +215,20 @@ class TimelineDensityState internal constructor(
         anchorStableKey?.let(resolveStableKey) ?: anchorIndex
 
     companion object {
-        val Saver = Saver<TimelineDensityState, List<Int>>(
-            save = { listOf(it.densityIndex, it.anchorIndex, it.anchorOffset) },
-            restore = { TimelineDensityState(it[0], it[1], it[2]) },
+        val Saver = Saver<TimelineDensityState, List<Any>>(
+            save = {
+                val key = if (it.anchorRestorePending) it.anchorStableKey else it.leadingStableKey
+                listOf(it.densityIndex, it.anchorIndex, it.anchorOffset, key.orEmpty())
+            },
+            restore = { saved ->
+                TimelineDensityState(saved[0] as Int, saved[1] as Int, saved[2] as Int).apply {
+                    // State saved before the key existed has three values.
+                    val key = (saved.getOrNull(3) as? String)?.ifEmpty { null } ?: return@apply
+                    anchorStableKey = key
+                    leadingStableKey = key
+                    anchorRestorePending = true
+                }
+            },
         )
     }
 }
@@ -225,12 +244,13 @@ internal fun PreserveTimelineAnchor(
     gridState: LazyGridState,
     columns: Int,
     itemCount: Int,
+    packingKey: Int = 0,
     resolveStableKey: (String) -> Int? = { null },
 ) {
     val hasItems = itemCount > 0
     val restoreIndex = densityState.anchorIndex
     val restoreOffset = densityState.anchorOffset
-    LaunchedEffect(columns, hasItems) {
+    LaunchedEffect(columns, packingKey, hasItems) {
         if (hasItems) {
             val resolvedIndex = densityState.resolveRestoreIndex(resolveStableKey)
             val targetIndex = resolvedIndex.coerceIn(0, itemCount - 1)
@@ -247,12 +267,20 @@ internal fun PreserveTimelineAnchor(
             densityState.completeAnchorRestore(
                 gridState.firstVisibleItemIndex,
                 gridState.firstVisibleItemScrollOffset,
+                gridState.leadingEntryKey(),
             )
         }
     }
     LaunchedEffect(gridState) {
-        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
-            .collectLatest { (index, offset) -> densityState.observeAnchor(index, offset) }
+        snapshotFlow {
+            // Reading the layout also reports new content under an unchanged index and offset.
+            gridState.layoutInfo
+            Triple(
+                gridState.firstVisibleItemIndex,
+                gridState.firstVisibleItemScrollOffset,
+                gridState.leadingEntryKey(),
+            )
+        }.collectLatest { (index, offset, key) -> densityState.observeAnchor(index, offset, key) }
     }
 }
 
